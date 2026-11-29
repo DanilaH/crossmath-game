@@ -12,16 +12,26 @@ const checks=[],errors=[];let browser;
 const snapshot=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('crossmath.save.v1')));
 const ready=async page=>{try{await page.locator('html[data-state=ready]').waitFor();}catch(error){await page.screenshot({path:resolve(out,'startup-failure.png')});console.error('STARTUP',await page.locator('body').innerText(),errors);throw error;}};
 async function tap(page,selector){await page.locator(selector).tap();await page.locator('#home:enabled').waitFor();}
+async function homeBudget(page){
+ const d=await page.evaluate(()=>{const tab=document.querySelector('#root-tabs').getBoundingClientRect(),last=document.querySelector('#hub .home-quick').getBoundingClientRect();return {height:document.documentElement.scrollHeight,view:innerHeight,width:innerWidth,last:last.bottom+scrollY,nav:tab.height};});
+ if(d.width===320&&d.view===480){
+  assert.ok(Math.abs(d.height-d.last-d.nav)<=10,JSON.stringify(d));
+  if(d.height>d.view+1){await page.mouse.move(160,240);await page.mouse.wheel(0,480);await page.waitForFunction(()=>scrollY>0);}
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  assert.equal(await page.locator('#daily-primary').evaluate(e=>{const r=e.getBoundingClientRect(),tab=document.querySelector('#root-tabs').getBoundingClientRect();return r.top>=60&&r.bottom<=tab.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true);
+  await page.evaluate(()=>scrollTo(0,0));
+ }else assert.ok(d.height<=d.view+1,'Home fits without vertical scroll: '+JSON.stringify(d));
+}
 async function view(page,name){
  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
  const v=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,font:getComputedStyle(document.documentElement).fontSize,
   table:[...document.querySelectorAll('.league-row')].map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right};}),
   pointTextFits:[...document.querySelectorAll('.league-points')].every(n=>n.scrollWidth<=n.clientWidth+1),
   tabs:!document.querySelector('#root-tabs').hidden}));
- if(await page.locator('#hub[data-screen=home]').count())assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight),'Home fits without vertical scroll');
+ if(await page.locator('#hub[data-screen=home]').count())await homeBudget(page);
  assert.ok(v.scroll<=v.width+1,JSON.stringify(v));assert.equal(v.font,'16px');assert.equal(v.pointTextFits,true);
  assert.equal(await page.locator('.league-name').filter({hasText:/^Bot$|^Бот$/}).count(),0);
- if(await page.locator('.league-table').count())assert.equal(await page.locator('.league-avatar[style*=background-image]').count(),9);
+ if(await page.locator('.league-table').count())assert.equal(await page.locator('.league-table .league-row:not(.is-self) .league-avatar[style*=background-image]').count(),9);
  assert.ok(v.table.every(r=>r.left>=0&&r.right<=v.width+1));
  await page.screenshot({path:resolve(out,name+'.png'),fullPage:false});checks.push({name,...v});
 }
@@ -54,7 +64,7 @@ try{
   }
   const name=`${width}x${height}-${language}-${theme}`;
   await view(page,name+'-home');
-  const home=await page.evaluate(()=>({height:document.documentElement.scrollHeight,view:innerHeight}));if(home.height>home.view+1)console.error(await page.evaluate(()=>[...document.querySelectorAll('#shell,#shell > *,#hub > *,#hub .resume-card > *')].map(n=>({id:n.id,cls:n.className,y:n.getBoundingClientRect().y,h:n.getBoundingClientRect().height,style:getComputedStyle(n).padding}))));assert.ok(home.height<=home.view+1,JSON.stringify(home));
+  await homeBudget(page);
   await tap(page,'#home-league-open');await view(page,name+'-invite');
   const joinRect=await page.locator('#league-join').boundingBox(),tabs=await page.locator('#root-tabs').boundingBox();assert.ok(joinRect.y+joinRect.height<=tabs.y);
   assert.equal((await snapshot(page)).league,undefined);

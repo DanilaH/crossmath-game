@@ -21,7 +21,7 @@ export function leagueEntry(save:Save,open:()=>void,disabled:boolean):HTMLButton
  const en=save.settings.language==='en',button=el('button','mode-option league-entry');button.id='league-open';button.disabled=disabled;
  const state=save.league,week=state?.active,self=week&&leagueRows(week,state.lastSeenAt).find(r=>r.id==='self');
  const copy=el('span','quick-copy');copy.append(el('strong','',en?'League':'Лига'),el('span','quick-status',save.leagueQuarantine?(en?'Temporarily unavailable':'Временно недоступна'):self?(en?`${self.place} place · ${self.points} points`:`${self.place} место · ${self.points} очк.`):(en?'Weekly standings':'Недельная таблица')));
- button.append(leagueMedal(self?.place??1,'gold'),copy,el('span','quick-arrow','›'));button.onclick=open;return button;
+ button.append(leagueAvatar('self',save.settings.avatarIndex??0),copy,el('span','quick-arrow','›'));button.onclick=open;return button;
 }
 export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date().toISOString()):HTMLElement{
  const en=save.settings.language==='en',t=(ru:string,eng:string)=>en?eng:ru,root=el('section','league-page');
@@ -36,6 +36,7 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
  function results(result:LeagueResult,primary=false){
   const box=el('section','league-finish');if(primary)box.id='league-finish';box.dataset.medal=result.id;
   const medal=leagueMedal(result.rank,result.medal.tier);medal.setAttribute('aria-hidden','false');medal.setAttribute('aria-label',t(`Медаль недели · место ${result.rank}`,`Weekly medal · place ${result.rank}`));
+  const portrait=leagueAvatar('self',save.settings.avatarIndex??0);portrait.classList.add('medal-avatar');medal.append(portrait);
   const copy=el('div');copy.append(el('p','league-finish-kicker',t('ВАШ ИТОГ','YOUR RESULT')),el('h2','',t(`${result.rank} место`,`${result.rank} place`)),el('p','',t(`${quantity('ru',result.points,'point')} за неделю`,`${result.points} points this week`)),el('p','muted',date(result.startDay)+' — '+date(new Date(Date.parse(result.endDay+'T12:00:00Z')-86_400_000).toISOString().slice(0,10))));
   box.append(medal,copy);return box;
  }

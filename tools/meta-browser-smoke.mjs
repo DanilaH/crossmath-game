@@ -128,7 +128,7 @@ try{
   if(height===480&&width===320){
    // #36 explicitly permits necessary compact scrolling; no arbitrary trailing space.
    assert.ok(Math.abs(data.documentHeight-Math.max(...data.panelBottoms)-data.navHeight)<=10,JSON.stringify(data));
-   await page.mouse.move(width/2,height/2);await page.mouse.wheel(0,height);await page.waitForFunction(()=>scrollY>0);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   if(data.documentHeight>height+1){await page.mouse.move(width/2,height/2);await page.mouse.wheel(0,height);await page.waitForFunction(()=>scrollY>0);}await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    assert.equal(await page.locator('#daily-primary').evaluate(e=>{const r=e.getBoundingClientRect(),tab=document.querySelector('#root-tabs').getBoundingClientRect();return r.top>=60&&r.bottom<=tab.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true);
    await page.evaluate(()=>window.scrollTo(0,0));
   }else{assert.ok(data.firstViewport, JSON.stringify(data));assert.equal(data.documentHeight,height);}
