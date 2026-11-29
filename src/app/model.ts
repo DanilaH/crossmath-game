@@ -52,7 +52,7 @@ export function createSave(id: string, now: string, timeZone: string, attemptId:
   const career=createCareer(now);career.modes.campaign.starts=1;
   return {schemaVersion:4,revision:0,contentVersion,balanceVersion:config.configVersion,meta:createMeta(now,timeZone),career,ads:createAdState(),
     profile:{id,createdAt:now,timeZone,coins:config.initialCoins,hintCredits:config.initialHintCredits,rank:1,xp:0,solvedIds:[],campaignCursor:0,fragments:0,paidCardIds:[]},
-    settings:{theme:'light',sound:false,vibration:false,reducedMotion:false,language:'ru',timerVisible:false},
+    settings:{theme:'light',sound:true,vibration:true,reducedMotion:false,language:'ru',timerVisible:false},
     attempt:createAttempt(campaignPuzzle(0, contentVersion),attemptId),result:null,helpReceipts:{}};
 }
 export const rankThreshold = (rank: number): number => Math.min(config.rank.baseXp+config.rank.stepXp*(rank-1),config.rank.maxXpPerRank);

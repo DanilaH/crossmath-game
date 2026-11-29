@@ -1166,6 +1166,12 @@
       "closureAudit20261126": {
         "report": "https://github.com/DanilaH/mini-games-kit/blob/944f4bb370edf46fb10c6f3b4d5ab0d505d85f23/research/games/crossmath/porting/closure-audit-20261126/README.md",
         "note": "New static evidence or bounded direct-call census; old comparison and acceptance preserved. Actual live/device gate remains."
+      },
+      "playtest38": {
+        "package": "#38 / 0.5.35",
+        "behavior": "Own recorded CC0 palette; one delegated accepted-button cue; new-profile ON/ON only; native generation/deadline haptic bridge; soft/hard activity channels.",
+        "evidence": "docs/acceptance/playtest38/README.md",
+        "scope": "Candidate tests, not donor parity or physical phone proof; prior status/comparison unchanged"
       }
     },
     {
@@ -2576,6 +2582,12 @@
       "closureAudit20261126": {
         "report": "https://github.com/DanilaH/mini-games-kit/blob/944f4bb370edf46fb10c6f3b4d5ab0d505d85f23/research/games/crossmath/porting/closure-audit-20261126/README.md",
         "note": "New static evidence or bounded direct-call census; old comparison and acceptance preserved. Actual live/device gate remains."
+      },
+      "playtest38": {
+        "package": "#38 / 0.5.35",
+        "behavior": "Own recorded CC0 palette; one delegated accepted-button cue; new-profile ON/ON only; native generation/deadline haptic bridge; soft/hard activity channels.",
+        "evidence": "docs/acceptance/playtest38/README.md",
+        "scope": "Candidate tests, not donor parity or physical phone proof; prior status/comparison unchanged"
       }
     },
     {
@@ -4350,7 +4362,13 @@
       "nextAction": "На физическом телефоне проверить sound ON/OFF в 4.18 и в нашей 0.5.23; кадр touch+звуковая дорожка, фон/возврат и отсутствие отложенных cue.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/6c8542981d292a8dd4621cd855cb18dab127b48b/research/games/crossmath/porting/guru-runtime-418-20261123/README.md",
       "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/9fa8ab94a7bfa21d343163d922f8395a720fb495/src/ui/feedback.ts",
-      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4",
+      "playtest38": {
+        "package": "#38 / 0.5.35",
+        "behavior": "Own recorded CC0 palette; one delegated accepted-button cue; new-profile ON/ON only; native generation/deadline haptic bridge; soft/hard activity channels.",
+        "evidence": "docs/acceptance/playtest38/README.md",
+        "scope": "Candidate tests, not donor parity or physical phone proof; prior status/comparison unchanged"
+      }
     },
     {
       "id": "guru-ui-setting-vibration",

@@ -10,7 +10,8 @@ import {PAGE_PREFIX,planSave} from '../src/app/savePages';
 import {mkdirSync,writeFileSync} from 'node:fs';
 
 const now='2026-11-23T12:00:00Z';
-const fresh=()=>createSave('recovery-33',now,'UTC','initial');
+// This fault fixture represents an existing pre-P1 preference, not new-install defaults.
+const fresh=()=>{const s=createSave('recovery-33',now,'UTC','initial');s.settings.sound=false;s.settings.vibration=false;return s;};
 let serial=0;
 const session=(state:Awaited<ReturnType<SaveRepository['load']>>,repo:SaveRepository)=>new GameSession(state,repo,()=>`save33-${++serial}`,()=>now);
 class Disk implements AtomicStorage {

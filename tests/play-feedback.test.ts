@@ -50,7 +50,7 @@ describe('accepted gameplay feedback',()=>{
       const after = {...before,boardRevision:1,commandIds:['move']};
       expect(acceptedFeedback(type==='ReturnToTray'?{type,cellId:2}:{type},'move',before,after,'applied','right'))
         .toMatchObject({cue,detail:{}});
-      expect(vibrationFor(cue,{})).toBeUndefined();
+      expect(vibrationFor(cue,{})).toBe(8);
     });
 
   it('uses one haptic pattern for the grasp, double row and real life loss',()=>{

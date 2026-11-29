@@ -58,6 +58,8 @@ jobs:
           node docs/experiments/content03/long-expressions.mjs
       - run: node .test-output/kit/tools/bootstrap/doctor-game-guidance.mjs . --strict
       - run: npx playwright install --with-deps chromium
+      - name: Captured screen and WebAudio evidence
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - run: npm run build
       - run: npm run test:browser
       - name: RC-QA-01 historical updates, new bank with banner, protocol3
@@ -70,7 +72,8 @@ jobs:
           node tools/meta18-fixtures.mjs
           node tools/rc30-baselines.mjs --prepare
           node tools/playtest36-browser.mjs
-          node tools/playtest37-browser.mjs
+          PT38_RESULT_CAPTURE=1 node tools/playtest37-browser.mjs
+          node tools/playtest38-browser.mjs
           node tools/ui32-browser.mjs
           node tools/ui32-interactions.mjs
           node tools/rc30-update-browser.mjs
@@ -129,6 +132,7 @@ jobs:
             .test-output/playtest34/
             .test-output/playtest36/
             .test-output/playtest37/
+            .test-output/playtest38/
             .test-output/final-audit/
       - run: npm run android:sync:rc
       - uses: actions/setup-java@v4

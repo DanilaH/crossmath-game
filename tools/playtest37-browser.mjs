@@ -3,6 +3,7 @@ import {createServer} from 'vite';
 import {chromium} from '@playwright/test';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {serve,episode,tap,save,ready} from './qa/rc30-harness.mjs';
+import {capture38} from './qa/capture38.mjs';
 const out='.test-output/playtest37';await mkdir(out,{recursive:true});
 const modules=await createServer({mode:'release-candidate',server:{middlewareMode:true,watch:null},appType:'custom'});
 const {createSave,decodeSave,rankThreshold}=await modules.ssrLoadModule('/src/app/model.ts');
@@ -75,10 +76,13 @@ try{
  }
  for(const[width,height]of[[320,480],[360,640],[390,844],[412,915]])for(const language of ['ru','en'])for(const theme of ['light','dark'])for(const reducedMotion of [false,true])for(const banner of [false,true]){
   const key=`${width}x${height}-${language}-${theme}-${reducedMotion?'reduced':'normal'}-${banner?'banner':'plain'}`,record=key==='390x844-ru-light-normal-plain';
-  const ep=await open(first,{width,height,banner,settings:{language,theme,reducedMotion},...(record?{video:out}:{})}),p=ep.page;
+  const withAudio=record&&process.env.PT38_RESULT_CAPTURE==='1';
+  const ep=await open(first,{width,height,banner,settings:{language,theme,reducedMotion,...(withAudio?{sound:true,vibration:true}:{})},...(record?{video:out}:{}),...(withAudio?{realPerformance:true}:{})}),p=ep.page;
+  if(withAudio)await p.waitForTimeout(250);const stopAudio=withAudio?await capture38(p,`${out}/audio38-normal`):undefined;
   const beforeSave=await save(p);await trace(p);await finalMove(p,first);await p.locator('#result:visible').waitFor();if(banner)await p.waitForFunction(h=>innerHeight===h,height);const arrival=await geometry(p);validGeometry(arrival);const committed=await save(p);
   assert.equal(committed.profile.coins,beforeSave.profile.coins+committed.result.coins);assert.equal(await p.locator('#result-details summary').count(),0);
   await settled(p);const end=await geometry(p);validGeometry(end);assert.deepEqual(end.rect['result-actions'],arrival.rect['result-actions'],'Footer stays stationary');assert.equal(await p.locator('#wallet-value').textContent(),String(committed.profile.coins));assert.equal(await p.locator('#xp').getAttribute('aria-valuenow'),String(committed.profile.xp));
+  if(stopAudio)await stopAudio();
   const t=await p.evaluate(()=>window.result37);currentCase={kind:'layout',key,arrival,end,receipt:committed.result,trace:t};assert.ok(t.frames.length>2);assert.ok(Math.max(...t.frames.map(f=>f.chips))<=10);assert.ok(t.frames.every(f=>f.chips>=0));
   if(!banner&&!reducedMotion){const firstArrival=t.cues.find(c=>c.key==='coin-arrival');assert.ok(firstArrival,'An actual arrival owns the normal wallet projection');assert.ok(firstArrival.at-t.commit>=740,'Flight starts after admission and cannot arrive before its physical travel');assert.ok(t.wallet.filter(x=>Number(x.value)>beforeSave.profile.coins).every(x=>x.order>firstArrival.order),'Counter changes only after the real arrival callback, independent of a late observer frame');}
   if(reducedMotion)assert.ok(t.frames.every(f=>f.chips===0));
@@ -86,7 +90,9 @@ try{
  }
  const receipts=[['rank-league-part-unlock',exceptional],['same-place',sameLeague],['quest-set',fullSet],['daily-trophy',daily],['archived-daily',archived],['instrument',instrument],['campaign-finish',campaignFinish],['repeat-zero',repeat],['help-paid-win',first]];
  for(const[name,q]of receipts){
-  const ep=await open(q,{...(name==='rank-league-part-unlock'?{video:out}:{})}),p=ep.page;await trace(p);const prev=await save(p);if(name==='help-paid-win'){await tap(p,'#help');await tap(p,'#reveal');await p.locator('#apply-help:enabled').waitFor();await tap(p,'#apply-help');}else await finalMove(p,q);await p.locator('#result:visible').waitFor();
+  const withAudio=process.env.PT38_RESULT_CAPTURE==='1'&&name==='rank-league-part-unlock';
+  const ep=await open(q,{...(name==='rank-league-part-unlock'?{video:out}:{}),...(withAudio?{settings:{sound:true,vibration:true},realPerformance:true}:{})}),p=ep.page;
+  if(withAudio)await p.waitForTimeout(250);const stopAudio=withAudio?await capture38(p,`${out}/audio38-${name}`):undefined;await trace(p);const prev=await save(p);if(name==='help-paid-win'){await tap(p,'#help');await tap(p,'#reveal');await p.locator('#apply-help:enabled').waitFor();await tap(p,'#apply-help');}else await finalMove(p,q);await p.locator('#result:visible').waitFor();
   const reward=(await save(p)).result;
   for(const stage of ['coins','xp','rank','league','award']){if(await p.locator('#result').getAttribute('data-stage')==='settled')break;const expect=name==='rank-league-part-unlock'||stage==='coins';if(stage==='rank'){if(!reward.rankUps)continue;await p.waitForFunction(rank=>document.getElementById('result').dataset.stage==='settled'||document.getElementById('rank-label').textContent.includes(String(rank)),(await save(p)).profile.rank);}else if(expect)await p.waitForFunction(stage=>['settled',stage].includes(document.getElementById('result').dataset.stage),stage);await p.screenshot({path:`${out}/${name}-${stage}.png`});}
   await settled(p);const final=await save(p);const debit=Object.entries(final.helpReceipts).filter(([id,r])=>!prev.helpReceipts[id]&&r.outcome==='applied').reduce((n,[,r])=>n+r.costCoins,0);assert.equal(final.profile.coins,prev.profile.coins-debit+reward.coins);if(name==='help-paid-win')assert.ok(debit>0);assert.equal(await p.locator('#wallet-value').textContent(),String(final.profile.coins));validGeometry(await geometry(p));
@@ -97,6 +103,7 @@ try{
   if(name==='instrument')assert.ok(reward.cardCoins&&reward.fragments);
   if(name==='campaign-finish'){assert.ok(reward.campaignFinished);assert.equal(await p.locator('#next').isHidden(),true);}
   if(name==='repeat-zero'){assert.equal(reward.coins,0);assert.equal(reward.xp,0);assert.equal(await p.locator('#result-no-reward').isVisible(),true);}
+  if(stopAudio)await stopAudio();
   await p.screenshot({path:`${out}/${name}-final.png`});const traceData=await p.evaluate(()=>window.result37);assert.equal(traceData.stages.filter(s=>s.stage==='board-win').length,1);assert.equal(new Set(traceData.cues.map(c=>c.key+':'+c.generation)).size,traceData.cues.length,'Once-only cue keys');assert.equal(new Set(traceData.cues.map(c=>c.generation)).size,1,'One presentation generation');assert.ok(traceData.ends.at(-1).at-traceData.commit<=3200,'Exceptional sequence stays bounded');assert.equal(traceData.frames.at(-1).chips,0);await p.waitForTimeout(100);assert.deepEqual(await save(p),final,'Presentation never writes/grants');
   await p.reload();await ready(p);await p.waitForTimeout(100);assert.equal(await p.locator('#result').getAttribute('data-stage'),'settled');assert.equal(await p.locator('.result-chip').count(),0);assert.deepEqual((await save(p)).profile,final.profile);rows.push({kind:'receipt',name,receipt:reward,trace:traceData});const video=p.video();await ep.context.close();if(name==='rank-league-part-unlock'){await video.saveAs(out+'/rank-league-rare-1x.webm');await video.delete();}
  }

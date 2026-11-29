@@ -138,6 +138,6 @@ for(const key of ['sound','vibration','reducedMotion','theme'] as const){
 (node('language') as HTMLSelectElement).value=state.settings.language;
 node('language').onchange=()=>void commit({...structuredClone(state),settings:{...state.settings,language:(node('language') as HTMLSelectElement).value==='en'?'en':'ru'}});
 platform.activity.onBlockedChange(value=>{blocked=value;feedback.setActive(!value);render();});
-platform.activity.setGameplayDesired(true);
+feedback.prewarm();platform.activity.setGameplayDesired(true);
 for(const id of ['timer-visible','rules-options'])node(id)?.closest('label,details')?.setAttribute('hidden','');
 render();node('startup').hidden=true;document.documentElement.dataset.state='ready';

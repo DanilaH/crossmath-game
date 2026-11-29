@@ -25,6 +25,7 @@ import './ui/metaPolish.css';
 import './ui/ux32.css';
 import './ui/playtest36.css';
 import './ui/playtest37.css';
+import './ui/playtest38.css';
 
 const startup=new StartupTimeline<'hostReady'|'storageReady'|'firstFrame'|'ready'>(),cover=document.querySelector<HTMLElement>('#startup')!,root=document.querySelector<HTMLElement>('#game-root')!;
 let language:Language='ru';
@@ -39,18 +40,19 @@ try{
   let resolveFrame!:()=>void;const frame=new Promise<void>(resolve=>{resolveFrame=resolve;});
   const size=()=>{const r=root.getBoundingClientRect(),dpr=getRenderPixelRatio();return{cssWidth:Math.max(1,r.width),cssHeight:Math.max(1,r.height),dpr};};
   const initial=size();
-  const game=new Phaser.Game({type:Phaser.AUTO,parent:root,width:Math.round(initial.cssWidth*initial.dpr),height:Math.round(initial.cssHeight*initial.dpr),transparent:true,scale:{mode:Phaser.Scale.NONE},scene:[WorkshopScene],callbacks:{preBoot:g=>g.events.once(PRESENTABLE,resolveFrame),postBoot:g=>{const s=size();g.canvas.style.width=s.cssWidth+'px';g.canvas.style.height=s.cssHeight+'px';}}});
+  const game=new Phaser.Game({audio:{noAudio:true},type:Phaser.AUTO,parent:root,width:Math.round(initial.cssWidth*initial.dpr),height:Math.round(initial.cssHeight*initial.dpr),transparent:true,scale:{mode:Phaser.Scale.NONE},scene:[WorkshopScene],callbacks:{preBoot:g=>g.events.once(PRESENTABLE,resolveFrame),postBoot:g=>{const s=size();g.canvas.style.width=s.cssWidth+'px';g.canvas.style.height=s.cssHeight+'px';}}});
   let paintPending=false;
   const paint=()=>{if(!game.isBooted||paintPending||platform.activity.isBlocked())return;paintPending=true;game.events.once(Phaser.Core.Events.POST_RENDER,()=>{paintPending=false;game.loop.sleep();});(game.scene.scenes[0] as WorkshopScene|undefined)?.paint();game.loop.wake();};
   const resize=()=>{if(!game.isBooted)return;const s=size();game.canvas.style.width=s.cssWidth+'px';game.canvas.style.height=s.cssHeight+'px';const w=Math.round(s.cssWidth*s.dpr),h=Math.round(s.cssHeight*s.dpr);if(game.scale.width!==w||game.scale.height!==h)game.scale.resize(w,h);ui?.board.resize();paint();};
   ui=new GameUi(session,(reason,blocked)=>platform.activity.setBlocked(reason,blocked),paint,androidAdsProvider());
+  const feedbackReasons=platform.activity.onBlockReasonsChange(reasons=>ui?.feedbackReasons(reasons));
   const blocked=platform.activity.onBlockedChange(value=>{game.sound.mute=value;game.input.enabled=!value;if(value&&game.isBooted)game.loop.sleep();else resize();ui?.activityChanged(value);});
   const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(resize);observer?.observe(root);window.addEventListener('resize',resize);
   await frame;startup.mark('firstFrame');game.loop.sleep();cover.hidden=true;await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
   startup.mark('ready');document.documentElement.dataset.state='ready';platform.activity.setGameplayDesired(true);ui.setReady();
   if(repository.recoveredBackup)ui.showRecoveryNotice();
   if(import.meta.env.DEV){const{installDebug}=await import('./app/debug');if(alive)removeDebug=installDebug(()=>startup.snapshot({toReady:['start','ready'],toFrame:['start','firstFrame']}));}
-  const destroy=(event:PageTransitionEvent)=>{if(event.persisted)return;alive=false;window.removeEventListener('pagehide',destroy);window.removeEventListener('resize',resize);observer?.disconnect();blocked();removeDebug();ui?.dispose();platform.destroy();destroyRenderer(game);};window.addEventListener('pagehide',destroy);
+  const destroy=(event:PageTransitionEvent)=>{if(event.persisted)return;alive=false;window.removeEventListener('pagehide',destroy);window.removeEventListener('resize',resize);observer?.disconnect();blocked();feedbackReasons();removeDebug();ui?.dispose();platform.destroy();destroyRenderer(game);};window.addEventListener('pagehide',destroy);
 }catch(error){
   dispose();showStartupRecovery(cover,language,error,repository);
 }

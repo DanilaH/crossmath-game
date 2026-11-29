@@ -272,7 +272,7 @@ try{
  traces.toolEvents=await log(drill.page);
  if(!baseline){
   const durations=traces.toolEvents.filter(e=>e.type==='audio').map(e=>Math.round(e.duration*1000));
-  for(const duration of [107,81,77,66])assert.ok(durations.includes(duration),JSON.stringify(durations));
+  for(const duration of [153,145,127,118])assert.ok(durations.includes(duration),JSON.stringify(durations));
  }
  await endDrill();await drill.context.close();
 

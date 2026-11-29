@@ -11,6 +11,7 @@ import { config, getPuzzle } from '../content/catalog';
 import { campaignResultStatus, rankThreshold } from '../app/model';
 import { BoardView, equationText } from './board';
 import { Feedback } from './feedback';
+import {ButtonFeel} from './buttonFeel';
 import { acceptedFeedback, victoryFeedback } from './playFeedback';
 import type { MoveFeedback, VictoryFeedback } from './playFeedback';
 import { RewardReadout } from './rewardReadout';
@@ -50,6 +51,7 @@ export class GameUi {
   private t(ru: string, en: string): string { return localize(this.language, ru, en); }
   readonly board:BoardView;
   private readonly feedback:Feedback;
+  private readonly buttonFeel:ButtonFeel;
   private readonly meta:MetaView;private navigationBlocked=false;
   private busy=false;private ready=false;private blocked=false;private saveFailed=false;
   private wasActive=false;private lastTime=performance.now();private elapsed=0;
@@ -62,6 +64,7 @@ export class GameUi {
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
     this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),()=>this.render()):undefined;
     this.feedback=new Feedback(()=>session.state.settings);
+    this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap());
     this.resultPresentation=new ResultPresentation(()=>session.state,(key,generation)=>this.feedback.resultCue(key,generation),()=>this.feedback.cancelPresentation());
     this.board=new BoardView($('board'),$('tray'),$('note'),this.feedback,()=>this.busy||session.writing||this.blocked||this.saveFailed||!this.ready,()=>this.reduced(),(action,metadata)=>this.command(action,metadata),()=>this.language);
     this.meta=new MetaView($('hub'),{
@@ -159,7 +162,7 @@ export class GameUi {
         this.clearHelpSelection();
       }
     });
-    for(const [id,key] of [['sound','sound'],['vibration','vibration'],['theme','theme'],['reduced','reducedMotion'],['timer-visible','timerVisible']] as const){$<HTMLInputElement>(id).onchange=()=>{const input=$<HTMLInputElement>(id);const value=key==='theme'?(input.checked?'dark':'light'):input.checked;this.run(async time=>{await session.update({[key]:value} as Partial<Settings>,session.state.attempt.userPaused,time);return {committed:true};});};}
+    for(const [id,key] of [['sound','sound'],['vibration','vibration'],['theme','theme'],['reduced','reducedMotion'],['timer-visible','timerVisible']] as const){$<HTMLInputElement>(id).onchange=()=>{if(this.busy||session.writing){this.render();return;}const input=$<HTMLInputElement>(id);const value=key==='theme'?(input.checked?'dark':'light'):input.checked;if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,value===false);this.run(async time=>{try{await session.update({[key]:value} as Partial<Settings>,session.state.attempt.userPaused,time);return {committed:true};}finally{if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,false);}});};}
     $<HTMLSelectElement>('language').onchange=()=>{
       const language:Language=$<HTMLSelectElement>('language').value==='en'?'en':'ru';
       this.run(async time=>{
@@ -187,7 +190,7 @@ export class GameUi {
       const button=document.createElement('button');button.type='button';button.dataset.avatar=String(i);
       button.setAttribute('aria-label',this.t(`Аватар ${i+1}`,`Avatar ${i+1}`));button.setAttribute('aria-pressed',String(i===(this.session.state.settings.avatarIndex??0)));
       button.append(leagueAvatar('portrait',i));button.onclick=()=>{
-        if(this.busy||this.session.writing)return;
+        if(this.busy||this.session.writing||i===(this.session.state.settings.avatarIndex??0))return;
         this.run(async time=>{await this.session.update({avatarIndex:i},this.session.state.attempt.userPaused,time);return {committed:true};},()=>{this.closeAvatar();},()=>{const error=$('avatar-error');error.hidden=false;error.textContent=this.t('Не удалось сохранить. Повторите выбор.','Could not save. Choose again to retry.');});
       };grid.append(button);
     }
@@ -353,11 +356,12 @@ export class GameUi {
     node.textContent=this.t("Время", "Time")+" "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
-  setReady():void{this.ready=true;this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
-  activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.meta.skipWorkshopReveal();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();this.feedback.setActive(false);queueMicrotask(()=>this.checkpoint());}else this.feedback.setActive(true);this.render();}
+  setReady():void{this.ready=true;this.feedback.prewarm();this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
+  feedbackReasons(reasons:readonly string[]):void{this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation'].includes(r)))this.buttonFeel.suspend();}
+  activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.meta.skipWorkshopReveal();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();queueMicrotask(()=>this.checkpoint());}this.render();}
   private checkpoint():void{if(this.busy||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;this.run(async time=>({committed:await this.session.checkpoint(time)}));}
   private run(operation:(elapsed:number)=>Promise<{committed:boolean}>,after:()=>void=()=>{},onFailure?:(error:unknown)=>void):void{
-    if(this.busy||this.session.writing)return;this.finishReadouts();this.tick();const time=this.elapsed,before=this.session.state;this.busy=true;this.render();this.retryAction=()=>this.run(operation,after,onFailure);
+    if(this.busy||this.session.writing)return;const acknowledge=this.buttonFeel.defer();this.finishReadouts();this.tick();const time=this.elapsed,before=this.session.state;this.busy=true;this.render();this.retryAction=()=>this.run(operation,after,onFailure);
     void operation(time).then(result=>{
       if(result.committed){
         this.elapsed=Math.max(0,this.elapsed-time);
@@ -366,8 +370,9 @@ export class GameUi {
         if(next.meta.screen==='play'&&attempt.status==='playing'&&attempt.boardRevision===0&&attempt.id!==before.attempt.id
           && !Object.values(before.meta.inactive).some(slot=>slot.attempt.id===attempt.id))this.pendingStart=attempt.id;
       }
-      this.saveFailed=false;$('save-error').hidden=true;this.retryAction=null;after();
+      this.saveFailed=false;$('save-error').hidden=true;this.retryAction=null;after();acknowledge?.(result.committed&&!this.pendingStart);
     }).catch(error=>{
+      acknowledge?.(false);
       if (onFailure) {this.retryAction=null;onFailure(error);return;}
       this.saveFailed=true;this.board.suspend();
       for(const id of ['end-run-dialog','help-dialog','pause-dialog']){const dialog=$<HTMLDialogElement>(id);if(dialog.open)dialog.close();}
@@ -807,7 +812,7 @@ export class GameUi {
     for(const choice of $('avatar-grid').querySelectorAll<HTMLButtonElement>('button'))choice.disabled=this.busy||this.session.writing;
     if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
     if(this.reduced())this.scoreReadout.finish();
-    this.feedback.setActive(!this.blocked);this.repaint();
+    this.feedback.sync();this.repaint();
     if(playing)this.playNewField(a.id);
     $('restart').textContent=a.mode==='endless'?this.t("Новый забег", "New run"):this.t("Начать заново", "Restart");$('restart-warning').textContent=a.mode==='endless'?this.t("Завершить текущий забег и начать новый? Текущий итог будет сохранён в соответствующих рекордах.", "End this run and start a new one? Your current result will count toward your record."):this.t("Начать это поле заново? Поставленные числа вернутся в лоток.", "Restart this board? The placed numbers will go back to the tray.");$('end-run').hidden=a.mode!=='endless'||run?.status==='ended'||s.meta.screen!=='play';$<HTMLButtonElement>('end-run').disabled=this.busy||this.saveFailed;
     $('mode-rules').textContent=a.mode==='endless'?this.t("Три жизни на весь забег. До кнопки «Проверить» оценка скрыта. Неверная изменённая полная раскладка снимает одну жизнь. Помощь переводит весь забег в отдельный рекорд.", "Three lives for the entire run. Select Check to submit a full board. A different incorrect layout costs a life. Using help counts toward the assisted record."):a.mode==='daily'?this.t("Три жизни на попытку. Новая ошибка снимает максимум одну жизнь за ход. Отмена, возврат и помощь жизнь не снимают. Повтор бесплатный.", "Three lives per attempt. A new error costs at most one life per move. Undo, returning numbers and help cost no lives. Retrying is free."):this.t("Числа сохранены. Ошибки не ограничены, правильные строки можно менять. Коснитесь числа и клетки в любом порядке или перетащите фишку.", "Your board is saved. There is no penalty for mistakes, and correct equations remain editable. Tap a number and a cell in either order, or drag a piece.");
@@ -816,5 +821,5 @@ export class GameUi {
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
   }
   onBack():boolean{if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.feedback.dispose();}
+  dispose():void{this.disposed=true;this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

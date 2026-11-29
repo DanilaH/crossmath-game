@@ -1,0 +1,18 @@
+{
+  "source": "candidate0.5.35/40 current RC dist; actual CDP frames + WebAudio MediaRecorder; no added sound",
+  "timing": {
+    "firstFrame": 1795979895193.9521,
+    "audioStart": 1795979895425.5,
+    "frames": 712,
+    "seconds": 15.582270860671997
+  },
+  "audioOffsetSeconds": 0.2315478515625,
+  "measurements": [
+    "[Parsed_astats_0 @ 0x7f4448003300] Peak level dB: -13.923295",
+    "[Parsed_astats_0 @ 0x7f4448003300] RMS level dB: -27.380615"
+  ],
+  "runtimeAudioBytes": 196682,
+  "speed": 1,
+  "physicalAndroid": "NOT RUN",
+  "priorComparison": "exact534 web fixture; same real clock/capture path; separate 1x old recording"
+}

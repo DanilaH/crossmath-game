@@ -1,0 +1,15 @@
+/* Native button keeps its exact layout/hit box; only existing inner faces move. */
+.button-text-face{display:inline-block}
+button[data-feel-pressed],summary[data-feel-pressed]{filter:brightness(.96)}
+body .home-primary:active,body .hub-primary:active{transform:none}
+@media(prefers-reduced-motion:reduce){[data-feel-pressed]{filter:brightness(.92)}}
+
+body #hub[data-screen="home"] #campaign-open:active{transform:none}
+
+body #hub .resume-card .primary:active{translate:none}
+body .resume-board-open:active .resume-preview{rotate:none}
+
+[data-feel-pressed]:not(input):not(select)>*{transform:scale(.96) translateY(1px)}
+:is(.primary,.home-primary)[data-feel-pressed]>*{transform:scale(.97) translateY(1px)}
+body.calm [data-feel-pressed]>*{transform:none}
+@media(prefers-reduced-motion:reduce){[data-feel-pressed]>*{transform:none}}

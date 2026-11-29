@@ -1,6 +1,6 @@
 # P1-02 · issue #37
 
-Candidate0.5.34/39 over accepted #36 `7704ef9ca4144c39d922ff414a60ee074e46739e`, [project CI46284292986](https://github.com/DanilaH/crossmath-game/actions/runs/46284292986). Runtime `b1bf2026eda7dd68a5ccbc883946191e03d235af` unchanged. Routes: progression presentation (`STABLE_PROGRESS_UI`, `VALUE_TRANSFER`) and owned motion (`UI_MOTION`). These own composition/timing proposals implement the explicit owner playtest specification; they are not measured human preference or donor parity.
+Accepted technical package0.5.34/39 over accepted #36 `7704ef9ca4144c39d922ff414a60ee074e46739e`, [project CI46284292986](https://github.com/DanilaH/crossmath-game/actions/runs/46284292986). Runtime `b1bf2026eda7dd68a5ccbc883946191e03d235af` unchanged. Routes: progression presentation (`STABLE_PROGRESS_UI`, `VALUE_TRANSFER`) and owned motion (`UI_MOTION`). These own composition/timing proposals implement the explicit owner playtest specification; they are not measured human preference or donor parity.
 
 ## Presentation contract
 
@@ -31,3 +31,5 @@ All older project suites remain required. Existing UI32 playing-state digit/cell
 Per-commit full project CI is the technical acceptance authority; local checks are preliminary. Physical install/update, finger latency/feel, actual Android insets, sound and motor synchrony remain NOT RUN. One combined stable-signed APK follows all four green P1 packages. #35 remains PAUSED. No campaign schedule, payout, mechanism, runtime or SDK changes in #37; no publication.
 
 KIT IMPACT: REUSE value transfer and owned motion; staged receipt presenter is CANDIDATE pending an independent second consumer and device evidence. No runtime export or pin update.
+
+Technical acceptance: full CI588/run46294247213 PASS on HEAD098f06e (merge b7102ab has identical tree dd9b578).561 unit tests,102 PT37 scenarios,310 UI states/40 probes,45 historical upgrades,720 banner states+4 delayed layouts,29 JVM tests and optimized native verification passed. Internal stable-signed534 payload/certificate verified; not delivered. Phone acceptance remains separate.
