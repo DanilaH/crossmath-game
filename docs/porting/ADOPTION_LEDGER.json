@@ -1126,7 +1126,8 @@
         "reviewedHead": "d3bf9de6836989237dd84c5970d18bf8e7183eb4",
         "ci": "https://github.com/DanilaH/crossmath-game/actions/runs/46050067286",
         "physicalAndroid": "NOT RUN"
-      }
+      },
+      "playtest36": "Own compact Home/shared goals sheet presentation and existing origin/today actions; no quest, payout or source comparison/status change. See docs/acceptance/playtest36/README.md."
     },
     {
       "id": "guru-task-complete",
@@ -1144,7 +1145,8 @@
       "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4",
       "acceptanceEvidence": "docs/acceptance/feel-01.md",
       "reviewedVersion": "0.5.24 / 29",
-      "reviewedHead": "57820c8c6491c8b6240aeed5cb0dfde61c858927"
+      "reviewedHead": "57820c8c6491c8b6240aeed5cb0dfde61c858927",
+      "playtest36": "Own compact Home/shared goals sheet presentation and existing origin/today actions; no quest, payout or source comparison/status change. See docs/acceptance/playtest36/README.md."
     },
     {
       "id": "ref-haptics",
@@ -4061,7 +4063,8 @@
       "sourceVersionStatus": "Part of source behavior directly visible in video_13-49-51.mp4; Settings in same MP4 t81.0 identifies 4.18.0-26111743. Other MP4 evidence same-session inferred.",
       "reviewedVersion": "0.5.24",
       "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4",
-      "acceptanceEvidence": "docs/acceptance/issue-6/README.md · Chromium · NAV-01, NAV-03"
+      "acceptanceEvidence": "docs/acceptance/issue-6/README.md · Chromium · NAV-01, NAV-03",
+      "playtest36": "Own compact Home/shared goals sheet presentation and existing origin/today actions; no quest, payout or source comparison/status change. See docs/acceptance/playtest36/README.md."
     },
     {
       "id": "guru-ui-new-game-sheet",
@@ -4097,7 +4100,8 @@
       "sourceVersionStatus": "Part of source behavior directly visible in video_13-49-51.mp4; Settings in same MP4 t81.0 identifies 4.18.0-26111743. Other MP4 evidence same-session inferred.",
       "reviewedVersion": "0.5.24",
       "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4",
-      "acceptanceEvidence": "docs/acceptance/issue-6/README.md · Chromium · NAV-01, NAV-06"
+      "acceptanceEvidence": "docs/acceptance/issue-6/README.md · Chromium · NAV-01, NAV-06",
+      "playtest36": "Own compact Home/shared goals sheet presentation and existing origin/today actions; no quest, payout or source comparison/status change. See docs/acceptance/playtest36/README.md."
     },
     {
       "id": "guru-ui-daily-full-tab",
@@ -15858,7 +15862,11 @@
       "guru-xp-equations",
       "guru-achievements",
       "guru-ui-setting-timer",
-      "easy-achievement-complete"
+      "easy-achievement-complete",
+      "guru-task-count",
+      "guru-task-complete",
+      "guru-ui-home-continue-new",
+      "guru-ui-home-context-shortcuts"
     ],
     "ownerRequirements": [
       "PT02",
@@ -15878,7 +15886,8 @@
     "acceptance": "docs/acceptance/playtest36/README.md",
     "evidence": [
       "tests/playtest36.test.ts",
-      "tools/playtest36-browser.mjs"
+      "tools/playtest36-browser.mjs",
+      "tools/qa/clock36.mjs"
     ],
     "classification": "Own playtest presentation candidate; all 729 IDs/status/comparison and source inventory retained; cosmetic preference only",
     "device": "OPEN",

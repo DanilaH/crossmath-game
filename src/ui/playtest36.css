@@ -113,7 +113,10 @@ body #hub[data-screen="home"] .preview-slot,body #hub[data-screen="home"] .previ
 #shell > #screen-header { font-family:Rubik,system-ui,sans-serif; }
 #shell > .storage-note:empty { display:none; }
 
-html body #shell { max-width:520px !important; padding-inline:max(10px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)) !important; }
+html body #shell { max-width:520px !important; padding-inline:10px !important; }
+html[data-host="browser"] body #shell { padding-inline:max(10px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)) !important; }
+html[data-host="android"] #root-tabs { padding-inline:4px; }
+html[data-host="browser"] #root-tabs { padding-inline-start:max(4px,env(safe-area-inset-left,0px)); padding-inline-end:max(4px,env(safe-area-inset-right,0px)); }
 #shell > #screen-header .hub-settings { display:block; }
 
 body #hub[data-screen="home"] .preview-operator { display:grid; place-items:center; width:100%; height:100%; }

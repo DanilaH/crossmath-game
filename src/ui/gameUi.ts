@@ -190,6 +190,7 @@ export class GameUi {
       };grid.append(button);
     }
     $('avatar-error').hidden=true;this.blocker('modal',true);$<HTMLDialogElement>('avatar-dialog').showModal();
+    grid.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
   }
   private leaveModal():void{for(const id of ['end-run-dialog','pause-dialog','help-dialog']){const dialog=$<HTMLDialogElement>(id);if(dialog.open)dialog.close();}this.blocker('user',false);this.blocker('modal',false);$('restart-confirm').hidden=true;this.finishReadouts();this.board.clearSelection();window.scrollTo(0,0);}
 
@@ -345,7 +346,8 @@ export class GameUi {
     const a=this.session.state.attempt,node=$('play-time');
     node.hidden=!this.session.state.settings.timerVisible||a.mode==='daily'||a.mode==='endless';
     if(node.hidden)return;
-    const seconds=Math.floor(a.elapsedPlaying+this.elapsed);
+    // Uncommitted presentation time can never subtract a confirmed checkpoint.
+    const seconds=Math.floor(Math.max(a.elapsedPlaying,a.elapsedPlaying+this.elapsed));
     node.textContent=this.t("Время", "Time")+" "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
@@ -670,7 +672,7 @@ export class GameUi {
     const compact=(value:number)=>value<1_000_000?String(value):new Intl.NumberFormat(this.language,{notation:value>=1e12?'scientific':'compact',maximumFractionDigits:1}).format(value);
     $('wallet-value').textContent=compact(s.profile.coins);$('wallet').setAttribute('aria-label',quantity(this.language,s.profile.coins,'coin'));
     const rankNumber=s.profile.rank>=10000?new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(s.profile.rank):String(s.profile.rank);
-    $('rank-label').textContent=this.t(`Ранг ${rankNumber}`,`Rank ${rankNumber}`);$('rank').setAttribute('aria-label',this.t(`Ранг ${s.profile.rank}. ${s.profile.xp} XP`,`Rank ${s.profile.rank}. ${s.profile.xp} XP`));
+    $('rank-label').textContent=this.t(`Ранг ${rankNumber}`,`Rank ${rankNumber}`);$('rank').setAttribute('aria-label',this.t(`Ранг ${s.profile.rank}. ${s.profile.xp} из ${rankThreshold(s.profile.rank)} опыта`,`Rank ${s.profile.rank}. ${s.profile.xp} of ${rankThreshold(s.profile.rank)} XP`));
     const threshold=rankThreshold(s.profile.rank),xp=$('xp');$('xp-value').textContent=`${compact(s.profile.xp)} / ${compact(threshold)} XP`;
     xp.style.setProperty('--xp',`${100*s.profile.xp/threshold}%`);xp.setAttribute('aria-valuemin','0');xp.setAttribute('aria-valuemax',String(threshold));xp.setAttribute('aria-valuenow',String(s.profile.xp));xp.setAttribute('aria-valuetext',this.t(`${s.profile.xp} из ${threshold} опыта`,`${s.profile.xp} of ${threshold} XP`));
     const avatar=$('avatar-current');if(avatar.dataset.index!==String(settings.avatarIndex??0)){avatar.dataset.index=String(settings.avatarIndex??0);avatar.replaceChildren(leagueAvatar('self',settings.avatarIndex??0));}

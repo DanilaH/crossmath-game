@@ -34,7 +34,13 @@ try{
    // Root Day retains archive selection; the explicitly dated home shortcut selects today.
    await tap(page,'#tab-calendar');await page.locator('.month-day:not(:disabled)').first().tap();await page.locator('#pause:enabled').waitFor();
    const day=(await snapshot(page)).meta.calendarSelectedDay;await tap(page,'#tab-home');await tap(page,'#tab-calendar');assert.equal((await snapshot(page)).meta.calendarSelectedDay,day);
-   await tap(page,'#tab-home');await tap(page,'#daily-primary');assert.equal((await snapshot(page)).meta.calendarSelectedDay,(await snapshot(page)).meta.effectiveDay);
+   await tap(page,'#tab-home');
+   // #36 allows necessary scrolling only in this compact/extreme viewport.
+   if(height<=480&&await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight+1)){
+    await page.mouse.move(160,height/2);await page.mouse.wheel(0,height);
+    await page.waitForFunction(()=>{const e=document.getElementById('daily-primary'),r=e.getBoundingClientRect(),tabs=document.getElementById('root-tabs').getBoundingClientRect();return r.top>=60&&r.bottom<=tabs.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
+   }
+   await tap(page,'#daily-primary');assert.equal((await snapshot(page)).meta.calendarSelectedDay,(await snapshot(page)).meta.effectiveDay);
    await tap(page,'#tab-profile');await page.locator('#profile-statistics summary').scrollIntoViewIfNeeded();await tap(page,'#profile-statistics summary');await page.locator('#profile-statistics').scrollIntoViewIfNeeded();
    await page.locator('#stats-filter-campaign').focus();const stable=await page.evaluate(()=>{window.ux32Hub=document.querySelector('#hub').firstElementChild;return {scroll:scrollY,focus:document.activeElement.id};});
    await page.waitForTimeout(4200);assert.ok(await page.evaluate(()=>window.ux32Hub===document.querySelector('#hub').firstElementChild),'Unchanged availability polls retain DOM');

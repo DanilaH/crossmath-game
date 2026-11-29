@@ -4,6 +4,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createServer} from 'vite';
 import {chromium} from '@playwright/test';
 import {serve,episode,save,tap,ready} from './qa/rc30-harness.mjs';
+import {verifyClock36} from './qa/clock36.mjs';
 const out='.test-output/playtest36';await mkdir(out,{recursive:true});
 const vite=await createServer({mode:'release-candidate',server:{middlewareMode:true,hmr:false},appType:'custom'});
 const {createSave,decodeSave}=await vite.ssrLoadModule('/src/app/model.ts');
@@ -49,6 +50,27 @@ try{
   await page.locator('#resume').scrollIntoViewIfNeeded();await tap(page,'#resume');assert.equal(await page.evaluate(()=>window.pt36Header===document.getElementById('screen-header')&&window.pt36Wallet===document.getElementById('wallet')&&window.pt36Rank===document.getElementById('rank')),true);
   await tap(page,'#home');await page.screenshot({path:`${out}/${key}.png`});rows.push({kind:'layout',key,...initial});await context.close();
  }
+ // CSS safe areas are browser-owned; the Android root has already consumed them.
+ {
+  const seed=createSave('insets36','2026-11-28T12:00:00Z','UTC','insets36');seed.meta.screen='home';
+  const {page,context}=await episode(browser,host.url,seed,{width:390,height:844});
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.host),'android');
+  const before=await measure(page),cdp=await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:24,left:18,right:22,bottom:20}});await frame(page);
+  const actual=await measure(page);sameHud(before.hud,actual.hud);
+  const safe=await page.evaluate(()=>{const p=document.createElement('i');p.style.padding='env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';document.body.append(p);const s=getComputedStyle(p),n=getComputedStyle(document.getElementById('root-tabs')),v={top:s.paddingTop,left:s.paddingLeft,right:s.paddingRight,bottom:s.paddingBottom,navLeft:n.paddingLeft,navRight:n.paddingRight};p.remove();return v;});
+  assert.deepEqual(safe,{top:'24px',left:'18px',right:'22px',bottom:'20px',navLeft:'4px',navRight:'4px'});
+  await tap(page,'#continue-game');sameHud(before.hud,(await measure(page)).hud);rows.push({kind:'native-insets',safe,before:before.hud,after:actual.hud});await context.close();
+ }
+ {
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true}),page=await context.newPage();await page.goto(host.url);await ready(page);
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.host),'browser');
+  const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:24,left:18,right:22,bottom:20}});await tap(page,'#home');await frame(page);
+  const before=await measure(page);assert.equal(before.hud['screen-header'].x,22);assert.equal(before.hud['screen-header'].y,32);
+  const nav=await page.locator('#root-tabs').evaluate(e=>({left:getComputedStyle(e).paddingLeft,right:getComputedStyle(e).paddingRight}));assert.deepEqual(nav,{left:'18px',right:'22px'});
+  for(const screen of ['calendar','modes','profile','home']){await tap(page,`#tab-${screen}`);sameHud(before.hud,(await measure(page)).hud);}
+  await tap(page,'#continue-game');sameHud(before.hud,(await measure(page)).hud);rows.push({kind:'browser-insets',nav,hud:before.hud});await context.close();
+ }
  // Execute the actual preview module with every immutable board and inspect text ranges.
  {
   const seed=structuredClone(fixtures['after-15']);seed.meta.screen='home';
@@ -71,7 +93,12 @@ try{
  {
   const s=createSave('avatar36','2026-11-28T12:00:00Z','UTC','avatar36');const {page,context}=await episode(browser,host.url,s,{width:390,height:844});
   const profile=(await save(page)).profile;await tap(page,'#pause');await tap(page,'#settings-options summary');
-  for(let i=0;i<16;i++){await page.locator('#avatar-open').scrollIntoViewIfNeeded();await tap(page,'#avatar-open');await tap(page,`[data-avatar="${i}"]`);assert.equal((await save(page)).settings.avatarIndex,i);assert.deepEqual((await save(page)).profile,profile);}
+  for(let i=0;i<16;i++){
+   await page.locator('#avatar-open').scrollIntoViewIfNeeded();await tap(page,'#avatar-open');
+   if(i===15){assert.equal(await page.evaluate(()=>document.activeElement.dataset.avatar),'14');await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement.dataset.avatar),'15');await page.keyboard.press('Space');await page.locator('#avatar-dialog:not([open])').waitFor({state:'attached'});}
+   else await tap(page,`[data-avatar="${i}"]`);
+   assert.equal((await save(page)).settings.avatarIndex,i);assert.deepEqual((await save(page)).profile,profile);
+  }
   await page.reload();await ready(page);assert.equal((await save(page)).settings.avatarIndex,15);
   await tap(page,'#settings-options summary');await page.locator('#avatar-open').scrollIntoViewIfNeeded();await tap(page,'#avatar-open');
   await page.evaluate(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='crossmath.save.v1'){Storage.prototype.setItem=original;throw Error('PT36 one failed primary');}return original.call(this,k,v);};});
@@ -99,6 +126,7 @@ try{
   await tap(page,'#pause');const frozen=await page.locator('#play-time').textContent();await page.waitForTimeout(1100);assert.equal(await page.locator('#play-time').textContent(),frozen);await tap(page,'#resume');await page.waitForTimeout(1100);assert.notEqual(await page.locator('#play-time').textContent(),frozen);
   rows.push({kind:'clock',seen,pause:true});await context.close();
  }
- assert.equal(rows.filter(r=>r.kind==='layout').length,32);assert.equal(rows.filter(r=>r.kind==='goals').length,4);assert.equal(rows.length,39);assert.deepEqual(errors,[]);passed=true;
+ rows.push(await verifyClock36(browser,host.url,createSave('fake-clock36','2026-11-28T12:00:00Z','UTC','fake-clock36')));
+ assert.equal(rows.filter(r=>r.kind==='layout').length,32);assert.equal(rows.filter(r=>r.kind==='goals').length,4);assert.equal(rows.filter(r=>r.kind==='native-insets').length,1);assert.equal(rows.filter(r=>r.kind==='browser-insets').length,1);assert.equal(rows.filter(r=>r.kind==='fake-clock').length,1);assert.equal(rows.length,42);assert.deepEqual(errors,[]);passed=true;
 }finally{await writeFile(out+'/report.json',JSON.stringify({status:passed?'PASS':'FAIL',rows,errors,scope:'Packaged Chromium trusted touch; physical phone NOT RUN'},null,2));await browser.close();host.close();beforeHost.close();sourceHost.close();await vite.close();}
 console.log('P1-01 PASS · stable keyed HUD, 32 layout/theme/locale states, all avatars, real 5-second timer');
