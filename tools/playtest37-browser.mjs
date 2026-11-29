@@ -48,15 +48,15 @@ const repeatSession=await sessionFor(first.seed);await repeatSession.command(fir
 const daily=await near(fixtures['trophy-before']),archived=await near(fixtures['past-trophy-before']);
 const instrument=await near(rich.find(r=>r.milestone===228).save);
 const plain=await serve(),before=await serve('../rc30-baselines/rc533/artifact-web'),browser=await chromium.launch();
-const rows=[],errors=[];let passed=false;
+const rows=[],errors=[];let passed=false,currentCase;
 async function open(q,options={}){
  const seed=structuredClone(q.seed);Object.assign(seed.settings,{sound:false,vibration:false,reducedMotion:false},options.settings??{});
  const ep=await episode(browser,plain.url,decodeSave(seed),{width:390,height:844,now:q.now,...options});ep.page.on('pageerror',e=>errors.push(e.message));await ep.page.emulateMedia({reducedMotion:seed.settings.reducedMotion?'reduce':'no-preference'});await ep.page.evaluate(()=>document.fonts.ready);return ep;
 }
 async function trace(page){await page.evaluate(()=>{
- window.result37={stages:[],wallet:[],frames:[],cues:[],ends:[],writes:0,commit:undefined};document.addEventListener('crossmath-result-cue',e=>window.result37.cues.push({...e.detail,at:performance.now()}));document.addEventListener('crossmath-result-end',e=>window.result37.ends.push({...e.detail,at:performance.now()}));let lastStage,lastWallet;
+ let order=0;window.result37={stages:[],wallet:[],frames:[],cues:[],ends:[],writes:0,commit:undefined};document.addEventListener('crossmath-result-cue',e=>window.result37.cues.push({...e.detail,at:performance.now(),order:++order}));document.addEventListener('crossmath-result-end',e=>window.result37.ends.push({...e.detail,at:performance.now()}));let lastStage,lastWallet;
  const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='crossmath.save.v1'){const s=JSON.parse(v);window.result37.writes++;if(s.result&&!JSON.parse(localStorage.getItem(k)||'null')?.result)window.result37.commit=performance.now();}return original.call(this,k,v);};
- const step=()=>{const r=document.getElementById('result'),stage=r.dataset.stage,value=document.getElementById('wallet-value').textContent,at=performance.now();if(stage!==lastStage){window.result37.stages.push({stage,at});lastStage=stage;}if(value!==lastWallet){window.result37.wallet.push({value,at,stage});lastWallet=value;}
+ const step=()=>{const r=document.getElementById('result'),stage=r.dataset.stage,value=document.getElementById('wallet-value').textContent,at=performance.now();if(stage!==lastStage){window.result37.stages.push({stage,at});lastStage=stage;}if(value!==lastWallet){window.result37.wallet.push({value,at,stage,order:++order});lastWallet=value;}
  window.result37.frames.push({at,stage,wallet:value,chips:document.querySelectorAll('.result-chip').length,aria:document.getElementById('wallet').getAttribute('aria-label')});if(window.result37.frames.length<400)requestAnimationFrame(step);};requestAnimationFrame(step);
  });}
 async function finalMove(page,q){await tap(page,`[data-token="${q.last.tokenId}"]`);await tap(page,`#board [data-cell="${q.last.cellId}"]`);}
@@ -79,10 +79,10 @@ try{
   const beforeSave=await save(p);await trace(p);await finalMove(p,first);await p.locator('#result:visible').waitFor();if(banner)await p.waitForFunction(h=>innerHeight===h,height);const arrival=await geometry(p);validGeometry(arrival);const committed=await save(p);
   assert.equal(committed.profile.coins,beforeSave.profile.coins+committed.result.coins);assert.equal(await p.locator('#result-details summary').count(),0);
   await settled(p);const end=await geometry(p);validGeometry(end);assert.deepEqual(end.rect['result-actions'],arrival.rect['result-actions'],'Footer stays stationary');assert.equal(await p.locator('#wallet-value').textContent(),String(committed.profile.coins));assert.equal(await p.locator('#xp').getAttribute('aria-valuenow'),String(committed.profile.xp));
-  const t=await p.evaluate(()=>window.result37);assert.ok(t.frames.length>2);assert.ok(Math.max(...t.frames.map(f=>f.chips))<=10);assert.ok(t.frames.every(f=>f.chips>=0));
-  if(!banner&&!reducedMotion){const coinStart=t.stages.find(s=>s.stage==='coins').at;assert.ok(t.wallet.filter(x=>Number(x.value)>beforeSave.profile.coins).every(x=>x.at>=coinStart+220),'Counter waits for actual arrivals');}
+  const t=await p.evaluate(()=>window.result37);currentCase={kind:'layout',key,arrival,end,receipt:committed.result,trace:t};assert.ok(t.frames.length>2);assert.ok(Math.max(...t.frames.map(f=>f.chips))<=10);assert.ok(t.frames.every(f=>f.chips>=0));
+  if(!banner&&!reducedMotion){const firstArrival=t.cues.find(c=>c.key==='coin-arrival');assert.ok(firstArrival,'An actual arrival owns the normal wallet projection');assert.ok(firstArrival.at-t.commit>=740,'Flight starts after admission and cannot arrive before its physical travel');assert.ok(t.wallet.filter(x=>Number(x.value)>beforeSave.profile.coins).every(x=>x.order>firstArrival.order),'Counter changes only after the real arrival callback, independent of a late observer frame');}
   if(reducedMotion)assert.ok(t.frames.every(f=>f.chips===0));
-  await p.screenshot({path:out+'/'+key+'.png'});rows.push({kind:'layout',key,arrival,end,receipt:committed.result,trace:t});const video=p.video();await ep.context.close();if(record){await video.saveAs(out+'/normal-win-1x.webm');await video.delete();}
+  await p.screenshot({path:out+'/'+key+'.png'});rows.push(currentCase);currentCase=undefined;const video=p.video();await ep.context.close();if(record){await video.saveAs(out+'/normal-win-1x.webm');await video.delete();}
  }
  const receipts=[['rank-league-part-unlock',exceptional],['same-place',sameLeague],['quest-set',fullSet],['daily-trophy',daily],['archived-daily',archived],['instrument',instrument],['campaign-finish',campaignFinish],['repeat-zero',repeat],['help-paid-win',first]];
  for(const[name,q]of receipts){
@@ -136,5 +136,5 @@ try{
   const after=await save(p);assert.equal(after.profile.coins,prev.profile.coins+after.result.coins);await p.reload();await ready(p);assert.deepEqual((await save(p)).profile,after.profile);rows.push({kind:'write-fault',fault,receipt:after.result});await ep.context.close();
  }
  assert.equal(rows.filter(r=>r.kind==='layout').length,64);assert.equal(rows.filter(r=>r.kind==='receipt').length,9);assert.equal(rows.filter(r=>r.kind==='interrupt').length,18);assert.equal(rows.filter(r=>r.kind==='write-fault').length,3);assert.equal(rows.filter(r=>r.kind==='settled-league').length,4);assert.equal(rows.filter(r=>r.kind==='lifecycle').length,4);assert.equal(rows.length,102);assert.deepEqual(errors,[]);passed=true;
-}finally{await writeFile(out+'/report.json',JSON.stringify({status:passed?'PASS':'FAIL',rows,errors,scope:'Actual packaged Chromium trusted touch and real atomic settlement from labelled valid model preconditions; same-signer533 executable baseline; no physical phone claim'},null,2));await browser.close();plain.close();before.close();await modules.close();}
+}finally{await writeFile(out+'/report.json',JSON.stringify({status:passed?'PASS':'FAIL',rows,errors,...(!passed?{currentCase}:{}),scope:'Actual packaged Chromium trusted touch and real atomic settlement from labelled valid model preconditions; same-signer533 executable baseline; no physical phone claim'},null,2));await browser.close();plain.close();before.close();await modules.close();}
 console.log('P1-02 browser PASS · 102 states/receipts/interruptions, arrival counters, rank remainder, sticky footer and no duplicate grant');
