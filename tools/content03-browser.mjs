@@ -44,6 +44,16 @@ async function tap(page,selector){
  await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await idle(page);
  assert.deepEqual(await scroll(),before,'Touch must not scroll to reach '+selector);
 }
+async function openHelp(page){
+ const before=(await state(page)).attempt;
+ await tap(page,'#help');
+ await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ const after=(await state(page)).attempt;
+ assert.equal(after.hintsUsed,before.hintsUsed,'Opening Help must not activate the newly revealed Apply button');
+ assert.deepEqual(after.placements,before.placements,'The same finger cannot open and apply Help');
+ await page.locator('#help-dialog[open]').waitFor();
+ return before.hintsUsed;
+}
 async function geometry(page){
  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
  const measure=await page.evaluate(()=>{
@@ -114,8 +124,9 @@ try{
  await page.reload();await ready(page);await idle(page);assert.deepEqual(await state(page),saved);
  await geometry(page);
  while((await state(page)).attempt.status==='playing'){
-  await tap(page,'#help');await page.locator('#help-dialog[open]').waitFor();
+  const hints=await openHelp(page);
   await page.waitForTimeout(160);await tap(page,'#apply-help');
+  await page.waitForFunction(({key,hints})=>JSON.parse(localStorage.getItem(key)).attempt.hintsUsed===hints+1,{key,hints});
  }
  await page.locator('#result:visible').waitFor();await page.screenshot({path:resolve(out,'win.png')});
  await page.waitForTimeout(700);
@@ -126,8 +137,9 @@ try{
  await dailyPage.goto(url+'content-lab.html');await ready(dailyPage);await idle(dailyPage);
  await dailyPage.locator('#lab-bank').selectOption('daily');await idle(dailyPage);
  while((await state(dailyPage)).attempt.status==='playing'){
-  await tap(dailyPage,'#help');await dailyPage.locator('#help-dialog[open]').waitFor();
+  const hints=await openHelp(dailyPage);
   await dailyPage.waitForTimeout(140);await tap(dailyPage,'#apply-help');
+  await dailyPage.waitForFunction(({key,hints})=>JSON.parse(localStorage.getItem(key)).attempt.hintsUsed===hints+1,{key,hints});
  }
  await dailyPage.locator('#result:visible').waitFor();await dailyPage.waitForTimeout(600);
  const dailyVideo=dailyPage.video();await dailyContext.close();await dailyVideo.saveAs(resolve(out,'daily-1x.webm'));

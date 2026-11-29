@@ -445,7 +445,12 @@ export class BoardView {
     this.ghost.classList.toggle('over-cell',target?.kind==='cell');
     if(target?.kind==='cell')this.cells.get(Number(target.id))?.classList.add('hover');else if(target?.kind==='return'&&g.source.kind==='cell')this.tray.parentElement!.classList.add('hover');
   };
-  private up=(e:PointerEvent):void=>{const g=this.gesture;if(!g||g.pointer!==e.pointerId)return;this.consumedPointerClick=true;let drop=g.drag?this.dragDrop(g,e.clientX,e.clientY):null;const under=this.source(document.elementFromPoint(e.clientX,e.clientY));
+  private up=(e:PointerEvent):void=>{const g=this.gesture;if(!g||g.pointer!==e.pointerId){
+    // The tool dock activates on pointerup. Its modal can retarget the later
+    // compatibility click outside the dock, so consume that click at document scope.
+    if(e.isPrimary&&(e.pointerType==='touch'||e.pointerType==='pen')&&e.target instanceof Node&&this.tools.contains(e.target))this.consumedPointerClick=true;
+    return;
+  }this.consumedPointerClick=true;let drop=g.drag?this.dragDrop(g,e.clientX,e.clientY):null;const under=this.source(document.elementFromPoint(e.clientX,e.clientY));
     const screen=this.playArea.closest<HTMLElement>('#play-screen')!,active=clipRect(screen.getBoundingClientRect(),this.visibleBounds());
     const completed=!!active&&contains(active,{x:e.clientX,y:e.clientY})&&g.revision===this.attempt.boardRevision&&!this.disabled();
     if(g.drag&&completed&&g.source.kind==='cell'&&!drop)drop={kind:'return',id:''};

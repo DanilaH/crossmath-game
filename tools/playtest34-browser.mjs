@@ -67,6 +67,20 @@ try{
  before=await save(page);await drag(page,token('t0'),{x:2,y:75});assert.equal((await save(page)).attempt.boardRevision,before.attempt.boardRevision);
  await page.reload();await ready(page);assert.deepEqual((await save(page)).attempt,before.attempt);rows.push({kind:'touch-commands',hoverEqualsCommit:true,swaps:1,noDoubleCommand:true,returnSamePhysicalId:true,coldRestore:true});
  const recording=page.video();await context.close();if(recording)await recording.saveAs(out+'/touch-1x.webm');
+ // A dock touch can open a modal under the same coordinates: its late click must not activate that modal.
+ {
+  const {page,context}=await episode(browser,host.url,seed('cm-own-01-005'),{width:320,height:568});await frame(page);
+  const before=await save(page),point=await center(page,'#help'),cdp=await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});await page.waitForTimeout(50);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await frame(page);
+  await page.locator('#help-dialog[open]').waitFor();const opened=await save(page);
+  assert.deepEqual(opened.helpReceipts,before.helpReceipts);assert.equal(opened.profile.coins,before.profile.coins);assert.equal(opened.profile.hintCredits,before.profile.hintCredits);assert.deepEqual(opened.attempt.placements,before.attempt.placements);assert.equal(opened.attempt.hintsUsed,0);
+  await tap(page,'#explain');await tap(page,'#apply-help');await page.locator('#help-dialog').waitFor({state:'hidden'});
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('crossmath.save.v1')).attempt.hintsUsed===1);
+  const applied=await save(page);assert.equal(Object.keys(applied.helpReceipts).length,1);assert.equal(applied.attempt.boardRevision,before.attempt.boardRevision+1);assert.equal(applied.profile.coins,before.profile.coins-60);assert.equal(applied.attempt.hintsUsed,1);
+  await page.reload();await ready(page);assert.deepEqual((await save(page)).helpReceipts,applied.helpReceipts);assert.equal((await save(page)).profile.coins,applied.profile.coins);
+  rows.push({kind:'tool-modal-click',realTouch:true,openDoesNotApplyOrCharge:true,separateApplyOnce:true,coldRestore:true});await context.close();
+ }
  // A secondary finger cannot steal the primary source or produce a second command.
  {
   const s=seed();s.attempt.placements[0]='t0';const {page,context}=await episode(browser,host.url,s,{height:844});await marker(page);await frame(page);
