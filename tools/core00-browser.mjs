@@ -201,7 +201,7 @@ try {
  await freePage.locator('#free-open:enabled').tap();await freePage.locator('#board:visible').waitFor();
  const freeResult=await solve(freePage);
  assert.equal(freeResult.relaxGoalProgress,1);
- assert.equal(await freePage.locator('#relax-goal-result').isHidden(),!before);
+ assert.equal(await freePage.locator('#relax-goal-result').isHidden(),false,'#37 shows the actual changed track progress inline');
  await freePage.screenshot({path:resolve(out,'relax-first-win.png')});
  await free.close();
 

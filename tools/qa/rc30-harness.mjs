@@ -35,7 +35,7 @@ export async function tap(page,selector){
  // Fullscreen calls deliberately stay pending so the test can deliver their native callbacks.
  if(!['#ad-hint','#ad-continue','#next'].includes(selector))await page.locator('#pause:not([disabled])').waitFor({state:'attached'});
 }
-export async function episode(browser,url,seed,{width=320,height=568,protocol=3,banner=false,config={},video,clockInstall=false}={}){
+export async function episode(browser,url,seed,{width=320,height=568,protocol=3,banner=false,config={},video,clockInstall=false,now}={}){
  const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,timezoneId:'UTC',reducedMotion:'reduce',...(video?{recordVideo:{dir:video,size:{width,height}}}:{})});
  const page=await context.newPage();page.setDefaultTimeout(10000);
  await page.exposeFunction('__rc30Resize',visible=>banner?page.setViewportSize({width,height:height-(visible?50:0)}):undefined);
@@ -129,7 +129,7 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
    },
   };
  },{seed,protocol,config});
- if(clockInstall)await page.clock.install({time:new Date(seed.meta.effectiveDay+'T12:00:00Z')});
- else await page.clock.setFixedTime(new Date(seed.meta.effectiveDay+'T12:00:00Z'));
+ if(clockInstall)await page.clock.install({time:new Date(now??seed.meta.effectiveDay+'T12:00:00Z')});
+ else await page.clock.setFixedTime(new Date(now??seed.meta.effectiveDay+'T12:00:00Z'));
  await page.goto(url);await ready(page);return {page,context};
 }

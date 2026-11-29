@@ -124,7 +124,8 @@ export class BoardView {
     const atContact = () => {
       if (contacted || !moveIsCurrent(move,this.attempt)) return;
       contacted = true;
-      this.feedback.cue(move.cue, axes.length > 1 ? {...move.detail,double:true} : move.detail);
+      // Victory phrase is owned by the committed-result coordinator; landing is physical only.
+      this.feedback.cue(move.cue==='win'?'place':move.cue, move.cue==='win'?{contact:move.detail.contact??'wood'}:axes.length > 1 ? {...move.detail,double:true} : move.detail);
       if (this.reduced()) return;
       for (const {index, origin} of axes) {
         const line = this.equationLines[index]!;

@@ -1,5 +1,9 @@
 ## Current owner scope · P1 #36–39; #35 PAUSED · 2026-11-29
 
+> **P1 checkpoint · 29.11.2026:** #36 technical acceptance PASS at `7704ef9ca4144c39d922ff414a60ee074e46739e`, tree `990861fadedae802f502c96999e96c50b837f17b`, [full project CI46284292986](https://github.com/DanilaH/crossmath-game/actions/runs/46284292986). #37 candidate0.5.34/39 is in verification; see `docs/acceptance/playtest37/README.md`. #38 and #39 await their ordered turn. #35 remains PAUSED; physical device acceptance is separate.
+
+> **Owner clarification for #39 · 29.11.2026:** integrate the selected Yandex SDK with all necessary dependencies, including its mandatory AppMetrica dependency. This supersedes the conflicting no-AppMetrica clause in issue39§1. Only the three specified demo IDs are active for this playtest; real IDs are deferred until near release. Privacy/age/consent choices still precede managed SDK initialization. No additional network, placement, economy change or publication is authorized by this clarification.
+
 > **Current owner scope · P1 #36 → #37 → #38 → #39 · 29.11.2026:** perform only these four specified packages in order, with the full crossmath-game CI after each. #35 remains PAUSED under its unchanged original specification. #36 HUD/Home/goals/avatar/date/timer → #37 committed-result presentation → #38 sampled sound/button/haptics → #39 explicit Yandex demo-only provider. One stable-signed combined APK after all four, no intermediate delivery or publication. #34 technical baseline 0.5.32/37 `6fb8c246`, CI46263044617; physical acceptance remains OPEN. This instruction supersedes the older P1/SDK prohibition and the old APK hold conditioned on completing #35. No independent campaign, economy, quest or League policy changes. Runtime `b1bf2026eda7dd68a5ccbc883946191e03d235af` unchanged.
 
 ## Historical owner scope · #34 acceptance; #35 PAUSED · 2026-11-29

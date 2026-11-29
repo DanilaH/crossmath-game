@@ -45,7 +45,9 @@ async function view(p,name,capture=false){await p.evaluate(async()=>{await docum
    }
    if(b.left<-1||b.right>innerWidth+1)off.push({id,...rect(e)});
    if(!e.disabled&&b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&b.width>0&&b.height>0){
-    const at=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
+    const scroll=e.closest('#result-body'),port=scroll?.getBoundingClientRect();
+    const outsideScroll=port&&(b.y+b.height/2<port.top||b.y+b.height/2>port.bottom);
+    const at=outsideScroll?null:document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
     if(at&&!e.contains(at)&&!at.contains(e)&&!e.closest('#board,#tray')&&(!tr||b.bottom<tr.top||tabs.contains(e)))overlap.push({id,by:title(at),...rect(e)});
    }
  }
@@ -119,7 +121,7 @@ try{
   const seed=structuredClone(fixtures[fixture]);seed.meta.screen=fixture==='maximum'?'profile':fixture==='after-228'?'album':'play';
   const key=w+'x'+h+'-'+lang+'-'+theme+'-'+fixture;
   const {context,p}=await episode(seed,w,h,lang,theme);
-  try{await view(p,key,true);if(fixture==='maximum'){await tap(p,'#profile-rank');await view(p,key+'-rank',true);}if(fixture==='trophy-result'){await p.locator('#result-details summary').tap();await view(p,key+'-details',true);}}
+  try{await view(p,key,true);if(fixture==='maximum'){await tap(p,'#profile-rank');await view(p,key+'-rank',true);}if(fixture==='trophy-result'){await p.locator('#reward-breakdown').scrollIntoViewIfNeeded();await view(p,key+'-details',true);}}
   catch(e){failures.push({key,error:String(e).slice(0,900)});}finally{await context.close();}
  }
  // Continuous normal-motion browser recording; seeded actual game state, real tap events.

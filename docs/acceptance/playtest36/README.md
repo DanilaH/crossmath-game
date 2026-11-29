@@ -31,3 +31,9 @@ All original #30–34 suites remain in CI, including PT34's strict48-case regist
 The CI evidence artifact contains `playtest36/report.json`, screenshots and1× browser recording, alongside the older regression evidence. Per-commit project CI is the acceptance authority; local results are preliminary. One final same-signer APK is deferred until the remaining three authorized packages pass. Physical installation, touch feel, audible sound/vibration and native device insets remain NOT RUN.
 
 KIT IMPACT: REUSE current layout/progress/input/atomic-save contracts. Shared HUD/date presentation is CANDIDATE pending another consumer and phone evidence; no kit export or runtime update. PT labels are own playtest changes, not donor parity evidence.
+
+## Accepted technical checkpoint
+
+Full project CI [46284292986](https://github.com/DanilaH/crossmath-game/actions/runs/46284292986) passed on `7704ef9ca4144c39d922ff414a60ee074e46739e`, tree `990861fadedae802f502c96999e96c50b837f17b` (CI merge79ca5cbb has the identical tree). Includes554 unit tests,29 JVM tests,42 PT36 scenarios,310 UI32 states/40 probes,720 banner states/4 delayed-layout probes,41 executable upgrades and the complete retained default/RC/lab checks.
+
+Internal same-signer0.5.33/38 APK SHA256 `7f5c58f4d538ee0a2096c18497ad3344890c604f3b36a002535de80c8e31aff3`; certificate SHA256 `5f4432685e6ae74b9777454c1606828dbc1a5aee385662c296ef719ebc44ad22`. All390 non-signature ZIP entries match the optimized CI APK byte-for-byte. This intermediate APK was not delivered. Its exact web payload is `tests/fixtures/playtest533-web.zip`, SHA256 `e551d0afd7514c46ebc6187b37c6a96f6b295ec77dbdbdf0fa717cd3cef4a99a`, for subsequent executable upgrade tests. Physical acceptance remains NOT RUN.

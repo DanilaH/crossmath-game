@@ -40,7 +40,7 @@ try{
   await tap('#tab-modes');
   await page.locator('#hub[data-screen=modes]').waitFor();
  };
- const solve=async()=>{const save=await snapshot(),p=boards.find(p=>p.puzzleId===save.attempt.puzzleId),answer=answers[p.puzzleId].answer;for(const cell of p.cells.filter(c=>c.given===undefined)){const s=await snapshot();if(p.tray[Number(s.attempt.placements[cell.id]?.slice(1))]===answer[cell.id])continue;const used=new Set(Object.values(s.attempt.placements)),token=p.tray.findIndex((v,i)=>v===answer[cell.id]&&!used.has('t'+i));assert.notEqual(token,-1);await tap(`[data-token="t${token}"]`);await tap(`[data-cell="${cell.id}"]`);}assert.equal((await snapshot()).attempt.status,'won');};
+ const solve=async()=>{const save=await snapshot(),p=boards.find(p=>p.puzzleId===save.attempt.puzzleId),answer=answers[p.puzzleId].answer;for(const cell of p.cells.filter(c=>c.given===undefined)){const s=await snapshot();if(p.tray[Number(s.attempt.placements[cell.id]?.slice(1))]===answer[cell.id])continue;const used=new Set(Object.values(s.attempt.placements)),token=p.tray.findIndex((v,i)=>v===answer[cell.id]&&!used.has('t'+i));assert.notEqual(token,-1);await tap(`[data-token="t${token}"]`);await tap(`[data-cell="${cell.id}"]`);}assert.equal((await snapshot()).attempt.status,'won');await page.locator('#result:visible').waitFor();};
  await page.goto(url);await ready();
  await tap('#home');
  assert.equal(await page.locator('.resume-card h1').innerText(),'Поле 1');
@@ -71,6 +71,7 @@ try{
    assert.equal(await page.locator('#next').isEnabled(),true);
    for (const [width,height] of [[320,568],[390,844]]) {
     await page.setViewportSize({width,height});
+    await frame.scrollIntoViewIfNeeded();
     const box=await frame.boundingBox();
     assert.ok(box && box.height>=48 && box.y>=0 && box.y+box.height<=height);
    }
@@ -99,9 +100,9 @@ try{
    assert.deepEqual(restored.result,s.result);
    assert.equal(restored.profile.fragments,1);
    assert.equal(restored.profile.coins,s.profile.coins);
-   await tap('#result-details summary');
+   await page.locator('#reward-breakdown').scrollIntoViewIfNeeded();
+   assert.equal(await page.locator('#result-details summary').count(),0,'Visible inline breakdown replaces ellipsis');
    assert.match(await page.locator('#reward-breakdown').innerText(),/Новый режим · Спокойная игра/);
-   await tap('#result-details summary');
    checks.push('frame in tray, direct abacus inspection, same result on close and cold reload; no duplicate grant');
    await tap('#home');await openModes();assert.equal(await page.locator('#free-open').isEnabled(),true);await tap('#free-open');const free=await snapshot();assert.equal(free.attempt.mode,'free');assert.equal(free.meta.inactive.campaign.attempt.status,'won');await tap('#home');await page.reload();await ready();await tap('#continue-game');assert.equal((await snapshot()).attempt.id,free.attempt.id);await tap('#home');await openModes();await tap('#campaign-continue');assert.equal((await snapshot()).attempt.mode,'campaign');await solve();win=4;assert.equal((await snapshot()).profile.fragments,2);}
  }

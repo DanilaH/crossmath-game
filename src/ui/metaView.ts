@@ -1134,7 +1134,7 @@ export class MetaView {
 
   skipWorkshopReveal(): void { this.workshopReveal.skip(); }
   hideWorkshopReveal(): void { this.workshopReveal.hide(); }
-  renderResult(save: Save, fresh = false, disabled = false): void {
+  renderResult(save: Save, fresh = false, disabled = false, trackChanged=false): void {
     const r = save.result;
     const details = document.getElementById('reward-breakdown')!;
     details.replaceChildren();
@@ -1160,7 +1160,7 @@ export class MetaView {
     },fresh && !disabled);
     const award = instrumentAward(r);
     const announcement = unlockAnnouncement(this.language, r.unlockedModes);
-    document.getElementById('result')!.classList.toggle('shows-unlock', Boolean(announcement));
+    document.getElementById('result')!.dataset.unlock=String(Boolean(announcement));
     let title = '';
     if (award) {
       const { index, parts } = award;
@@ -1202,13 +1202,14 @@ export class MetaView {
     const count = r.relaxGoalProgress;
     const snapshot = r.trackGoal;
     const completedGoal = snapshot && !snapshot.id.endsWith('-position-v1') && snapshot.progress === trackGoalDefinitions[snapshot.id].target;
-    goal.hidden = !completedGoal && count !== relaxGoalTarget;
-    goal.textContent = completedGoal ? this.trackGoalText(snapshot.id,snapshot.progress)
-      : count === relaxGoalTarget ? this.t('Лёгкие поля · 3/3','Easy boards · 3/3') : '';
+    goal.hidden = !completedGoal && count !== relaxGoalTarget && !trackChanged;
+    goal.textContent = snapshot&&(completedGoal||trackChanged) ? this.trackGoalText(snapshot.id,snapshot.progress)
+      : count!==undefined&&(count===relaxGoalTarget||trackChanged) ? this.trackGoalText('relax-easy-v1',count) : '';
     const sources:[string,number][]=[[this.t("За поле", "Board"),r.baseCoins??(r.first?config.difficultyRewards[getPuzzle(r.puzzleId).difficulty].coins:0)],[this.t("За дату", "Daily date"),r.dailyCoins??0],[this.t("За цели", "Goals"),r.taskCoins??0],[this.t("За весь план", "Full goal set"),r.setCoins??0],[this.t("За ранг", "Rank"),r.rankCoins??r.rankUps*config.rank.rewardCoins],[this.t("За прибор", "Instrument"),r.cardCoins]];
-    for(const [name,coins] of sources)if(coins)details.append(el('p','',`${name}: +${coins}`));details.append(el('p','',this.t(`Опыт: +${r.xp}`, `XP: +${r.xp}`)));if(r.fragments)details.append(el('p','',this.t(`Новых деталей: ${r.fragments} · всего ${r.collectionFragments} / 48`, `New parts: ${r.fragments} · total ${r.collectionFragments} / 48`)));if(r.rankUps)details.append(el('p','',this.t(`Новый ранг: ${r.rankLevel??save.profile.rank}`, `New rank: ${r.rankLevel??save.profile.rank}`)));
+    for(const [name,coins] of sources)if(coins)details.append(el('p','',`${name}: +${coins}`));if(r.xp)details.append(el('p','',this.t(`Опыт: +${r.xp}`, `XP: +${r.xp}`)));if(r.fragments)details.append(el('p','',this.t(`Новых деталей: ${r.fragments} · всего ${r.collectionFragments} / 48`, `New parts: ${r.fragments} · total ${r.collectionFragments} / 48`)));
     if (announcement) details.append(el('p','',announcement));
-    if(r.stageScore!==undefined)details.append(el('p','',this.t(`За этап: +${r.stageScore} очков · В забеге: ${r.runScore}`, `Stage points: +${r.stageScore} · Run score: ${r.runScore}`)));for(const id of r.badges??[]){const badge=config.achievements.find(b=>b.id===id)!;details.append(el('p','',this.t(`Знак: ${badge.titleRU}`,`Badge: ${badge.titleEN}`)));}
+    if(r.stageScore!==undefined)details.append(el('p','',this.t(`За этап: +${r.stageScore} очков · В забеге: ${r.runScore}`, `Stage points: +${r.stageScore} · Run score: ${r.runScore}`)));const badges=document.getElementById('result-badges')!;badges.replaceChildren();badges.hidden=!r.badges?.length;
+    for(const id of r.badges??[]){const badge=config.achievements.find(b=>b.id===id);if(!badge)continue;const row=el('p','result-badge');row.append(achievementIcon(id,true),el('span','',this.t(badge.titleRU,badge.titleEN)));badges.append(row);}
   }
 }
 function disabledOrLocked(disabled:boolean,locked:boolean):boolean{return disabled||locked;}

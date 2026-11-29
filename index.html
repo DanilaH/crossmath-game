@@ -9,7 +9,7 @@
   <section class="progress" aria-label="Прогресс" data-en-label="Progress">
     <button id="rank" type="button" aria-haspopup="dialog"><span class="hud-rank-line"><span id="rank-icon"></span><span id="rank-label"></span></span><span id="xp-value"></span><span class="xp-track" role="progressbar" aria-label="Опыт ранга" data-en-label="Rank XP" id="xp"><i></i></span></button>
   </section>
-  <span id="wallet"><span id="wallet-icon"></span><span id="wallet-value"></span></span>
+  <span id="wallet" role="img"><span id="wallet-icon" aria-hidden="true"></span><span id="wallet-value" aria-hidden="true"></span></span>
   <button class="control" id="pause" type="button">
     <svg class="play-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="hub-settings" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4m8 2v4m-6 2v4"/></svg><span id="pause-label">Пауза</span>
   </button>
@@ -52,30 +52,43 @@
   </div>
 <button class="primary" id="submit" type="button" hidden data-en="Check">Проверить</button>
 <section class="hub-panel" id="defeat" hidden><h2 data-en="Out of lives">Жизни закончились</h2><p id="defeat-detail">Можно бесплатно начать эту дату заново.</p><button class="primary" id="retry-daily" type="button">Ещё попытка · бесплатно</button><button class="primary" id="defeat-calendar" type="button" hidden data-en="Back to calendar">В календарь</button><button class="hub-button" id="ad-continue" type="button" hidden>Ещё одна жизнь за видео</button><button class="hub-button" id="finish-run" type="button" hidden data-en="Save run result">Сохранить итог забега</button></section>
-<section id="result" class="win-dock" hidden aria-labelledby="result-title">
-  <div class="win-copy">
-    <h2 id="result-title" tabindex="-1">Поле решено</h2>
+<section id="result" class="result-overlay" hidden aria-labelledby="result-title">
+ <div class="result-card">
+  <div id="result-surface" aria-hidden="true"></div>
+  <div id="result-body" class="result-body" tabindex="-1">
+   <div class="result-hero">
+    <span class="result-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path class="result-rays" d="M32 2v6M32 56v6M2 32h6M56 32h6M11 11l4 4M49 49l4 4M11 53l4-4M49 15l4-4"/><circle cx="32" cy="32" r="21"/><path class="result-check" d="m20 32 8 8 17-18"/></svg></span>
+    <div class="result-hero-copy"><h2 id="result-title" tabindex="-1" aria-describedby="result-announcement">Отлично!</h2><p id="result-subtitle"></p></div>
     <p id="result-date" hidden></p>
-    <p id="result-detail"></p>
+   </div>
+   <p id="result-announcement" class="sr-only"></p>
+   <div id="result-rewards" class="result-tiles">
+    <div id="result-coins-tile" class="result-tile"><span id="result-coins-icon" aria-hidden="true"></span><strong id="result-coins-value"></strong><span id="result-coins-label"></span></div>
+    <div id="result-xp-tile" class="result-tile"><span id="result-xp-icon" aria-hidden="true"></span><strong id="result-xp-value"></strong><span data-en="Experience">Опыт</span></div>
+   </div>
+   <p id="result-no-reward" hidden></p>
+   <section id="league-result" hidden aria-label="Лига" data-en-label="League"></section>
+   <div id="result-rare">
     <p id="result-rank" hidden></p>
-    <p id="result-rewards"></p>
-  </div>
-  <button class="primary" id="next" type="button">Следующее поле</button>
-  <button class="primary" id="result-home" type="button" hidden data-en="Home">На главную</button>
-  <details id="result-details">
-    <summary aria-label="Награды и действия" data-en-label="Rewards and actions"><span aria-hidden="true">⋯</span></summary>
-    <div class="win-breakdown">
-      <div id="reward-breakdown"></div>
-      <button class="win-secondary" id="result-replay" type="button" data-en="Replay">Повторить</button>
-    </div>
-  </details>
-  <div id="workshop-award" hidden></div>
+    <div id="workshop-award" hidden></div>
     <button id="instrument-reward" type="button" hidden aria-haspopup="dialog"><span class="instrument-reward-label"></span></button>
-  <p id="relax-goal-result" hidden></p>
-  <p id="quest-progress-result" hidden></p>
-  <p id="daily-trophy-result" hidden></p>
-  <button id="result-main" type="button" data-en="Home">Главная</button>
+    <p id="relax-goal-result" hidden></p>
+    <p id="quest-progress-result" hidden></p>
+    <div id="result-badges" hidden></div>
+    <p id="daily-trophy-result" hidden></p>
+    <div id="result-detail"></div>
+   </div>
+   <div id="result-details"><div id="reward-breakdown"></div></div>
+  </div>
+  <footer id="result-actions">
+   <button class="primary" id="next" type="button">Следующее поле</button>
+   <button class="primary" id="result-home" type="button" hidden data-en="Home">На главную</button>
+   <button id="result-main" type="button" data-en="Home">На главную</button>
+   <button class="win-secondary" id="result-replay" type="button" data-en="Replay">Повторить</button>
+  </footer>
+ </div>
 </section>
+<div id="result-flights" aria-hidden="true"></div>
 </section>
 <section class="error" id="save-error" hidden role="alert"><p id="save-error-text"></p><button id="retry" type="button" data-en="Retry">Повторить</button><button id="reload" type="button" data-en="Reload saved game">Восстановить сохранение</button></section>
 <p class="storage-note" id="storage-note" role="status"></p>

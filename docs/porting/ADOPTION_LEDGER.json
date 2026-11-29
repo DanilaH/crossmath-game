@@ -4414,7 +4414,14 @@
       "dependencies": "Проверенная версия референса и соответствующий видимый UI-trigger; src/ui/gameUi.ts, src/ui/metaView.ts, state/persistence, RU/EN, native host, accessibility + result lifecycle",
       "nextAction": "Сохранить атомарность и воспроизводить отдельные собственные overlay-события из квитанций: same result, 1× звук, skip/фон/сохранение, без повторного начисления. После нового owner review.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/6c8542981d292a8dd4621cd855cb18dab127b48b/research/games/crossmath/porting/guru-runtime-418-20261123/README.md",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/9fa8ab94a7bfa21d343163d922f8395a720fb495/src/ui/metaView.ts"
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/9fa8ab94a7bfa21d343163d922f8395a720fb495/src/ui/metaView.ts",
+      "playtest37": {
+        "scope": "Own owner-specified result presentation; no original parity/status promotion",
+        "summary": "0.5.34/39 candidate over accepted7704ef9ca: one immutable committed-receipt coordinator; arrival-counted total coins, threshold-aware XP/rank, recorded-period League and coalesced actual rare awards. No settlement/economy changes. Existing audio only until #38.",
+        "codePath": "src/ui/resultPresentation.ts",
+        "evidence": "docs/acceptance/playtest37/README.md",
+        "nextAction": "Full project CI, then physical combined P1 playtest; source-specific original popup queue and audio parity remain unproven."
+      }
     },
     {
       "id": "guru-ui-cap-first-guide",
@@ -11512,7 +11519,14 @@
       "handoffIssue": "https://github.com/DanilaH/crossmath-game/issues/13",
       "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4",
       "acceptanceEvidence": "docs/acceptance/feel-01.md",
-      "reviewedHead": "57820c8c6491c8b6240aeed5cb0dfde61c858927"
+      "reviewedHead": "57820c8c6491c8b6240aeed5cb0dfde61c858927",
+      "playtest37": {
+        "scope": "Own owner-specified result presentation; no original parity/status promotion",
+        "summary": "0.5.34/39 candidate over accepted7704ef9ca: one immutable committed-receipt coordinator; arrival-counted total coins, threshold-aware XP/rank, recorded-period League and coalesced actual rare awards. No settlement/economy changes. Existing audio only until #38.",
+        "codePath": "src/ui/resultPresentation.ts",
+        "evidence": "docs/acceptance/playtest37/README.md",
+        "nextAction": "Full project CI, then physical combined P1 playtest; source-specific original popup queue and audio parity remain unproven."
+      }
     },
     {
       "id": "easy-feedback-random-gold-audio",
@@ -11972,7 +11986,14 @@
       "nextAction": "Keep own result presentation independent of settlement and handle other reward animations even if optional coin offer absent. Preserve FEEL-01.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/1c87c0d2b81f22cd927835b4ec1f382752432806/research/games/crossmath/porting/guru-economy-native-20261127/README.md",
       "reviewedVersion": "0.5.24 / 29",
-      "acceptanceRequirement": "No duplicate grant on failure/restart/late callback; no implicit fallback, no balance or runtime change without owner decision."
+      "acceptanceRequirement": "No duplicate grant on failure/restart/late callback; no implicit fallback, no balance or runtime change without owner decision.",
+      "playtest37": {
+        "scope": "Own owner-specified result presentation; no original parity/status promotion",
+        "summary": "0.5.34/39 candidate over accepted7704ef9ca: one immutable committed-receipt coordinator; arrival-counted total coins, threshold-aware XP/rank, recorded-period League and coalesced actual rare awards. No settlement/economy changes. Existing audio only until #38.",
+        "codePath": "src/ui/resultPresentation.ts",
+        "evidence": "docs/acceptance/playtest37/README.md",
+        "nextAction": "Full project CI, then physical combined P1 playtest; source-specific original popup queue and audio parity remain unproven."
+      }
     },
     {
       "id": "guru-igc-init-zero-delta",

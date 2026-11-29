@@ -70,6 +70,7 @@ jobs:
           node tools/meta18-fixtures.mjs
           node tools/rc30-baselines.mjs --prepare
           node tools/playtest36-browser.mjs
+          node tools/playtest37-browser.mjs
           node tools/ui32-browser.mjs
           node tools/ui32-interactions.mjs
           node tools/rc30-update-browser.mjs
@@ -127,6 +128,7 @@ jobs:
             .test-output/save33/
             .test-output/playtest34/
             .test-output/playtest36/
+            .test-output/playtest37/
             .test-output/final-audit/
       - run: npm run android:sync:rc
       - uses: actions/setup-java@v4

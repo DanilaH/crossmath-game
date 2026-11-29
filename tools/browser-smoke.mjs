@@ -49,11 +49,11 @@ try{
       &&(!below||Math.abs(square.bottom-below.top)<.1);
     });
     const board=document.querySelector('.board-surface').getBoundingClientRect();
-    const dock=document.querySelector('#result').getBoundingClientRect();
+    const dock=document.querySelector('#result').getBoundingClientRect(),header=document.querySelector('#screen-header').getBoundingClientRect(),footer=document.querySelector('#result-actions').getBoundingClientRect(),next=document.querySelector('#next'),hit=next.getBoundingClientRect();
     return {controls:result,documentHeight:document.documentElement.scrollHeight,connectedGrid,
-     boardClear: dock.width === 0 || dock.top >= board.bottom};
+     hudClear: dock.width===0||dock.top>=header.bottom,footerFits:footer.bottom<=innerHeight+1,nextHit:next.contains(document.elementFromPoint(hit.x+hit.width/2,hit.y+hit.height/2))};
    },selectors);
-   if(won)assert.ok(bounds.boardClear,`field ${field} result obscures the solved board`);
+   if(won)assert.ok(bounds.hudClear&&bounds.footerFits&&bounds.nextHit,`field ${field} result keeps HUD and footer reachable`);
    if(!won){
     assert.ok(bounds.documentHeight<=height+1,`field ${field} scrolls at ${width}×${height} (document ${bounds.documentHeight}px)`);
     assert.ok(Math.abs(height - bounds.controls['.tools'].bottom - (height<=650?0:8)) <= 1, `field ${field} tools must sit at the bottom at ${width}×${height}`);

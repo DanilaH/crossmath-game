@@ -1,0 +1,64 @@
+/* Committed-result card; viewport and balances are owned by the existing host/model. */
+.result-overlay {
+ position:fixed;inset:var(--result-top,76px) 0 0;z-index:13;
+ display:flex;align-items:center;justify-content:center;padding:8px 12px 12px;
+ background:color-mix(in srgb,var(--play-ink) 28%,transparent);overscroll-behavior:contain;
+}
+.result-card {position:relative;display:flex;flex-direction:column;min-height:0;width:min(100%,420px);max-height:100%;isolation:isolate;color:var(--play-ink);font-family:Rubik,system-ui,sans-serif;font-size:14px;line-height:1.35;}
+#result-surface {position:absolute;inset:0;z-index:-1;border:1px solid var(--reward-edge);border-radius:18px;background:var(--play-panel);box-shadow:0 4px 0 var(--panel-rim),0 12px 32px var(--panel-shadow);pointer-events:none;}
+#result-body {min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 14px 8px;scroll-padding:10px;border-radius:18px 18px 0 0;}
+.result-hero {display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:104px;}
+.result-emblem {display:block;width:54px;height:64px;color:var(--action-ink);}
+.result-emblem svg {width:100%;height:100%;fill:var(--reward-wash);stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.result-emblem .result-rays {fill:none;stroke:var(--reward-edge);stroke-width:3;}
+.result-emblem .result-check {fill:none;stroke-width:4;}
+#result #result-title {margin:0;font-size:28px;line-height:1.1;font-weight:800;overflow-wrap:normal;}
+#result-subtitle {font-size:14px;margin:5px 0 0;}
+#result-date {margin:0;}
+#result-rewards.result-tiles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 10px;font-size:14px;color:var(--play-ink);}
+#result-rewards:has(> [hidden]) {grid-template-columns:minmax(0,1fr);}
+#result-rewards:not(:has(> .result-tile:not([hidden]))) {display:none;}
+.result-tile {display:grid;grid-template-columns:26px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:0 5px;min-height:70px;padding:8px 10px;border:1px solid var(--reward-edge);border-radius:12px;background:var(--reward-wash);}
+.result-tile > :first-child {grid-row:1 / 3;}
+.result-tile .menu-icon {width:26px;height:26px;}
+.result-tile strong {font-size:24px;line-height:1.2;font-weight:800;color:var(--reward-ink);font-variant-numeric:tabular-nums;}
+.result-tile > span:last-child {font-size:14px;font-weight:500;}
+#result-no-reward {margin:8px 0 12px;font-size:15px;}
+#result #league-result {display:flex;align-items:center;gap:9px;margin:0 0 10px;padding:10px;border:1px solid var(--play-line);border-radius:12px;background:var(--action-wash);font-size:14px;color:var(--play-ink);}
+.result-league-copy {min-width:0;display:grid;gap:2px;}
+.result-league-period {font-size:14px;color:var(--play-muted);}
+.result-league-place.is-rise {color:var(--action-ink);font-weight:750;}
+#result-rare {display:grid;gap:6px;}
+#result #result-rank {margin:0;padding:7px 9px;border:1px solid var(--reward-edge);border-radius:10px;font-size:16px;line-height:1.25;color:var(--reward-ink);font-weight:800;}
+#result :is(#relax-goal-result,#quest-progress-result,#daily-trophy-result) {margin:0;font-size:14px;line-height:1.35;}
+#result #daily-trophy-result {display:flex;align-items:center;gap:8px;}
+#result #workshop-award {margin:0;max-height:none;}
+#result #workshop-award :is(.workshop-name,.workshop-stamp,.workshop-percent,.workshop-count,.workshop-summary) {font-size:14px;line-height:1.3;}
+#result #workshop-award .workshop-label {display:grid;gap:2px;}
+#result #instrument-reward {position:relative;inset:auto;translate:none;min-height:48px;width:100%;margin:0;padding:7px 9px;display:flex;align-items:center;gap:8px;border-radius:10px;font-size:14px;}
+#result #result-detail {margin:0;font-size:14px;}
+#result #result-detail:empty {display:none;}
+#result .win-unlock-action {min-height:48px;}
+#result #reward-breakdown {display:flex;flex-wrap:wrap;gap:4px 12px;max-height:none;overflow:visible;margin-top:10px;padding-top:8px;border-top:1px solid var(--play-line);font-size:14px;color:var(--play-muted);}
+#result #reward-breakdown p {margin:0;}
+#result #reward-breakdown:empty {display:none;}
+#result .result-badge {display:flex;align-items:center;gap:7px;width:100%;font-size:14px;color:var(--action-ink);}
+#result-actions {display:grid;grid-template-columns:1fr 1fr;flex:none;gap:6px;padding:10px 14px 12px;border-top:1px solid var(--play-line);}
+#result-actions :is(#next,#result-home,#win-rv-bonus) {grid-column:1 / -1;max-width:none;width:100%;min-height:50px;font-size:16px;line-height:1.2;padding:8px 12px;border-radius:10px;overflow-wrap:normal;}
+#result-actions :is(#result-main,#result-replay) {grid-row:auto;grid-column:auto;display:block;min-width:0;min-height:48px;margin:0;padding:7px;border:0;border-radius:8px;background:transparent;color:var(--action-ink);font-size:14px;font-weight:650;line-height:1.25;box-shadow:none;}
+#result-actions #result-replay {font-weight:500;text-decoration:underline;text-underline-offset:3px;}
+#result-flights {position:fixed;inset:0;z-index:16;pointer-events:none;}
+.result-chip {position:absolute;left:0;top:0;width:14px;height:14px;border:2px solid var(--reward-edge);border-radius:50%;background:#f4c461;box-shadow:inset 0 0 0 2px #ffe6a2,0 1px 2px #30210b33;opacity:0;}
+#play-screen:has(> .result-overlay:not([hidden])) :is(.traybox,.traybox *,.tools,.tools *,.play-stats,.play-stats *) {visibility:hidden!important;pointer-events:none;}
+@media(max-height:650px){
+ .result-overlay {padding:4px 12px 8px;}
+ #result-body {padding:8px 10px 6px;}
+ .result-hero {min-height:72px;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;}
+ .result-emblem {width:44px;height:54px;}
+ #result #result-title {font-size:26px;}
+ .result-tile {min-height:62px;padding:6px 8px;}
+ #result-actions {padding:8px 10px;gap:4px;}
+}
+html[data-host="browser"] .result-overlay {padding-bottom:max(8px,env(safe-area-inset-bottom,0px));}
+body.calm :is(.result-overlay,.result-card,.result-chip) {animation:none;transition:none;}
+body.calm #shell #play-screen #result.result-overlay {max-height:none;overflow:visible;}

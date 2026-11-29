@@ -14,6 +14,8 @@ import { Feedback } from './feedback';
 import { acceptedFeedback, victoryFeedback } from './playFeedback';
 import type { MoveFeedback, VictoryFeedback } from './playFeedback';
 import { RewardReadout } from './rewardReadout';
+import {ResultPresentation} from './resultPresentation';
+import {writeHudVisual} from './hudVisual';
 import type { GameSession, OpenOutcome } from '../app/session';
 import { hintPayment, storedSlot } from '../app/session';
 import { MetaView } from './metaView';
@@ -42,8 +44,7 @@ export class GameUi {
   private pendingStart: string | undefined;
   private startFrame: number | undefined;
   private readonly scoreReadout = new RewardReadout($('run-status'));
-  private readonly rewardReadout = new RewardReadout($('result-rewards'));
-  private leagueReadout:RewardReadout|undefined;
+  private readonly resultPresentation:ResultPresentation;
   private readonly tabScroll=new Map<RootScreen,number>();
   private get language(): Language { return this.session.state.settings.language; }
   private t(ru: string, en: string): string { return localize(this.language, ru, en); }
@@ -61,6 +62,7 @@ export class GameUi {
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
     this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),()=>this.render()):undefined;
     this.feedback=new Feedback(()=>session.state.settings);
+    this.resultPresentation=new ResultPresentation(()=>session.state,(key,generation)=>this.feedback.resultCue(key,generation),()=>this.feedback.cancelPresentation());
     this.board=new BoardView($('board'),$('tray'),$('note'),this.feedback,()=>this.busy||session.writing||this.blocked||this.saveFailed||!this.ready,()=>this.reduced(),(action,metadata)=>this.command(action,metadata),()=>this.language);
     this.meta=new MetaView($('hub'),{
       joinLeague:()=>{this.run(async()=>({committed:await session.enterLeague()}));},
@@ -121,7 +123,7 @@ export class GameUi {
       const play=document.createElementNS(video.namespaceURI,'path');play.setAttribute('d','M8 6L14 10L8 14Z');play.setAttribute('fill','currentColor');video.append(frame,play);
       const caption=document.createElement('span');caption.dataset.bonusCaption='';bonus.append(video,caption);
       bonus.onclick=()=>{if(!this.winBonusAnimating())this.run(time=>this.ads!.reward('win-bonus',time));};
-      $('result').append(bonus);
+      $('result-actions').append(bonus);
       this.bonusObserver=new MutationObserver(()=>{bonus.disabled=this.busy||session.writing||this.saveFailed||this.blocked||this.winBonusAnimating();});
       this.bonusObserver.observe($('result'),{subtree:true,attributes:true,attributeFilter:['data-counting','data-phase','hidden']});
     }
@@ -355,7 +357,7 @@ export class GameUi {
   activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.meta.skipWorkshopReveal();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();this.feedback.setActive(false);queueMicrotask(()=>this.checkpoint());}else this.feedback.setActive(true);this.render();}
   private checkpoint():void{if(this.busy||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;this.run(async time=>({committed:await this.session.checkpoint(time)}));}
   private run(operation:(elapsed:number)=>Promise<{committed:boolean}>,after:()=>void=()=>{},onFailure?:(error:unknown)=>void):void{
-    if(this.busy||this.session.writing)return;this.tick();const time=this.elapsed,before=this.session.state;this.busy=true;this.render();this.retryAction=()=>this.run(operation,after,onFailure);
+    if(this.busy||this.session.writing)return;this.finishReadouts();this.tick();const time=this.elapsed,before=this.session.state;this.busy=true;this.render();this.retryAction=()=>this.run(operation,after,onFailure);
     void operation(time).then(result=>{
       if(result.committed){
         this.elapsed=Math.max(0,this.elapsed-time);
@@ -393,15 +395,14 @@ export class GameUi {
     if(move.cue==='win'){
       this.victory=victoryFeedback(before,this.session.state);
       Object.assign(move.detail,this.victory?.detail);
-      if(!this.blocked)this.freshRewardId=this.victory?.id;
+      if(!this.blocked){this.freshRewardId=this.victory?.id;this.resultPresentation.prepare(before,this.session.state,this.victory?.quests??[]);}
     }
     if(!this.blocked)this.moveFeedback=move;
   }
 
   private finishReadouts():void {
     this.scoreReadout.finish();
-    this.rewardReadout.finish();
-    this.leagueReadout?.finish();
+    this.resultPresentation.finish();
     this.meta.finishLeagueMotion();
     $('result-rank').classList.remove('rank-arrived');
   }
@@ -669,18 +670,17 @@ export class GameUi {
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', workshop ? '#263143' : '#ffffff');
     }
     document.body.classList.toggle('calm',this.reduced());
-    const compact=(value:number)=>value<1_000_000?String(value):new Intl.NumberFormat(this.language,{notation:value>=1e12?'scientific':'compact',maximumFractionDigits:1}).format(value);
-    $('wallet-value').textContent=compact(s.profile.coins);$('wallet').setAttribute('aria-label',quantity(this.language,s.profile.coins,'coin'));
-    const rankNumber=s.profile.rank>=10000?new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(s.profile.rank):String(s.profile.rank);
-    $('rank-label').textContent=this.t(`Ранг ${rankNumber}`,`Rank ${rankNumber}`);$('rank').setAttribute('aria-label',this.t(`Ранг ${s.profile.rank}. ${s.profile.xp} из ${rankThreshold(s.profile.rank)} опыта`,`Rank ${s.profile.rank}. ${s.profile.xp} of ${rankThreshold(s.profile.rank)} XP`));
-    const threshold=rankThreshold(s.profile.rank),xp=$('xp');$('xp-value').textContent=`${compact(s.profile.xp)} / ${compact(threshold)} XP`;
-    xp.style.setProperty('--xp',`${100*s.profile.xp/threshold}%`);xp.setAttribute('aria-valuemin','0');xp.setAttribute('aria-valuemax',String(threshold));xp.setAttribute('aria-valuenow',String(s.profile.xp));xp.setAttribute('aria-valuetext',this.t(`${s.profile.xp} из ${threshold} опыта`,`${s.profile.xp} of ${threshold} XP`));
+    if(!this.resultPresentation.ownsVisuals(s,this.language))writeHudVisual(s.profile,this.language);
+    $('wallet').setAttribute('aria-label',quantity(this.language,s.profile.coins,'coin'));
+    $('rank').setAttribute('aria-label',this.t(`Ранг ${s.profile.rank}. ${s.profile.xp} из ${rankThreshold(s.profile.rank)} опыта`,`Rank ${s.profile.rank}. ${s.profile.xp} of ${rankThreshold(s.profile.rank)} XP`));
+    const threshold=rankThreshold(s.profile.rank),xp=$('xp');
+    xp.setAttribute('aria-valuemin','0');xp.setAttribute('aria-valuemax',String(threshold));xp.setAttribute('aria-valuenow',String(s.profile.xp));xp.setAttribute('aria-valuetext',this.t(`${s.profile.xp} из ${threshold} опыта`,`${s.profile.xp} of ${threshold} XP`));
     const avatar=$('avatar-current');if(avatar.dataset.index!==String(settings.avatarIndex??0)){avatar.dataset.index=String(settings.avatarIndex??0);avatar.replaceChildren(leagueAvatar('self',settings.avatarIndex??0));}
     const playing = s.meta.screen === 'play';
     document.body.classList.toggle('in-play', playing);
     document.body.classList.toggle('in-hub', !playing);
     $('play-screen').hidden = !playing;
-    $('play-screen').classList.toggle('is-solving', playing && a.status === 'playing' && !this.saveFailed);
+    $('play-screen').classList.toggle('is-solving', playing && (a.status === 'playing'||a.status === 'won') && !this.saveFailed);
     $('level').hidden = !playing;
     this.meta.render(s, this.busy || this.session.writing || this.saveFailed);
     if(this.ready&&!this.busy&&!document.hidden&&!document.querySelector('dialog[open]')&&s.meta.screen==='league'){const medal=this.session.takeLeagueMedalReveal();if(medal)this.meta.revealLeagueMedal(medal);}
@@ -732,23 +732,9 @@ export class GameUi {
     $('life-count').textContent = this.t(`Жизни ${a.lives}/3`, `Lives ${a.lives}/3`);
     $('run-status').hidden = a.mode !== 'endless';
     const freshReward = s.result?.id !== undefined && this.freshRewardId === s.result.id && !this.busy && !this.blocked;
-    const countReward = freshReward && !this.reduced();
-    if(leagueEnabled){
-      let line=document.getElementById('league-result');
-      if(!line){line=document.createElement('p');line.id='league-result';$('result-rewards').after(line);this.leagueReadout=new RewardReadout(line);}
-      const receipt=s.result?.league,points=receipt?.points,clockBack=!!s.league?.active&&Date.now()<s.league.lastSeenAt;
-      line.hidden=!!s.leagueQuarantine||!receipt&&!clockBack;
-      const promotion=receipt?.fromPlace!==undefined&&receipt.toPlace!<receipt.fromPlace?this.t(` · ${receipt.fromPlace} → ${receipt.toPlace} место`,` · ${receipt.fromPlace} → ${receipt.toPlace} place`):'';
-      const oldWeek=receipt&&s.league?.active&&receipt.weekId!==s.league.active.id?this.t(' · прошлая неделя',' · previous week'):'';
-      const format=(value:number)=>this.t(`+${value} в Лигу`,`+${value} League points`)+oldWeek+promotion;
-      const text=clockBack?this.t('Проверьте дату и время устройства','Check the device date and time'):points?format(points):this.t('Это поле уже зачтено в Лиге','This board already counted this week');
-      this.leagueReadout?.update(`${this.language}:${s.result?.id}:${clockBack}`,text,countReward&&points&&!clockBack?{from:0,to:points,format}:undefined);
-    }
     const score = (value:number) => `${this.t('Очки', 'Score')} ${value}`;
-    const stage = s.result?.stageScore;
-    const runScore = s.result?.runScore;
     this.scoreReadout.update(`${this.language}:${run?.id}:${run?.score}`,run ? score(run.score) : '',
-      countReward && stage && runScore !== undefined ? {from:runScore-stage,to:runScore,format:score} : undefined);
+      undefined);
     $('run-kind').hidden = a.mode !== 'endless' || !run?.assisted;
     $('run-kind').textContent = this.t('С помощью', 'Assisted');
     $('submit').hidden=a.mode!=='endless'||a.status!=='playing';$<HTMLButtonElement>('submit').disabled=this.busy||this.blocked||this.saveFailed||Object.keys(a.placements).length!==p.tray.length||run?.status!=='active';
@@ -763,7 +749,6 @@ export class GameUi {
     const unavailable=this.busy||this.session.writing||this.blocked||this.saveFailed||a.status!=='playing';for(const id of ['help','sort'])$<HTMLButtonElement>(id).disabled=unavailable;$<HTMLButtonElement>('undo').disabled=unavailable||!a.history.length;
     const result = $('result');
     const showResult = playing && !!s.result && !this.saveFailed && (!this.busy || !result.hidden);
-    const arriving = result.hidden && showResult;
     result.hidden = !showResult;
     if (!showResult) { this.meta.hideInstrumentReward(); this.meta.hideWorkshopReveal(); }
     if (showResult && s.result) {
@@ -776,19 +761,12 @@ export class GameUi {
       const resultHome = $<HTMLButtonElement>('result-home');
       const resultMain=$<HTMLButtonElement>('result-main');
       const replay = $<HTMLButtonElement>('result-replay');
-      $('result-title').textContent = finished ? this.t('Маршрут пройден', 'Campaign complete')
-        : campaignStatus === 'complete' ? this.t('Кампания завершена','Campaign completed')
-        : campaignStatus === 'replay' ? this.t(`Поле ${p.campaignPosition} решено повторно`, `Board ${p.campaignPosition} solved again`)
-        : endless ? this.t('Этап пройден', 'Stage cleared') : this.t('Поле решено', 'Board solved');
-      const coins=(value:number)=>`+${quantity(this.language,value,'coin')}`;
-      const rewardText = endless ? `+${quantity(this.language, reward.stageScore ?? 0, 'point')}`
-        : reward.coins ? coins(reward.coins)
-        : reward.xp ? `+${reward.xp} XP`
-        : campaignClosed ? '' : this.t('Решено повторно', 'Solved again');
-      const showCoins = !endless && reward.coins > 0;
-      this.rewardReadout.update(`${reward.id}:${this.language}`,rewardText,
-        countReward && showCoins ? {from:0,to:reward.coins,format:coins} : undefined,
-        showCoins ? ()=>menuIcon('coin') : undefined);
+      $('result-title').textContent=finished?this.t('Маршрут пройден','Campaign complete'):this.t('Отлично!','Well done!');
+      $('result-subtitle').textContent=campaignStatus==='complete'?this.t('Кампания завершена','Campaign completed')
+        :campaignStatus==='replay'?this.t(`Поле ${p.campaignPosition} решено повторно`,`Board ${p.campaignPosition} solved again`)
+        :endless?this.t('Этап пройден','Stage cleared')
+        :a.mode==='daily'?this.t('Задача дня решена','Daily challenge solved')
+        :a.mode==='campaign'?this.t(`Поле ${p.campaignPosition} пройдено`,`Board ${p.campaignPosition} complete`):this.t('Поле решено','Board solved');
       const nextPosition=s.profile.campaignCursor+1;
       next.textContent = a.mode === 'daily' ? this.t('В календарь', 'Back to calendar')
         : endless ? this.t('Следующий этап', 'Next stage')
@@ -808,8 +786,8 @@ export class GameUi {
       const victory=this.victory?.id===reward.id ? this.victory : undefined;
       const rank=$('result-rank');
       rank.hidden=!reward.rankUps;
-      rank.textContent=reward.rankUps ? this.t(`Ранг ${reward.rankLevel??s.profile.rank} ↑`,`Rank ${reward.rankLevel??s.profile.rank} ↑`) : '';
-      if(arriving||freshReward)rank.classList.toggle('rank-arrived',countReward&&!!reward.rankUps);
+      const rankCoins=reward.rankCoins??reward.rankUps*config.rank.rewardCoins;
+      rank.textContent=reward.rankUps ? this.t(`Новый ранг ${reward.rankLevel??s.profile.rank} · +${rankCoins} монет (учтено выше)`,`New rank ${reward.rankLevel??s.profile.rank} · +${rankCoins} coins (included above)`) : '';
       const quests=$('quest-progress-result');
       quests.hidden=!victory?.quests.length;
       const completed= victory?.quests.filter(goal=>goal.to>=goal.target).length??0;
@@ -818,11 +796,7 @@ export class GameUi {
         : completed ? this.t(`Задания дня · выполнено: ${completed}`,`Daily goals · completed: ${completed}`)
         : this.t('Задания дня · прогресс сохранён','Daily goals · progress saved') : '';
       quests.dataset.complete=String(!!victory?.quests.some(goal=>goal.to>=goal.target));
-      this.meta.renderResult(s, countReward, this.busy || this.blocked);
-      if (arriving) {
-        $<HTMLDetailsElement>('result-details').open = false;
-        if (this.ready && !this.blocked && !a.userPaused) $('result-title').focus({preventScroll: true});
-      }
+      this.meta.renderResult(s, false, this.busy || this.blocked,this.resultPresentation.trackChanged());
     }
     // Keep the native input's pending intent while persistence owns the writer.
     // The settled render adopts durable state, including reverting a failed change.
@@ -832,14 +806,15 @@ export class GameUi {
     for (const id of ['keep-board','replace-board']) $<HTMLButtonElement>(id).disabled = this.busy || !!this.replacement?.recovery;
     for(const choice of $('avatar-grid').querySelectorAll<HTMLButtonElement>('button'))choice.disabled=this.busy||this.session.writing;
     if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
-    if(this.reduced())this.finishReadouts();
+    if(this.reduced())this.scoreReadout.finish();
     this.feedback.setActive(!this.blocked);this.repaint();
     if(playing)this.playNewField(a.id);
     $('restart').textContent=a.mode==='endless'?this.t("Новый забег", "New run"):this.t("Начать заново", "Restart");$('restart-warning').textContent=a.mode==='endless'?this.t("Завершить текущий забег и начать новый? Текущий итог будет сохранён в соответствующих рекордах.", "End this run and start a new one? Your current result will count toward your record."):this.t("Начать это поле заново? Поставленные числа вернутся в лоток.", "Restart this board? The placed numbers will go back to the tray.");$('end-run').hidden=a.mode!=='endless'||run?.status==='ended'||s.meta.screen!=='play';$<HTMLButtonElement>('end-run').disabled=this.busy||this.saveFailed;
     $('mode-rules').textContent=a.mode==='endless'?this.t("Три жизни на весь забег. До кнопки «Проверить» оценка скрыта. Неверная изменённая полная раскладка снимает одну жизнь. Помощь переводит весь забег в отдельный рекорд.", "Three lives for the entire run. Select Check to submit a full board. A different incorrect layout costs a life. Using help counts toward the assisted record."):a.mode==='daily'?this.t("Три жизни на попытку. Новая ошибка снимает максимум одну жизнь за ход. Отмена, возврат и помощь жизнь не снимают. Повтор бесплатный.", "Three lives per attempt. A new error costs at most one life per move. Undo, returning numbers and help cost no lives. Retrying is free."):this.t("Числа сохранены. Ошибки не ограничены, правильные строки можно менять. Коснитесь числа и клетки в любом порядке или перетащите фишку.", "Your board is saved. There is no penalty for mistakes, and correct equations remain editable. Tap a number and a cell in either order, or drag a piece.");
     // Measure after lives, labels, dialogs and native banner acknowledgement have settled.
     if(playing)this.board.resize();
+    this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
   }
   onBack():boolean{if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.feedback.dispose();}
+  dispose():void{this.disposed=true;this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.feedback.dispose();}
 }

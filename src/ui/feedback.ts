@@ -1,6 +1,7 @@
 import { OneShotPlayer } from '@danilah/mini-games-kit/audio';
 import type { Settings } from '../app/model';
 import type { Cue, CueDetail } from './playFeedback';
+import type {ResultCue} from './resultPlan';
 
 export function vibrationFor(kind: Cue, detail: CueDetail): number | number[] | undefined {
   switch (kind) {
@@ -21,8 +22,24 @@ export class Feedback {
   });
   private readonly buffers = new Map<string, AudioBuffer>();
   private allowed = true;
+  private resultOwned=false;
+  private resultGeneration=0;
 
   constructor(private readonly settings: () => Settings) {}
+
+  /** Stage surface for #38. Until then, retain one existing approved win cue. */
+  resultCue(key:ResultCue,generation:number):void {
+    if(generation<this.resultGeneration)return;
+    if(generation>this.resultGeneration){if(this.resultOwned)this.audio.cancel();this.resultOwned=false;this.resultGeneration=generation;}
+    if(this.resultOwned||!['board-win','rank-up','award'].includes(key))return;
+    this.resultOwned=true;
+    this.cue('win',key==='rank-up'?{rank:true}:key==='award'?{goal:'complete'}:{});
+  }
+  cancelPresentation():void {
+    ++this.resultGeneration;
+    if(!this.resultOwned)return;
+    this.resultOwned=false;this.audio.cancel();navigator.vibrate?.(0);
+  }
 
   setActive(active: boolean): void {
     this.allowed = active;
