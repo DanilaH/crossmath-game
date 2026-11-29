@@ -36,7 +36,7 @@ try{
    const {page,context}=await episode(browser,host.url,seed);page.on('pageerror',e=>errors.push(e.message));
    if(state==='active'){await tap(page,'#tab-calendar');await tap(page,'#daily-play');await place(page);await tap(page,'#home');}
    if(spec.name==='rc533'){
-    await tap(page,'#pause');await tap(page,'#settings-options summary');await page.locator('#avatar-open').scrollIntoViewIfNeeded();await tap(page,'#avatar-open');await tap(page,'[data-avatar="13"]');await page.locator('#resume').scrollIntoViewIfNeeded();await tap(page,'#resume');assert.equal((await save(page)).settings.avatarIndex,13,'Preference written by exact old executable');
+    await tap(page,'#pause');if(!await page.locator('#settings-options').evaluate(e=>e.open))await tap(page,'#settings-options summary');await page.locator('#avatar-open').scrollIntoViewIfNeeded();await tap(page,'#avatar-open');await tap(page,'[data-avatar="13"]');await page.locator('#resume').scrollIntoViewIfNeeded();await tap(page,'#resume');assert.equal((await save(page)).settings.avatarIndex,13,'Preference written by exact old executable');
    }
    const before=await save(page);if(state==='quarantined'){assert.ok(before.leagueQuarantine);assert.ok(before.leagueReceiptQuarantine);}else assert.equal(before.league.active?.policy.version??before.league.history.at(-1).policyVersion,spec.policy);
    if(state!=='quarantined')assert.ok(before.league.history.length>0);host.use(rc);await page.reload();await ready(page);const after=await save(page);preserved(before,after,spec.name+' '+state);assert.deepEqual(after.ads,before.ads);
