@@ -2191,7 +2191,15 @@
       "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/715286fa6c56e14ce84a6b8c805c226e8e41a98a/src/app/saveRepository.ts",
       "reviewedVersion": "0.5.21",
       "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4",
-      "acceptanceEvidence": "docs/acceptance/qa-0521/README.md#b--сохранение-помощь-и-история · Chromium · 715286fa6c56e14ce84a6b8c805c226e8e41a98a"
+      "acceptanceEvidence": "docs/acceptance/qa-0521/README.md#b--сохранение-помощь-и-история · Chromium · 715286fa6c56e14ce84a6b8c805c226e8e41a98a",
+      "finalSaveIndependent20261129": {
+        "reviewedHead": "49a1e44c025caba73ac7498bc72b674fd4159592",
+        "build": "0.5.31/36",
+        "report": "docs/acceptance/save33/RESEARCHER_REVIEW.md",
+        "consumerEvidence": "https://github.com/DanilaH/crossmath-game/actions/runs/46244979294",
+        "currentGame": "FINAL-SAVE-01 accepted in actual repository/session tests. Independent staged-CAS recovery interleavings and superseded lost ACK across flat/paged roots pass; stale writers reject without side effects, one grant, explicit reload/retry preserves confirmed changes. Physical Android incidence and original parity remain UNKNOWN.",
+        "nextAction": "Physical playtest and explicit release gates only; do not infer source/device parity or extract shared runtime yet."
+      }
     },
     {
       "id": "easy-result-tabs",
@@ -15800,5 +15808,37 @@
     "originalParity": "UNKNOWN",
     "device": "NOT RUN",
     "runtimeChange": false
+  },
+  "finalSaveIndependent20261129": {
+    "reviewedHead": "49a1e44c025caba73ac7498bc72b674fd4159592",
+    "version": "0.5.31/36",
+    "runtimeKit": "b1bf2026eda7dd68a5ccbc883946191e03d235af",
+    "sourceInventory": "95f01f566adb07f29100b9fac86f73c8149a2a22",
+    "report": "docs/acceptance/save33/RESEARCHER_REVIEW.md",
+    "issue": 33,
+    "verdict": "PASS_SOFTWARE_ACCEPTANCE",
+    "ci": "https://github.com/DanilaH/crossmath-game/actions/runs/46244979294",
+    "developerCI": [
+      46235093027,
+      46235090477
+    ],
+    "newIndependentTests": 4,
+    "assertingRegressionTests": 36,
+    "sourceCount": 729,
+    "mappedCount": 729,
+    "missing": 0,
+    "orphan": 0,
+    "originalParityPromotion": false,
+    "physicalAndroid": "NOT RUN",
+    "sdk": "UNCONFIGURED",
+    "runtimeChange": false,
+    "apk": {
+      "sha256": "b22ab108390892be3200c64d8243f873d909f1f16319b7392c72f0a604136bf3",
+      "certificateSha256": "5f4432685e6ae74b9777454c1606828dbc1a5aee385662c296ef719ebc44ad22",
+      "ciArtifact": 15300247639,
+      "ciApkSha256": "c5331a9ba5488290e7f765be8bbb817b7a47bfb149825ae5081c5daaa2cdcb42",
+      "matchingZipEntries": 390,
+      "cryptographicV2AndContentDigestVerified": true
+    }
   }
 }
