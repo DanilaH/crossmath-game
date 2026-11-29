@@ -61,7 +61,7 @@ export class Feedback {
  cue(kind:Cue,detail:CueDetail={}):void {
   const key:Sample=kind==='place'?(detail.contact==='exchange'?'swap':`wood${this.wood++%3}` as Sample):kind==='right'?(detail.contact==='exchange'?'right-swap':detail.double?'right-double':detail.contact?'right-contact':'right'):kind==='wrong'?(detail.contact==='exchange'?'wrong-swap':detail.contact?'wrong-contact':'wrong'):kind==='win'?'win':kind;
   this.play(key,'gameplay',kind==='pick'?'select':kind==='win'?'celebration':'contact',kind==='pick'?.17:kind==='win'?.32:kind==='wrong'&&detail.lifeLost?.29:.27);
-  const pattern=vibrationFor(kind,detail);if(pattern!==undefined)this.haptics.pulse(pattern,'gameplay',kind==='pick'?0:2);
+  const pattern=vibrationFor(kind,detail);if(pattern!==undefined)this.haptics.pulse(pattern,'gameplay',kind==='pick'?0:kind==='win'?2:1);
  }
  resultCue(key:ResultCue,generation:number):void {
   if(generation<this.resultGeneration)return;
@@ -69,7 +69,7 @@ export class Feedback {
   if(this.resultKeys.has(key))return;this.resultKeys.add(key);
   const sample:Sample=({'board-win':'win','coin-arrival':'coin','xp-fill':'xp','rank-up':'rank','league-rise':'league',award:'award'} as const)[key];
   this.play(sample,'gameplay','celebration',key==='board-win'||key==='rank-up'?.32:.27);
-  this.haptics.pulse(key==='rank-up'?[12,29,12,29,16]:key==='board-win'?[12,35,16]:key==='coin-arrival'?7:10,'gameplay',2,key==='coin-arrival');
+  this.haptics.pulse(key==='rank-up'?[12,29,12,29,16]:key==='board-win'?[12,35,16]:key==='coin-arrival'?7:10,'gameplay',key==='rank-up'||key==='board-win'?2:1,key==='coin-arrival');
  }
  cancelPresentation(active=false):void{++this.resultGeneration;const owned=active||this.resultKeys.size>0;this.resultKeys.clear();if(owned){this.audio.cancel();this.haptics.cancel();}}
  workshopContact():void{this.play(`wood${this.wood++%3}` as Sample,'ui','contact');this.haptics.pulse(9,'ui',2);}
