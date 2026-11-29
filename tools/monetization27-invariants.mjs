@@ -3,8 +3,18 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const base=JSON.parse(await readFile('docs/acceptance/monetization27/BASELINE.json','utf8'));
 const sha=data=>createHash('sha256').update(data).digest('hex');
+// #34 explicitly authorizes these exact input/Sort/tint changes over 0.5.31.
+// Reverse only their frozen spans, then retain every older MON27/UI32/RC check.
+const pt34=JSON.parse(await readFile('docs/acceptance/playtest34/authorized-source-changes.json','utf8'));
+function before34(path,bytes){
+ const edit=pt34.find(e=>e.path===path);if(!edit)return bytes;
+ assert.equal(sha(bytes),edit.afterSha256,path+' exact authorized PT34 source');
+ let text=bytes.toString();for(const {before,after} of edit.changes){assert.equal(text.split(after).length,2,path+' unique PT34 span');text=text.replace(after,before);}
+ assert.equal(sha(text),edit.beforeSha256,path+' exact pre-PT34 source');return Buffer.from(text);
+}
+for(const edit of pt34)before34(edit.path,await readFile(edit.path));
 for(const {path,sha256} of base.unchanged){
- let bytes=await readFile(path);
+ let bytes=before34(path,await readFile(path));
  if(path==='src/meta/progress.ts'){
   const added="  if(m.leagueOrigin!==undefined&&m.leagueOrigin!=='home'&&m.leagueOrigin!=='profile')throw Error('Corrupt league origin');\n";
   const text=bytes.toString();assert.equal(text.split(added).length,2);bytes=Buffer.from(text.replace(added,''));

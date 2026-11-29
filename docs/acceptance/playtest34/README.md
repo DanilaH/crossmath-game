@@ -14,6 +14,8 @@ Unit assertions: `tests/playtest34.test.ts`; browser assertions and phone-size f
 
 The old touch probes now invert the explicitly changed lift formula to aim the **rendered centre** at the same original target. Their target, inventory, drag, Undo and reload assertions remain. The old compact-ghost-above-target screenshot assertion is superseded by #34's fixed-size centre-on-target contract; it now checks centre equality and ≥44px finger clearance. It is not silently treated as unchanged UX.
 
+The historical MON27 source freeze also predates this owner-authorized change. `authorized-source-changes.json` freezes the exact #34 spans and before/after hashes. The invariant check first verifies and reverses only those spans to exact 0.5.31, then runs all prior UI32/RC/MON27 hashes and the unchanged 729-ID status/source projection. There is no blanket replacement of the baseline or skipped financial/content guard.
+
 Actual 0.5.31 executable web is retained in `tests/fixtures/playtest531-web.zip`, added to historical migration checks. Save schema, old IDs/content/economy and #33 observed-base authority are unchanged. VersionCode increases to37; same test package/certificate pin `5f4432685e6ae74b9777454c1606828dbc1a5aee385662c296ef719ebc44ad22`. Final combined APK only after #34 and #35.
 
 ## Evidence limits and kit impact
