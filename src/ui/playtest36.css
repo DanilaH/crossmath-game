@@ -1,0 +1,149 @@
+/* P1-01: the same four HUD slots in every scene. Native insets belong to root. */
+body #shell, body.in-play #shell, body.in-hub:has(#hub[data-screen="home"]) #shell {
+  max-width:520px; padding-inline:10px; padding-block:8px; gap:8px;
+}
+html[data-host="browser"] body #shell {
+  padding-top:calc(8px + env(safe-area-inset-top,0px));
+  padding-inline:max(10px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+}
+body #shell #screen-header {
+  position:sticky; top:0; z-index:14; display:grid;
+  grid-template-columns:48px minmax(0,1fr) 88px 48px;
+  gap:6px; min-height:52px; height:52px; flex:none;
+  padding:0; border:0; background:var(--desk); color:var(--play-ink);
+}
+body #screen-header #pause { grid-area:1 / 4; }
+body #screen-header #home, body #screen-header #pause {
+  width:48px; height:52px; min-height:48px; padding:0; display:grid; place-items:center; border-radius:10px;
+}
+body #screen-header :is(.wordmark,#pause-label,.play-pause) { display:none; }
+body #screen-header .hub-settings { display:block; width:25px; height:25px; }
+body #screen-header .play-back { display:none; width:25px; height:25px; }
+body.in-play #screen-header .play-back, body.in-hub:has(#hub:is([data-screen="league"],[data-screen="album"])) #screen-header .play-back { display:block; }
+body.in-play #screen-header .brand, body.in-hub:has(#hub:is([data-screen="league"],[data-screen="album"])) #screen-header .brand { display:none; }
+body #screen-header .progress { display:flex; width:100%; height:52px; margin:0; color:inherit; }
+body #screen-header #rank {
+  display:grid; grid-template-rows:22px 16px 7px; gap:1px; place-content:center; align-items:center;
+  width:100%; min-width:0; height:52px; padding:0; color:inherit; border-radius:8px;
+}
+.hud-rank-line { display:flex; gap:3px; align-items:center; justify-content:center; font-size:14px; font-weight:750; white-space:nowrap; }
+body #screen-header #rank-icon .menu-icon { width:20px; height:20px; }
+#xp-value { font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+body #screen-header #xp { display:block; width:100%; min-width:0; height:7px; flex:none; }
+body #screen-header #wallet { display:flex; justify-content:center; align-items:center; gap:3px; width:88px; min-width:0; font-size:14px; font-weight:750; white-space:nowrap; }
+body #screen-header #wallet .menu-icon { width:21px; height:21px; }
+#wallet-icon,#rank-icon { display:flex; }
+body #deep-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+body #play-screen .play-stats #level { font-size:14px; line-height:1.15; }
+body #play-screen .play-stats { min-height:22px; gap:4px 8px; }
+body.in-hub:has(#hub:is([data-screen="profile"],[data-screen="calendar"],[data-screen="modes"])) .hub-heading h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+body.in-hub:has(#hub[data-screen="home"]) #shell { min-height:100svh; padding-bottom:calc(var(--root-tab-bar) + var(--root-bottom) + 8px); }
+body #hub[data-screen="home"] { gap:8px; }
+#hub[data-screen="home"] .resume-card { padding:10px 12px; gap:3px; border-radius:18px; }
+#hub[data-screen="home"] .resume-card h1 { display:flex; align-items:center; justify-content:center; gap:8px; font-size:26px; margin:0; line-height:1.1; }
+#hub[data-screen="home"] .resume-context { margin:0; font-size:12px; }
+#hub[data-screen="home"] .resume-board-open { margin:3px 0 5px; min-height:44px; }
+#hub[data-screen="home"] .resume-preview { width:190px; height:clamp(66px,17svh,144px); rotate:-2deg; padding:6px; }
+#hub[data-screen="home"] .resume-actions { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:6px; margin:0; }
+#hub[data-screen="home"] .resume-actions :is(.primary,#new-game) { margin:0; min-height:48px; padding:6px; font-size:14px; line-height:1.15; }
+#hub[data-screen="home"] .resume-actions :is(.start-mark,.menu-icon) { display:none; }
+#hub[data-screen="home"] .home-league { margin-top:4px; padding:4px 6px; min-height:48px; }
+#hub[data-screen="home"] .home-league .league-medal { width:32px; height:36px; }
+#hub[data-screen="home"] .home-league .quick-copy strong { font-size:14px; }
+#hub[data-screen="home"] .home-league .quick-status { font-size:12px; }
+.goals-entry { display:flex; align-items:center; gap:7px; min-height:52px; width:100%; text-align:left; border:1px solid var(--play-line); border-radius:12px; padding:4px 8px; background:var(--play-panel); font-size:14px; }
+.goals-copy { display:grid; flex:1; min-width:0; }
+.goals-copy small { font-size:12px; }
+.goal-segments { display:flex; gap:2px; width:30px; }
+.goal-segments i { height:6px; flex:1; border:1px solid var(--action-ink); border-radius:2px; }
+.goal-segments .paid { background:var(--action-ink); }
+#hub[data-screen="home"] .home-quick { gap:8px; grid-template-columns:1fr 1fr; }
+#hub[data-screen="home"] .home-quick .hub-button { min-height:112px; padding:7px; gap:4px; border-radius:14px; }
+#hub[data-screen="home"] .home-quick .quick-copy strong { font-size:15px; }
+#hub[data-screen="home"] .home-quick .quick-status { font-size:12px; }
+#hub[data-screen="home"] .instrument-felt { height:48px; }
+.date-ticket { flex:none; width:54px; height:64px; rotate:-3deg; margin:3px; }
+.date-ticket .tear-month { font-size:10px; padding:3px 1px; line-height:1.15; white-space:nowrap; }
+.date-ticket .tear-day { font-size:32px; line-height:1.1; }
+.date-ticket.compact { display:inline-grid; width:38px; height:44px; margin:2px 5px; vertical-align:middle; }
+.date-ticket.compact .tear-month { font-size:8px; padding:2px 1px; }
+.date-ticket.compact .tear-day { font-size:23px; padding:0; }
+.date-ticket.compact:before,.date-ticket.compact:after { height:8px; top:-3px; width:3px; }
+#play-context .date-ticket { width:32px; height:38px; }
+#play-context .tear-day { font-size:20px; }
+body #hub[data-screen="home"] .preview-slot,body #hub[data-screen="home"] .preview-operator {
+  min-width:0; white-space:nowrap; word-break:normal; overflow-wrap:normal; font-variant-numeric:tabular-nums;
+  font-size:clamp(8px,min(calc(100cqw / var(--columns) * .48),calc(100cqh / var(--rows) * .5)),22px);
+}
+@container (max-height:65px) {
+  body #hub[data-screen="home"] .preview-equation .preview-slot { font-size:clamp(12px,min(17cqw,60cqh),22px); }
+  body #hub[data-screen="home"] .preview-equation .preview-operator { font-size:clamp(12px,60cqh,20px); }
+}
+#goals-dialog { padding:14px; }
+#goals-dialog #goals-body { overflow:auto; min-height:0; }
+#goals-dialog[open] { display:flex; flex-direction:column; max-height:85svh; }
+#goals-body .hub-panel { border:0; padding:0; }
+#goals-close { flex:none; margin-top:8px; }
+#avatar-open { display:flex; align-items:center; gap:10px; }
+#avatar-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+#avatar-grid button { display:grid; place-items:center; width:100%; min-width:48px; min-height:52px; border:2px solid transparent; border-radius:10px; }
+#avatar-grid button[aria-pressed="true"] { border-color:var(--action-ink); background:var(--action-wash); }
+.league-avatar.is-self { border:2px solid var(--action-ink); }
+.achievement-art { position:relative; display:inline-grid; place-items:center; width:38px; height:38px; flex:none; border:1px solid var(--play-line); border-radius:9px; color:var(--play-muted); background:var(--play-panel); }
+.achievement-art.earned { color:var(--action-ink); background:var(--reward-wash); border-color:var(--action-ink); }
+.achievement-art svg { width:32px; height:32px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; }
+.badge-lock { position:absolute; right:0; bottom:0; background:var(--play-panel); font-size:12px; }
+.badge { display:grid; grid-template-columns:38px minmax(0,1fr); column-gap:8px; }
+.badge .achievement-art { grid-row:1 / 4; }
+.badge :is(.muted,.meta-progress) { grid-column:2; }
+@media(max-height:680px) {
+  #hub[data-screen="home"] .resume-preview { height:80px; }
+  #hub[data-screen="home"] .resume-card { padding:7px 10px; }
+  #hub[data-screen="home"] .resume-card h1 { font-size:24px; }
+}
+@media(max-height:510px) {
+  #hub[data-screen="home"] .resume-preview { height:62px; }
+}
+
+/* Retire scene-specific header rules without making the HUD depend on a tab. */
+#shell > #screen-header { grid-template-columns:48px minmax(0,1fr) 88px 48px !important; padding:0 !important; background:var(--desk) !important; }
+#shell > #screen-header .progress { display:flex !important; }
+#shell > #screen-header #pause { grid-area:1 / 4 !important; }
+#shell > #screen-header #wallet { grid-area:1 / 3; }
+#shell > #screen-header { font-family:Rubik,system-ui,sans-serif; }
+#shell > .storage-note:empty { display:none; }
+
+html body #shell { max-width:520px !important; padding-inline:max(10px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)) !important; }
+#shell > #screen-header .hub-settings { display:block; }
+
+body #hub[data-screen="home"] .preview-operator { display:grid; place-items:center; width:100%; height:100%; }
+.resume-preview.equation-only .preview-grid { display:none; }
+.resume-preview.equation-only .preview-equation { display:grid; grid-template-columns:1fr .6fr 1fr .6fr 1fr; align-items:center; justify-items:center; width:100%; height:min(100cqh,32px); gap:2px; }
+body #hub[data-screen="home"] .equation-only :is(.preview-slot,.preview-operator) { font-size:clamp(12px,min(12cqw,45cqh),20px); }
+
+#shell > #screen-header #home { width:48px !important; height:52px !important; }
+#shell > #screen-header .play-back { fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+#shell > #screen-header #rank { grid-template-columns:minmax(0,1fr); align-content:center; justify-content:stretch; }
+#shell > #screen-header { top:8px; }
+html[data-host="browser"] #shell > #screen-header { top:calc(8px + env(safe-area-inset-top,0px)); }
+html { scroll-padding-top:70px; }
+#hub :is(button,details,summary) { scroll-margin-top:70px; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+/* Spend spacing on the persistent HUD, retaining the previous board/digit floor. */
+body.in-play #shell { gap:0 !important; }
+body #play-screen .play-stats { padding-block:0; min-height:16px; }
+@media(max-height:650px) {
+  body.in-play #shell { padding-bottom:0 !important; }
+  html[data-host="browser"] body.in-play #shell { padding-bottom:env(safe-area-inset-bottom,0px) !important; }
+  #play-screen.is-solving .play-area { gap:0; }
+  #play-screen.is-solving .traybox { padding-block:0; }
+  #play-screen.is-solving .tools { margin-top:0; }
+}
+
+.goal-lock { position:relative; display:inline-block; flex:none; width:14px; height:12px; border:2px solid currentColor; border-radius:3px; margin-top:6px; }
+.goal-lock:before { content:''; position:absolute; width:8px; height:8px; border:2px solid currentColor; border-bottom:0; border-radius:6px 6px 0 0; top:-8px; left:1px; }
+.achievement-art .badge-lock { position:absolute; right:0; bottom:0; width:10px; height:8px; background:var(--play-panel); }
+.achievement-art .badge-lock:before { width:6px; height:6px; top:-6px; left:0; }
+/* The old result dock still clears the solved board until the scoped #37 overlay. */
+#play-screen:has(> #result:not([hidden])) .play-area { justify-content:start; }

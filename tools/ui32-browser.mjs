@@ -87,8 +87,8 @@ try{
    const oldDay=(await snapshot(p)).meta.calendarSelectedDay;await tap(p,'#tab-home');await tap(p,'#daily-primary');await waitScreen(p,'calendar');
    probes.push({name:key+'-daily-entry',today:(await snapshot(p)).meta.effectiveDay,previous:oldDay,selected:(await snapshot(p)).meta.calendarSelectedDay});
    assert.equal((await snapshot(p)).meta.calendarSelectedDay,(await snapshot(p)).meta.effectiveDay);
-   await tap(p,'#daily-goals summary');await p.locator('#daily-goals').scrollIntoViewIfNeeded();await view(p,key+'-goals',capture);
-   await tap(p,'#tab-modes');await waitScreen(p,'modes');await view(p,key+'-modes',capture);
+   await tap(p,'#calendar-goals');await p.locator('#daily-goals').scrollIntoViewIfNeeded();await view(p,key+'-goals',capture);
+   await tap(p,'#goals-close');await tap(p,'#tab-modes');await waitScreen(p,'modes');await view(p,key+'-modes',capture);
    await tap(p,'#tab-profile');await waitScreen(p,'profile');await view(p,key+'-profile',capture);
    await tap(p,'#profile-rank');await view(p,key+'-rank',capture);await tap(p,'#close-card');
    await tap(p,'#profile-statistics summary');await p.locator('#profile-statistics').scrollIntoViewIfNeeded();await view(p,key+'-stats',capture);

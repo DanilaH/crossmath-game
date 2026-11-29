@@ -1,3 +1,5 @@
+import {dateTicket,humanDate} from './dateTicket';
+import {leagueAvatar} from './leagueView';
 import {toolIcon} from './toolIcon';
 import {leagueEnabled} from '../meta/league';
 import { AdsController } from '../platform/ads';
@@ -55,7 +57,7 @@ export class GameUi {
   private helpKind:'explain'|'reveal'='explain';
   private helpSnapshot:ExplainPreparation['snapshot']|undefined;
   private helpOperation='';
-  private timer:ReturnType<typeof setInterval>;private retryAction:(()=>void)|null=null;
+  private clock:ReturnType<typeof setInterval>;private timer:ReturnType<typeof setInterval>;private retryAction:(()=>void)|null=null;
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
     this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),()=>this.render()):undefined;
     this.feedback=new Feedback(()=>session.state.settings);
@@ -85,6 +87,10 @@ export class GameUi {
     for (const [id,name] of [['undo','undo'],['sort','sort'],['return','return-to-tray'],['help','hint']] as const) {
       $(id).querySelector('svg')?.replaceWith(name==='hint'?menuIcon(name):toolIcon(name));
     }
+    $('wallet-icon').append(menuIcon('coin'));$('rank-icon').append(menuIcon('rank'));
+    $('avatar-open').onclick=()=>this.openAvatar();
+    $('avatar-close').onclick=()=>this.closeAvatar();
+    $<HTMLDialogElement>('avatar-dialog').oncancel=e=>{e.preventDefault();this.closeAvatar();};
     $('help-title').insertBefore(menuIcon('hint'),$('help-title').firstChild);
 
     $('submit').onclick=()=>this.command({type:'SubmitEndless'});
@@ -166,7 +172,24 @@ export class GameUi {
     $('replace-board').onclick = () => this.confirmReplacement();
     $('replace-reload').onclick = () => location.reload();
     $('retry').onclick=()=>this.retryAction?.();$('reload').onclick=()=>location.reload();
-    this.timer=setInterval(()=>{this.tick();this.renderTime();if(this.ready)this.ads?.refresh();if(!this.busy&&this.ready&&!this.saveFailed&&(session.hasDayChange()||session.hasLeagueUpdate()))this.run(async()=>({committed:await session.refreshDay()}));else if(this.elapsed>=10)this.checkpoint();},2000);this.render();
+    this.clock=setInterval(()=>{this.tick();this.renderTime();},200);
+    this.timer=setInterval(()=>{this.tick();if(this.ready)this.ads?.refresh();if(!this.busy&&this.ready&&!this.saveFailed&&(session.hasDayChange()||session.hasLeagueUpdate()))this.run(async()=>({committed:await session.refreshDay()}));else if(this.elapsed>=10)this.checkpoint();},2000);this.render();
+  }
+  private closeAvatar():boolean {
+    const dialog=$<HTMLDialogElement>('avatar-dialog');if(!dialog.open)return false;
+    dialog.close();this.blocker('modal',false);$('avatar-open').focus({preventScroll:true});return true;
+  }
+  private openAvatar():void {
+    if(this.busy||this.saveFailed)return;const grid=$('avatar-grid');grid.replaceChildren();
+    for(let i=0;i<16;i++){
+      const button=document.createElement('button');button.type='button';button.dataset.avatar=String(i);
+      button.setAttribute('aria-label',this.t(`Аватар ${i+1}`,`Avatar ${i+1}`));button.setAttribute('aria-pressed',String(i===(this.session.state.settings.avatarIndex??0)));
+      button.append(leagueAvatar('portrait',i));button.onclick=()=>{
+        if(this.busy||this.session.writing)return;
+        this.run(async time=>{await this.session.update({avatarIndex:i},this.session.state.attempt.userPaused,time);return {committed:true};},()=>{this.closeAvatar();},()=>{const error=$('avatar-error');error.hidden=false;error.textContent=this.t('Не удалось сохранить. Повторите выбор.','Could not save. Choose again to retry.');});
+      };grid.append(button);
+    }
+    $('avatar-error').hidden=true;this.blocker('modal',true);$<HTMLDialogElement>('avatar-dialog').showModal();
   }
   private leaveModal():void{for(const id of ['end-run-dialog','pause-dialog','help-dialog']){const dialog=$<HTMLDialogElement>(id);if(dialog.open)dialog.close();}this.blocker('user',false);this.blocker('modal',false);$('restart-confirm').hidden=true;this.finishReadouts();this.board.clearSelection();window.scrollTo(0,0);}
 
@@ -644,7 +667,13 @@ export class GameUi {
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', workshop ? '#263143' : '#ffffff');
     }
     document.body.classList.toggle('calm',this.reduced());
-    $('wallet').textContent=`◈ ${quantity(this.language, s.profile.coins, 'coin')}`;$('rank').textContent=this.t(`Ранг ${s.profile.rank}`, `Rank ${s.profile.rank}`);const threshold=rankThreshold(s.profile.rank),xp=$('xp');xp.style.setProperty('--xp',`${100*s.profile.xp/threshold}%`);xp.setAttribute('aria-valuemin','0');xp.setAttribute('aria-valuemax',String(threshold));xp.setAttribute('aria-valuenow',String(s.profile.xp));xp.setAttribute('aria-valuetext',this.t(`${s.profile.xp} из ${threshold} опыта`, `${s.profile.xp} of ${threshold} XP`));
+    const compact=(value:number)=>value<1_000_000?String(value):new Intl.NumberFormat(this.language,{notation:value>=1e12?'scientific':'compact',maximumFractionDigits:1}).format(value);
+    $('wallet-value').textContent=compact(s.profile.coins);$('wallet').setAttribute('aria-label',quantity(this.language,s.profile.coins,'coin'));
+    const rankNumber=s.profile.rank>=10000?new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(s.profile.rank):String(s.profile.rank);
+    $('rank-label').textContent=this.t(`Ранг ${rankNumber}`,`Rank ${rankNumber}`);$('rank').setAttribute('aria-label',this.t(`Ранг ${s.profile.rank}. ${s.profile.xp} XP`,`Rank ${s.profile.rank}. ${s.profile.xp} XP`));
+    const threshold=rankThreshold(s.profile.rank),xp=$('xp');$('xp-value').textContent=`${compact(s.profile.xp)} / ${compact(threshold)} XP`;
+    xp.style.setProperty('--xp',`${100*s.profile.xp/threshold}%`);xp.setAttribute('aria-valuemin','0');xp.setAttribute('aria-valuemax',String(threshold));xp.setAttribute('aria-valuenow',String(s.profile.xp));xp.setAttribute('aria-valuetext',this.t(`${s.profile.xp} из ${threshold} опыта`,`${s.profile.xp} of ${threshold} XP`));
+    const avatar=$('avatar-current');if(avatar.dataset.index!==String(settings.avatarIndex??0)){avatar.dataset.index=String(settings.avatarIndex??0);avatar.replaceChildren(leagueAvatar('self',settings.avatarIndex??0));}
     const playing = s.meta.screen === 'play';
     document.body.classList.toggle('in-play', playing);
     document.body.classList.toggle('in-hub', !playing);
@@ -653,17 +682,11 @@ export class GameUi {
     $('level').hidden = !playing;
     this.meta.render(s, this.busy || this.session.writing || this.saveFailed);
     if(this.ready&&!this.busy&&!document.hidden&&!document.querySelector('dialog[open]')&&s.meta.screen==='league'){const medal=this.session.takeLeagueMedalReveal();if(medal)this.meta.revealLeagueMedal(medal);}
-    const wallet = $('hub-wallet');
-    wallet.hidden = playing;
-    wallet.setAttribute('aria-label',quantity(this.language,s.profile.coins,'coin'));
-    const balance = document.createElement('span');
-    balance.textContent = String(s.profile.coins);
-    wallet.replaceChildren(menuIcon('coin'),balance);
     const insideAlbum=s.meta.screen==='album',insideLeague=s.meta.screen==='league';
     const deepTitle=$('deep-title');
     deepTitle.hidden=!insideAlbum&&!insideLeague;
     deepTitle.textContent=insideLeague?this.t('Лига','League'):insideAlbum?this.t('Мастерская','Workshop'):'';
-    $('home').setAttribute('aria-label',insideAlbum||insideLeague?this.t('Назад','Back'):this.t('Crossmath — на главную','Crossmath — Home'));
+    $('home').setAttribute('aria-label',playing||insideAlbum||insideLeague?this.t('Назад','Back'):this.t('Crossmath — на главную','Crossmath — Home'));
     const tabBar=$('root-tabs');
     tabBar.hidden=playing||s.meta.screen==='album';
     for(const screen of rootScreens) {
@@ -686,16 +709,13 @@ export class GameUi {
       : a.mode === 'endless' ? this.t(`Этап ${(a.stageId ?? 0) + 1}`, `Stage ${(a.stageId ?? 0) + 1}`)
       : this.t(`Поле ${p.campaignPosition}`, `Board ${p.campaignPosition}`);
     $('level').setAttribute('aria-description', a.mode === 'daily' ? a.dayKey ?? '' : band);
-    const formattedDate = a.dayKey && new Intl.DateTimeFormat(this.language === 'ru' ? 'ru-RU' : 'en-US',
-      {day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(a.dayKey+'T00:00:00Z'));
-    for (const id of ['pause-date','result-date']) {
-      const node = $(id);
-      node.hidden = !formattedDate || !playing;
-      node.textContent = formattedDate || '';
+    const formattedDate=a.mode==='daily'&&a.dayKey?humanDate(a.dayKey,this.language):undefined;
+    for (const id of ['pause-date','result-date','help-date']) {
+      const node=$(id);node.hidden=a.mode!=='daily'||!a.dayKey||!playing;
+      if(!node.hidden&&node.dataset.day!==`${a.dayKey}:${this.language}`){node.replaceChildren(dateTicket(a.dayKey!,this.language,true));node.dataset.day=`${a.dayKey}:${this.language}`;}
     }
-    const context = $('play-context');
-    context.hidden = a.mode !== 'daily' && a.mode !== 'free';
-    context.textContent = a.mode === 'daily' ? a.dayKey ?? '' : band;
+    const context=$('play-context');context.hidden=a.mode!=='daily'&&a.mode!=='free';
+    if(a.mode==='daily'&&a.dayKey)context.replaceChildren(dateTicket(a.dayKey,this.language,true));else context.textContent=band;
     const move = this.busy || this.blocked ? undefined : this.moveFeedback;
     if(move)this.moveFeedback=undefined;
     this.board.update(p, a, move);
@@ -732,7 +752,7 @@ export class GameUi {
     $('submit').hidden=a.mode!=='endless'||a.status!=='playing';$<HTMLButtonElement>('submit').disabled=this.busy||this.blocked||this.saveFailed||Object.keys(a.placements).length!==p.tray.length||run?.status!=='active';
     const canRetry = this.session.canRestart();
     $('defeat').hidden=a.status!=='out-of-lives';$('defeat-detail').textContent=canRetry?this.t("Можно бесплатно начать эту дату заново.", "Retry this date for free."):this.t("Эта дата вышла из архива. Выберите другую дату в календаре.", "This date is outside the archive. Choose another date in the calendar.");
-    if (formattedDate && a.status==='out-of-lives') $('defeat-detail').prepend(formattedDate+' · ');
+    if (formattedDate && a.status==='out-of-lives') $('defeat-detail').prepend(dateTicket(a.dayKey!,this.language,true));
     $('retry-daily').hidden = !canRetry;
     $<HTMLButtonElement>('retry-daily').disabled = this.busy || this.saveFailed;
     $('defeat-calendar').hidden = canRetry;
@@ -805,9 +825,10 @@ export class GameUi {
     // Keep the native input's pending intent while persistence owns the writer.
     // The settled render adopts durable state, including reverting a failed change.
     for(const [id,key] of [['sound','sound'],['vibration','vibration'],['theme','theme'],['reduced','reducedMotion'],['timer-visible','timerVisible']] as const){const input=$<HTMLInputElement>(id);if(!this.busy)input.checked=key==='theme'?settings.theme==='dark':settings[key];input.disabled=this.busy;}
-    for(const id of ['resume','restart','restart-yes','restart-no','explain','reveal','close-help','end-run-no','end-run-yes'])$<HTMLButtonElement>(id).disabled=this.busy;
+    for(const id of ['resume','restart','restart-yes','restart-no','explain','reveal','close-help','end-run-no','end-run-yes','avatar-close'])$<HTMLButtonElement>(id).disabled=this.busy;
     $<HTMLButtonElement>('restart').disabled=this.busy||s.meta.screen!=='play'||!this.session.canRestart();for(const id of ['home','home-from-pause','pause'])$<HTMLButtonElement>(id).disabled=this.busy||this.saveFailed;
     for (const id of ['keep-board','replace-board']) $<HTMLButtonElement>(id).disabled = this.busy || !!this.replacement?.recovery;
+    for(const choice of $('avatar-grid').querySelectorAll<HTMLButtonElement>('button'))choice.disabled=this.busy||this.session.writing;
     if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
     if(this.reduced())this.finishReadouts();
     this.feedback.setActive(!this.blocked);this.repaint();
@@ -817,6 +838,6 @@ export class GameUi {
     // Measure after lives, labels, dialogs and native banner acknowledgement have settled.
     if(playing)this.board.resize();
   }
-  onBack():boolean{if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.meta.closeCard()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);this.stopStart();this.finishReadouts();this.board.dispose();this.meta.hideWorkshopReveal();this.feedback.dispose();}
+  onBack():boolean{if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
+  dispose():void{this.disposed=true;this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.feedback.dispose();}
 }

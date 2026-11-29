@@ -1,3 +1,6 @@
+import {dateTicket,humanDate} from './dateTicket';
+import {achievementIcon} from './achievementIcon';
+import {leagueAvatar} from './leagueView';
 import {leagueEnabled} from '../meta/league';
 import {OwnedDomMotion} from '@danilah/mini-games-kit/feel';
 import {leagueEntry,leagueView} from './leagueView';
@@ -17,7 +20,7 @@ import type { Completion, Save } from '../app/model';
 import { rankThreshold } from '../app/model';
 import { endlessEnabled } from '../content/modeAvailability';
 import { achievementValue, recordVersion } from '../meta/career';
-import { resumePreview } from './resumePreview';
+import { resumePreview,fitResumePreview } from './resumePreview';
 import { menuIcon } from './icons';
 import { WorkshopReveal } from './workshopReveal';
 import { workshopTarget } from '../meta/workshopProgress';
@@ -107,6 +110,8 @@ const partsEN = [
 ];
 
 export class MetaView {
+  private readonly previewSize=new ResizeObserver(()=>this.fitPreviews());
+  private fitPreviews():void{for(const view of this.root.querySelectorAll<HTMLElement>('.resume-preview'))fitResumePreview(view);}
   private readonly leagueMotion=new LeagueMotion();
   private readonly trophyMotion=new OwnedDomMotion();
   private trophyReceipt:string|undefined;
@@ -135,6 +140,7 @@ export class MetaView {
   private statDifficulty:Difficulty|'all'='all';
 
   constructor(private readonly root:HTMLElement,private readonly actions:Actions,workshopContact:()=>void) {
+    this.previewSize.observe(root);
     this.workshopReveal = new WorkshopReveal(document.getElementById('workshop-award')!,workshopContact);
     this.dialog.addEventListener('close',()=>{
       actions.blocking(false);
@@ -166,6 +172,7 @@ export class MetaView {
       el('p','muted',this.t(`Разных решённых полей: ${p.solvedIds.length}`, `Unique boards solved: ${p.solvedIds.length}`)));
     document.getElementById('close-card')!.textContent=this.t('Продолжить','Continue');this.showCard(trigger);
   }
+  dispose():void{this.previewSize.disconnect();this.closeGoals();}
   closeCard():boolean{if(!this.dialog.open)return false;this.dialog.close();return true;}
   closeChoice(): boolean {
     if (!this.choiceDialog.open) return false;
@@ -205,7 +212,7 @@ export class MetaView {
   private heading(title: string, subtitle = '', showKicker = false): void {
     const head = el('div','hub-heading');
     if (showKicker) head.append(el('p','kicker',this.t('СЧЁТНАЯ МАСТЕРСКАЯ','THE COUNTING WORKSHOP')));
-    head.append(el('h1','',title));
+    head.append(el('h1',['calendar','modes','profile'].includes(this.renderedSave?.meta.screen??'')?'sr-only':'',title));
     if (subtitle) head.append(el('p','muted',subtitle));
     this.root.append(head);
   }
@@ -217,6 +224,8 @@ export class MetaView {
     if(this.renderedSave===save&&this.renderedDisabled===disabled&&this.renderedReduced===reduced)return;
     this.renderedSave=save;this.renderedDisabled=disabled;this.renderedReduced=reduced;
     this.language = save.settings.language;
+    this.disabled=disabled;
+    if(this.goalsDialog.open)this.renderGoals(save);
     this.reduced=save.settings.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
     const screen = save.meta.screen;
     this.disabled = disabled;
@@ -252,6 +261,7 @@ export class MetaView {
     }
     else this.album(save);
 
+    this.fitPreviews();
     this.leagueMotion.play(this.root,this.reduced);
     for (const panel of this.root.querySelectorAll<HTMLDetailsElement>('details[id]')) panel.open=openPanels?.has(panel.id)??false;
     const control = focused && document.getElementById(focused);
@@ -297,7 +307,9 @@ export class MetaView {
       previewButton.className = 'resume-board-open';
       previewButton.append(preview);
       previewButton.setAttribute('aria-label',`${primary.textContent?.slice(1)} · ${preview.getAttribute('aria-label')}`);
-      stage.append(el('p', 'resume-context', contexts[mode]), el('h1','',title), previewButton);
+      const heading=el('h1','',mode==='daily'?contexts.daily:title);
+      if(mode==='daily')heading.append(dateTicket(attempt.dayKey!,this.language,true));
+      stage.append(el('p', 'resume-context', contexts[mode]),heading,previewButton);
     } else stage.append(el('p', 'resume-context', contexts[mode]),
       el('h1', '', this.t('Маршрут завершён', 'Campaign complete')));
     const newGame=this.button(this.t('Новая игра','New game'),()=>this.showChoice(save,'new',newGame),'new-game');
@@ -345,22 +357,12 @@ export class MetaView {
     felt.append(art,el('span','home-parts-count',`${parts}/${partCount}`));
     album.append(felt,albumCopy);
     quick.append(daily,album);
-    this.root.append(quick);
+    this.root.append(this.goalsEntry(save,'home-goals'),quick);
 
   }
 
-  private dateTicket(day:string): HTMLTimeElement {
-    const ticket = el('time','home-tear');
-    ticket.dateTime = day;
-    ticket.setAttribute('aria-label',this.dateLabel(day));
-    ticket.append(el('span','tear-month',this.monthName(day.slice(0,7))),el('strong','tear-day',String(Number(day.slice(-2)))));
-    return ticket;
-  }
-
-  private dateLabel(day: string): string {
-    return new Intl.DateTimeFormat(this.language === 'ru' ? 'ru-RU' : 'en-US',
-      {day:'numeric', month:'long', timeZone:'UTC'}).format(new Date(`${day}T00:00:00Z`));
-  }
+  private dateTicket(day:string): HTMLTimeElement { return dateTicket(day,this.language); }
+  private dateLabel(day:string):string { return humanDate(day,this.language); }
 
   private monthName(month: string, genitive = false): string {
     const parts = new Intl.DateTimeFormat(this.language, {month:'long',timeZone:'UTC',...(genitive && {day:'numeric'})})
@@ -553,12 +555,43 @@ export class MetaView {
     details.append(summary, list);
     route.append(details);
   }
-  private quests(save:Save):void {
-    const panel = el('details', 'hub-panel');
+  private readonly goalsDialog=document.getElementById('goals-dialog') as HTMLDialogElement;
+  private goalsOrigin='home-goals';
+  private goalsEntry(save:Save,id:string):HTMLButtonElement {
+    const set=save.meta.quests,paid=set?.slots.filter(slot=>slot.paid).length??0;
+    const row=this.button('',()=>this.openGoals(save,id),id);row.classList.add('goals-entry');
+    row.setAttribute('aria-haspopup','dialog');row.setAttribute('aria-controls','goals-dialog');
+    const copy=el('span','goals-copy');copy.append(el('strong','',this.t('Задания дня','Daily goals')));
+    copy.append(el('small','',set?(paid===set.slots.length?this.t('Выполнено','Complete'):''):
+      save.profile.solvedIds.length<5?this.t('После 5 разных побед','After 5 unique wins'):this.t('Продолжайте маршрут','Continue the campaign')));
+    row.append(menuIcon('calendar'),copy);
+    if(set){const progress=el('span','goal-segments');progress.setAttribute('aria-hidden','true');for(const slot of set.slots)progress.append(el('i',slot.paid?'paid':''));row.append(el('strong','',`${paid}/${set.slots.length}`),progress);}
+    else {const locked=save.profile.solvedIds.length<5,mark=el('span',locked?'goal-lock':'',locked?'':'—');mark.setAttribute('aria-hidden','true');row.append(mark);}
+    row.append(this.arrow());return row;
+  }
+  private renderGoals(save:Save):void {
+    const focused=document.activeElement?.getAttribute('data-quest');
+    const body=document.getElementById('goals-body')!,scroll=body.scrollTop;
+    body.replaceChildren();this.quests(save,body);body.scrollTop=scroll;
+    document.getElementById('goals-title')!.textContent=this.t('Задания дня','Daily goals');
+    if(focused)body.querySelector<HTMLElement>(`[data-quest="${focused}"]`)?.focus({preventScroll:true});
+  }
+  private openGoals(save:Save,origin:string):void {
+    if(this.disabled)return;this.goalsOrigin=origin;this.renderGoals(save);
+    this.actions.blocking(true);this.goalsDialog.showModal();
+    document.getElementById('goals-close')!.onclick=()=>this.closeGoals();
+    this.goalsDialog.oncancel=event=>{event.preventDefault();this.closeGoals();};
+  }
+  closeGoals():boolean {
+    if(!this.goalsDialog.open)return false;this.goalsDialog.close();this.actions.blocking(false);
+    document.getElementById(this.goalsOrigin)?.focus({preventScroll:true});return true;
+  }
+  private quests(save:Save,destination:HTMLElement=this.root):void {
+    const panel = el('section', 'hub-panel');
     panel.id = 'daily-goals';
     const set = save.meta.quests;
     const paid = set?.slots.filter(slot => slot.paid).length ?? 0;
-    const summary=el('summary','quest-summary');
+    const summary=el('div','quest-summary');
     const copy=el('span','quest-summary-copy');
     copy.append(el('strong','',this.t('Задания дня','Daily goals')));
     if(set){
@@ -568,11 +601,11 @@ export class MetaView {
       summary.append(copy,count);
     }else summary.append(copy);
     panel.append(summary);
-    if(!set){panel.append(el('p','muted',save.profile.solvedIds.length<5?this.t("Откроются после пяти разных побед.", "Solve five different boards to unlock goals."):this.t("Сегодня можно продолжить маршрут.", "You can continue the campaign today.")));this.root.append(panel);return;}
+    if(!set){panel.append(el('p','muted',save.profile.solvedIds.length<5?this.t("Откроются после пяти разных побед.", "Solve five different boards to unlock goals."):this.t("Сегодня можно продолжить маршрут.", "You can continue the campaign today.")));destination.append(panel);return;}
     for (const [i,slot] of set.slots.entries()) {
       if (!endlessEnabled && !slot.paid && slot.goalId==='endless') continue;
       const goal = goals.get(slot.goalId)!;
-      const button = this.button('', () => this.actions.quest(i));
+      const button = this.button('', () => {this.closeGoals();this.actions.quest(i);});
       button.dataset.quest = String(i);
       button.disabled = this.disabled || slot.paid;
       button.classList.add('quest');
@@ -583,7 +616,7 @@ export class MetaView {
       panel.append(button);
     }
     panel.append(el('p','muted',set.slots.every(s=>s.paid)?this.t(`План выполнен · +${config.taskAllBonusCoins} монет получены`, `All goals complete · ${config.taskAllBonusCoins} coins earned`):this.t(`За задание +${config.taskRewardCoins}, за весь план ещё +${config.taskAllBonusCoins} монет.`, `Earn ${config.taskRewardCoins} coins per goal and ${config.taskAllBonusCoins} more for the full set.`)));
-    if(set.replacements.length)panel.append(el('p','muted',this.t("Недоступная цель заменена. Для новой цели нужно одно действие.", "An unavailable goal was replaced. The new goal takes one action.")));this.root.append(panel);
+    if(set.replacements.length)panel.append(el('p','muted',this.t("Недоступная цель заменена. Для новой цели нужно одно действие.", "An unavailable goal was replaced. The new goal takes one action.")));destination.append(panel);
   }
   private dayStatus(save: Save, day: string): string {
     if (day > save.meta.effectiveDay) return this.t('Будет доступно', 'Upcoming');
@@ -756,7 +789,7 @@ export class MetaView {
       this.root.append(month,back,this.monthGrid(save,trophyMonth));
     }else this.root.append(this.dailyBoard(save,selected),this.monthGrid(save),month);
     for(const past of reachablePastTrophies(save)) if(past.month!==month.dataset.month) this.root.append(this.trophyRow(save,past.month,past.status));
-    if(!trophyMonth)this.quests(save);
+    if(!trophyMonth)this.root.append(this.goalsEntry(save,'calendar-goals'));
     this.trophyArchive(save);
     const previousMonthEnd = calendarDayIndex(currentMonth+'-01')-1;
     if (Math.max(created,today-config.calendar.previousDaysAccessible)<=previousMonthEnd) {
@@ -773,7 +806,7 @@ export class MetaView {
       old.append(el('h2', '', this.t('Начатые ранее', 'Earlier unfinished boards')));
       for (const {dayKey} of older) {
         const day = dayKey!;
-        old.append(this.button(`${this.dateLabel(day)} · ${this.t('Партия начата','In progress')}`, () => this.actions.selectDay(day), `resume-${day}`));
+        const resume=this.button(this.t('Партия начата','In progress'),()=>this.actions.selectDay(day),`resume-${day}`);resume.prepend(dateTicket(day,this.language,true));resume.setAttribute('aria-label',`${this.dateLabel(day)} · ${resume.textContent}`);old.append(resume);
       }
       this.root.append(old);
     }
@@ -869,7 +902,7 @@ export class MetaView {
     const header = el('section','profile-hero');
     if (achievement) {
       const recent = el('div','profile-achievement');
-      const achieved = el('span','achievement-stamp','✓');
+      const achieved = achievementIcon(achievement.id,true);
       achieved.setAttribute('aria-hidden','true');
       const caption=el('span','achievement-copy');
       caption.append(el('span','muted',this.t('Последний знак','Latest badge')),
@@ -882,6 +915,7 @@ export class MetaView {
         `${first.titleRU} · ${achievementValue(save,first.metric)}/${first.threshold}`,
         `${first.titleEN} · ${achievementValue(save,first.metric)}/${first.threshold}`)));
     }
+    header.prepend(leagueAvatar('self',save.settings.avatarIndex??0));
     header.append(rank);
     this.root.append(header);
 
@@ -928,8 +962,8 @@ export class MetaView {
       el('p','muted',this.t(`Разных полей ${p.solvedIds.length} · Полных планов дня ${save.meta.setReceipts.length}`,
         `Unique boards ${p.solvedIds.length} · Daily goal sets ${save.meta.setReceipts.length}`)));
     if (c.partialHistory) stats.append(el('p','muted',this.t(
-      `Подробный учёт с ${profileDay(c.since,p.timeZone)}. Старые уникальные победы сохранены.`,
-      `Detailed tracking since ${profileDay(c.since,p.timeZone)}. Earlier unique wins still count.`)));
+      `Подробный учёт с ${this.dateLabel(profileDay(c.since,p.timeZone))}. Старые уникальные победы сохранены.`,
+      `Detailed tracking since ${this.dateLabel(profileDay(c.since,p.timeZone))}. Earlier unique wins still count.`)));
     const labels={campaign:this.t('Кампания','Campaign'),free:this.t('Свободная','Free Play'),daily:this.t('День','Daily'),endless:'Endless'};
     const modeButtons=el('div','profile-filters');
     modeButtons.setAttribute('role','group');
@@ -964,8 +998,8 @@ export class MetaView {
       row.classList.toggle('earned', !!earned);
       const value=Math.min(badge.threshold,achievementValue(save,badge.metric));
       const metric={distinctWins:this.t('Разные решённые поля','Different boards solved'),dailyDates:this.t('Решённые даты','Daily dates solved'),fullSets:this.t('Полные планы дня','Full daily goal sets'),bestBoardsInRun:this.t('Полей за один забег','Boards in one run'),completedCards:this.t('Собранные приборы','Instruments collected'),rank:this.t('Достигнутый ранг','Rank reached')}[badge.metric]??this.t('Прогресс','Progress');
-      row.append(el('strong','',`${earned ? '✓ ' : ''}${this.t(badge.titleRU,badge.titleEN)}`),
-        el('span','muted',earned ? this.t(`Получено · ${profileDay(earned.earnedAt,p.timeZone)}`,`Earned · ${profileDay(earned.earnedAt,p.timeZone)}`)
+      row.append(achievementIcon(badge.id,!!earned),el('strong','',`${earned ? '✓ ' : ''}${this.t(badge.titleRU,badge.titleEN)}`),
+        el('span','muted',earned ? this.t(`Получено · ${this.dateLabel(profileDay(earned.earnedAt,p.timeZone))}`,`Earned · ${this.dateLabel(profileDay(earned.earnedAt,p.timeZone))}`)
           : `${metric} · ${value} / ${badge.threshold}`));
       if(!earned)row.append(this.progressMeter(value,badge.threshold,metric));
       badges.append(row);

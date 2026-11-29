@@ -1293,7 +1293,8 @@
       "nextAction": "Compare different sizes, repeats and mode eligibility; model before any price/XP change.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/cdd5f1b8f7e83cab63c3804ff0da570bf90d74e6/research/games/crossmath/porting/guru-long-term-progression-20261125/README.md",
       "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/04576ec2239e840176a1a412c06e82aa7b9253cb/src/app/model.ts",
-      "reviewedVersion": "0.5.24 / 29"
+      "reviewedVersion": "0.5.24 / 29",
+      "playtest36": "Own HUD/date/timer/art presentation; unchanged thresholds, payouts and original comparison. See docs/acceptance/playtest36/README.md."
     },
     {
       "id": "guru-rank-curves",
@@ -1649,7 +1650,8 @@
       "closureAudit20261126": {
         "report": "https://github.com/DanilaH/mini-games-kit/blob/944f4bb370edf46fb10c6f3b4d5ab0d505d85f23/research/games/crossmath/porting/closure-audit-20261126/README.md",
         "note": "New static evidence or bounded direct-call census; old comparison and acceptance preserved. Actual live/device gate remains."
-      }
+      },
+      "playtest36": "Own HUD/date/timer/art presentation; unchanged thresholds, payouts and original comparison. See docs/acceptance/playtest36/README.md."
     },
     {
       "id": "guru-star-round",
@@ -3149,7 +3151,8 @@
       "originalBehavior": "E:achievementtemplate/Complete: 1,5,25,100 | AchievementManager.Init reads TemplateService +0x10 dictionary directly; GetAchievementTemplate getter has no direct inbound. BelongLevel 40 original isolated threshold cases; trigger/save and UI reachability not established. | research/games/crossmath/porting/easyfun-vip-native-20261127/README.md",
       "additionalSourceEvidence": [
         "https://github.com/DanilaH/mini-games-kit/blob/51a3796c0c5139006f01e2c61078cb3be4a8cdd7/research/games/crossmath/porting/easyfun-vip-native-20261127/README.md"
-      ]
+      ],
+      "playtest36": "Own HUD/date/timer/art presentation; unchanged thresholds, payouts and original comparison. See docs/acceptance/playtest36/README.md."
     },
     {
       "id": "easy-achievement-vip",
@@ -4375,7 +4378,8 @@
       "nextAction": "На 4.18 включить/выключить таймер в Classic/Daily/Endless и при паузе; не утверждать полного MATCH до проверки экрана и сохранения.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/6c8542981d292a8dd4621cd855cb18dab127b48b/research/games/crossmath/porting/guru-runtime-418-20261123/README.md",
       "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/9fa8ab94a7bfa21d343163d922f8395a720fb495/src/ui/gameUi.ts",
-      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4",
+      "playtest36": "Own HUD/date/timer/art presentation; unchanged thresholds, payouts and original comparison. See docs/acceptance/playtest36/README.md."
     },
     {
       "id": "guru-ui-setting-store",
@@ -15843,6 +15847,40 @@
       "tools/playtest34-browser.mjs"
     ],
     "classification": "Own playtest candidate; existing source comparison/status unchanged",
+    "device": "OPEN",
+    "runtimeChange": false
+  },
+  "playtest36": {
+    "issue": 36,
+    "build": "0.5.33/38",
+    "baseline": "6fb8c24628f44383921957f70cc05f4e05805cfa",
+    "sourceFeatureIds": [
+      "guru-xp-equations",
+      "guru-achievements",
+      "guru-ui-setting-timer",
+      "easy-achievement-complete"
+    ],
+    "ownerRequirements": [
+      "PT02",
+      "PT03",
+      "PT07",
+      "PT08",
+      "PT10",
+      "PT12",
+      "PT14",
+      "PT16",
+      "PT17",
+      "PT18",
+      "PT20",
+      "PT21",
+      "PT22"
+    ],
+    "acceptance": "docs/acceptance/playtest36/README.md",
+    "evidence": [
+      "tests/playtest36.test.ts",
+      "tools/playtest36-browser.mjs"
+    ],
+    "classification": "Own playtest presentation candidate; all 729 IDs/status/comparison and source inventory retained; cosmetic preference only",
     "device": "OPEN",
     "runtimeChange": false
   }

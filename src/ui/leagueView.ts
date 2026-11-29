@@ -8,8 +8,8 @@ import {menuIcon} from './icons';
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n;};
 export function leagueAvatar(id:string,portrait=0):HTMLElement{
  const avatar=el('span','league-avatar');avatar.setAttribute('aria-hidden','true');
- if(id==='self'){avatar.classList.add('is-self');avatar.append(menuIcon('profile'));}
- else {avatar.style.backgroundImage=`url("${portraits}")`;avatar.style.backgroundPosition=`${portrait%4*100/3}% ${Math.floor(portrait/4)*100/3}%`;}
+ if(id==='self')avatar.classList.add('is-self');
+ {avatar.style.backgroundImage=`url("${portraits}")`;avatar.style.backgroundPosition=`${portrait%4*100/3}% ${Math.floor(portrait/4)*100/3}%`;}
  return avatar;
 }
 export function leagueMedal(place:number,tier:string):HTMLElement{
@@ -32,7 +32,7 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
  const clockBack=!!state&&Date.parse(now)<state.lastSeenAt;
  if(clockBack)root.append(el('p','league-warning',t('Проверьте дату и время устройства. Остальная игра доступна.','Check the device date and time. Ordinary play remains available.')));
  function button(text:string){const b=el('button','primary',text);b.id='league-join';b.disabled=disabled||clockBack;b.onclick=join;return b;}
- function date(day:string){return new Intl.DateTimeFormat(en?'en-GB':'ru-RU',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));}
+ function date(day:string){return new Intl.DateTimeFormat(en?'en-GB':'ru-RU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));}
  function results(result:LeagueResult,primary=false){
   const box=el('section','league-finish');if(primary)box.id='league-finish';box.dataset.medal=result.id;
   const medal=leagueMedal(result.rank,result.medal.tier);medal.setAttribute('aria-hidden','false');medal.setAttribute('aria-label',t(`Медаль недели · место ${result.rank}`,`Weekly medal · place ${result.rank}`));
@@ -45,7 +45,7 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
    const row=leagueDisplayRow(source,scope),li=el('li',row.id==='self'?'league-row is-self':'league-row');li.dataset.opponent=row.id;li.dataset.points=String(row.points);li.dataset.place=String(row.place);
    if(row.place<=3)li.classList.add('leader','leader-'+row.place);
    const rank=el('span','league-place',String(row.place));rank.setAttribute('aria-label',t(`Место ${row.place}`,`Place ${row.place}`));
-   li.append(rank,leagueAvatar(row.id,row.avatar),el('strong','league-name',row.name[en?1:0]),el('strong','league-points',String(row.points)));list.append(li);
+   li.append(rank,leagueAvatar(row.id,row.id==='self'?(save.settings.avatarIndex??0):row.avatar),el('strong','league-name',row.name[en?1:0]),el('strong','league-points',String(row.points)));list.append(li);
   }
   return list;
  }
@@ -68,12 +68,12 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
   if(last)root.append(table(last.rows,last.id));
  }
  const rules=el('details','hub-panel');rules.id='league-rules';rules.append(el('summary','',t('Правила лиги','League rules')));
- rules.append(el('p','',t('В Лиге девять компьютерных соперников. Их очки рассчитываются на устройстве по заранее заданным планам, интернет не нужен.','League has nine computer opponents. Their points follow saved activity plans on your device; no internet is needed.')),
+ rules.append(el('p','',t('Офлайн-лига с виртуальными соперниками.','Offline league with virtual opponents.')),
   el('p','',t('Легко — 1 · Обычно — 2 · Сложно — 3 · Эксперт — 4.','Easy — 1 · Normal — 2 · Hard — 3 · Expert — 4.')),
   el('p','',t('Засчитываются Кампания, Relax, Challenge и День. Одно поле — один зачёт за неделю. Explain и Reveal дают те же очки.','Campaign, Relax, Challenge and Daily count. Each board scores once per week. Explain and Reveal earn the same points.')),
   el('p','',t('Новая неделя начинается в понедельник в 00:00. При позднем вступлении соперники сохраняют очки с начала недели.','A new week begins Monday at 00:00. On late entry, opponents keep their points from the start of the week.')),
   el('p','',t('При равных очках вы выше. Медаль сохраняется автоматически, без дополнительных монет или подсказок. Без очков — медаль участника. Реклама очки не умножает.','Ties favour you. Your medal saves automatically, with no extra coins or hints. Zero points earn a participation medal. Ads never multiply points.')));
- if(week&&week.policy.version!=='league-lab-3')rules.append(el('p','muted',t('Ваша начатая неделя продолжается с прежними очками и расписаниями. Обновлённые расписания действуют со следующей недели.','Your started week keeps its points and schedules. Updated activity plans apply from the next week.')));
+ if(week&&week.policy.version!=='league-lab-3')rules.append(el('p','muted',t('Текущая неделя продолжается по прежним правилам.','Your current week continues under its original rules.')));
  root.append(rules);
  const history=state?.history;
  if(history?.length){const archive=el('details','hub-panel');archive.id='league-history';archive.append(el('summary','',t(`Ваши медали · ${history.length}`,`Your medals · ${history.length}`)));for(const result of [...history].reverse())archive.append(results(result));root.append(archive);}

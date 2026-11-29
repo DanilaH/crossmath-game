@@ -13,8 +13,8 @@ export function resumePreview(puzzle: Puzzle, attempt?: Attempt): HTMLElement {
     positions.set(`${(middle.x + right.x) / 2}:${(middle.y + right.y) / 2}`, {operator:'='});
     return {equation, left, right};
   });
-  const columns = Math.min(5, puzzle.width);
-  const rows = Math.min(5, puzzle.height);
+  const columns = puzzle.width;
+  const rows = puzzle.height;
   let x = 0, y = 0, best = -1;
   for (let top = 0; top <= puzzle.height - rows; top++) {
     for (let left = 0; left <= puzzle.width - columns; left++) {
@@ -66,4 +66,13 @@ export function resumePreview(puzzle: Puzzle, attempt?: Attempt): HTMLElement {
     view.append(strip);
   }
   return view;
+}
+
+/** Fit the real slots in both axes; miniature cells never become controls. */
+export function fitResumePreview(view:HTMLElement):void {
+  const style=getComputedStyle(view),columns=Number(style.getPropertyValue('--columns')),rows=Number(style.getPropertyValue('--rows'));
+  const width=view.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+  const height=view.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+  const full=Math.min(width/columns,height/rows)>=24;
+  view.classList.toggle('equation-only',!full);
 }

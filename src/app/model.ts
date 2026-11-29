@@ -19,7 +19,7 @@ import type { WorkshopReceipt } from '../meta/workshopProgress';
 import { endlessEnabled } from '../content/modeAvailability';
 import { closeFreeAssignment, validateFreeIssuance } from '../content/freeIssuance';
 
-export interface Settings { theme: 'light' | 'dark'; sound: boolean; vibration: boolean; reducedMotion: boolean; language: 'ru' | 'en'; timerVisible: boolean }
+export interface Settings { theme: 'light' | 'dark'; sound: boolean; vibration: boolean; reducedMotion: boolean; language: 'ru' | 'en'; timerVisible: boolean; avatarIndex?: number }
 export interface Completion {
   id: string; attemptId: string; puzzleId: string; first: boolean; coins: number; xp: number;
   rankUps: number; fragments: number; cardCoins: number; elapsedPlaying: number;
@@ -149,6 +149,8 @@ export function decodeSave(input: unknown): Save {
   if (!Array.isArray(p.solvedIds) || new Set(p.solvedIds).size!==p.solvedIds.length || !Array.isArray(p.paidCardIds) || new Set(p.paidCardIds).size!==p.paidCardIds.length || p.paidCardIds.some(id=>!config.cards.some(c=>c.id===id))) return fail();
   try { for (const id of p.solvedIds) getPuzzle(id); } catch { return fail(); }
   if (!['light','dark'].includes(s.settings.theme) || !['ru','en'].includes(s.settings.language) || !['sound','vibration','reducedMotion','timerVisible'].every(k=>typeof s.settings[k as keyof Settings]==='boolean')) return fail();
+  // Cosmetics alone may fall back; never discard a valid game or earned receipt.
+  if(s.settings.avatarIndex!==undefined && (!Number.isInteger(s.settings.avatarIndex)||s.settings.avatarIndex<0||s.settings.avatarIndex>15))delete s.settings.avatarIndex;
   validateMeta(s);
   if(s.meta.freeProgress && ![s.meta.freeProgress.relax,s.meta.freeProgress.challenge].every(nonnegative)) return fail();
   validateFreeIssuance(s.meta);

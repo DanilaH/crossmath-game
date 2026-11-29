@@ -286,7 +286,8 @@ export class BoardView {
     // Keep the authored tray/board allocation when only the empty tail is hidden.
     const reserved=Math.min(rows,Math.ceil(this.puzzle.tray.length/fullColumns))*53-5;
     this.tray.style.minHeight=Math.max(48,reserved)+'px';
-    this.trayViewport.style.minHeight=Math.max(48,reserved)+7+'px';
+    const trayStyle=getComputedStyle(this.trayViewport),inset=parseFloat(trayStyle.paddingTop)+parseFloat(trayStyle.paddingBottom);
+    this.trayViewport.style.minHeight=Math.max(48,reserved)+inset+'px';
     const needed=[...this.tray.querySelectorAll<HTMLElement>('.slot')].filter(e=>!e.hidden).length;
     this.trayNavigation.hidden = !width || needed <= columns * rows;
     this.tray.scrollTop=Math.min(this.tray.scrollTop,Math.max(0,this.tray.scrollHeight-this.tray.clientHeight));

@@ -51,7 +51,7 @@ try{
    }else if(name==='workshop'){
     for(const selector of ['#workbench','[data-card=abacus]','[data-card=weights]']){await tap(page,selector);await view(page,key+'-'+(selector==='#workbench'?'bench':selector.includes('abacus')?'earned':'future'));await tap(page,'#close-card');}
    }else if(name==='calendar'){
-    await tap(page,'#daily-goals summary');await page.locator('#daily-goals').scrollIntoViewIfNeeded();await view(page,key+'-goals');
+    await tap(page,'#calendar-goals');await page.locator('#daily-goals').scrollIntoViewIfNeeded();await view(page,key+'-goals');await tap(page,'#goals-close');
    }else if(name==='trophy'){
     assert.equal(await page.locator('#month-trophy[data-status=earned]').count(),1);
     await tap(page,'#daily-today');assert.equal((await snapshot(page)).meta.calendarTrophyMonth,undefined);

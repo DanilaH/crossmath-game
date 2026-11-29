@@ -119,10 +119,11 @@ try {
   assert.equal(await page.locator('#endless-open').count(),before?1:0);
   assert.equal(await page.locator('#challenge-open').isEnabled(),true);
   await tap(page,'#tab-calendar');await page.locator('#hub[data-screen=calendar]').waitFor();
-  await page.locator('#daily-goals summary').tap();
+  await page.locator('#calendar-goals').tap();
   await page.locator('[data-quest="1"]').scrollIntoViewIfNeeded();await shot('daily-goals');
   assert.equal(await page.locator('[data-quest="0"]').isDisabled(),true);
   if(!before)assert.doesNotMatch(await page.locator('#daily-goals').innerText(),/Endless|забеге/i);
+  await page.locator('#goals-close').tap();
   await tap(page,'#tab-profile');await page.locator('#hub[data-screen=profile]').waitFor();
   assert.match(await page.locator('.profile-records').innerText(),/250/);
   await page.locator('.profile-records').scrollIntoViewIfNeeded();await shot('profile-history');

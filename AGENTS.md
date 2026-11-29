@@ -1,4 +1,8 @@
-## Current owner scope · #34 acceptance; #35 PAUSED · 2026-11-29
+## Current owner scope · P1 #36–39; #35 PAUSED · 2026-11-29
+
+> **Current owner scope · P1 #36 → #37 → #38 → #39 · 29.11.2026:** perform only these four specified packages in order, with the full crossmath-game CI after each. #35 remains PAUSED under its unchanged original specification. #36 HUD/Home/goals/avatar/date/timer → #37 committed-result presentation → #38 sampled sound/button/haptics → #39 explicit Yandex demo-only provider. One stable-signed combined APK after all four, no intermediate delivery or publication. #34 technical baseline 0.5.32/37 `6fb8c246`, CI46263044617; physical acceptance remains OPEN. This instruction supersedes the older P1/SDK prohibition and the old APK hold conditioned on completing #35. No independent campaign, economy, quest or League policy changes. Runtime `b1bf2026eda7dd68a5ccbc883946191e03d235af` unchanged.
+
+## Historical owner scope · #34 acceptance; #35 PAUSED · 2026-11-29
 
 Latest explicit owner decision: «Сохранить исходное ТЗ и остановить №35 до отдельного решения». Finish #34 and its full project CI. #35 is paused until a new owner instruction; its original issue specification and prefix policy remain unchanged. No campaign/content/economy implementation from #35 is present. Read-only feasibility work is not acceptance or authorization to resume. No P1, SDK or publication. The requested combined signed APK is held until both packages are complete; an intermediate #34 APK is not delivered without a new request.
 

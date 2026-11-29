@@ -6,14 +6,15 @@
     <span class="brand" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="wordmark">Crossmath</span>
     <svg class="play-back" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
   </button>
-  <h1 id="level" tabindex="-1" hidden></h1>
-  <h1 id="deep-title" tabindex="-1" hidden></h1>
-  <span id="hub-wallet" hidden></span>
+  <section class="progress" aria-label="Прогресс" data-en-label="Progress">
+    <button id="rank" type="button" aria-haspopup="dialog"><span class="hud-rank-line"><span id="rank-icon"></span><span id="rank-label"></span></span><span id="xp-value"></span><span class="xp-track" role="progressbar" aria-label="Опыт ранга" data-en-label="Rank XP" id="xp"><i></i></span></button>
+  </section>
+  <span id="wallet"><span id="wallet-icon"></span><span id="wallet-value"></span></span>
   <button class="control" id="pause" type="button">
     <svg class="play-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="hub-settings" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4m8 2v4m-6 2v4"/></svg><span id="pause-label">Пауза</span>
   </button>
 </header>
-<section class="progress" aria-label="Прогресс" data-en-label="Progress"><span id="wallet"></span><button id="rank" type="button" aria-haspopup="dialog"></button><span class="xp-track" role="progressbar" aria-label="Опыт ранга" data-en-label="Rank XP" id="xp"><i></i></span></section>
+<h1 id="deep-title" class="sr-only" tabindex="-1" hidden></h1>
 <section id="hub" hidden></section>
 <nav id="root-tabs" hidden aria-label="Разделы игры" data-en-label="Game sections">
   <button id="tab-home" type="button"><span data-en="Home">Главная</span></button>
@@ -23,6 +24,7 @@
 </nav>
 <section id="play-screen" aria-labelledby="level">
   <div class="play-stats">
+    <h1 id="level" tabindex="-1" hidden></h1>
     <p id="play-context" hidden></p>
     <p id="lives" hidden><span id="life-icons" aria-hidden="true"></span><span id="life-count"></span></p>
     <p id="play-time" hidden></p>
@@ -93,6 +95,7 @@
     <label><input type="checkbox" id="theme"><span data-en="Workshop dark theme">Тёмная тема «Мастерская»</span></label>
     <label><input type="checkbox" id="reduced"><span data-en="Reduced motion">Меньше движения</span></label>
     <label><input type="checkbox" id="timer-visible"><span data-en="Show timer in Campaign and Free Play">Таймер в кампании и свободной игре</span></label>
+    <button id="avatar-open" class="hub-button" type="button" aria-haspopup="dialog"><span id="avatar-current"></span><span data-en="Avatar">Аватар</span></button>
     <label for="language"><span data-en="Language">Язык</span><select id="language"><option value="ru">Русский</option><option value="en">English</option></select></label>
   </details>
   <details id="rules-options">
@@ -114,6 +117,7 @@
 </dialog>
 <dialog id="help-dialog" aria-labelledby="help-title">
   <h2 id="help-title"><span data-en="Help">Помощь</span></h2>
+  <p id="help-date" hidden></p>
   <div id="help-content">
     <div class="help-choices">
       <button id="explain" type="button" data-en="Explain a move">Объяснить ход</button>
@@ -128,6 +132,8 @@
   </div>
   <div class="buttons"><button id="close-help" type="button" autofocus data-en="Back to board">К полю</button><button class="primary" id="apply-help" type="button" aria-describedby="help-impact help-cost" disabled data-en="Apply">Применить</button></div>
 </dialog>
+<dialog id="goals-dialog" aria-labelledby="goals-title"><h2 id="goals-title"></h2><div id="goals-body"></div><button class="primary" id="goals-close" type="button" data-en="Close">Закрыть</button></dialog>
+<dialog id="avatar-dialog" aria-labelledby="avatar-title"><h2 id="avatar-title" data-en="Avatar">Аватар</h2><div id="avatar-grid"></div><p id="avatar-error" role="status" hidden></p><button id="avatar-close" class="hub-button" type="button" data-en="Cancel">Отмена</button></dialog>
 <div class="token ghost" id="ghost" aria-hidden="true" hidden></div>
 <dialog id="game-choice" aria-labelledby="game-choice-title">
   <h2 id="game-choice-title"></h2>
