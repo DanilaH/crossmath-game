@@ -36,14 +36,15 @@ try{
  const calendar=structuredClone(fixtures['after-15']);
  calendar.profile.createdAt='2026-10-01T12:00:00Z';calendar.meta.effectiveDay='2026-11-30';calendar.meta.quests=null;calendar.meta.contributedIds=[];
  calendar.meta.monthlyTrophies={};calendar.meta.completedDates=Array.from({length:29},(_,i)=>dayFromIndex(calendarDayIndex('2026-11-01')+i));
- now='2026-11-30T12:00:00Z';session.state=decodeSave(calendar);data.clear();data.set('crossmath.save.v1',JSON.stringify(session.state));
+ // A synthetic disk replacement is a cold load, not a new write capability.
+ now='2026-11-30T12:00:00Z';data.clear();data.set('crossmath.save.v1',JSON.stringify(decodeSave(calendar)));session.state=await repo.load();
  await session.openDaily('2026-11-30');prepareLastMove();capture('trophy-before','play');
  await win();capture('trophy-result','play');await session.next();capture('trophy-calendar','calendar');
  const archive=structuredClone(session.state);archive.meta.completedDates.unshift(...Array.from({length:31},(_,i)=>dayFromIndex(calendarDayIndex('2026-10-01')+i)));
  archive.meta.monthlyTrophies['2026-10']={earnedAt:null};archive.meta.screen='profile';fixtures.archive=decodeSave(archive);
  const partial=structuredClone(fixtures['after-15']);partial.profile.createdAt='2026-11-16T12:00:00Z';partial.career.since=partial.profile.createdAt;partial.meta.screen='calendar';fixtures.partial=decodeSave(partial);
  const missed=structuredClone(archive);missed.meta.completedDates=missed.meta.completedDates.filter(day=>!day.startsWith('2026-10'));delete missed.meta.monthlyTrophies['2026-10'];delete missed.meta.calendarTrophyMonth;missed.meta.calendarSelectedDay='2026-10-31';missed.meta.screen='calendar';fixtures.missed=decodeSave(missed);
- const past=structuredClone(calendar);past.meta.effectiveDay='2026-12-01';now='2026-12-01T12:00:00Z';session.state=decodeSave(past);data.clear();data.set('crossmath.save.v1',JSON.stringify(session.state));
+ const past=structuredClone(calendar);past.meta.effectiveDay='2026-12-01';now='2026-12-01T12:00:00Z';data.clear();data.set('crossmath.save.v1',JSON.stringify(decodeSave(past)));session.state=await repo.load();
  await session.openDaily('2026-11-30');prepareLastMove();capture('past-trophy-before','play');
  const history=structuredClone(fixtures['after-228']),last=calendarDayIndex('2026-11-30');history.profile.createdAt=dayFromIndex(last-1099)+'T00:00:00Z';history.meta.effectiveDay='2026-11-30';history.meta.completedDates=Array.from({length:1100},(_,i)=>dayFromIndex(last-1099+i));delete history.meta.monthlyTrophies;history.meta.quests=null;history.meta.screen='profile';fixtures.history1100=decodeSave(history);
  const maximum=structuredClone(fixtures['after-228']);maximum.profile.rank=10000;maximum.profile.xp=299;maximum.profile.coins=999999999;maximum.career.modes.campaign.seconds=9876543.6489;fixtures.maximum=decodeSave(maximum);
