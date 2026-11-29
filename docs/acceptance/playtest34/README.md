@@ -26,3 +26,7 @@ Actual 0.5.31 executable web is retained in `tests/fixtures/playtest531-web.zip`
 CSS pixels, browser animation and simulated disk/native faults do not prove physical finger precision, device latency, haptics or native installation. Phone acceptance remains OPEN: three adjacent rows/edge cells, swap/return/sort, ten intended drops without neighbour mistakes. No original-game numerical parity claim; PT01/PT04/PT09/PT11 are owner playtest requirements with researcher-selected candidate constants.
 
 KIT IMPACT: **REUSE** OwnedDomMotion and installTouchActivation plus the existing atomic command/receipt boundary. **CANDIDATE** dynamic offset/snap, pending physical evidence and a second consumer. Existing sourceFeatureIds/729 statuses and source inventory pin remain; no new donor feature or shared-runtime extraction.
+
+## Latest owner pause · 29.11.2026
+
+The owner stopped #35 until a separate decision and retained its original specification. No #35 campaign/content/economy changes are implemented. Finish #34 technical acceptance; hold the combined signed APK until both packages are complete. The intermediate 0.5.32/37 is verified internally, including the stable signer, but is not delivered as a separate APK. Physical Android acceptance remains OPEN.

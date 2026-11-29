@@ -1,6 +1,8 @@
-## Current owner scope · PLAYTEST P0 #34 then #35 · 2026-11-29
+## Current owner scope · #34 acceptance; #35 PAUSED · 2026-11-29
 
-Explicit owner authorization: implement #34 first (docs/acceptance/playtest34/README.md), then exact #35 candidate schedule/admission/migration/announcement. Preserve stipulated constants and payouts, all saves/IDs/receipts/runtime. One combined stable-signed APK after both with full project CI. No P1, unrelated UI/audio/SDK or publication. Older #33 freeze is historical for that completed package.
+Latest explicit owner decision: «Сохранить исходное ТЗ и остановить №35 до отдельного решения». Finish #34 and its full project CI. #35 is paused until a new owner instruction; its original issue specification and prefix policy remain unchanged. No campaign/content/economy implementation from #35 is present. Read-only feasibility work is not acceptance or authorization to resume. No P1, SDK or publication. The requested combined signed APK is held until both packages are complete; an intermediate #34 APK is not delivered without a new request.
+
+#34 product source is `3ce785c5429cfa717ef35817349c33f7a8f1f512`, runtime remains `b1bf2026eda7dd68a5ccbc883946191e03d235af`. Full project CI passed on that product source; the subsequent QA-only correction asserts the complete 48-scenario registry and full RU/EN × light/dark matrix. Require the latest CI/report outcome in PR #4 before claiming final technical acceptance. Physical phone precision, latency, installation, sound and haptics remain OPEN.
 
 ## Current owner scope · FINAL-SAVE-01 #33 · 2026-11-28
 
