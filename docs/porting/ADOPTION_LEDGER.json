@@ -2806,11 +2806,11 @@
       "sourceFeatureId": "easy-banner-play",
       "status": "RESEARCHED",
       "comparison": "PARTIAL",
-      "currentImplementation": "Запрос баннера на активном игровом поле через опциональный bridge.",
-      "codePath": "src/ui/gameUi.ts",
+      "currentImplementation": "0.5.36/41: explicit releaseCheck Yandex8.7 demo sticky banner through the existing eligible play-screen bridge; SDK current-width size reserves a native sibling, same geometry retains its view through no-fill. Loaded/view-visible/paint/impression remain separate; actual Android paint NOT RUN.",
+      "codePath": "src/ui/gameUi.ts; native/android/app/src/releaseCheck/java/com/danilah/crossmath/ads/YandexDemoProvider.java",
       "stage": "COMMERCIAL",
       "dependencies": "решение по экономике/провайдеру, тесты offline/cancel/restore",
-      "nextAction": "Проверить фактическую видимость и зарезервированную высоту при входе в состояние «игровое поле». | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "nextAction": "Проверить фактическую видимость и зарезервированную высоту при входе в состояние «игровое поле». | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md. | #39: complete actual demo/device gates in docs/acceptance/playtest39/README.md; retain original status/comparison until independent parity evidence.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/5ad2985fe6b1da8d137530a2cd13d632b9f8f263/research/games/crossmath/porting/SOURCE_FEATURES.json#L1354",
       "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/7d2f3e03cc482b6b6fed28abc3cfe7dd8fc3bef6/src/ui/gameUi.ts",
       "monetization27Preparation": {
@@ -2830,6 +2830,12 @@
         "physicalAndroid": "NOT RUN",
         "activation": "PENDING",
         "blocker": "MON-01 orphan pre-dispatch request (STATIC_SOURCE)"
+      },
+      "playtest39": {
+        "package": "#39 / 0.5.36",
+        "behavior": "Explicit releaseCheck Yandex8.7.0 demo SDK; mandatory AppMetrica8.6.0 owner exception; original protocol3/cadence/payouts retained; actual age and consent choices before managed initialize.",
+        "evidence": "docs/acceptance/playtest39/README.md",
+        "scope": "Adapter/JVM/browser and optimized APK proof; physical demo paint/fullscreen/earned NOT RUN. Prior status/comparison unchanged."
       }
     },
     {
@@ -5145,14 +5151,20 @@
       "comparison": "MISSING",
       "stage": "PLATFORM/PRIVACY · later with SDK",
       "originalBehavior": "У Guru есть отдельная удалённая конфигурация GDPR/согласия для персонализированных сервисов. NATIVE_STATIC both ELF RemoteConfigExtension|getGdprConfig, app privacy policy https://crossmath.gurugame.ai/policy.html; screenshots of user's regional consent, actual opt-out, analytics/ads gating and data deletion UNKNOWN. | research/games/crossmath/porting/full-system-audit-20261123/README.md. Evidence tier: NATIVE_STATIC + PUBLIC_POLICY, no actual region-dependent consent flow recorded.",
-      "currentImplementation": "0.5.24 не использует live analytics/ads SDK и не подключает отдельную GDPR remote-policy/advertiser consent поверхность; собственные настройки локальны.",
-      "codePath": "src/platform/androidAds.ts",
-      "nextAction": "На оригинале Guru 3.5/4.17 сравнить применимые регионы, first run согласие/отказ/возврат к Settings, связь с объявлениями, telemetry and opt-out; для своей игры изучить действующие юридические требования перед SDK.",
+      "currentImplementation": "0.5.36/41: actual age and consent are explicitly selected in optional Ads and data settings and durably read back in a separate native record before managed Yandex8.7 initialization; mandatory AppMetrica8.6 authorized by owner. Unknown choices fail closed. This is no reproduction of Guru remote GDPR policy or production CMP/legal acceptance; device network behavior NOT RUN.",
+      "codePath": "src/platform/androidAds.ts; native/android/app/src/releaseCheck/java/com/danilah/crossmath/ads/YandexDemoProvider.java",
+      "nextAction": "На оригинале Guru 3.5/4.17 сравнить применимые регионы, first run согласие/отказ/возврат к Settings, связь с объявлениями, telemetry and opt-out; для своей игры изучить действующие юридические требования перед SDK. | #39: complete actual demo/device gates in docs/acceptance/playtest39/README.md; retain original status/comparison until independent parity evidence.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/fd2186ed6f0397dddb4488788b2324b63424ff26/research/games/crossmath/porting/full-system-audit-20261123/README.md",
       "sourceVersionStatus": "Only specified archive version evidence",
       "dependencies": "Original device/version and access to correct event/store/Android SDK where relevant; separate owner decision, original art/sound replaced with authored alternatives, save state and user consent as applicable.",
       "acceptanceRequirement": "Original actual trigger and user-facing route observed and independently reproduced on specified version; optional paid provider: real SDK and durable receipt plus recovery; Crossmath behavior verified in exact APK on Android.",
-      "reason": "Исследование сохранило материал, но live activation/owner selection/SDK или оригинальные условия не доказаны; дорогая/коммерческая/социальная система вне текущего утверждённого выпуска. Не окончательное исключение."
+      "reason": "Исследование сохранило материал, но live activation/owner selection/SDK или оригинальные условия не доказаны; дорогая/коммерческая/социальная система вне текущего утверждённого выпуска. Не окончательное исключение.",
+      "playtest39": {
+        "package": "#39 / 0.5.36",
+        "behavior": "Explicit releaseCheck Yandex8.7.0 demo SDK; mandatory AppMetrica8.6.0 owner exception; original protocol3/cadence/payouts retained; actual age and consent choices before managed initialize.",
+        "evidence": "docs/acceptance/playtest39/README.md",
+        "scope": "Adapter/JVM/browser and optimized APK proof; physical demo paint/fullscreen/earned NOT RUN. Prior status/comparison unchanged."
+      }
     },
     {
       "id": "guru-feedback-route",
@@ -5346,11 +5358,11 @@
       "status": "IMPLEMENTED_UNVERIFIED",
       "comparison": "PARTIAL",
       "originalBehavior": "EasyFun 1.1.9/1193: ordinary admission requires five Classic completion counters sum >= interstitial_ad_scene and total played seconds > ad_first_interstitial_time. Shared UTC elapsed since rewarded CLOSE >= ad_game_RV_interval; event type2 uses ad_enter_interval, type3 ad_done_interval since interstitial CLOSE. Enter/done negative disables that branch, zero passes, positive uses elapsed>=interval. Provider readiness check is optional. CheatSkipAd+0x19 makes Check true but Show no-op; first non-cheat Show is separately consumed by _firstSkipInterstitial+0x1a. Exact five keys, typed flags and 42 native boundary/state cases proven with synthetic dependencies. Live values, UI reachability, instance lifetime and SDK impressions UNKNOWN.",
-      "currentImplementation": "Crossmath 0.5.24/29 src/platform/adState.ts requires won result and solvedIds.length > 5 unique wins; no separate first-total-time threshold. Cooldowns: 180 ACTIVE gameplay seconds since recorded shown interstitial and 120 ACTIVE seconds since earned settlement. Cancelled/failed reward does not start lastReward. src/platform/ads.ts beforeNext() runs only result→Next, checks provider and deduplicates result ID. No five-difficulty counters, five Firebase keys, separate enter/done UTC policy or first-call flag. PARTIAL; numeric fixture values from the source harness are not original defaults.",
-      "codePath": "src/platform/adState.ts",
+      "currentImplementation": "0.5.36/41: existing approved Next-only active-time/first-five/earned-protection/result-dedup gate retained byte-for-byte. Actual typed Yandex8.7 demo loader/show adapter now implements the protocol3 native seam. Cache load cannot authorize show; main willOpen/shared lease remains authority. Original remote/default parity and actual Android demo lifecycle NOT RUN.",
+      "codePath": "src/platform/adState.ts; native/android/app/src/releaseCheck/java/com/danilah/crossmath/ads/YandexDemoProvider.java",
       "stage": "PLATFORM/COMMERCIAL owner-gated live SDK, not activate on source strings",
       "dependencies": "Optional approved native provider, app consent, lifecycle, active play timer, remote cooldown policies and durable receipt tests; own product implementation based on the inspected code and architecture in private source evidence; own product assets.",
-      "nextAction": "Capture original Android real defaults/server values for all five proven keys, clock/background behavior, lifetime of AdManager and SDK impression/no-fill. Compare current own active-time/earned policy. Owner decision required before changing clock, cadence or reward stage; do not copy CheatSkipAd or unsigned clock-wrap behavior into release.",
+      "nextAction": "Capture original Android real defaults/server values for all five proven keys, clock/background behavior, lifetime of AdManager and SDK impression/no-fill. Compare current own active-time/earned policy. Owner decision required before changing clock, cadence or reward stage; do not copy CheatSkipAd or unsigned clock-wrap behavior into release. | #39: complete actual demo/device gates in docs/acceptance/playtest39/README.md; retain original status/comparison until independent parity evidence.",
       "acceptanceRequirement": "SHA-pinned static+42-case native gate reproduction with eight negative controls; separate original/own Android validation of actual thresholds, clock, first-call lifetime, provider callbacks, no-fill and displayed ads. Registry coverage is not live parity.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/c427b43c298479b97738edef080470ed83f2f47f/research/games/crossmath/porting/easyfun-native-ad-gates-20261124/README.md",
       "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4",
@@ -5381,6 +5393,12 @@
         "physicalAndroid": "NOT RUN",
         "activation": "PENDING",
         "blocker": "MON-01 orphan pre-dispatch request (STATIC_SOURCE)"
+      },
+      "playtest39": {
+        "package": "#39 / 0.5.36",
+        "behavior": "Explicit releaseCheck Yandex8.7.0 demo SDK; mandatory AppMetrica8.6.0 owner exception; original protocol3/cadence/payouts retained; actual age and consent choices before managed initialize.",
+        "evidence": "docs/acceptance/playtest39/README.md",
+        "scope": "Adapter/JVM/browser and optimized APK proof; physical demo paint/fullscreen/earned NOT RUN. Prior status/comparison unchanged."
       }
     },
     {
@@ -5389,11 +5407,11 @@
       "status": "IMPLEMENTED_UNVERIFIED",
       "comparison": "PARTIAL",
       "originalBehavior": "AdManager.GetRewardCallBack remains RET-only, but a separate proven OxAdHandler pending-delegate route accumulates receivedReward flag and forwards it on Hidden through AdManager success-only closure. Pending/earned fields clear after normal callbacks; new request resets prior earned. Ten original-AOT synthetic-input states pass; global listener behavior, live provider events and durable receipts remain UNKNOWN.",
-      "currentImplementation": "Crossmath 0.5.24/29 AdsProvider showRewarded + provider.watchRewards/rewardSettled + pendingRewards/acknowledge + DurableReceiptQueue separate fullscreen presentation and resource credit. Scripted async success/failure/cancellation tests exist; physical native SDK callback order not accepted.",
-      "codePath": "src/platform/ads.ts",
+      "currentImplementation": "0.5.36/41: actual Yandex8.7 onRewarded alone enters the existing serialized protocol3 native journal, then game commit and exact ACK. Dismissal and earning remain independent; admitted tokens retain honest queued late earned despite preload replacement. JVM/transport fault tests pass; real SDK callback order/process-death proof NOT RUN, unknown recovery stays unknown.",
+      "codePath": "src/platform/ads.ts; native/android/app/src/releaseCheck/java/com/danilah/crossmath/ads/YandexDemoProvider.java",
       "stage": "PLATFORM/COMMERCIAL owner-gated live SDK acceptance",
       "dependencies": "Real approved Android provider, reward id/nonce, native activity lifecycle, persistent atomic save and acknowledgment; consent and test ads; permissioned tester.",
-      "nextAction": "On original Android trace concrete Hint/Continue offer from SDK earned and Hidden through game callback and save; inspect connected static subscribers, errors, reentry and process kill. Preserve our durable earned receipts and presentation separation; accept own native provider against duplicate/replayed/late receipt cases.",
+      "nextAction": "On original Android trace concrete Hint/Continue offer from SDK earned and Hidden through game callback and save; inspect connected static subscribers, errors, reentry and process kill. Preserve our durable earned receipts and presentation separation; accept own native provider against duplicate/replayed/late receipt cases. | #39: complete actual demo/device gates in docs/acceptance/playtest39/README.md; retain original status/comparison until independent parity evidence.",
       "acceptanceRequirement": "Source native handler sequence and return assumptions reproduced; real original/own provider verifies actual grant/ack and process-death replay. Sequential RAM clear does not replace persistent request-ID idempotency.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/c427b43c298479b97738edef080470ed83f2f47f/research/games/crossmath/porting/easyfun-rewarded-settlement-20261124/README.md",
       "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4",
@@ -5424,6 +5442,12 @@
         "physicalAndroid": "NOT RUN",
         "activation": "PENDING",
         "blocker": "MON-01 orphan pre-dispatch request (STATIC_SOURCE)"
+      },
+      "playtest39": {
+        "package": "#39 / 0.5.36",
+        "behavior": "Explicit releaseCheck Yandex8.7.0 demo SDK; mandatory AppMetrica8.6.0 owner exception; original protocol3/cadence/payouts retained; actual age and consent choices before managed initialize.",
+        "evidence": "docs/acceptance/playtest39/README.md",
+        "scope": "Adapter/JVM/browser and optimized APK proof; physical demo paint/fullscreen/earned NOT RUN. Prior status/comparison unchanged."
       }
     },
     {
@@ -5784,11 +5808,11 @@
       "status": "IMPLEMENTED_UNVERIFIED",
       "comparison": "PARTIAL",
       "originalBehavior": "EasyFun Offline Crossmath 1.1.9 /1193 exact XAPK e12cce36ab165493e948f4c1303d41d91f653fece9ca23d3163d47b3fb2c9d8d, IL2CPP metadata v31 SHA 21ab087523cc6b7d92f97dad3a70e647ab56727001b6f95db4a302f2f044b4e6; ARM64 libil2cpp.so SHA 1b69ef78f2e25717f3a2e61485d6ad4228d73827f1166661ee37bc8d7f11c720. PanelGame.OnBtnHintClick #24836: direct BL RewardedVideoLoaded 0x154de04 and ReportShowAdLimitedByClient 0x154e050; ShowRewardVideo direct BL not observed in that handler, actual grant UNKNOWN. See research/games/crossmath/porting/easyfun-native-ad-stubs-20261123/README.md and MEASUREMENTS.json; reproducible on exact owner originals, negative-control mutation PASS. | 27.11.2026 reward follow-up: Earlier direct BL-only census missed tail B 154def4 to ShowRewardVideo #20566 14350e4. Executed request path with mocked provider available; actual callback registration resolved via metadata 2f06690→24872. Native callback executes add/consume; SDK earned and board application UNKNOWN. | research/games/crossmath/porting/easyfun-reward-native-20261127/README.md | 27.11.2026 Hint follow-up: Exact typed event chain from payment/true callback to registered OnUseHint and virtual UseHint; original selectors and cell pointer writes verified independently. Real SDK/show and live Android still UNKNOWN. | research/games/crossmath/porting/easyfun-hint-native-20261127/README.md",
-      "currentImplementation": "В нашей 0.5.24/29 есть AdsController.reward('hint') + rewardAvailable/canRequestReward, собственная receipt очередь для hintCredits; original PanelGame.OnBtnHintClick по native имеет вызовы RewardedVideoLoaded + ReportShowAdLimitedByClient, не подтверждён показ/грант.",
-      "codePath": "src/platform/ads.ts; src/platform/adState.ts; src/platform/androidAds.ts",
+      "currentImplementation": "0.5.36/41: existing eligible explicit Hint CTA checks actual SDK readiness; Yandex8.7 demo rewarded earning feeds the existing exactly-once +1 hint credit receipt. Close/fail without earned gives zero, no forced interstitial fallback; help quote/apply/economy unchanged. Real Android earned/debit/reload NOT RUN.",
+      "codePath": "src/platform/ads.ts; src/platform/adState.ts; src/platform/androidAds.ts; native/android/app/src/releaseCheck/java/com/danilah/crossmath/ads/YandexDemoProvider.java",
       "stage": "COMMERCIAL / REFERENCE RESEARCH ONLY; individual original Android proof and owner approval mandatory, no automatic show placements",
       "dependencies": "Exact original EasyFun 1.1.9 Android run with consent/ad SDK/remote settings, actual modal action and user-visible show/no-fill; native Crossmath 0.5.24/29 acceptance; owner monetization decision; preserve offline flow and UI.",
-      "nextAction": "Original native Android hint: button visibility, check/no-fill, ad launched or not, callback order, actual hint resource; our real SDK: exactly-once grant on rewardSettled and no grant on cancel. | 27.11 source reward follow-up: exact local requests and callback evidence in report; retain own approved economy and atomic receipts; actual SDK/board/event reachability remains UNKNOWN. | 27.11 Hint follow-up: typed Send/receiver and author-target local cell writes now resolved; verify real Android event delivery/wallet and no duplicate/stale settlement. Preserve own independent Explain, receipt and approved cost.",
+      "nextAction": "Original native Android hint: button visibility, check/no-fill, ad launched or not, callback order, actual hint resource; our real SDK: exactly-once grant on rewardSettled and no grant on cancel. | 27.11 source reward follow-up: exact local requests and callback evidence in report; retain own approved economy and atomic receipts; actual SDK/board/event reachability remains UNKNOWN. | 27.11 Hint follow-up: typed Send/receiver and author-target local cell writes now resolved; verify real Android event delivery/wallet and no duplicate/stale settlement. Preserve own independent Explain, receipt and approved cost. | #39: complete actual demo/device gates in docs/acceptance/playtest39/README.md; retain original status/comparison until independent parity evidence.",
       "acceptanceRequirement": "For this sourceFeatureId: matched original handler and reproducible video/SDK trace show or no-fill, user action, timing and any cap; our independently built implementation only after explicit owner decision, no duplicated fullscreen/persisted lost state and no copied vendor code/assets.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/5a72a2a827cb089ff2ec8e8aecbfc334141001a8/research/games/crossmath/porting/easyfun-native-ad-stubs-20261123/README.md",
       "sourceBuild": "EasyFun Offline Crossmath 1.1.9 / versionCode 1193, original XAPK SHA256 e12cce36ab165493e948f4c1303d41d91f653fece9ca23d3163d47b3fb2c9d8d; libil2cpp.so SHA256 1b69ef78f2e25717f3a2e61485d6ad4228d73827f1166661ee37bc8d7f11c720.",
@@ -5814,6 +5838,12 @@
         "physicalAndroid": "NOT RUN",
         "activation": "PENDING",
         "blocker": "MON-01 orphan pre-dispatch request (STATIC_SOURCE)"
+      },
+      "playtest39": {
+        "package": "#39 / 0.5.36",
+        "behavior": "Explicit releaseCheck Yandex8.7.0 demo SDK; mandatory AppMetrica8.6.0 owner exception; original protocol3/cadence/payouts retained; actual age and consent choices before managed initialize.",
+        "evidence": "docs/acceptance/playtest39/README.md",
+        "scope": "Adapter/JVM/browser and optimized APK proof; physical demo paint/fullscreen/earned NOT RUN. Prior status/comparison unchanged."
       }
     },
     {

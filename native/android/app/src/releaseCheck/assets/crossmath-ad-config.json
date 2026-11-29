@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "mode": "demo",
+  "provider": "yandex-mobile-ads",
+  "sdkVersion": "8.7.0",
+  "appMetricaVersion": "8.6.0",
+  "placements": {
+    "banner": "demo-banner-yandex",
+    "interstitial": "demo-interstitial-yandex",
+    "rewarded": "demo-rewarded-yandex"
+  },
+  "initialization": "manual-after-first-frame-and-explicit-age-consent",
+  "supportsWinBonus": false
+}

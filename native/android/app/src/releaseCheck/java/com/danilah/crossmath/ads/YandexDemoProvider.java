@@ -1,0 +1,160 @@
+package com.danilah.crossmath.ads;
+
+import android.app.Activity;
+import android.content.Context;
+import android.os.Handler;
+import android.os.SystemClock;
+import android.util.AtomicFile;
+import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import com.yandex.mobile.ads.common.*;
+import com.yandex.mobile.ads.banner.*;
+import com.yandex.mobile.ads.rewarded.*;
+import com.yandex.mobile.ads.interstitial.*;
+import java.io.*;
+import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
+
+/** Actual typed SDK8 adapter. Compiled only into the explicit releaseCheck demo variant. */
+public final class YandexDemoProvider implements CrossmathAdProvider,DemoPrivacyControl {
+ private static final String BANNER="demo-banner-yandex",INTER="demo-interstitial-yandex",REWARD="demo-rewarded-yandex";
+ private final Context context;private final Executor io;private final Handler main;private final AtomicFile privacyFile;
+ private Activity activity;private Events events;private PrivacyChoices choices;
+ private boolean disposed,privacyLoaded,privacyWriting,requested,initializing,initialized,bannerVisible;
+ private final AdLoadSlot<RewardedAd> rewards=new AdLoadSlot<>();
+ private final AdLoadSlot<InterstitialAd> inters=new AdLoadSlot<>();
+ private RewardedAdLoader rewardLoader;private InterstitialAdLoader interLoader;
+ private SdkShowToken current;private Runnable detachCurrent;
+ private FrameLayout bannerFrame;private BannerAdView bannerAd;private String bannerGeometry;
+ private long initRetryAt;
+ private long bannerGeneration;private final AdLoadSlot<String> bannerLoad=new AdLoadSlot<>();private boolean bannerLoaded;
+ public YandexDemoProvider(Context context,Executor io,Handler main){
+  this.context=context.getApplicationContext();this.io=io;this.main=main;
+  privacyFile=new AtomicFile(new File(context.getNoBackupFilesDir(),"crossmath-ad-choices-v1.bin"));
+ }
+ public String name(){return "yandex-demo-8.7.0";}
+ public boolean configured(){return !disposed&&initialized&&choices!=null;}
+ public boolean rewardedReady(){return configured()&&current==null&&rewards.peek()!=null;}
+ public boolean interstitialReady(){return configured()&&current==null&&inters.peek()!=null;}
+ public boolean bannerReady(){return configured();}
+ public boolean supportsWinBonus(){return false;}
+ public boolean privacyLoaded(){return privacyLoaded;}
+ public Boolean ageRestricted(){return choices==null?null:choices.ageRestricted;}
+ public Boolean userConsent(){return choices==null?null:choices.consent;}
+ public void start(Activity activity,Events events){
+  this.activity=activity;this.events=events;
+  io.execute(()->{PrivacyChoices read=null;try{read=PrivacyChoices.decode(privacyFile.readFully());}catch(IOException error){/* absent/corrupt remains unknown */}
+   final PrivacyChoices found=read;main.post(()->{if(disposed)return;choices=found;privacyLoaded=true;changed();maybeInitialize();});});
+ }
+ public void savePrivacy(boolean age,boolean consent,Consumer<Boolean> done){
+  if(disposed||!privacyLoaded||privacyWriting){done.accept(false);return;}
+  PrivacyChoices next=new PrivacyChoices(age,consent);privacyWriting=true;
+  io.execute(()->{boolean ok=false;FileOutputStream out=null;
+   try{byte[] bytes=next.encode();out=privacyFile.startWrite();out.write(bytes);privacyFile.finishWrite(out);out=null;ok=PrivacyChoices.confirmed(bytes,privacyFile.readFully());}
+   catch(IOException error){/* a failed choice write never authorizes initialization */}finally{if(out!=null)privacyFile.failWrite(out);}
+   final boolean confirmed=ok;main.post(()->{privacyWriting=false;if(disposed){done.accept(false);return;}
+    if(confirmed){boolean differs=choices==null||choices.ageRestricted!=age||choices.consent!=consent;choices=next;
+     if(differs){invalidateCaches();if(initialized||initializing)try{applyChoices();}catch(RuntimeException error){initialized=false;initRetryAt=now()+30000;trace("sdk.privacy_update failed");}}maybeInitialize();changed();}
+    done.accept(confirmed);
+   });
+  });
+ }
+ public void refresh(){requested=true;maybeInitialize();if(configured()&&foreground())preload();}
+ private boolean foreground(){return !disposed&&activity!=null&&!activity.isFinishing()&&activity.getWindow().getDecorView().hasWindowFocus();}
+ private void applyChoices(){YandexAds.setUserConsent(choices.consent);YandexAds.setAgeRestricted(choices.ageRestricted);YandexAds.setLocationTracking(false);}
+ private void maybeInitialize(){
+  if(disposed||!requested||!privacyLoaded||choices==null||!foreground()||initializing||initialized||now()<initRetryAt)return;
+  initializing=true;
+  try{applyChoices();YandexAds.enableLogging(false);trace("sdk.initialize requested; explicit choices; demo");YandexAds.initialize(context,()->main.post(()->{if(disposed)return;initializing=false;try{applyChoices();}catch(RuntimeException error){initRetryAt=now()+30000;trace("sdk.privacy_update failed");return;}initialized=true;
+   trace("sdk.initialized "+YandexAds.getLibraryVersion());if(foreground())preload();changed();
+  }));}catch(RuntimeException error){initializing=false;initRetryAt=now()+30000;trace("sdk.initialize failed");}
+ }
+ private void preload(){
+  if(!configured()||!foreground())return;
+  if(rewardLoader==null)rewardLoader=new RewardedAdLoader(context);
+  if(interLoader==null)interLoader=new InterstitialAdLoader(context);
+  long r=rewards.begin(now());if(r>=0){trace("rewarded.request");try{rewardLoader.loadAd(request(REWARD),new RewardedAdLoadListener(){
+   public void onAdLoaded(RewardedAd ad){main.post(()->{if(!disposed&&rewards.loaded(r,ad)){trace("rewarded.loaded");changed();}else if(ad!=rewards.peek()&&current==null)ad.setAdEventListener(null);});}
+   public void onAdFailedToLoad(AdRequestError error){main.post(()->{if(!disposed&&rewards.failed(r,now())){trace("rewarded.load_failed");changed();}});}
+  });}catch(RuntimeException error){rewards.failed(r,now());}}
+  long i=inters.begin(now());if(i>=0){trace("interstitial.request");try{interLoader.loadAd(request(INTER),new InterstitialAdLoadListener(){
+   public void onAdLoaded(InterstitialAd ad){main.post(()->{if(!disposed&&inters.loaded(i,ad)){trace("interstitial.loaded");changed();}else if(ad!=inters.peek()&&current==null)ad.setAdEventListener(null);});}
+   public void onAdFailedToLoad(AdRequestError error){main.post(()->{if(!disposed&&inters.failed(i,now())){trace("interstitial.load_failed");changed();}});}
+  });}catch(RuntimeException error){inters.failed(i,now());}}
+ }
+ public void recover(List<AdReceiptJournal.Receipt> unresolved){/* SDK provides no request-ID/SSV recovery evidence. Unknown stays unknown. */}
+ public void showRewarded(String requestId,String kind,Fullscreen callbacks){
+  if(!rewardedReady()||!foreground()||!("hint".equals(kind)||"continue".equals(kind))){callbacks.failed();return;}
+  RewardedAd ad=rewards.take();SdkShowToken token=token(true,callbacks,()->ad.setAdEventListener(null));
+  ad.setAdEventListener(new RewardedAdEventListener(){
+   public void onAdShown(){trace("rewarded.shown");}
+   public void onAdImpression(ImpressionData data){trace("rewarded.impression");}
+   public void onAdClicked(){}
+   public void onRewarded(Reward reward){main.post(()->{trace("rewarded.earned_callback");token.earned();});}
+   public void onAdDismissed(){main.post(()->{trace("rewarded.dismissed");token.close();});}
+   public void onAdFailedToShow(AdError error){main.post(()->{trace("rewarded.show_failed");token.fail();});}
+  });
+  // No async gap between authority and the actual SDK show; rejected leases never call show.
+  if(!token.admit(callbacks::willOpen)){token.fail();return;}
+  try{ad.show(activity);}catch(RuntimeException error){token.fail();}
+ }
+ public void showInterstitial(Fullscreen callbacks){
+  if(!interstitialReady()||!foreground()){callbacks.failed();return;}
+  InterstitialAd ad=inters.take();SdkShowToken token=token(false,callbacks,()->ad.setAdEventListener(null));
+  ad.setAdEventListener(new InterstitialAdEventListener(){
+   public void onAdShown(){trace("interstitial.shown");}
+   public void onAdImpression(ImpressionData data){trace("interstitial.impression");}
+   public void onAdClicked(){}
+   public void onAdDismissed(){main.post(()->{trace("interstitial.dismissed");token.close();});}
+   public void onAdFailedToShow(AdError error){main.post(()->{trace("interstitial.show_failed");token.fail();});}
+  });
+  if(!token.admit(callbacks::willOpen)){token.fail();return;}
+  try{ad.show(activity);}catch(RuntimeException error){token.fail();}
+ }
+ private SdkShowToken token(boolean rewarded,Fullscreen c,Runnable detach){
+  final SdkShowToken[] holder=new SdkShowToken[1];
+  SdkShowToken token=new SdkShowToken(rewarded,()->!disposed,c::earned,()->{end(holder[0],detach);c.closed();},()->{end(holder[0],detach);c.failed();});
+  holder[0]=token;current=token;detachCurrent=detach;changed();return token;
+ }
+ private void end(SdkShowToken token,Runnable detach){detach.run();if(current==token){current=null;detachCurrent=null;changed();}}
+ public View banner(int widthPx){
+  if(!configured()||!foreground()||widthPx<=0)return null;
+  float density=activity.getResources().getDisplayMetrics().density;
+  int dp=Math.max(1,(int)Math.floor(widthPx/density));BannerAdSize size=BannerAdSize.sticky(activity,dp);
+  int height=size.getHeightInPixels(activity);
+  String geometry=widthPx+":"+activity.getResources().getDisplayMetrics().densityDpi+":"+height+":"+activity.getResources().getConfiguration().orientation;
+  if(!geometry.equals(bannerGeometry)){
+   destroyBanner();bannerGeometry=geometry;long generation=++bannerGeneration;
+   bannerFrame=new FrameLayout(activity);bannerFrame.setMinimumHeight(height);bannerFrame.setLayoutParams(new ViewGroup.LayoutParams(widthPx,height));
+   bannerAd=new BannerAdView(activity);bannerAd.setAdSize(size);bannerAd.setAutomaticRefreshingEnabled(true);
+   bannerFrame.addView(bannerAd,new FrameLayout.LayoutParams(size.getWidthInPixels(activity),height,android.view.Gravity.BOTTOM|android.view.Gravity.CENTER_HORIZONTAL));
+   trace("banner.reserved width_px="+widthPx+" height_px="+height+" generation="+generation);
+  }
+  if(!bannerLoaded){long token=bannerLoad.begin(now());if(token>=0){
+   long generation=bannerGeneration;BannerAdView view=bannerAd;trace("banner.request");
+   view.setBannerAdEventListener(new BannerAdEventListener(){
+    public void onAdLoaded(){main.post(()->{if(!disposed&&generation==bannerGeneration&&view==bannerAd){if(!bannerLoaded&&!bannerLoad.loaded(token,"loaded"))return;bannerLoaded=true;trace("banner.loaded");changed();}});}
+    public void onAdFailedToLoad(AdRequestError error){main.post(()->{if(!disposed&&generation==bannerGeneration&&view==bannerAd&&!bannerLoaded){bannerLoad.failed(token,now());trace("banner.load_failed; reserve retained");}});}
+    public void onAdClicked(){}
+    public void onImpression(ImpressionData data){if(!disposed&&generation==bannerGeneration)trace("banner.impression");}
+   });
+   try{view.loadAd(request(BANNER));}catch(RuntimeException error){bannerLoad.failed(token,now());}
+  }}
+  return bannerFrame;
+ }
+ public void bannerVisible(boolean visible){if(bannerVisible!=visible){bannerVisible=visible;trace(visible?"banner.view_visible (paint unverified)":"banner.hidden");if(bannerAd!=null)bannerAd.setAutomaticRefreshingEnabled(visible);}}
+ private void destroyBanner(){++bannerGeneration;bannerLoad.invalidate();bannerLoaded=false;bannerGeometry=null;
+  if(bannerAd!=null){bannerAd.setBannerAdEventListener(null);bannerAd.destroy();bannerAd=null;}if(bannerFrame!=null)bannerFrame.removeAllViews();bannerFrame=null;
+ }
+ private void invalidateCaches(){RewardedAd r=rewards.invalidate();if(r!=null)r.setAdEventListener(null);InterstitialAd i=inters.invalidate();if(i!=null)i.setAdEventListener(null);
+  if(rewardLoader!=null)rewardLoader.cancelLoading();if(interLoader!=null)interLoader.cancelLoading();destroyBanner();
+ }
+ public void dispose(){disposed=true;invalidateCaches();if(detachCurrent!=null)detachCurrent.run();detachCurrent=null;current=null;events=null;activity=null;}
+ private static AdRequest request(String id){return new AdRequest.Builder(id).build();}
+ private static long now(){return SystemClock.elapsedRealtime();}
+ private void changed(){if(!disposed&&events!=null)events.availabilityChanged();}
+ private void trace(String message){if(!disposed)Log.i("CrossmathAdsDemo",message);}
+}

@@ -21,8 +21,21 @@ assert f"package: name='{package}'" in badging
 assert f"versionCode='{cfg['versionCode']}'" in badging and f"versionName='{cfg['versionName']}'" in badging
 assert 'application-debuggable' not in badging
 if cfg['orientation']!='responsive':assert re.search(r'android:screenOrientation[^\n]*\(type 0x10\)0x'+('1' if cfg['orientation']=='portrait' else '0')+r'(?:\s|$)',manifest)
-web={}
+web={};ad_sdk=None
 with zipfile.ZipFile(a.apk) as z:
+    if a.kind=='releasecheck':
+        ad_sdk=json.loads(z.read('assets/crossmath-ad-config.json'))
+        assert ad_sdk==json.loads(Path('native/android/app/src/releaseCheck/assets/crossmath-ad-config.json').read_text())
+        assert ad_sdk['mode']=='demo' and ad_sdk['sdkVersion']=='8.7.0' and ad_sdk['appMetricaVersion']=='8.6.0'
+        assert ad_sdk['placements']=={'banner':'demo-banner-yandex','interstitial':'demo-interstitial-yandex','rewarded':'demo-rewarded-yandex'}
+        assert ad_sdk['supportsWinBonus'] is False
+        assert 'com.yandex.mobile.ads.core.initializer.YandexAdsInitializeProvider' in manifest
+        assert re.search(r'com.yandex.mobile.ads.AUTOMATIC_SDK_INITIALIZATION[^\n]*\n[^\n]*android:value[^\n]*0x0',manifest),'Automatic SDK initialization must be disabled'
+        assert 'android.permission.ACCESS_FINE_LOCATION' not in badging and 'android.permission.ACCESS_COARSE_LOCATION' not in badging
+        dex_bytes=b''.join(z.read(n) for n in z.namelist() if re.fullmatch(r'classes\d*\.dex',n))
+        for ad_id in ad_sdk['placements'].values():assert ad_id.encode() in dex_bytes,'Demo ID missing from compiled provider'
+        assert not any(n.endswith('.so') for n in z.namelist()),'New native SDK library requires independent ELF16K audit'
+    else:assert 'assets/crossmath-ad-config.json' not in z.namelist()
     native=json.loads(z.read('assets/capacitor.config.json'))
     assert native['appId']==cfg['appId'] and native['android']['webContentsDebuggingEnabled'] is False
     assert native['loggingBehavior']=='debug' and native['plugins']['SystemBars']['insetsHandling']=='disable'
@@ -53,13 +66,16 @@ with zipfile.ZipFile(a.apk) as z:
     ads_descriptor='L'+cfg['appId'].replace('.','/')+'/CrossmathAdsPlugin;'
     ads_plugin=[b for b in blocks if re.search(r"Class descriptor\s*:\s*'"+re.escape(ads_descriptor)+"'",b)]
     assert ads_plugin,'Optional ads bridge removed by R8'
-    for method in ['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner']:
+    for method in ['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner','adPrivacy','saveAdPrivacy']:
         assert any(re.search(r"name\s*:\s*'"+method+"'",b) for b in ads_plugin),method
     haptic_descriptor='L'+cfg['appId'].replace('.','/')+'/CrossmathHapticsPlugin;'
     haptic_plugin=[b for b in blocks if re.search(r"Class descriptor\s*:\s*'"+re.escape(haptic_descriptor)+"'",b)]
     assert haptic_plugin,'Native haptic bridge removed by R8'
     for method in ['configure','pulse']:assert any(re.search(r"name\s*:\s*'"+method+"'",b) for b in haptic_plugin),method
+    if ad_sdk:
+        descriptor='L'+cfg['appId'].replace('.','/')+'/ads/YandexDemoProvider;'
+        assert any(re.search(r"Class descriptor\s*:\s*'"+re.escape(descriptor)+"'",b) for b in blocks),'Typed SDK adapter removed'
 mapping=Path('native/android/app/build/outputs/mapping')/('release' if a.kind=='release' else 'releaseCheck')/'mapping.txt';assert mapping.is_file() and mapping.stat().st_size>1000
-report={'kind':a.kind,'package':package,'versionName':cfg['versionName'],'versionCode':cfg['versionCode'],'kitRef':stamp['kitRef'],'freeIssuancePolicy':stamp.get('freeIssuancePolicy','legacy'),'releaseCandidate':stamp.get('releaseCandidate',False),'additionalBank':stamp.get('additionalBank',False),'leagueEnabled':stamp.get('leagueEnabled',False),'contentLab':stamp.get('contentLab',False),'leagueLab':stamp.get('leagueLab',False),'source':os.environ.get('GITHUB_SHA','local'),'apkSha256':hashlib.sha256(a.apk.read_bytes()).hexdigest(),'bytes':a.apk.stat().st_size,'certificateSha256':cert,'productionSigner':a.kind=='release','stablePlaytestSigner':cert==cfg.get('playtestCertificateSha256'),'v2':True,'zipalign16k':True,'debuggable':False,'webViewDebuggingConfigured':False,'nativeInsetOwner':'content-root','webPayload':web,'nativeRuntime':'NOT RUN','liveServices':'NOT INSTALLED BY THIS HOST TEMPLATE'}
+report={'kind':a.kind,'package':package,'versionName':cfg['versionName'],'versionCode':cfg['versionCode'],'kitRef':stamp['kitRef'],'freeIssuancePolicy':stamp.get('freeIssuancePolicy','legacy'),'releaseCandidate':stamp.get('releaseCandidate',False),'additionalBank':stamp.get('additionalBank',False),'leagueEnabled':stamp.get('leagueEnabled',False),'contentLab':stamp.get('contentLab',False),'leagueLab':stamp.get('leagueLab',False),'source':os.environ.get('GITHUB_SHA','local'),'apkSha256':hashlib.sha256(a.apk.read_bytes()).hexdigest(),'bytes':a.apk.stat().st_size,'certificateSha256':cert,'productionSigner':a.kind=='release','stablePlaytestSigner':cert==cfg.get('playtestCertificateSha256'),'v2':True,'zipalign16k':True,'debuggable':False,'webViewDebuggingConfigured':False,'nativeInsetOwner':'content-root','webPayload':web,'nativeRuntime':'NOT RUN','adSdk':ad_sdk,'liveServices':'DEMO SDK INSTALLED; actual runtime NOT RUN' if ad_sdk else 'UNCONFIGURED'}
 for name,text in [('signing.txt',sign),('badging.txt',badging),('manifest.txt',manifest),('alignment.txt',alignment)]: (a.out/name).write_text(text)
 (a.out/'verification.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items() if k!='webPayload'},indent=2))

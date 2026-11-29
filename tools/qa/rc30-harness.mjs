@@ -74,8 +74,8 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
    duplicate(id){const r=read().records[id];return window.Capacitor.nativePromise('CrossmathAds','showRewarded',{...r,startBefore:Date.now()+1000});},
   };
   for(const type of ['pointerdown','pointerup','pointercancel','click'])document.addEventListener(type,e=>{c.events.push({type,target:e.target.id||e.target.className,x:e.clientX,y:e.clientY});if(c.events.length>30)c.events.shift();},true);
-  function status(){return {protocolVersion:protocol,rewarded:!control().offline,interstitial:!control().offline,banner:!control().offline,rewardKinds:['hint','continue']};}
-  const methods=['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner'];
+  function status(){const privacy=control().privacy;const allowed=!privacy||(typeof privacy.ageRestricted==='boolean'&&typeof privacy.consent==='boolean');return {protocolVersion:protocol,rewarded:allowed&&!control().offline,interstitial:allowed&&!control().offline,banner:allowed&&!control().offline,rewardKinds:['hint','continue']};}
+  const methods=[...(config.privacy?['adPrivacy','saveAdPrivacy']:[]),'availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner'];
   window.androidBridge={};window.Capacitor={
    PluginHeaders:[{name:'CrossmathHaptics',methods:['configure','pulse'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathAds',methods:[...methods.map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]},
     {name:'GameStorage',methods:['get','set','remove','list','compareAndSet'].map(name=>({name,rtype:'promise'}))},
@@ -92,6 +92,12 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
     if(method==='removeListener'){listeners.delete(options.callbackId);return;}
     if(plugin==='App'){if(method==='getState')return {isActive:true};return;}
     const j=read(),cfg=control();
+    if(method==='adPrivacy')return {enabled:true,loaded:true,...cfg.privacy};
+    if(method==='saveAdPrivacy'){
+     if(cfg.privacyFail)throw Error('Injected privacy disk failure');
+     if(typeof options.ageRestricted!=='boolean'||typeof options.consent!=='boolean')throw Error('Explicit choices required');
+     c.configure({privacy:{ageRestricted:options.ageRestricted,consent:options.consent}});return {enabled:true,loaded:true,...options};
+    }
     if(method==='availability')return status();
     if(method==='pendingRewards')return {receipts:Object.values(j.records).filter(r=>r.outcome&&!r.acked).map(receipt)};
     if(method==='acknowledge'){

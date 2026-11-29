@@ -1,3 +1,4 @@
+import {AdPrivacySettings,nativePrivacyBridge} from './adPrivacy';
 import {dateTicket,humanDate} from './dateTicket';
 import {leagueAvatar} from './leagueView';
 import {toolIcon} from './toolIcon';
@@ -52,6 +53,7 @@ export class GameUi {
   readonly board:BoardView;
   private readonly feedback:Feedback;
   private readonly buttonFeel:ButtonFeel;
+  private readonly adPrivacy:AdPrivacySettings;
   private readonly meta:MetaView;private navigationBlocked=false;
   private busy=false;private ready=false;private blocked=false;private saveFailed=false;
   private wasActive=false;private lastTime=performance.now();private elapsed=0;
@@ -65,6 +67,7 @@ export class GameUi {
     this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),()=>this.render()):undefined;
     this.feedback=new Feedback(()=>session.state.settings);
     this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
+    this.adPrivacy=new AdPrivacySettings(nativePrivacyBridge(),()=>this.language,value=>this.blocker('modal',value),()=>this.buttonFeel.defer(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
     this.resultPresentation=new ResultPresentation(()=>session.state,(key,generation)=>this.feedback.resultCue(key,generation),active=>this.feedback.cancelPresentation(active));
     this.board=new BoardView($('board'),$('tray'),$('note'),this.feedback,()=>this.busy||session.writing||this.blocked||this.saveFailed||!this.ready,()=>this.reduced(),(action,metadata)=>this.command(action,metadata),()=>this.language);
     this.meta=new MetaView($('hub'),{
@@ -356,7 +359,7 @@ export class GameUi {
     node.textContent=this.t("Время", "Time")+" "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
-  setReady():void{this.ready=true;this.feedback.prewarm();this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
+  setReady():void{this.ready=true;this.feedback.prewarm();this.adPrivacy.start();this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
   feedbackReasons(reasons:readonly string[]):void{this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace'].includes(r)))this.buttonFeel.suspend();}
   activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.meta.skipWorkshopReveal();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();queueMicrotask(()=>this.checkpoint());}this.render();}
   private checkpoint():void{if(this.busy||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;this.run(async time=>({committed:await this.session.checkpoint(time)}),()=>{},undefined,false);}
@@ -820,6 +823,6 @@ export class GameUi {
     if(playing)this.board.resize();
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
   }
-  onBack():boolean{if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  onBack():boolean{if(this.adPrivacy.onBack())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
+  dispose():void{this.disposed=true;this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.adPrivacy.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

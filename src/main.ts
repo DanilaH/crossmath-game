@@ -1,3 +1,4 @@
+import './ui/playtest39.css';
 import { androidAdsProvider } from './platform/androidAds';
 import type { Language } from './ui/locale';
 import Phaser from 'phaser';

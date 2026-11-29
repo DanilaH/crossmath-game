@@ -15,8 +15,13 @@ android {
   releaseCheck { initWith release;manifestPlaceholders=[hostAppLabel:'@string/app_check_name'];applicationIdSuffix '.releasecheck';signingConfig System.getenv('ANDROID_PREVIEW_KEYSTORE')?signingConfigs.preview:signingConfigs.debug;matchingFallbacks=['release'] }
  }
 }
-repositories { flatDir { dirs '../capacitor-cordova-android-plugins/src/main/libs','libs' } }
+dependencyLocking { lockAllConfigurations() }
+repositories {
+ maven { url='https://ads.maven.yandex.net/';content { includeGroup 'com.yandex.android';includeGroupByRegex 'com\\.yandex\\.ads(\\..*)?' } }
+ flatDir { dirs '../capacitor-cordova-android-plugins/src/main/libs','libs' } }
 dependencies {
+ releaseCheckImplementation 'com.yandex.android:mobileads:8.7.0'
+ releaseCheckImplementation 'io.appmetrica.analytics:analytics:8.6.0'
  implementation project(':capacitor-android')
  implementation project(':capacitor-cordova-android-plugins')
  implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
@@ -41,5 +46,19 @@ tasks.configureEach { task ->
    if(web.freeIssuancePolicy!='legacy')throw new GradleException('Issuance pilot is exclusive to the playtest APK')
    project.exec {workingDir rootProject.file('../..');commandLine 'node','tools/release-config.mjs','--check'}
   }
+ }
+}
+
+// Actual resolved graph, distinct from module names in AppMetrica's optional compatibility code.
+tasks.register('verifyDemoDependencies') {
+ doLast {
+  def graph={ name -> configurations.getByName(name).incoming.resolutionResult.allComponents.collect { it.moduleVersion }.findAll { it!=null }.collect { it.toString() }.sort() }
+  def demo=graph('releaseCheckRuntimeClasspath'),debug=graph('debugRuntimeClasspath')
+  if(!demo.contains('com.yandex.android:mobileads:8.7.0')||!demo.contains('io.appmetrica.analytics:analytics:8.6.0'))throw new GradleException('Exact approved demo SDK dependencies required')
+  if(demo.any { it.startsWith('com.google.android.gms:play-services-ads:')||it.startsWith('com.google.ads.mediation:')||it.startsWith('com.applovin:')||it.startsWith('com.android.billingclient:') })throw new GradleException('Extra advertising network or billing SDK is outside this package')
+  if(debug.any { it.startsWith('com.yandex.android:mobileads:')||it.startsWith('io.appmetrica.analytics:') })throw new GradleException('Demo SDK leaked outside explicit releaseCheck variant')
+  def report=rootProject.file('../../.test-output/playtest39');report.mkdirs()
+  new File(report,'resolved-demo-dependencies.json').text=groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([demo:demo,debug:debug]))+'\n'
+  println 'Demo dependency graph PASS; debug unconfigured; no extra network/billing SDK'
  }
 }

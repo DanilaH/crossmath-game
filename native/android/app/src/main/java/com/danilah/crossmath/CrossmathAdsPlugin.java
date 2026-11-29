@@ -10,7 +10,7 @@ import java.io.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Durable optional ads bridge. No SDK is selected and every format is unavailable by default. */
+/** Durable optional ads bridge. Explicit demo SDK variant; production remains unavailable. */
 @CapacitorPlugin(name="CrossmathAds")
 public class CrossmathAdsPlugin extends Plugin {
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -29,7 +29,7 @@ public class CrossmathAdsPlugin extends Plugin {
         Show(FullscreenLease l,PluginCall c,String r,String profile,String rewardKind){lease=l;call=c;requestId=r;profileId=profile;kind=rewardKind;}
     }
     // Deliberate SDK integration point. Changing this requires owner approval + native acceptance.
-    protected CrossmathAdProvider createProvider(){return new CrossmathAdProvider.Unconfigured();}
+    protected CrossmathAdProvider createProvider(){return AdProviderFactory.create(getContext(),GameStoragePlugin.IO,main);}
     @Override public void load(){
         provider=createProvider();
         focus=hasFocus->reconcileBanner();bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);
@@ -70,6 +70,18 @@ public class CrossmathAdsPlugin extends Plugin {
             });
         }catch(Exception error){/* unavailable, never a gameplay prerequisite */}
     }
+    @PluginMethod public void adPrivacy(PluginCall call){main.post(()->call.resolve(privacyStatus()));}
+    private JSObject privacyStatus(){
+        JSObject result=new JSObject();boolean enabled=provider instanceof DemoPrivacyControl;
+        result.put("enabled",enabled);result.put("loaded",enabled&&((DemoPrivacyControl)provider).privacyLoaded());
+        if(enabled){DemoPrivacyControl p=(DemoPrivacyControl)provider;result.put("ageRestricted",p.ageRestricted());result.put("consent",p.userConsent());}
+        return result;
+    }
+    @PluginMethod public void saveAdPrivacy(PluginCall call){main.post(()->{
+        Boolean age=call.getBoolean("ageRestricted"),consent=call.getBoolean("consent");
+        if(disposed||!(provider instanceof DemoPrivacyControl)||age==null||consent==null){call.reject("Explicit advertising choices required");return;}
+        ((DemoPrivacyControl)provider).savePrivacy(age,consent,ok->{if(disposed){call.reject("Advertising owner disposed");return;}if(ok)call.resolve(privacyStatus());else call.reject("Advertising choices were not saved");});
+    });}
     private boolean active(){return !disposed&&foreground&&getActivity()!=null&&!getActivity().isFinishing()&&getActivity().getWindow().getDecorView().hasWindowFocus();}
     private JSObject status(){
         JSObject state=new JSObject();boolean rewarded=false,interstitial=false,hasBanner=false,bonus=false;
