@@ -64,8 +64,8 @@ export class GameUi {
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
     this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),()=>this.render()):undefined;
     this.feedback=new Feedback(()=>session.state.settings);
-    this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap());
-    this.resultPresentation=new ResultPresentation(()=>session.state,(key,generation)=>this.feedback.resultCue(key,generation),()=>this.feedback.cancelPresentation());
+    this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
+    this.resultPresentation=new ResultPresentation(()=>session.state,(key,generation)=>this.feedback.resultCue(key,generation),active=>this.feedback.cancelPresentation(active));
     this.board=new BoardView($('board'),$('tray'),$('note'),this.feedback,()=>this.busy||session.writing||this.blocked||this.saveFailed||!this.ready,()=>this.reduced(),(action,metadata)=>this.command(action,metadata),()=>this.language);
     this.meta=new MetaView($('hub'),{
       joinLeague:()=>{this.run(async()=>({committed:await session.enterLeague()}));},
@@ -178,7 +178,7 @@ export class GameUi {
     $('replace-reload').onclick = () => location.reload();
     $('retry').onclick=()=>this.retryAction?.();$('reload').onclick=()=>location.reload();
     this.clock=setInterval(()=>{this.tick();this.renderTime();},200);
-    this.timer=setInterval(()=>{this.tick();if(this.ready)this.ads?.refresh();if(!this.busy&&this.ready&&!this.saveFailed&&(session.hasDayChange()||session.hasLeagueUpdate()))this.run(async()=>({committed:await session.refreshDay()}));else if(this.elapsed>=10)this.checkpoint();},2000);this.render();
+    this.timer=setInterval(()=>{this.tick();if(this.ready)this.ads?.refresh();if(!this.busy&&this.ready&&!this.saveFailed&&(session.hasDayChange()||session.hasLeagueUpdate()))this.run(async()=>({committed:await session.refreshDay()}),()=>{},undefined,false);else if(this.elapsed>=10)this.checkpoint();},2000);this.render();
   }
   private closeAvatar():boolean {
     const dialog=$<HTMLDialogElement>('avatar-dialog');if(!dialog.open)return false;
@@ -357,11 +357,11 @@ export class GameUi {
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
   setReady():void{this.ready=true;this.feedback.prewarm();this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
-  feedbackReasons(reasons:readonly string[]):void{this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation'].includes(r)))this.buttonFeel.suspend();}
+  feedbackReasons(reasons:readonly string[]):void{this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace'].includes(r)))this.buttonFeel.suspend();}
   activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.meta.skipWorkshopReveal();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();queueMicrotask(()=>this.checkpoint());}this.render();}
-  private checkpoint():void{if(this.busy||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;this.run(async time=>({committed:await this.session.checkpoint(time)}));}
-  private run(operation:(elapsed:number)=>Promise<{committed:boolean}>,after:()=>void=()=>{},onFailure?:(error:unknown)=>void):void{
-    if(this.busy||this.session.writing)return;const acknowledge=this.buttonFeel.defer();this.finishReadouts();this.tick();const time=this.elapsed,before=this.session.state;this.busy=true;this.render();this.retryAction=()=>this.run(operation,after,onFailure);
+  private checkpoint():void{if(this.busy||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;this.run(async time=>({committed:await this.session.checkpoint(time)}),()=>{},undefined,false);}
+  private run(operation:(elapsed:number)=>Promise<{committed:boolean}>,after:()=>void=()=>{},onFailure?:(error:unknown)=>void,userIntent=true):void{
+    if(this.busy||this.session.writing)return;const acknowledge=userIntent?this.buttonFeel.defer():undefined;this.finishReadouts();this.tick();const time=this.elapsed,before=this.session.state;this.busy=true;this.render();this.retryAction=()=>this.run(operation,after,onFailure,userIntent);
     void operation(time).then(result=>{
       if(result.committed){
         this.elapsed=Math.max(0,this.elapsed-time);

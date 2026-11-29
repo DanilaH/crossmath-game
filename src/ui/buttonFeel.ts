@@ -7,7 +7,7 @@ export class ButtonFeel {
  private cancelledClick=false;
  private down:{id:number;x:number;y:number;node:HTMLElement;faces:HTMLElement[]}|undefined;
  private remove:(()=>void)[]=[];
- constructor(private readonly reduced:()=>boolean,private readonly cue:()=>void){
+ constructor(private readonly reduced:()=>boolean,private readonly cue:()=>void,private readonly canActivate:()=>boolean=()=>true){
   this.on('pointerdown',this.pointerDown);this.on('pointermove',this.pointerMove);this.on('pointerup',this.pointerUp);this.on('pointercancel',this.cancel);
   this.on('scroll',this.cancel);this.on('click',this.click);this.on('change',this.change);
   this.on('keydown',this.keyDown);this.on('keyup',this.keyUp);
@@ -38,8 +38,14 @@ export class ButtonFeel {
   window.dispatchEvent(new CustomEvent('crossmath-button-feel',{detail:{phase:animate?'up':'cancel',id:down.node.id}}));
  }
  private pointerDown=(e:PointerEvent):void=>{if(!e.isPrimary||e.button!==0){this.cancelledClick=true;this.cancel();return;}this.cancelledClick=false;const node=this.control(e.target);if(node)this.press(node,e.pointerId,e.clientX,e.clientY);};
- private pointerMove=(e:PointerEvent):void=>{if(this.down&&(e.pointerId!==this.down.id||Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)>9)){this.cancelledClick=true;this.cancel();}};
- private pointerUp=(e:PointerEvent):void=>{if(this.down?.id===e.pointerId)this.release(true);};
+ private pointerMove=(e:PointerEvent):void=>{if(this.down&&(e.pointerId!==this.down.id||Math.hypot(e.clientX-this.down.x,e.clientY-this.down.y)>12)){this.cancelledClick=true;this.cancel();}};
+ private pointerUp=(e:PointerEvent):void=>{
+  const down=this.down;if(down?.id!==e.pointerId)return;this.release(true);
+  // The existing kit dock activates with .click() on this trusted pointerup.
+  // Observe its intent; leave activation and its compatibility-click fence untouched.
+  if(e.isTrusted&&e.isPrimary&&!this.cancelledClick&&this.canActivate()&&(e.pointerType==='touch'||e.pointerType==='pen')
+   &&down.node.closest('.tools')&&this.control(document.elementFromPoint(e.clientX,e.clientY))===down.node)this.begin(down.node,e);
+ };
  private cancel=():void=>{this.release(false);};
  private keyDown=(e:KeyboardEvent):void=>{if(!e.repeat&&(e.key===' '||e.key==='Enter')){const node=this.control(e.target);if(node)this.press(node,-1);}};
  private keyUp=(e:KeyboardEvent):void=>{if(e.key===' '||e.key==='Enter')this.release(true);};
@@ -49,10 +55,10 @@ export class ButtonFeel {
   setTimeout(()=>{if(this.intent===intent)this.intent=undefined;if(!intent.deferred)this.accept(intent,!event.defaultPrevented&&this.signature()!==intent.before);},0);
  }
  private click=(e:MouseEvent):void=>{
-  if(!e.isTrusted||e.detail>0&&this.cancelledClick)return;const node=this.control(e.target);if(!node||node.matches('select,input'))return;
+  if(!e.isTrusted||!this.canActivate()||e.detail>0&&this.cancelledClick)return;const node=this.control(e.target);if(!node||node.matches('select,input'))return;
   this.begin(node,e);
  };
- private change=(e:Event):void=>{if(!e.isTrusted)return;const node=this.control(e.target);if(node?.matches('select,input'))this.begin(node,e);};
+ private change=(e:Event):void=>{if(!e.isTrusted||!this.canActivate())return;const node=this.control(e.target);if(node?.matches('select,input'))this.begin(node,e);};
  /** Called synchronously by GameUi.run, including an inherited nested preview .click(). */
  defer():((accepted:boolean)=>void)|undefined {
   const intent=this.intent;if(!intent)return;intent.deferred=true;

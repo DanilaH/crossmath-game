@@ -11,7 +11,7 @@ describe('PT38 sampled feedback contracts',()=>{
  });
  it('retains legitimate dialog UI while additive hard blockers silence both channels',()=>{
   expect(feedbackEligibility([])).toEqual({ui:true,gameplay:true});
-  for(const reason of ['user','modal','navigation'])expect(feedbackEligibility([reason])).toEqual({ui:true,gameplay:false});
+  for(const reason of ['user','modal','navigation','replace'])expect(feedbackEligibility([reason])).toEqual({ui:true,gameplay:false});
   for(const reason of ['native-background','document-hidden','window-blur','ad','disposed','unknown'])expect(feedbackEligibility(['user',reason])).toEqual({ui:false,gameplay:false});
  });
  it('ships exact licensed, bounded PCM samples and two alternatives in all four categories',()=>{

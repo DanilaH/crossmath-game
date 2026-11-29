@@ -10,6 +10,7 @@ public final class HapticGate {
   if(next<=epoch||!fresh(issued,deadline,wall))return false;
   epoch=next;this.ui=ui;this.gameplay=gameplay;return true;
  }
+ public boolean allows(boolean isUi){return foreground&&(isUi?ui:gameplay);}
  public boolean pulse(long requested,long issued,long deadline,long wall,long monotonic,boolean isUi,int nextPriority,boolean coin){
   if(requested!=epoch||!fresh(issued,deadline,wall)||!(isUi?ui:gameplay)||nextPriority<0||nextPriority>2)return false;
   if(coin&&monotonic-lastCoin<350||monotonic-last<35&&nextPriority<=priority)return false;

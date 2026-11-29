@@ -17,7 +17,7 @@ export function vibrationFor(kind: Cue, detail: CueDetail): number | number[] | 
 }
 const keys=['ui','pick','wood0','wood1','wood2','swap','right','right-contact','right-double','right-swap','wrong','wrong-contact','wrong-swap','return','sort','undo','start','win','coin','xp','rank','league','award'] as const;
 type Sample=typeof keys[number];
-const soft=new Set(['user','modal','navigation']);
+const soft=new Set(['user','modal','navigation','replace']);
 export function feedbackEligibility(reasons:readonly string[]):{ui:boolean;gameplay:boolean}{
  return {ui:!reasons.some(reason=>!soft.has(reason)),gameplay:reasons.length===0};
 }
@@ -42,7 +42,7 @@ export class Feedback {
    .then(bytes=>this.getContext().decodeAudioData(bytes)).then(buffer=>{if(!this.disposed)this.buffers.set(key,buffer);}).catch(()=>{})
    .finally(()=>this.pending.delete(key));
  }
- setReasons(reasons:readonly string[]):void{const next=[...reasons];if(next.join('|')!==this.reasons.join('|')){this.audio.cancel();this.haptics.cancel();}this.reasons=next;this.sync();}
+ setReasons(reasons:readonly string[]):void{this.reasons=[...reasons];this.sync();}
  /** The isolated content lab uses an aggregate hard block. */
  setActive(active:boolean):void{this.setReasons(active?[]:['lab-block']);}
  pendingSetting(key:'sound'|'vibration',off:boolean):void{this.pendingOff[key]=off;this.sync();}
@@ -71,7 +71,7 @@ export class Feedback {
   this.play(sample,'gameplay','celebration',key==='board-win'||key==='rank-up'?.32:.27);
   this.haptics.pulse(key==='rank-up'?[12,29,12,29,16]:key==='board-win'?[12,35,16]:key==='coin-arrival'?7:10,'gameplay',2,key==='coin-arrival');
  }
- cancelPresentation():void{++this.resultGeneration;this.resultKeys.clear();this.audio.cancel();this.haptics.cancel();}
+ cancelPresentation(active=false):void{++this.resultGeneration;const owned=active||this.resultKeys.size>0;this.resultKeys.clear();if(owned){this.audio.cancel();this.haptics.cancel();}}
  workshopContact():void{this.play(`wood${this.wood++%3}` as Sample,'ui','contact');this.haptics.pulse(9,'ui',2);}
  dispose():void{this.disposed=true;this.audio.dispose();if(this.context&&this.context.state!=='closed')void this.context.close().catch(()=>{});this.buffers.clear();this.haptics.dispose();}
 }

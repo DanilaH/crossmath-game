@@ -16,9 +16,9 @@ import com.danilah.crossmath.ads.BridgeNumbers;
 import com.danilah.crossmath.haptics.HapticGate;
 @CapacitorPlugin(name="CrossmathHaptics")
 public final class CrossmathHapticsPlugin extends Plugin {
- private final HapticGate gate=new HapticGate();private Vibrator motor;
+ private final HapticGate gate=new HapticGate();private Vibrator motor;private String activeChannel;
  @Override public void load(){motor=(Vibrator)getContext().getSystemService(Context.VIBRATOR_SERVICE);}
- private void cancel(){if(motor!=null)try{motor.cancel();}catch(RuntimeException ignored){}}
+ private void cancel(){activeChannel=null;if(motor!=null)try{motor.cancel();}catch(RuntimeException ignored){}}
  @Override protected void handleOnResume(){gate.resume(System.currentTimeMillis());cancel();}
  @Override protected void handleOnPause(){gate.pause();cancel();}
  @Override protected void handleOnDestroy(){gate.pause();cancel();}
@@ -26,7 +26,7 @@ public final class CrossmathHapticsPlugin extends Plugin {
  private void reply(PluginCall call,boolean accepted){JSObject result=new JSObject();result.put("accepted",accepted);call.resolve(result);}
  @PluginMethod public void configure(PluginCall call){getActivity().runOnUiThread(()->{
   boolean accepted=gate.configure(number(call,"epoch"),number(call,"issuedAt"),number(call,"deadline"),System.currentTimeMillis(),Boolean.TRUE.equals(call.getBoolean("ui")),Boolean.TRUE.equals(call.getBoolean("gameplay")));
-  if(accepted)cancel();reply(call,accepted);
+  if(accepted&&(Boolean.TRUE.equals(call.getBoolean("cancel"))||activeChannel!=null&&!gate.allows("ui".equals(activeChannel))))cancel();reply(call,accepted);
  });}
  @PluginMethod public void pulse(PluginCall call){getActivity().runOnUiThread(()->{
   boolean accepted=false;
@@ -37,7 +37,7 @@ public final class CrossmathHapticsPlugin extends Plugin {
    if(total>150||motor==null||!motor.hasVibrator()||Settings.System.getInt(getContext().getContentResolver(),Settings.System.HAPTIC_FEEDBACK_ENABLED,1)==0){reply(call,false);return;}
    String channel=call.getString("channel");if(!"ui".equals(channel)&&!"gameplay".equals(channel)){reply(call,false);return;}
    accepted=gate.pulse(number(call,"epoch"),number(call,"issuedAt"),number(call,"deadline"),System.currentTimeMillis(),SystemClock.elapsedRealtime(),"ui".equals(channel),(int)number(call,"priority"),Boolean.TRUE.equals(call.getBoolean("coin")));
-   if(accepted){cancel();AudioAttributes usage=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build();
+   if(accepted){cancel();activeChannel=channel;AudioAttributes usage=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build();
     if(Build.VERSION.SDK_INT>=26)motor.vibrate(VibrationEffect.createWaveform(pattern,-1),usage);else motor.vibrate(pattern,-1,usage);
    }
   }catch(Exception ignored){accepted=false;}

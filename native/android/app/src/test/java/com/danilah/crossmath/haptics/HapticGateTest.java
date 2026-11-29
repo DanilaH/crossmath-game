@@ -2,6 +2,11 @@ package com.danilah.crossmath.haptics;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class HapticGateTest {
+ @Test public void softBlockKeepsUiChannel(){
+  HapticGate g=new HapticGate();g.resume(100);assertTrue(g.configure(1,100,200,100,true,true));
+  assertTrue(g.allows(true));assertTrue(g.allows(false));assertTrue(g.configure(2,101,201,101,true,false));
+  assertTrue(g.allows(true));assertFalse(g.allows(false));g.pause();assertFalse(g.allows(true));
+ }
  @Test public void epochsAndResume(){
   HapticGate g=new HapticGate();assertFalse(g.configure(1,100,200,100,true,true));g.resume(100);
   assertTrue(g.configure(1,100,200,100,true,true));assertFalse(g.configure(1,100,200,100,true,true));

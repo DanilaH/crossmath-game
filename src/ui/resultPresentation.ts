@@ -33,7 +33,7 @@ export class ResultPresentation {
   private generation=0;
   private disposed=false;
   private language:Language='ru';
-  constructor(private readonly state:()=>Save,private readonly cue:(key:ResultCue,generation:number)=>void,private readonly cancelCue:()=>void){
+  constructor(private readonly state:()=>Save,private readonly cue:(key:ResultCue,generation:number)=>void,private readonly cancelCue:(active:boolean)=>void){
     window.addEventListener('resize',this.resize);
     document.addEventListener('scroll',this.scroll,true);
   }
@@ -201,7 +201,7 @@ export class ResultPresentation {
     $('result-flights').replaceChildren();delete $('result-rewards').dataset.counting;
     $('result').style.visibility='';$('result').dataset.stage='settled';
     if(had){const s=this.state();writeHudVisual(s.profile,s.settings.language);if(s.result){this.built=undefined;this.render(s,s.settings.language);if(s.result.id===owner.id){if(natural&&!document.hidden)this.focus(s.result.id);else this.focused=s.result.id;}}}
-    if(!natural)this.cancelCue();
+    if(!natural)this.cancelCue(had);
     if(had)$('result').dispatchEvent(new CustomEvent('crossmath-result-end',{bubbles:true,detail:Object.freeze({generation:endedGeneration,reason:natural?'complete':'interrupted'})}));
   }
   dispose():void {this.finish();this.disposed=true;window.removeEventListener('resize',this.resize);document.removeEventListener('scroll',this.scroll,true);}

@@ -17,3 +17,8 @@ it('drops repeated generic pulses and permits an immediate semantic replacement 
  h.pulse(7,'ui',0);now=110;h.pulse(7,'ui',0);expect(vibrate).toHaveBeenCalledTimes(1);h.pulse(8,'gameplay',2);expect(vibrate).toHaveBeenCalledTimes(2);
  now=150;h.pulse(7,'gameplay',2,true);now=499;h.pulse(7,'gameplay',2,true);expect(vibrate).toHaveBeenCalledTimes(3);now=500;h.pulse(7,'gameplay',2,true);expect(vibrate).toHaveBeenCalledTimes(4);h.dispose();vi.restoreAllMocks();
 });
+it('preserves an allowed UI pulse across a soft gameplay block, then cancels on hard block or explicit skip',()=>{
+ const vibrate=vi.fn();vi.stubGlobal('navigator',{vibrate});const h=new Haptics();h.setEligibility(true,true);h.pulse(7,'ui');
+ expect(vibrate.mock.calls.map(c=>c[0])).toEqual([7]);h.setEligibility(true,false);expect(vibrate.mock.calls.map(c=>c[0])).toEqual([7]);
+ h.setEligibility(false,false);expect(vibrate).toHaveBeenLastCalledWith(0);h.setEligibility(true,true);h.cancel();expect(vibrate).toHaveBeenLastCalledWith(0);h.dispose();
+});

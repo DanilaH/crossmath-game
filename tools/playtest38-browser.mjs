@@ -19,7 +19,7 @@ async function scene({rate=1,muted=false,noContext=false,noMotor=false,missing=f
   window.addEventListener('crossmath-result-cue',e=>trace('result',e.detail));
   Object.defineProperty(navigator,'vibrate',{configurable:true,writable:true,value:noMotor?undefined:pattern=>{if(pattern!==0)trace('haptic',{pattern});return true;}});
   if(noContext)window.AudioContext=class{constructor(){throw Error('unsupported audio');}};
-  else{const start=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...args){trace('source',{duration:this.buffer.duration});return start.apply(this,args);};}
+  else{const start=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...args){const context=this.context,began=context.currentTime,duration=this.buffer.duration;trace('source',{duration});this.addEventListener('ended',()=>trace('source-end',{duration,elapsedAudio:context.currentTime-began}),{once:true});return start.apply(this,args);};}
   const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(window.pt38Fail&&k==='crossmath.save.v1')throw Error('PT38 before root');return original.call(this,k,v);};
  },{seed,muted,noContext,noMotor});
  if(rate!==1){const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate});}
@@ -37,7 +37,7 @@ try{
   assert.ok(pressed.faces.some(t=>t!=='none'));assert.ok(Math.abs(pressed.box.x-box.x)<.1&&Math.abs(pressed.box.y-box.y)<.1);
   await page.screenshot({path:out+`/button-down-${rate}.png`});await page.mouse.up();await page.waitForTimeout(220);await page.locator('#pause-dialog[open]').waitFor();
   let log=await trace(page);assert.equal(log.filter(e=>e.type==='cue'&&e.key==='ui'&&e.scheduled).length,1,JSON.stringify(log));
-  assert.equal(log.filter(e=>e.type==='haptic').length,1);rows.push({case:'accepted pause',rate,pressed,trace:log});
+  assert.equal(log.filter(e=>e.type==='haptic').length,1);assert.ok(log.some(e=>e.type==='source-end'&&e.elapsedAudio>=.05),'The accepted UI sample finishes; a routine render cannot cut it off');rows.push({case:'accepted pause',rate,pressed,trace:log});
   await clear(page);await page.locator('#resume').focus();await page.keyboard.press('Space');await page.waitForTimeout(250);
   log=await trace(page);assert.equal(log.filter(e=>e.type==='cue'&&e.key==='ui').length,1);assert.equal(await page.locator('#pause-dialog').evaluate(n=>n.open),false);rows.push({case:'keyboard resume',rate,trace:log});
   // A real ordinary dialog button is still eligible under soft pause.
@@ -50,6 +50,27 @@ try{
   await page.evaluate(()=>{window.pt38Fail=true;});await clear(page);await page.locator('#theme').click();await page.waitForTimeout(250);log=await trace(page);
   assert.equal(log.filter(e=>['source','haptic'].includes(e.type)).length,0);assert.equal((await save(page)).settings.theme,'light');rows.push({case:'write failure is silent',rate,trace:log});
   await context.close();
+ }
+ // A refused Rank press cannot borrow a navigation ACK or an automatic time checkpoint.
+ for(const rate of [1,4]){
+  const seed=createSave('refused38-'+rate,'2026-11-29T12:00:00Z','UTC','attempt');
+  const {page,context}=await episode(browser,host.url,seed,{width:390,height:844,realPerformance:true});
+  if(rate!==1)await(await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate',{rate});
+  await page.waitForTimeout(400);
+  await page.evaluate(()=>{
+   window.pt38=[];window.addEventListener('crossmath-feedback',e=>window.pt38.push({type:'cue',...e.detail}));
+   const original=window.Capacitor.nativePromise;let held=false;
+   window.Capacitor.nativePromise=function(plugin,method,options){
+    if(!held&&plugin==='GameStorage'&&method==='compareAndSet'){held=true;return new Promise((resolve,reject)=>{window.commit38=()=>original.call(this,plugin,method,options).then(resolve,reject);});}
+    return original.call(this,plugin,method,options);
+   };
+   // Release only after the Rank target handler has honestly refused while busy.
+   document.addEventListener('click',e=>{if(e.target.closest?.('#rank'))window.commit38?.();});
+  });
+  await page.locator('#home').tap();await page.waitForFunction(()=>!!window.commit38);assert.equal(await page.locator('#rank').isDisabled(),false);
+  await page.locator('#rank').tap();await page.locator('#pause:not(:disabled)').waitFor({state:'attached'});await page.waitForTimeout(250);
+  const log=await trace(page);assert.equal(log.filter(e=>e.key==='ui').length,1,'Only the confirmed Home navigation owns a UI cue; refused Rank/automatic checkpoint own none');
+  assert.equal(await page.locator('dialog[open]').count(),0);assert.equal((await save(page)).meta.screen,'home');const resume=await page.locator('#continue-game').count()?'#continue-game':'#campaign-primary';await tap(page,resume);await clear(page);await tap(page,'#help');const helpLog=await trace(page);assert.equal(helpLog.filter(e=>e.key==='ui').length,1,'A legitimate Help opening keeps its UI cue while an automatic checkpoint runs');assert.equal(await page.locator('#help-dialog').evaluate(n=>n.open),true);rows.push({case:'refused press during real pending navigation',rate,trace:log,acceptedHelpTrace:helpLog});await context.close();
  }
  for(const options of [{missing:true},{noContext:true},{noMotor:true},{reduced:true}]){
   const {page,context}=await scene(options);await clear(page);await tap(page,'#pause');await tap(page,'#resume');const log=await trace(page);
