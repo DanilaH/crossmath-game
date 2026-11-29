@@ -58,7 +58,7 @@ try{
     await view(page,key+'-today');
    }else{
     const home=await page.evaluate(()=>{const tab=document.querySelector('#root-tabs').getBoundingClientRect().top;return {height:document.documentElement.scrollHeight,view:innerHeight,fit:['#campaign-primary','#new-game','#daily-primary','#album-open'].every(selector=>{const r=document.querySelector(selector).getBoundingClientRect();return r.top>=0&&r.bottom<=tab;})};});
-    assert.equal(home.height,home.view);assert.equal(home.fit,true);
+    if(height>480){assert.equal(home.height,home.view);assert.equal(home.fit,true);}else{await page.mouse.move(width/2,height/2);await page.mouse.wheel(0,height);await page.waitForFunction(()=>scrollY>0);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert.equal(await page.locator('#daily-primary').evaluate(e=>{const r=e.getBoundingClientRect(),tab=document.querySelector('#root-tabs').getBoundingClientRect();return r.top>=0&&r.bottom<=tab.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true);}
    }
    const after=await snapshot(page);assert.deepEqual(after.profile,before.profile);assert.deepEqual(after.career,before.career);assert.deepEqual(after.result,before.result);
   }

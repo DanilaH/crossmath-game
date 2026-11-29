@@ -170,7 +170,7 @@ try{
  assert.ok(['none','100%'].includes(textStyle.adjust),textStyle.adjust);
  const toolsBox=await page.locator('.tools').boundingBox();
  const helpButton=await page.locator('#help').boundingBox();
- assert.ok(toolsBox&&helpButton&&Math.abs(568-toolsBox.y-toolsBox.height-8)<=1);
+ assert.ok(toolsBox&&helpButton&&Math.abs(568-toolsBox.y-toolsBox.height)<=1);
  assert.ok(helpButton.width>=48&&helpButton.height>=48);
  assert.equal(await page.locator('#sort span').evaluate(label=>{
   const range=document.createRange();

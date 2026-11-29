@@ -123,10 +123,15 @@ try{
    const controls=['#campaign-primary','#new-game','#daily-primary','#album-open','#tab-modes'].map(rect);
    return {panelBottoms:panels.map(r=>r.bottom),tabTop,minTarget:Math.min(...controls.map(r=>Math.min(r.width,r.height))),
      firstViewport:panels.every(r=>r.top>=0&&r.bottom<=tabTop&&r.left>=0&&r.right<=innerWidth),
-     documentHeight:document.documentElement.scrollHeight,scrollY};
+     documentHeight:document.documentElement.scrollHeight,navHeight:rect('#root-tabs').height,scrollY};
   });
-  assert.ok(data.firstViewport, JSON.stringify(data));
-  assert.equal(data.documentHeight,height);
+  if(height===480&&width===320){
+   // #36 explicitly permits necessary compact scrolling; no arbitrary trailing space.
+   assert.ok(Math.abs(data.documentHeight-Math.max(...data.panelBottoms)-data.navHeight)<=10,JSON.stringify(data));
+   await page.mouse.move(width/2,height/2);await page.mouse.wheel(0,height);await page.waitForFunction(()=>scrollY>0);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   assert.equal(await page.locator('#daily-primary').evaluate(e=>{const r=e.getBoundingClientRect(),tab=document.querySelector('#root-tabs').getBoundingClientRect();return r.top>=60&&r.bottom<=tab.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true);
+   await page.evaluate(()=>window.scrollTo(0,0));
+  }else{assert.ok(data.firstViewport, JSON.stringify(data));assert.equal(data.documentHeight,height);}
   assert.equal(data.scrollY,0);
   assert.ok(data.minTarget>=48);
   geometry.push({screen:'home',viewport:[width,height],...data});

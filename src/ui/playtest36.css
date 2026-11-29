@@ -147,3 +147,6 @@ body #play-screen .play-stats { padding-block:0; min-height:16px; }
 .achievement-art .badge-lock:before { width:6px; height:6px; top:-6px; left:0; }
 /* The old result dock still clears the solved board until the scoped #37 overlay. */
 #play-screen:has(> #result:not([hidden])) .play-area { justify-content:start; }
+@media(max-width:340px) and (max-height:680px) {
+  #hub[data-screen="home"] .resume-preview { height:58px; }
+}
