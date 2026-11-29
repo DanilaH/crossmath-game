@@ -11,6 +11,8 @@ const {getPuzzle}=await vite.ssrLoadModule('/src/content/catalog.ts');
 const {createAttempt}=await vite.ssrLoadModule('/src/core/engine.ts');
 await cp('dist',out+'/packaged-web',{recursive:true});
 const host=await serve(out+'/packaged-web'),browser=await chromium.launch(),rows=[],errors=[];
+const expectedKinds={'touch-commands':1,'tool-modal-click':1,multitouch:1,cancel:6,fault:2,layout:32,'sort-pages':3,tint:2};
+let passed=false;
 function seed(id='cm-own-01-012',language='ru',theme='light'){
  const s=createSave('pt34','2026-11-28T12:00:00Z','UTC','initial');s.meta.screen='play';s.attempt=createAttempt(getPuzzle(id),'pt34-'+id);
  Object.assign(s.settings,{language,theme,reducedMotion:false,sound:false,vibration:false});return decodeSave(s);
@@ -107,7 +109,7 @@ try{
   assert.deepEqual((await save(page)).attempt.placements,before.attempt.placements,fault);assert.equal(await page.locator('#save-error').isVisible(),true,fault+' rejects the completed Return');assert.equal(await page.locator('#ghost').isHidden(),true);rows.push({kind:'fault',fault});await context.close();
  }
  // Layout/target matrix uses actual CDP touch and the packaged RC; banner changes WebView bounds.
- for(const [width,height] of [[320,480],[360,640],[390,844],[412,915]])for(const banner of [false,true])for(const [language,theme] of [['ru','light'],['en','dark']]){
+ for(const [width,height] of [[320,480],[360,640],[390,844],[412,915]])for(const banner of [false,true])for(const language of ['ru','en'])for(const theme of ['light','dark']){
   const p=getPuzzle('cm-own-02-220'),s=seed(p.puzzleId,language,theme),hole=p.cells.find(c=>c.given===undefined);
   const {page,context}=await episode(browser,host.url,s,{width,height,banner});await page.waitForFunction(h=>innerHeight===h,height-(banner?50:0));await marker(page);await frame(page);
   const before=await save(page),from=await center(page,token('t0')),to=await center(page,cell(hole.id));
@@ -148,5 +150,8 @@ try{
   await page.screenshot({path:out+'/equations-'+theme+'.png'});await tap(page,cell(3));await tap(page,'#return');assert.equal(await page.locator(cell(0)).getAttribute('data-column-state'),'neutral');await tap(page,'#undo');assert.equal(await page.locator(cell(0)).getAttribute('data-column-state'),'invalid');
   rows.push({kind:'tint',theme,axisColors:true,givenTint:true,contrast45:true,returnUndo:true});await context.close();
  }
- assert.deepEqual(errors,[]);console.log('PT34 browser PASS · '+rows.length+' touch/cancel/fault/layout scenarios');
-}catch(error){errors.push(String(error));throw error;}finally{await writeFile(out+'/report.json',JSON.stringify({status:rows.length===31&&!errors.length?'PASS':'FAIL',rows,errors,scope:'Actual packaged RC + real Chromium touch, scripted native bridge/banner bounds; physical finger/latency NOT RUN'},null,2));await browser.close();host.close();await vite.close();}
+ const actualKinds=Object.fromEntries(Object.keys(expectedKinds).map(kind=>[kind,rows.filter(row=>row.kind===kind).length]));
+ assert.deepEqual(actualKinds,expectedKinds,'Every registered PT34 scenario must execute');
+ assert.equal(rows.length,Object.values(expectedKinds).reduce((sum,n)=>sum+n,0),'No missing or unregistered PT34 scenario');
+ assert.deepEqual(errors,[]);passed=true;console.log('PT34 browser PASS · '+rows.length+' touch/cancel/fault/layout scenarios');
+}catch(error){errors.push(String(error));throw error;}finally{await writeFile(out+'/report.json',JSON.stringify({status:passed?'PASS':'FAIL',expectedKinds,rows,errors,scope:'Actual packaged RC + real Chromium touch, scripted native bridge/banner bounds; physical finger/latency NOT RUN'},null,2));await browser.close();host.close();await vite.close();}
