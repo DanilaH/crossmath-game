@@ -190,7 +190,7 @@ export class GameUi {
       const button=document.createElement('button');button.type='button';button.dataset.avatar=String(i);
       button.setAttribute('aria-label',this.t(`Аватар ${i+1}`,`Avatar ${i+1}`));button.setAttribute('aria-pressed',String(i===(this.session.state.settings.avatarIndex??0)));
       button.append(leagueAvatar('portrait',i));button.onclick=()=>{
-        if(this.busy||this.session.writing||i===(this.session.state.settings.avatarIndex??0))return;
+        if(this.busy||this.session.writing)return;
         this.run(async time=>{await this.session.update({avatarIndex:i},this.session.state.attempt.userPaused,time);return {committed:true};},()=>{this.closeAvatar();},()=>{const error=$('avatar-error');error.hidden=false;error.textContent=this.t('Не удалось сохранить. Повторите выбор.','Could not save. Choose again to retry.');});
       };grid.append(button);
     }
