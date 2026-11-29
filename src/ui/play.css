@@ -683,18 +683,42 @@ html[data-host="browser"] .win-dock.shows-unlock { bottom: auto; }
 .ghost {
   width: 48px;
   height: 48px;
-  transform: translate(-50%, -100%);
+  transform: translate(-50%, -50%);
   box-shadow: 0 3px var(--play-chip-rim), 0 8px 18px var(--panel-shadow);
   opacity: .98;
 }
 
-.ghost.over-cell {
-  width: var(--landing-size, 40px);
-  height: var(--landing-size, 40px);
-  min-height: 0;
-  font-size: clamp(.75rem, calc(var(--landing-size) * .48), 1.25rem);
-  transform: translate(-50%, calc(-100% - var(--landing-clearance, 15px)));
+.ghost { min-height:0; pointer-events:none; }
+
+/* PT09: numeric squares retain separate axes at a crossing. */
+@property --row-tint { syntax:'<color>'; inherits:true; initial-value:transparent; }
+@property --column-tint { syntax:'<color>'; inherits:true; initial-value:transparent; }
+@property --eq-base { syntax:'<color>'; inherits:true; initial-value:transparent; }
+#board {
+  --eq-good:#dcebd9; --eq-bad:#f0dbd7; --eq-neutral:#edf2ee; --eq-ink:#243d30;
+  --eq-green:#3c7d4f; --eq-red:#aa4f50;
 }
+body.dark #board {
+  --eq-good:#243e33; --eq-bad:#533338; --eq-neutral:#2e4059; --eq-ink:#fff0e6;
+  --eq-green:#6eb888; --eq-red:#da8f92;
+}
+#board :is(.cell,.given) { --row-tint:transparent; --column-tint:transparent; --eq-base:var(--eq-neutral); transition:--row-tint 130ms,--column-tint 130ms,--eq-base 130ms; }
+#board [data-row-state="valid"] { --row-tint:var(--eq-green); }
+#board [data-row-state="invalid"] { --row-tint:var(--eq-red); }
+#board [data-column-state="valid"] { --column-tint:var(--eq-green); }
+#board [data-column-state="invalid"] { --column-tint:var(--eq-red); }
+#board [data-row-state="valid"][data-column-state="valid"] { --eq-base:var(--eq-good); }
+#board [data-row-state="invalid"][data-column-state="invalid"] { --eq-base:var(--eq-bad); }
+#board :is(.cell,.given):is([data-row-state="valid"],[data-row-state="invalid"],[data-column-state="valid"],[data-column-state="invalid"]) {
+  --equation-face:linear-gradient(var(--row-tint),var(--row-tint)) center bottom / 100% 4px no-repeat,linear-gradient(var(--column-tint),var(--column-tint)) left center / 4px 100% no-repeat,var(--eq-base);
+}
+#board .given[style], #board .cell .tile { transition:background-color 130ms,color 130ms; }
+#board :is([data-row-state="valid"],[data-row-state="invalid"],[data-column-state="valid"],[data-column-state="invalid"]).given,
+#board :is([data-row-state="valid"],[data-row-state="invalid"],[data-column-state="valid"],[data-column-state="invalid"]).cell .tile {
+  background:var(--equation-face); color:var(--eq-ink);
+}
+body.calm #board :is(.given,.cell,.tile) { transition:none; }
+@media (prefers-reduced-motion:reduce) { #board :is(.given,.cell,.tile) { transition:none; } }
 
 @media (max-height: 590px) {
   #play-screen { gap: 2px; }

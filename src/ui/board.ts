@@ -1,16 +1,19 @@
 import { expressionSignature } from '../core/engine';
 import { conflictText, localize, operatorGlyph } from './locale';
 import type { Language } from './locale';
-import { OwnedDomMotion } from '@danilah/mini-games-kit/feel';
+import { OwnedDomMotion,installTouchActivation } from '@danilah/mini-games-kit/feel';
 import { cellValue, evaluate, tokenValue } from '../core/types';
 import type { Attempt, BoardAction, Puzzle } from '../core/types';
 import type { Feedback } from './feedback';
 import { moveIsCurrent } from './playFeedback';
 import type { MoveFeedback } from './playFeedback';
+import {clipRect,contains,ghostCenter,resolveDragTarget} from './dragTarget';
+import type {Rect} from './dragTarget';
+import {equationTints} from './equationTint';
 
 type Source={kind:'token'|'cell';id:string};
 type Target=Source|{kind:'return';id:string};
-interface Gesture{pointer:number;source:Source;piece:HTMLElement;x:number;y:number;drag:boolean;revision:number;commandId:string}
+interface Gesture{pointer:number;source:Source;piece:HTMLElement;x:number;y:number;drag:boolean;revision:number;commandId:string;type:string;size:number;sourceRect:Rect;leftSource:boolean;target:number|undefined}
 interface Landing { cell: number; revision: number; from: DOMRect }
 export const equationText=(p:Puzzle,a:Attempt,index:number):string=>{const eq=p.equations[index]!;const [left,right,result]=eq.cells.map(id=>cellValue(p,a,id)??'□');return `${left} ${operatorGlyph[eq.op]} ${right} = ${result}`;};
 export class BoardView {
@@ -28,6 +31,7 @@ export class BoardView {
   private readonly boardScroll: HTMLElement;
   private readonly playArea: HTMLElement;
   private readonly tools: HTMLElement;
+  private readonly disposeToolTouch:()=>void;
   private readonly boardSize: ResizeObserver;
   private readonly trayViewport = document.querySelector<HTMLElement>('#traybox')!;
   private readonly trayNavigation = document.querySelector<HTMLElement>('#tray-nav')!;
@@ -40,6 +44,7 @@ export class BoardView {
     this.boardScroll = board.closest<HTMLElement>('.board-scroll')!;
     this.playArea = board.closest<HTMLElement>('.play-area')!;
     this.tools = this.playArea.querySelector<HTMLElement>('.tools')!;
+    this.disposeToolTouch=installTouchActivation(this.tools,{resolveButton:target=>target instanceof Element?target.closest<HTMLButtonElement>('button'):null});
     this.boardSize = new ResizeObserver(this.resize);
     for (const element of [this.playArea, this.note, this.trayViewport, this.tools]) {
       this.boardSize.observe(element);
@@ -49,7 +54,7 @@ export class BoardView {
     this.trayNext.onclick = () => this.pageTray(1);
     document.addEventListener('pointerdown',this.down);document.addEventListener('pointermove',this.move);document.addEventListener('pointerup',this.up);
     document.addEventListener('pointercancel',this.pointerCancel);document.addEventListener('lostpointercapture',this.pointerCancel);document.addEventListener('click',this.click,true);
-    window.addEventListener('resize',this.resize);window.addEventListener('blur',this.cancel);document.addEventListener('scroll',this.scroll,true);
+    window.addEventListener('resize',this.windowResize);window.addEventListener('blur',this.cancel);document.addEventListener('visibilitychange',this.visibility);document.addEventListener('scroll',this.scroll,true);
   }
   private t(ru:string,en:string):string {return localize(this.language(),ru,en);}
   update(puzzle: Puzzle, attempt: Attempt, move?: MoveFeedback): void {
@@ -78,6 +83,14 @@ export class BoardView {
         state === 'invalid' && expressionSignature(puzzle,before,index) !== expressionSignature(puzzle,attempt,index) ? [index] : []);
     }
     this.render();
+    if(sorting)this.tray.scrollTop=0;
+    if(move?.cue==='return'&&moveIsCurrent(move,attempt)&&this.lastFeedbackCommand!==move.commandId){
+      const returned=Object.values(move.before.placements).find(id=>!Object.values(attempt.placements).includes(id));
+      const token=returned?this.tray.querySelector<HTMLElement>(`[data-token="${returned}"]`):null;
+      if(token){const r=token.getBoundingClientRect(),view=this.tray.getBoundingClientRect();if(r.bottom>view.bottom)this.tray.scrollTop+=r.bottom-view.bottom;else if(r.top<view.top)this.tray.scrollTop+=r.top-view.top;
+        if(!this.reduced())this.sortMotion.animate(token.firstElementChild,[{opacity:.5,translate:'0 -5px'},{opacity:1,translate:'0 0'}],{duration:140,easing:'ease-out'});}
+    }
+    this.updateTrayButtons();
     const landing = this.landing;
     if (this.disabled()) return;
     this.landing = undefined;
@@ -138,7 +151,7 @@ export class BoardView {
       } : {translate: '0 -5px', scale: '1.045'};
       const main = cell.id === move.cell;
       const arrival = this.motion.animate(face, [start, {translate: '0 0', scale: '1'}],
-        {duration: released ? 82 : 42, easing: released ? 'cubic-bezier(.24,.35,.68,1)' : 'linear', fill: 'backwards'}, {
+        {duration: released ? 130 : 42, easing: released ? 'cubic-bezier(.24,.35,.68,1)' : 'linear', fill: 'backwards'}, {
           onFinish: () => {
             if (!moveIsCurrent(move,this.attempt)) return;
             if (main) atContact();
@@ -243,6 +256,8 @@ export class BoardView {
       this.tray.scrollTop=0;
     }
     const used=new Set(Object.values(this.attempt.placements));
+    let last=-1;order.forEach((id,i)=>{if(!used.has(id))last=i;});
+    for(const [i,slot] of [...this.tray.querySelectorAll<HTMLElement>('.slot')].entries())slot.hidden=i>last;
     for(const token of this.tray.querySelectorAll<HTMLButtonElement>('button')){const id=token.dataset.token!;token.hidden=used.has(id);token.disabled=this.disabled()||this.attempt.status!=='playing';const active=this.selected?.kind==='token'&&this.selected.id===id;token.classList.toggle('selected',active);token.setAttribute('aria-pressed',String(active));token.setAttribute('aria-label',this.t(`Число ${tokenValue(this.puzzle,id)}, экземпляр ${Number(id.slice(1))+1}`,`Number ${tokenValue(this.puzzle,id)}, piece ${Number(id.slice(1))+1}`));}
   }
   private updateTrayButtons = (): void => {
@@ -265,13 +280,21 @@ export class BoardView {
     const width = this.trayViewport.clientWidth;
     const columns = Math.max(1, Math.floor((width + 3) / (48 + 3)));
     const rows = Number(getComputedStyle(this.trayViewport).getPropertyValue('--tray-rows'));
-    this.trayNavigation.hidden = !width || this.puzzle.tray.length <= columns * rows;
+    const fullPaged=this.puzzle.tray.length>columns*rows;
+    const fullColumns=Math.max(1,Math.floor((width-(fullPaged?48:0)+3)/51));
+    // Keep the authored tray/board allocation when only the empty tail is hidden.
+    const reserved=Math.min(rows,Math.ceil(this.puzzle.tray.length/fullColumns))*53-5;
+    this.tray.style.minHeight=Math.max(48,reserved)+'px';
+    this.trayViewport.style.minHeight=Math.max(48,reserved)+7+'px';
+    const needed=[...this.tray.querySelectorAll<HTMLElement>('.slot')].filter(e=>!e.hidden).length;
+    this.trayNavigation.hidden = !width || needed <= columns * rows;
+    this.tray.scrollTop=Math.min(this.tray.scrollTop,Math.max(0,this.tray.scrollHeight-this.tray.clientHeight));
     this.updateTrayButtons();
   }
 
   render():void{
     const p=this.puzzle,a=this.attempt;if(!p)return;
-    const states=evaluate(p,a),conceal=a.mode==='endless'&&a.status!=='won';
+    const states=evaluate(p,a),conceal=a.mode==='endless'&&a.status!=='won',tints=equationTints(p,a);
     const bad=new Set<number>(),linked=new Set<number>();
     p.equations.forEach((eq,i)=>{
       if(!conceal&&states[i]==='invalid')eq.cells.forEach(id=>bad.add(id));
@@ -286,6 +309,7 @@ export class BoardView {
       line.dataset.state = state;
     });
     for(const cell of p.cells){const e=this.cells.get(cell.id)!,v=cellValue(p,a,cell.id);e.classList.toggle('linked',linked.has(cell.id));
+      const tint=tints.get(cell.id)!;e.dataset.rowState=tint.row??tint.column??'neutral';e.dataset.columnState=tint.column??tint.row??'neutral';
       const relations=p.equations.map((eq,i)=>{
         if (!eq.cells.includes(cell.id)) return '';
         const relation = equationText(p,a,i);
@@ -305,7 +329,7 @@ export class BoardView {
       const active=this.selected?.kind==='cell'&&Number(this.selected.id)===cell.id;e.classList.toggle('selected',active);e.setAttribute('aria-pressed',String(active));
     }
     this.renderTray();
-    this.updateTrayButtons();
+    this.sizeTray();
     const focused = this.selectedCell();
     const axisFirst = (indices: number[]): number | undefined =>
       indices.find(index => this.equationLines[index]!.dataset.axis === this.preferredAxis) ?? indices[0];
@@ -365,7 +389,24 @@ export class BoardView {
   returnSelected():void{if(this.selected?.kind==='cell')this.dispatch({type:'ReturnToTray',cellId:Number(this.selected.id)});}
   clearSelection():void{this.selected=null;this.explanation='';this.supportIndices=[];this.render();}
   private source(el:Element|null):Source|null{const e=el?.closest<HTMLElement>('[data-cell],[data-token]');if(!e||e.hidden||(e as HTMLButtonElement).disabled)return null;return e.dataset.cell!==undefined?{kind:'cell',id:e.dataset.cell}:{kind:'token',id:e.dataset.token!};}
-  private drop(x:number,y:number):Target|null{const el=document.elementFromPoint(x,y),target=this.source(el);return target?.kind==='cell'?target:el?.closest('#traybox')?{kind:'return',id:''}:null;}
+  private visibleBounds():Rect{return {left:0,top:0,right:innerWidth,bottom:innerHeight};}
+  private dragDrop(g:Gesture,x:number,y:number):Target|null{
+    const pointer={x,y},bounds=clipRect(this.playArea.getBoundingClientRect(),this.visibleBounds());if(!bounds)return null;
+    const center=ghostCenter(pointer,{x:g.x,y:g.y},g.type,g.size,bounds);
+    this.ghost.style.left=center.x+'px';this.ghost.style.top=center.y+'px';
+    this.ghost.style.width=this.ghost.style.height=g.size+'px';
+    this.ghost.style.fontSize=Math.max(12,Math.min(24,g.size*.5))+'px';
+    if(!contains(g.sourceRect,pointer))g.leftSource=true;
+    const held=g.type==='touch'&&g.source.kind==='cell'&&!g.leftSource?Number(g.source.id):undefined;
+    const tray=clipRect(this.trayViewport.getBoundingClientRect(),this.visibleBounds());
+    if(g.source.kind==='cell'&&tray&&contains(tray,pointer)){g.target=undefined;return {kind:'return',id:''};}
+    const clip=clipRect(this.boardScroll.getBoundingClientRect(),bounds);
+    const visible=(e:HTMLElement)=>!!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
+    const cells=[...this.cells].flatMap(([id,e])=>{const rect=clip&&visible(e)?clipRect(e.getBoundingClientRect(),clip):null;return rect&&e.dataset.cell!==undefined?[{id,rect,enabled:!(e as HTMLButtonElement).disabled}]:[];});
+    const blocked=[...this.board.querySelectorAll<HTMLElement>('.given,.op')].flatMap(e=>{const rect=clip&&visible(e)?clipRect(e.getBoundingClientRect(),clip):null;return rect?[rect]:[];});
+    g.target=clip&&(held!==undefined||contains(clip,center))?resolveDragTarget(center,cells,blocked,parseFloat(this.board.style.getPropertyValue('--step')),g.target,held):undefined;
+    return g.target===undefined?null:{kind:'cell',id:String(g.target)};
+  }
   private dispatch(action:BoardAction,metadata?:{commandId:string;expectedRevision:number}):void{this.selected=null;this.explanation='';this.supportIndices=[];this.action(action,metadata??{commandId:crypto.randomUUID(),expectedRevision:this.attempt.boardRevision});}
   private transfer(source:Source,target:Target,metadata:{commandId:string;expectedRevision:number}):void{
     if(target.kind==='return'){if(source.kind==='cell')this.dispatch({type:'ReturnToTray',cellId:Number(source.id)},metadata);return;}
@@ -392,21 +433,25 @@ export class BoardView {
     this.dismissTutorial();
     const piece=(e.target as Element).closest<HTMLElement>('[data-cell],[data-token]')!;
     if(this.movable(source))piece.classList.add('grasping');
-    this.gesture={pointer:e.pointerId,source,piece,x:e.clientX,y:e.clientY,drag:false,revision:this.attempt.boardRevision,commandId:crypto.randomUUID()};document.body.setPointerCapture(e.pointerId);
+    const hit=parseFloat(this.board.style.getPropertyValue('--hit'));
+    this.gesture={pointer:e.pointerId,source,piece,x:e.clientX,y:e.clientY,drag:false,revision:this.attempt.boardRevision,commandId:crypto.randomUUID(),type:e.pointerType,size:Math.min(48,hit),sourceRect:piece.getBoundingClientRect(),leftSource:false,target:undefined};document.body.setPointerCapture(e.pointerId);
   };
   private move=(e:PointerEvent):void=>{const g=this.gesture;if(!g||g.pointer!==e.pointerId||this.disabled())return;
     if(!g.drag&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<8)return;
     if(!this.movable(g.source))return;
     if(!g.drag){g.drag=true;g.piece.classList.remove('grasping');g.piece.classList.add('lifted');this.ghost.textContent=String(g.source.kind==='token'?tokenValue(this.puzzle,g.source.id):cellValue(this.puzzle,this.attempt,Number(g.source.id)));this.ghost.hidden=false;this.feedback.cue('pick',{grasp:true});}
-    this.ghost.style.left=e.clientX+'px';this.ghost.style.top=e.clientY+'px';this.clearHover();const target=this.drop(e.clientX,e.clientY);
-    this.ghost.classList.toggle('over-cell', target?.kind === 'cell');
+    this.clearHover();const target=this.dragDrop(g,e.clientX,e.clientY);
+    this.ghost.classList.toggle('over-cell',target?.kind==='cell');
     if(target?.kind==='cell')this.cells.get(Number(target.id))?.classList.add('hover');else if(target?.kind==='return'&&g.source.kind==='cell')this.tray.parentElement!.classList.add('hover');
   };
-  private up=(e:PointerEvent):void=>{const g=this.gesture;if(!g||g.pointer!==e.pointerId)return;this.consumedPointerClick=true;const drop=this.drop(e.clientX,e.clientY),under=this.source(document.elementFromPoint(e.clientX,e.clientY));
+  private up=(e:PointerEvent):void=>{const g=this.gesture;if(!g||g.pointer!==e.pointerId)return;this.consumedPointerClick=true;let drop=g.drag?this.dragDrop(g,e.clientX,e.clientY):null;const under=this.source(document.elementFromPoint(e.clientX,e.clientY));
+    const screen=this.playArea.closest<HTMLElement>('#play-screen')!,active=clipRect(screen.getBoundingClientRect(),this.visibleBounds());
+    const completed=!!active&&contains(active,{x:e.clientX,y:e.clientY})&&g.revision===this.attempt.boardRevision&&!this.disabled();
+    if(g.drag&&completed&&g.source.kind==='cell'&&!drop)drop={kind:'return',id:''};
     if(g.drag&&(!drop||drop.kind==='return'&&g.source.kind==='token'))this.returnGhost(g);
     const released = g.drag && drop?.kind === 'cell' && !this.reduced()
       ? {cell: Number(drop.id), revision: g.revision, from: this.ghost.getBoundingClientRect()} : undefined;
-    this.cancel();if(this.disabled())return;this.landing=released;const metadata={commandId:g.commandId,expectedRevision:g.revision};
+    this.cancel();if(!completed)return;this.landing=released;const metadata={commandId:g.commandId,expectedRevision:g.revision};
     if(g.drag){if(drop)this.transfer(g.source,drop,metadata);}else if(under?.kind===g.source.kind&&under.id===g.source.id)this.tap(g.source,metadata);
   };
   private returnGhost(g:Gesture):void{if(this.reduced())return;const source=g.source.kind==='token'?this.tray.querySelector<HTMLElement>(`[data-token="${g.source.id}"]`):this.cells.get(Number(g.source.id));if(!source)return;
@@ -419,6 +464,8 @@ export class BoardView {
   suspend():void {this.landing=undefined;this.cancel();this.motion.cancelAll();this.sortMotion.cancelAll();}
   private pointerCancel=(e:PointerEvent):void=>{if(this.gesture?.pointer===e.pointerId)this.cancel();};
   private scroll=():void=>{if(this.gesture)this.cancel();};
+  private windowResize=():void=>{this.cancel();this.resize();};
+  private visibility=():void=>{if(document.hidden)this.suspend();};
   private click = (e: MouseEvent): void => {
     if (e.detail !== 0) {
       // A completed touch can reveal a result under the same coordinates before the browser dispatches click.
@@ -466,5 +513,5 @@ export class BoardView {
     this.board.classList.toggle('is-packed', hit === step && hit !== preferredHit);
     for (const [key, value] of Object.entries(geometry)) this.board.style.setProperty(key, value);
   };
-  dispose():void{this.suspend();this.boardSize.disconnect();this.tray.removeEventListener('scroll',this.updateTrayButtons);this.trayPrev.onclick=this.trayNext.onclick=null;document.removeEventListener('pointerdown',this.down);document.removeEventListener('pointermove',this.move);document.removeEventListener('pointerup',this.up);document.removeEventListener('pointercancel',this.pointerCancel);document.removeEventListener('lostpointercapture',this.pointerCancel);document.removeEventListener('click',this.click,true);document.removeEventListener('scroll',this.scroll,true);window.removeEventListener('resize',this.resize);window.removeEventListener('blur',this.cancel);}
+  dispose():void{this.suspend();this.disposeToolTouch();this.boardSize.disconnect();this.tray.removeEventListener('scroll',this.updateTrayButtons);this.trayPrev.onclick=this.trayNext.onclick=null;document.removeEventListener('pointerdown',this.down);document.removeEventListener('pointermove',this.move);document.removeEventListener('pointerup',this.up);document.removeEventListener('pointercancel',this.pointerCancel);document.removeEventListener('lostpointercapture',this.pointerCancel);document.removeEventListener('click',this.click,true);document.removeEventListener('scroll',this.scroll,true);document.removeEventListener('visibilitychange',this.visibility);window.removeEventListener('resize',this.windowResize);window.removeEventListener('blur',this.cancel);}
 }

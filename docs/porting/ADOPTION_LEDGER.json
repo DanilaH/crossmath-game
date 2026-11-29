@@ -411,7 +411,12 @@
       "dependencies": "привязка к событию UI, доступность и повтор на телефоне",
       "nextAction": "Проверить cancel и край экрана, не теряя фишку",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/5ad2985fe6b1da8d137530a2cd13d632b9f8f263/research/games/crossmath/porting/SOURCE_FEATURES.json#L189",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/7d2f3e03cc482b6b6fed28abc3cfe7dd8fc3bef6/src/ui/board.ts"
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/7d2f3e03cc482b6b6fed28abc3cfe7dd8fc3bef6/src/ui/board.ts",
+      "playtest34": {
+        "candidateBehavior": "docs/acceptance/playtest34/README.md",
+        "originalParity": "Not raised by this product change",
+        "nextAction": "Physical precision/latency acceptance after project CI"
+      }
     },
     {
       "id": "easy-switch",
@@ -2133,7 +2138,12 @@
       "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/7d2f3e03cc482b6b6fed28abc3cfe7dd8fc3bef6/src/ui/metaView.ts",
       "additionalSourceEvidence": [
         "https://github.com/DanilaH/mini-games-kit/blob/623fd9042f4f50295b24b2fe9ad58d0c31b5539f/research/games/crossmath/porting/full-system-audit-20261123/EASYFUN_FEEDBACK_EXIT_RECHECK.md"
-      ]
+      ],
+      "playtest34": {
+        "candidateBehavior": "docs/acceptance/playtest34/README.md",
+        "originalParity": "Not raised by this product change",
+        "nextAction": "Physical precision/latency acceptance after project CI"
+      }
     },
     {
       "id": "easy-observability",
@@ -2516,7 +2526,12 @@
       "dependencies": "банк + валидатор + контракт сохранения",
       "nextAction": "Проверить два равных числа, уже поставленную фишку и Undo",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/5ad2985fe6b1da8d137530a2cd13d632b9f8f263/research/games/crossmath/porting/SOURCE_FEATURES.json#L1211",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/7d2f3e03cc482b6b6fed28abc3cfe7dd8fc3bef6/src/core/engine.ts"
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/7d2f3e03cc482b6b6fed28abc3cfe7dd8fc3bef6/src/core/engine.ts",
+      "playtest34": {
+        "candidateBehavior": "docs/acceptance/playtest34/README.md",
+        "originalParity": "Not raised by this product change",
+        "nextAction": "Physical precision/latency acceptance after project CI"
+      }
     },
     {
       "id": "guru-return-tray",
@@ -2529,7 +2544,12 @@
       "dependencies": "банк + валидатор + контракт сохранения",
       "nextAction": "Вернуть фишку, восстановить сессию, отменить и проверить идентификатор",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/5ad2985fe6b1da8d137530a2cd13d632b9f8f263/research/games/crossmath/porting/SOURCE_FEATURES.json#L1222",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/7d2f3e03cc482b6b6fed28abc3cfe7dd8fc3bef6/src/core/engine.ts"
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/7d2f3e03cc482b6b6fed28abc3cfe7dd8fc3bef6/src/core/engine.ts",
+      "playtest34": {
+        "candidateBehavior": "docs/acceptance/playtest34/README.md",
+        "originalParity": "Not raised by this product change",
+        "nextAction": "Physical precision/latency acceptance after project CI"
+      }
     },
     {
       "id": "easy-sound-setting",
@@ -15799,6 +15819,31 @@
     "sourceFeatureId": "ref-background",
     "originalParity": "UNKNOWN",
     "device": "NOT RUN",
+    "runtimeChange": false
+  },
+  "playtest34": {
+    "issue": 34,
+    "build": "0.5.32/37",
+    "baseline": "49a1e44c025caba73ac7498bc72b674fd4159592",
+    "sourceFeatureIds": [
+      "easy-drag",
+      "guru-sort-tray",
+      "guru-return-tray",
+      "easy-feedback"
+    ],
+    "ownerRequirements": [
+      "PT01",
+      "PT04",
+      "PT09",
+      "PT11"
+    ],
+    "acceptance": "docs/acceptance/playtest34/README.md",
+    "evidence": [
+      "tests/playtest34.test.ts",
+      "tools/playtest34-browser.mjs"
+    ],
+    "classification": "Own playtest candidate; existing source comparison/status unchanged",
+    "device": "OPEN",
     "runtimeChange": false
   }
 }

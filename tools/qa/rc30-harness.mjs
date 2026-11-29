@@ -35,10 +35,10 @@ export async function tap(page,selector){
  // Fullscreen calls deliberately stay pending so the test can deliver their native callbacks.
  if(!['#ad-hint','#ad-continue','#next'].includes(selector))await page.locator('#pause:not([disabled])').waitFor({state:'attached'});
 }
-export async function episode(browser,url,seed,{height=568,protocol=3,banner=false,config={},video}={}){
- const context=await browser.newContext({viewport:{width:320,height},hasTouch:true,isMobile:true,timezoneId:'UTC',reducedMotion:'reduce',...(video?{recordVideo:{dir:video,size:{width:320,height}}}:{})});
+export async function episode(browser,url,seed,{width=320,height=568,protocol=3,banner=false,config={},video}={}){
+ const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,timezoneId:'UTC',reducedMotion:'reduce',...(video?{recordVideo:{dir:video,size:{width,height}}}:{})});
  const page=await context.newPage();page.setDefaultTimeout(10000);
- await page.exposeFunction('__rc30Resize',visible=>banner?page.setViewportSize({width:320,height:height-(visible?50:0)}):undefined);
+ await page.exposeFunction('__rc30Resize',visible=>banner?page.setViewportSize({width,height:height-(visible?50:0)}):undefined);
  await context.addInitScript(({seed,protocol,config})=>{
   const key='crossmath.save.v1',journalKey='test.rc30.native',configKey='test.rc30.config';
   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(seed));

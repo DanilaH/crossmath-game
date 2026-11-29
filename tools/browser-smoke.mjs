@@ -1,3 +1,4 @@
+import {fingerForGhost} from './qa/touch34.mjs';
 import { chromium } from '@playwright/test';
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -137,12 +138,13 @@ try{
  const touch=await context.newCDPSession(page);
  const center=async selector=>{const r=await page.locator(selector).boundingBox();assert.ok(r,selector+' rendered');const point={x:r.x+r.width/2,y:r.y+r.height/2};assert.ok(await page.locator(selector).evaluate((e,p)=>e.contains(document.elementFromPoint(p.x,p.y)),point),selector+' actual centre hit after viewport paint');return point;};
  const targetSelector = '[data-cell="'+boards[24].cells.find(c=>c.given===undefined).id+'"]';
- const start=await center('[data-token="t0"]'), target=await center(targetSelector);
+ const start=await center('[data-token="t0"]'), aim=await center(targetSelector),target=fingerForGhost(aim,start);
  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
  await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[target]});
  await page.locator('#ghost.over-cell').waitFor();
  const ghost=await page.locator('#ghost').boundingBox(), cell=await page.locator(targetSelector+' .tile').boundingBox();
- assert.ok(ghost.width<cell.width&&ghost.y+ghost.height<cell.y,'held piece leaves the landing footprint visible');
+ assert.ok(Math.abs(ghost.x+ghost.width/2-aim.x)<1&&Math.abs(ghost.y+ghost.height/2-aim.y)<1,'Rendered centre matches the highlighted landing target');
+ assert.ok(target.y-(ghost.y+ghost.height/2)>=44,'Ghost stays above the touch');
  assert.equal(await page.locator(targetSelector+'.hover').count(),1);
  await touch.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
  await touch.detach();

@@ -1,3 +1,4 @@
+import {fingerForGhost} from './qa/touch34.mjs';
 import {chromium} from '@playwright/test';
 import {createServer as viteServer} from 'vite';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
@@ -48,7 +49,7 @@ try{
    await tap(page,`[data-token="t${p.tray.length-1}"]`);if(i!==p.tray.length-1)await tap(page,token);await tap(page,target);await page.locator('#undo:enabled').waitFor();
    assert.equal((await save(page)).attempt.placements[cell.id],'t'+i);await tap(page,'#undo');await page.locator('#help:enabled').waitFor();
    assert.equal((await save(page)).attempt.placements[cell.id],undefined);
-   await tap(page,token);const a=await page.locator(token).boundingBox(),b=await page.locator(target).boundingBox(),from={x:a.x+a.width/2,y:a.y+a.height/2},to={x:b.x+b.width/2,y:b.y+b.height/2};
+   await tap(page,token);const a=await page.locator(token).boundingBox(),b=await page.locator(target).boundingBox(),from={x:a.x+a.width/2,y:a.y+a.height/2},to=fingerForGhost({x:b.x+b.width/2,y:b.y+b.height/2},from);
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]});
    await page.waitForTimeout(40);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:(from.x+to.x)/2,y:(from.y+to.y)/2}]});
    await page.waitForTimeout(40);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.locator('#undo:enabled').waitFor();

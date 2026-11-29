@@ -1,3 +1,7 @@
+## Current owner scope · PLAYTEST P0 #34 then #35 · 2026-11-29
+
+Explicit owner authorization: implement #34 first (docs/acceptance/playtest34/README.md), then exact #35 candidate schedule/admission/migration/announcement. Preserve stipulated constants and payouts, all saves/IDs/receipts/runtime. One combined stable-signed APK after both with full project CI. No P1, unrelated UI/audio/SDK or publication. Older #33 freeze is historical for that completed package.
+
 ## Current owner scope · FINAL-SAVE-01 #33 · 2026-11-28
 
 0.5.31/36 over delivered UX32 `34adfa1d`. See docs/acceptance/save33/README.md. Bind each write to the exact durable base observed by that caller; reused revision after backup recovery is not sufficient authority. Preserve flat/paged schemas, backup/quarantine, every receipt/Undo, all mechanics/economy/UI/runtime and tests. Use the independent project audit plus full project CI, one stable-signed APK. No new mechanisms, art, SDK or publication. Device gates remain separate.

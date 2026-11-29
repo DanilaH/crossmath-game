@@ -66,6 +66,7 @@ jobs:
           node tools/functional31-browser.mjs
           node tools/settings31-browser.mjs
           node tools/save33-browser.mjs
+          node tools/playtest34-browser.mjs
           node tools/meta18-fixtures.mjs
           node tools/ui32-browser.mjs
           node tools/ui32-interactions.mjs
@@ -123,6 +124,7 @@ jobs:
             .test-output/ui32-interactions/
             .test-output/functional31/
             .test-output/save33/
+            .test-output/playtest34/
             .test-output/final-audit/
       - run: npm run android:sync:rc
       - uses: actions/setup-java@v4

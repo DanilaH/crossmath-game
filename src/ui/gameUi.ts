@@ -342,7 +342,7 @@ export class GameUi {
       this.saveFailed=false;$('save-error').hidden=true;this.retryAction=null;after();
     }).catch(error=>{
       if (onFailure) {this.retryAction=null;onFailure(error);return;}
-      this.saveFailed=true;this.board.cancel();
+      this.saveFailed=true;this.board.suspend();
       for(const id of ['end-run-dialog','help-dialog','pause-dialog']){const dialog=$<HTMLDialogElement>(id);if(dialog.open)dialog.close();}
       this.blocker('modal',false);this.blocker('user',false);
       $('save-error-text').textContent=this.t("Не удалось подтвердить запись. Сохранённые данные сохранены. Повторите действие или восстановите сохранение перед продолжением.", "The save could not be confirmed. Retry the action or reload your saved game.");$('save-error').hidden=false;$('save-error').scrollIntoView({block:'nearest'});

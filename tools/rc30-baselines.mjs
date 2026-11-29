@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {createServer} from 'vite';
 import assert from 'node:assert/strict';
 export const baselineSpecs=[
+ {name:'rc531',ref:'49a1e44c025caba73ac7498bc72b674fd4159592',policy:'league-lab-3',mode:'release-candidate'},
  {name:'rc530',ref:'34adfa1d1a051bd8eab653061f62871e7881faaa',policy:'league-lab-3',mode:'release-candidate'},
  {name:'rc529',ref:'291cb971ec4c9a577851ada6a1c53dbf7d9b8fe2',policy:'league-lab-3',mode:'release-candidate'},
  {name:'rc528',ref:'4a76f388f9582c15d7f264914042b8a16c092706',policy:'league-lab-3',mode:'release-candidate'},
@@ -45,6 +46,12 @@ if(process.argv.includes('--prepare')){
    assert.equal(hash(await readFile(archive)),'c3dbe3044b1b9b4da1d70af3d9a12a88239dfcb9889e4153dcb4aedc2bf6ce46');
    execFileSync('python3',['-m','zipfile','-e',archive,root+'/artifact-web']);
    provenance.artifact={apkSha256:'d2dba24f4a3134ba8382cc8491d04b37c43fcd50b68989e2526a6f1c13c46977',versionName:'0.5.27',versionCode:32,webArchiveSha256:hash(await readFile(archive)),scope:'Exact delivered integrated RC web; native installation not simulated'};
+  }
+  if(spec.name==='rc531'){
+   const archive=resolve('tests/fixtures/playtest531-web.zip');
+   assert.equal(hash(await readFile(archive)),'373f03c8235ec3def5029886fae2703b181c47cd019fe35bbe2a3db3bf3c295b');
+   execFileSync('python3',['-m','zipfile','-e',archive,root+'/artifact-web']);
+   provenance.artifact={apkSha256:'b22ab108390892be3200c64d8243f873d909f1f16319b7392c72f0a604136bf3',versionName:'0.5.31',versionCode:36,webArchiveSha256:hash(await readFile(archive)),scope:'Exact delivered FINAL-SAVE-01 web payload; native install remains a device gate'};
   }
   if(spec.name==='rc530'){
    const archive=resolve('tests/fixtures/playtest530-web.zip');

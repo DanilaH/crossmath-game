@@ -50,10 +50,12 @@ export function applyCommand(puzzle: Puzzle, state: Attempt, command: Command): 
       const prior = next.history.pop(); if (!prior) return refused('unavailable');
       next.placements = prior.placements; next.trayOrder = prior.trayOrder; break;
     }
-    case 'SortTray':
-      next.trayOrder.sort((a,b) => tokenValue(puzzle,a)! - tokenValue(puzzle,b)!);
+    case 'SortTray': {
+      const used=new Set(Object.values(state.placements));
+      next.trayOrder=[...state.trayOrder.filter(id=>!used.has(id)).sort((a,b)=>tokenValue(puzzle,a)!-tokenValue(puzzle,b)!),...state.trayOrder.filter(id=>used.has(id))];
       if (next.trayOrder.every((t,i) => state.trayOrder[i] === t)) return refused('no_change');
       break;
+    }
   }
   if (command.type !== 'Undo') next.history.push(copyLayout(state));
   next.boardRevision += 1; next.commandIds.push(command.commandId); assertInventory(puzzle,next);
