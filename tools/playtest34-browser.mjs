@@ -116,6 +116,7 @@ try{
   assert.equal(packed.slots,keep);assert.equal(packed.tray,g.tray);assert.equal(packed.hit,g.hit);assert.equal(packed.scroll,0);
   const expected=before.attempt.trayOrder.filter(id=>!used.includes(id)).sort((a,b)=>p.tray[Number(a.slice(1))]-p.tray[Number(b.slice(1))]);assert.deepEqual(sorted.attempt.trayOrder,[...expected,...before.attempt.trayOrder.filter(id=>used.includes(id))]);
   await tap(page,'#sort');assert.equal((await save(page)).attempt.boardRevision,sorted.attempt.boardRevision);
+  if(packed.nav){await tap(page,'#tray-next');assert.ok((await geometry()).scroll>0);await tap(page,'#sort');assert.equal((await geometry()).scroll,0,'Repeated no-change Sort still returns to page one');assert.equal((await save(page)).attempt.boardRevision,sorted.attempt.boardRevision);}
   const id=Number(Object.keys(sorted.attempt.placements)[0]),returned=sorted.attempt.placements[id];await tap(page,cell(id));await tap(page,'#return');assert.equal(await page.locator(token(returned)).isVisible(),true);
   const r=await page.locator(token(returned)).boundingBox(),port=await page.locator('#tray').boundingBox();assert.ok(r.y>=port.y-1&&r.y+r.height<=port.y+port.height+1,'Return exposes its exact physical slot');
   await tap(page,'#undo');await tap(page,'#undo');assert.deepEqual((await save(page)).attempt.placements,before.attempt.placements);assert.deepEqual((await save(page)).attempt.trayOrder,before.attempt.trayOrder);

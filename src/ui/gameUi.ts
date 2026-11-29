@@ -352,13 +352,15 @@ export class GameUi {
     if(this.blocked||this.busy||this.session.writing||this.saveFailed)return;this.board.cancel();this.board.clearSelection();
     const identity = metadata ?? {commandId:crypto.randomUUID(), expectedRevision:this.session.state.attempt.boardRevision};
     let committedFeedback: MoveFeedback | undefined;
+    let sortUnchanged=false;
     let before = this.session.state;
     this.run(async time => {
       before = this.session.state;
       const result = await this.session.command(action, time, identity);
+      sortUnchanged=action.type==='SortTray'&&result.outcome==='no_change';
       committedFeedback = acceptedFeedback(action,identity.commandId,before.attempt,this.session.state.attempt,result.outcome,result.cue);
       return {committed:result.outcome === 'applied'};
-    }, () => this.presentMove(committedFeedback,before));
+    }, () => {this.presentMove(committedFeedback,before);if(sortUnchanged)this.board.resetTrayPage();});
   }
 
   private presentMove(move:MoveFeedback|undefined,before:Save):void {

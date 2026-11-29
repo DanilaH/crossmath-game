@@ -275,6 +275,7 @@ export class BoardView {
       if ((direction === 1 ? this.trayNext : this.trayPrev).disabled) opposite.focus({preventScroll:true});
     }
   }
+  resetTrayPage():void {this.tray.scrollTop=0;this.updateTrayButtons();}
 
   private sizeTray(): void {
     const width = this.trayViewport.clientWidth;
