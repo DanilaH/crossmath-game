@@ -250,19 +250,25 @@ try{
  traces.campaignEvents=campaignEvents;
  await campaign.context.close();
 
- const second=puzzles.get('cm-own-01-002');
- const drillSeed=seedBoard(base,second);
+ // With PT11, the old two-chip fixture is already packed after placement:
+ // Sort is correctly no_change and Undo would undo the placement itself. Field5
+ // has two available values in reverse order, so both legacy and packed Sort
+ // genuinely apply. Keep the real wrong -> Sort -> Undo -> Return cue checks.
+ const drillPuzzle=puzzles.get('cm-own-01-005');
+ const drillSeed=seedBoard(base,drillPuzzle);
  drillSeed.attempt.trayOrder.reverse();
  const drill=await pageFor(drillSeed,'wrong-tools');
  const endDrill=await record(drill.page,'wrong-tools');
  const before=await state(drill.page);
  await dragOff(drill.page,token('t0'));
  assert.equal((await state(drill.page)).attempt.boardRevision,before.attempt.boardRevision);
- await tap(drill.page,token('t0'));await tap(drill.page,cell(2));await delay(drill.page);
+ await tap(drill.page,token('t0'));await tap(drill.page,cell(1));await delay(drill.page);
  assert.ok(await drill.page.locator('#note').evaluate(el=>el.classList.contains('problem')));
- await tap(drill.page,'#sort');await delay(drill.page);
+ const wrongState=await state(drill.page);
+ await tap(drill.page,'#sort');await delay(drill.page);assert.equal((await state(drill.page)).attempt.boardRevision,wrongState.attempt.boardRevision+1,'Sort probe must really apply');
  await tap(drill.page,'#undo');await delay(drill.page);
- await tap(drill.page,cell(2));await tap(drill.page,'#return');await delay(drill.page);
+ assert.deepEqual((await state(drill.page)).attempt.placements,wrongState.attempt.placements,'Undo restores the wrong physical placement');
+ await tap(drill.page,cell(1));await tap(drill.page,'#return');await delay(drill.page);
  traces.toolEvents=await log(drill.page);
  if(!baseline){
   const durations=traces.toolEvents.filter(e=>e.type==='audio').map(e=>Math.round(e.duration*1000));

@@ -105,15 +105,15 @@ try{
  }
  // Ascending available chips with internal holes still require compaction. Full
  // permutation and allocated board/tray space survive packing, Return and reload.
- for(const keep of [3,8,13]){
+ for(const [pageIndex,keep] of [3,6,8].entries()){
   const p=getPuzzle('cm-own-02-220'),s=seed(p.puzzleId),holes=p.cells.filter(c=>c.given===undefined);
   s.attempt.trayOrder.sort((a,b)=>p.tray[Number(a.slice(1))]-p.tray[Number(b.slice(1))]);
   const used=s.attempt.trayOrder.filter((_,i)=>i%2===1).concat(s.attempt.trayOrder.filter((_,i)=>i%2===0)).slice(0,p.tray.length-keep);
   used.forEach((id,i)=>s.attempt.placements[holes[i].id]=id);
   const {page,context}=await episode(browser,host.url,s,{height:480});await frame(page);
-  const geometry=()=>page.evaluate(()=>({tray:document.querySelector('#traybox').getBoundingClientRect().height,hit:document.querySelector('#board').style.getPropertyValue('--hit'),slots:[...document.querySelectorAll('#tray .slot')].filter(e=>!e.hidden).length,nav:!document.querySelector('#tray-nav').hidden,scroll:document.querySelector('#tray').scrollTop}));
+  const geometry=()=>page.evaluate(()=>{const tray=document.querySelector('#tray');return {tray:document.querySelector('#traybox').getBoundingClientRect().height,hit:document.querySelector('#board').style.getPropertyValue('--hit'),slots:[...document.querySelectorAll('#tray .slot')].filter(e=>!e.hidden).length,nav:!document.querySelector('#tray-nav').hidden,scroll:tray.scrollTop,pages:Math.max(1,Math.ceil((tray.scrollHeight+5)/(tray.clientHeight+5)))};});
   const before=await save(page),g=await geometry();await tap(page,'#sort');const sorted=await save(page),packed=await geometry();
-  assert.equal(packed.slots,keep);assert.equal(packed.tray,g.tray);assert.equal(packed.hit,g.hit);assert.equal(packed.scroll,0);
+  assert.equal(packed.slots,keep);assert.equal(packed.pages,pageIndex+1,'Actual 1/2/3-page physical tray geometry');assert.equal(packed.tray,g.tray);assert.equal(packed.hit,g.hit);assert.equal(packed.scroll,0);
   const expected=before.attempt.trayOrder.filter(id=>!used.includes(id)).sort((a,b)=>p.tray[Number(a.slice(1))]-p.tray[Number(b.slice(1))]);assert.deepEqual(sorted.attempt.trayOrder,[...expected,...before.attempt.trayOrder.filter(id=>used.includes(id))]);
   await tap(page,'#sort');assert.equal((await save(page)).attempt.boardRevision,sorted.attempt.boardRevision);
   if(packed.nav){await tap(page,'#tray-next');assert.ok((await geometry()).scroll>0);await tap(page,'#sort');assert.equal((await geometry()).scroll,0,'Repeated no-change Sort still returns to page one');assert.equal((await save(page)).attempt.boardRevision,sorted.attempt.boardRevision);}
