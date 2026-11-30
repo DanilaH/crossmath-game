@@ -157,8 +157,8 @@ try{
  await page.setViewportSize({width:320,height:568});
  await page.evaluate(()=>scrollTo(0,0));
  const ticket=await page.locator('.daily-selection').boundingBox();
- const goals=await page.locator('.daily-month').boundingBox();
- assert.ok(ticket && goals && ticket.y+ticket.height<goals.y && ticket.y+ticket.height<=568);
+ const month=await page.locator('.daily-month').boundingBox();
+ assert.ok(ticket && month && month.y+month.height<=ticket.y+1 && ticket.y+ticket.height<=568);
  await page.setViewportSize({width:390,height:844});checks.push('actual UI Daily v2: +105 breakdown, three lives, dated completion, cold restore pays once');
  await tap('#tab-home');await tap('#campaign-primary');await solve();await tap('#next');await solve();assert.equal((await snapshot()).profile.fragments,4);assert.equal((await snapshot()).result.cardCoins,20);assert.match(await page.locator('#instrument-reward').innerText(),/Счёты · собрано 4\/4/);
  assert.equal(await page.locator('#instrument-reward[data-complete="true"] .fitted-now[data-part="4"]').count(),1);
