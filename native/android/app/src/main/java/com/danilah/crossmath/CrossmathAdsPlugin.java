@@ -227,7 +227,9 @@ public class CrossmathAdsPlugin extends Plugin {
             inlineBounds=null;hideInline();reconcileBanner();call.resolve();return;
         }
         if(!active()||current!=null||journal==null||!provider.configured()||!provider.supportsStore()){
-            hideInline();call.resolve();return;
+            if(provider.supportsStore())rejectInline("host or demo SDK is unavailable");
+            else hideInline();
+            call.resolve();return;
         }
         View web=bridge.getWebView();
         long viewportW=BridgeNumbers.counter(call.getData().opt("viewportWidth"));
