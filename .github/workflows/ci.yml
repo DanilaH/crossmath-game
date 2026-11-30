@@ -75,6 +75,7 @@ jobs:
           PT38_RESULT_CAPTURE=1 node tools/playtest37-browser.mjs
           node tools/playtest38-browser.mjs
           node tools/playtest39-browser.mjs
+          node tools/playtest40-browser.mjs
           node tools/ui32-browser.mjs
           node tools/ui32-interactions.mjs
           node tools/rc30-update-browser.mjs
@@ -135,6 +136,7 @@ jobs:
             .test-output/playtest37/
             .test-output/playtest38/
             .test-output/playtest39/
+            .test-output/playtest40/
             .test-output/final-audit/
       - run: npm run android:sync:rc
       - uses: actions/setup-java@v4

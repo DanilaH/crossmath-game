@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {createServer} from 'vite';
 import assert from 'node:assert/strict';
 export const baselineSpecs=[
+ {name:'rc536',ref:'841d1e7e7719dbea6963460a604bb0018cc77f74',policy:'league-lab-3',mode:'release-candidate'},
  {name:'rc535',ref:'87c10407cb03eef3753f3398336c50cf6cd70b50',policy:'league-lab-3',mode:'release-candidate'},
  {name:'rc534',ref:'098f06e950c1a85362aa4ec59166646ae4708d76',policy:'league-lab-3',mode:'release-candidate'},
  {name:'rc533',ref:'7704ef9ca4144c39d922ff414a60ee074e46739e',policy:'league-lab-3',mode:'release-candidate'},
@@ -50,6 +51,12 @@ if(process.argv.includes('--prepare')){
    assert.equal(hash(await readFile(archive)),'c3dbe3044b1b9b4da1d70af3d9a12a88239dfcb9889e4153dcb4aedc2bf6ce46');
    execFileSync('python3',['-m','zipfile','-e',archive,root+'/artifact-web']);
    provenance.artifact={apkSha256:'d2dba24f4a3134ba8382cc8491d04b37c43fcd50b68989e2526a6f1c13c46977',versionName:'0.5.27',versionCode:32,webArchiveSha256:hash(await readFile(archive)),scope:'Exact delivered integrated RC web; native installation not simulated'};
+  }
+  if(spec.name==='rc536'){
+   const archive=resolve('tests/fixtures/playtest536-web.zip');
+   assert.equal(hash(await readFile(archive)),'c587fc21f02057396a50c49d43c5cfe1ffe428b0432379884f295847e5ee1685');
+   execFileSync('python3',['-m','zipfile','-e',archive,root+'/artifact-web']);
+   provenance.artifact={apkSha256:'754b10b99960ff2cc22be3d351f47fa3dff4043aaa8abefd18bd098970160459',versionName:'0.5.36',versionCode:41,webArchiveSha256:hash(await readFile(archive)),ci:'46312278274',scope:'Exact delivered P1 APK public web; native install/update remains a separate device gate'};
   }
   if(spec.name==='rc535'){
    const archive=resolve('tests/fixtures/playtest535-web.zip');
@@ -103,7 +110,7 @@ if(process.argv.includes('--prepare')){
   try{
    const {createSave,decodeSave}=await modules.ssrLoadModule('/src/app/model.ts'),{GameSession}=await modules.ssrLoadModule('/src/app/session.ts'),{SaveRepository}=await modules.ssrLoadModule('/src/app/saveRepository.ts'),{getPuzzle}=await modules.ssrLoadModule('/src/content/catalog.ts');
    const answers={...JSON.parse(await readFile(root+'/docs/spec/product/content_v09/author_solutions.json','utf8')),...JSON.parse(await readFile(root+'/docs/spec/product/content_v2/author_solutions.json','utf8'))};
-   if(['rc527','rc528','rc529','rc530','rc531','rc532','rc533','rc534','rc535'].includes(spec.name)){
+   if(['rc527','rc528','rc529','rc530','rc531','rc532','rc533','rc534','rc535','rc536'].includes(spec.name)){
     const map=JSON.parse(await readFile(root+'/docs/acceptance/release29/content-map.json','utf8')),raw=JSON.parse(await readFile(root+'/docs/experiments/content03/author_solutions.json','utf8'));
     for(const entry of map)answers[entry.product]=raw[entry.source];
    }

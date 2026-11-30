@@ -7,12 +7,15 @@ import type { RewardEvent, RewardKind, RewardRequest } from './adState';
 export interface AdAvailability { rewarded: boolean; interstitial: boolean; banner: boolean; rewardKinds?:RewardKind[]; protocolVersion?:number }
 export interface AdTrace { phase:'intent'|'eligibility'|'reserved'|'provider-call'|'opened'|'terminal'|'receipt'|'committed'|'acknowledged'|'error'; format:'rewarded'|'interstitial'|'banner'; outcome?:string }
 export type FullscreenResult = InterstitialRequestOutcome;
+// Protocol4 evidence is scoped to one exact native presentation, independent of admission.
+export type FullscreenEvidence = 'sdk-failed-before-shown'|'sdk-dismissed'|'sdk-failed-after-shown';
 export interface RewardReconciliation { state:'closed'|'opened'|'unknown'; receipt?:RewardEvent }
 type Unsubscribe = () => void | Promise<void>;
 export interface FullscreenContext {
   presentationId:string;
   startBefore:number;
   opened():void;
+  terminal?(evidence:FullscreenEvidence):void;
 }
 
 export interface AdsProvider {
@@ -248,12 +251,14 @@ export class AdsController {
     let timer:ReturnType<typeof setTimeout>|undefined;
     let waiting=true;
     let opened=false;
+    let terminalEvidence:FullscreenEvidence|undefined;
     let operationDone=false;
     const cancelUnopened=(this.availability.protocolVersion??0)>=2?this.provider.cancelUnopened?.bind(this.provider):undefined;
     const context:FullscreenContext={
       presentationId:`crossmath-ad-${Date.now()}-${++this.presentationCount}`,
       startBefore:Date.now()+startWindow,
       opened:()=>{if(!operationDone&&!this.disposed){opened=true;clearTimeout(timer);if(!this.fullscreen){this.fullscreen=true;this.block(true);}this.report('opened',format);}},
+      terminal:evidence=>{if(!operationDone&&!this.disposed)terminalEvidence=evidence;},
     };
     this.fullscreen=true;
     this.block(true);
@@ -285,8 +290,10 @@ export class AdsController {
       timer=setTimeout(recover,startWindow);
     });
     const work=Promise.resolve().then(()=>{this.report('provider-call',format);return operation(context);}).catch(()=>'failed' as const).then(async result=>{
-      this.report('terminal',format,result);
-      await onResult?.(opened?'shown':result);
+      this.report('terminal',format,terminalEvidence??result);
+      // Admission keeps input held; only explicit SDK failure before any shown evidence
+      // overrides its protective cooldown. Legacy/generic failures stay conservative.
+      await onResult?.(opened&&terminalEvidence!=='sdk-failed-before-shown'?'shown':result);
       return result;
     });
     this.fullscreenWork=work;

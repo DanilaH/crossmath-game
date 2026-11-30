@@ -12,6 +12,7 @@ public interface CrossmathAdProvider {
         void earned(); // only the SDK reward callback; never load/impression/close
         void closed();
         void failed();
+        default void terminal(FullscreenOutcome outcome){if(outcome==FullscreenOutcome.DISMISSED)closed();else failed();}
     }
     interface Events {
         void availabilityChanged();

@@ -61,6 +61,15 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
   const emit=(event,value)=>{for(const e of listeners.values())if(e.event===event)e.callback(value);};
   const receipt=r=>({id:r.id,profileId:r.profileId,outcome:r.outcome});
   const c=window.rc30={journal:read,config:control,live:null,events:[],haptics:[],
+   nativeEvent:emit,
+   fullscreenListeners:()=>[...listeners.values()].filter(e=>['fullscreenOpened','fullscreenClosed'].includes(e.event)).length,
+   terminal(result='shown',evidence){
+    const live=c.live;if(!live)throw Error('No scripted presentation');
+    const j=read(),r=live.rewarded?j.records[live.options.id]:null;
+    if(r){r.closed=true;r.outcome??=result==='failed'?'failed':'cancelled';r.acked=false;write(j);emit('rewardSettled',receipt(r));}
+    c.retired=live;c.live=null;emit('fullscreenClosed',{presentationId:live.options.presentationId,result,...(evidence?{evidence}:{})});
+   },
+   lateReply:payload=>c.retired?.resolve(payload),
    configure:values=>localStorage.setItem(configKey,JSON.stringify({...control(),...values})),
    background:active=>emit('appStateChange',{isActive:active}),back:()=>emit('backButton',{canGoBack:false}),
    finish(outcome='earned'){
@@ -132,7 +141,7 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
     if(Date.now()>=options.startBefore||cfg.offline)return {result:'unavailable'};
     if(rewarded)j.records[options.id].phase='admitted';j.admissions++;write(j);
     emit('fullscreenOpened',{presentationId:options.presentationId});
-    return new Promise(resolve=>{c.live={options,resolve,rewarded};});
+    return new Promise((resolve,reject)=>{c.live={options,resolve,rewarded};if(cfg.show==='reject-after-open')reject(Error('Injected lost reply after admission'));});
    },
   };
  },{seed,protocol,config});

@@ -1,0 +1,3009 @@
+{
+  "status": "PASS",
+  "protocol": 4,
+  "cases": [
+    {
+      "format": "interstitial",
+      "rpc": "hung",
+      "before": {
+        "schemaVersion": 4,
+        "revision": 16,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 8,
+              "completions": 8,
+              "seconds": 0.235,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            },
+            "firstcard": {
+              "earnedAt": "2026-11-23T12:00:00.552Z",
+              "eventId": "win:meta18-7"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": null,
+          "interstitialGate": {
+            "nextEligibleAtMs": 235,
+            "actionsSinceRequest": 0,
+            "lastRequestId": "win:meta18-7",
+            "pendingUntilMs": 180235
+          }
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 240,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 80,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "campaignCursor": 8,
+          "fragments": 4,
+          "paidCardIds": [
+            "abacus"
+          ]
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {
+            "2": "t1",
+            "4": "t0"
+          },
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 1,
+          "history": [
+            {
+              "placements": {
+                "2": "t1"
+              },
+              "trayOrder": [
+                "t0",
+                "t1"
+              ]
+            }
+          ],
+          "commandIds": [
+            "4c316c51-418e-4ffc-98ca-4fef51127e49"
+          ],
+          "status": "won",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0.235,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": {
+          "id": "win:meta18-7",
+          "attemptId": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "first": true,
+          "coins": 30,
+          "xp": 10,
+          "rankUps": 0,
+          "fragments": 1,
+          "cardCoins": 20,
+          "elapsedPlaying": 0.235,
+          "baseCoins": 10,
+          "rankCoins": 0,
+          "collectionFragments": 4,
+          "rankLevel": 1,
+          "workshop": {
+            "from": 7,
+            "to": 8
+          },
+          "unlockedModes": [],
+          "dailyCoins": 0,
+          "taskCoins": 0,
+          "setCoins": 0,
+          "badges": [
+            "firstcard"
+          ],
+          "interstitialRequested": true
+        },
+        "helpReceipts": {}
+      },
+      "after": {
+        "schemaVersion": 4,
+        "revision": 18,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 9,
+              "completions": 8,
+              "seconds": 0.235,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            },
+            "firstcard": {
+              "earnedAt": "2026-11-23T12:00:00.552Z",
+              "eventId": "win:meta18-7"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": 0.235,
+          "interstitialGate": {
+            "nextEligibleAtMs": 180235,
+            "actionsSinceRequest": 0,
+            "lastRequestId": "win:meta18-7",
+            "pendingUntilMs": null
+          }
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 240,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 80,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "campaignCursor": 8,
+          "fragments": 4,
+          "paidCardIds": [
+            "abacus"
+          ]
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "cda1e9ec-1b62-49e4-b7f5-1c0e7239d036",
+          "puzzleId": "cm-own-01-009",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {},
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 0,
+          "history": [],
+          "commandIds": [],
+          "status": "playing",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": null,
+        "helpReceipts": {}
+      },
+      "listeners": 0
+    },
+    {
+      "format": "interstitial",
+      "rpc": "rejected",
+      "before": {
+        "schemaVersion": 4,
+        "revision": 16,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 8,
+              "completions": 8,
+              "seconds": 0.206,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            },
+            "firstcard": {
+              "earnedAt": "2026-11-23T12:00:00.597Z",
+              "eventId": "win:meta18-7"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": null,
+          "interstitialGate": {
+            "nextEligibleAtMs": 206,
+            "actionsSinceRequest": 0,
+            "lastRequestId": "win:meta18-7",
+            "pendingUntilMs": 180206
+          }
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 240,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 80,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "campaignCursor": 8,
+          "fragments": 4,
+          "paidCardIds": [
+            "abacus"
+          ]
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {
+            "2": "t1",
+            "4": "t0"
+          },
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 1,
+          "history": [
+            {
+              "placements": {
+                "2": "t1"
+              },
+              "trayOrder": [
+                "t0",
+                "t1"
+              ]
+            }
+          ],
+          "commandIds": [
+            "295eb81c-da6b-451a-91b9-184ffa3e1d26"
+          ],
+          "status": "won",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0.206,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": {
+          "id": "win:meta18-7",
+          "attemptId": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "first": true,
+          "coins": 30,
+          "xp": 10,
+          "rankUps": 0,
+          "fragments": 1,
+          "cardCoins": 20,
+          "elapsedPlaying": 0.206,
+          "baseCoins": 10,
+          "rankCoins": 0,
+          "collectionFragments": 4,
+          "rankLevel": 1,
+          "workshop": {
+            "from": 7,
+            "to": 8
+          },
+          "unlockedModes": [],
+          "dailyCoins": 0,
+          "taskCoins": 0,
+          "setCoins": 0,
+          "badges": [
+            "firstcard"
+          ],
+          "interstitialRequested": true
+        },
+        "helpReceipts": {}
+      },
+      "after": {
+        "schemaVersion": 4,
+        "revision": 18,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 9,
+              "completions": 8,
+              "seconds": 0.206,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            },
+            "firstcard": {
+              "earnedAt": "2026-11-23T12:00:00.597Z",
+              "eventId": "win:meta18-7"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": 0.206,
+          "interstitialGate": {
+            "nextEligibleAtMs": 180206,
+            "actionsSinceRequest": 0,
+            "lastRequestId": "win:meta18-7",
+            "pendingUntilMs": null
+          }
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 240,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 80,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "campaignCursor": 8,
+          "fragments": 4,
+          "paidCardIds": [
+            "abacus"
+          ]
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "d26caf24-7fab-4852-bc4c-d7c487c34285",
+          "puzzleId": "cm-own-01-009",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {},
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 0,
+          "history": [],
+          "commandIds": [],
+          "status": "playing",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": null,
+        "helpReceipts": {}
+      },
+      "listeners": 0
+    },
+    {
+      "format": "rewarded",
+      "rpc": "hung",
+      "before": {
+        "schemaVersion": 4,
+        "revision": 16,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 8,
+              "completions": 7,
+              "seconds": 0.114,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {
+            "665eff7c-59b7-4c92-9e6e-cdeccdc35fa0": {
+              "request": {
+                "id": "665eff7c-59b7-4c92-9e6e-cdeccdc35fa0",
+                "profileId": "meta18-proof",
+                "kind": "hint"
+              }
+            }
+          },
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": null
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 210,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 70,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007"
+          ],
+          "campaignCursor": 7,
+          "fragments": 3,
+          "paidCardIds": []
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {
+            "2": "t1"
+          },
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 0,
+          "history": [],
+          "commandIds": [],
+          "status": "playing",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0.114,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": null,
+        "helpReceipts": {}
+      },
+      "after": {
+        "schemaVersion": 4,
+        "revision": 18,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 8,
+              "completions": 7,
+              "seconds": 0.114,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {
+            "665eff7c-59b7-4c92-9e6e-cdeccdc35fa0": {
+              "request": {
+                "id": "665eff7c-59b7-4c92-9e6e-cdeccdc35fa0",
+                "profileId": "meta18-proof",
+                "kind": "hint"
+              },
+              "settlement": "earned"
+            }
+          },
+          "continued": {},
+          "lastReward": 0.114,
+          "lastInterstitial": null,
+          "interstitialGate": {
+            "nextEligibleAtMs": 120114,
+            "actionsSinceRequest": 0,
+            "lastRequestId": null,
+            "pendingUntilMs": null
+          }
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 210,
+          "hintCredits": 1,
+          "rank": 1,
+          "xp": 70,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007"
+          ],
+          "campaignCursor": 7,
+          "fragments": 3,
+          "paidCardIds": []
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {
+            "2": "t1"
+          },
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 0,
+          "history": [],
+          "commandIds": [],
+          "status": "playing",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0.114,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": null,
+        "helpReceipts": {}
+      },
+      "listeners": 0
+    },
+    {
+      "format": "rewarded",
+      "rpc": "rejected",
+      "before": {
+        "schemaVersion": 4,
+        "revision": 16,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 8,
+              "completions": 7,
+              "seconds": 0.129,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {
+            "57ca0abc-7cc8-4f88-a780-3cfcaec637ab": {
+              "request": {
+                "id": "57ca0abc-7cc8-4f88-a780-3cfcaec637ab",
+                "profileId": "meta18-proof",
+                "kind": "hint"
+              }
+            }
+          },
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": null
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 210,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 70,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007"
+          ],
+          "campaignCursor": 7,
+          "fragments": 3,
+          "paidCardIds": []
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {
+            "2": "t1"
+          },
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 0,
+          "history": [],
+          "commandIds": [],
+          "status": "playing",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0.129,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": null,
+        "helpReceipts": {}
+      },
+      "after": {
+        "schemaVersion": 4,
+        "revision": 18,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 8,
+              "completions": 7,
+              "seconds": 0.129,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {
+            "57ca0abc-7cc8-4f88-a780-3cfcaec637ab": {
+              "request": {
+                "id": "57ca0abc-7cc8-4f88-a780-3cfcaec637ab",
+                "profileId": "meta18-proof",
+                "kind": "hint"
+              },
+              "settlement": "earned"
+            }
+          },
+          "continued": {},
+          "lastReward": 0.129,
+          "lastInterstitial": null,
+          "interstitialGate": {
+            "nextEligibleAtMs": 120129,
+            "actionsSinceRequest": 0,
+            "lastRequestId": null,
+            "pendingUntilMs": null
+          }
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 210,
+          "hintCredits": 1,
+          "rank": 1,
+          "xp": 70,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007"
+          ],
+          "campaignCursor": 7,
+          "fragments": 3,
+          "paidCardIds": []
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {
+            "2": "t1"
+          },
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 0,
+          "history": [],
+          "commandIds": [],
+          "status": "playing",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0.129,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": null,
+        "helpReceipts": {}
+      },
+      "listeners": 0
+    },
+    {
+      "evidence": "sdk-failed-before-shown",
+      "before": {
+        "schemaVersion": 4,
+        "revision": 15,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 8,
+              "completions": 8,
+              "seconds": 0.198,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            },
+            "firstcard": {
+              "earnedAt": "2026-11-23T12:00:00.000Z",
+              "eventId": "win:meta18-7"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": null
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 240,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 80,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "campaignCursor": 8,
+          "fragments": 4,
+          "paidCardIds": [
+            "abacus"
+          ]
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {
+            "2": "t1",
+            "4": "t0"
+          },
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 1,
+          "history": [
+            {
+              "placements": {
+                "2": "t1"
+              },
+              "trayOrder": [
+                "t0",
+                "t1"
+              ]
+            }
+          ],
+          "commandIds": [
+            "34401d6f-720b-40bf-ae58-5322b1f71917"
+          ],
+          "status": "won",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0.198,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": {
+          "id": "win:meta18-7",
+          "attemptId": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "first": true,
+          "coins": 30,
+          "xp": 10,
+          "rankUps": 0,
+          "fragments": 1,
+          "cardCoins": 20,
+          "elapsedPlaying": 0.198,
+          "baseCoins": 10,
+          "rankCoins": 0,
+          "collectionFragments": 4,
+          "rankLevel": 1,
+          "workshop": {
+            "from": 7,
+            "to": 8
+          },
+          "unlockedModes": [],
+          "dailyCoins": 0,
+          "taskCoins": 0,
+          "setCoins": 0,
+          "badges": [
+            "firstcard"
+          ]
+        },
+        "helpReceipts": {}
+      },
+      "after": {
+        "schemaVersion": 4,
+        "revision": 18,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 9,
+              "completions": 8,
+              "seconds": 0.198,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            },
+            "firstcard": {
+              "earnedAt": "2026-11-23T12:00:00.000Z",
+              "eventId": "win:meta18-7"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": null,
+          "interstitialGate": {
+            "nextEligibleAtMs": 30198,
+            "actionsSinceRequest": 0,
+            "lastRequestId": "win:meta18-7",
+            "pendingUntilMs": null
+          }
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 240,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 80,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "campaignCursor": 8,
+          "fragments": 4,
+          "paidCardIds": [
+            "abacus"
+          ]
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "7fc98d21-cc73-4eaa-9e61-69e91bb378ac",
+          "puzzleId": "cm-own-01-009",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {},
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 0,
+          "history": [],
+          "commandIds": [],
+          "status": "playing",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": null,
+        "helpReceipts": {}
+      }
+    },
+    {
+      "evidence": "sdk-dismissed",
+      "before": {
+        "schemaVersion": 4,
+        "revision": 15,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 8,
+              "completions": 8,
+              "seconds": 0.20400000000000001,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            },
+            "firstcard": {
+              "earnedAt": "2026-11-23T12:00:00.000Z",
+              "eventId": "win:meta18-7"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": null
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 240,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 80,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "campaignCursor": 8,
+          "fragments": 4,
+          "paidCardIds": [
+            "abacus"
+          ]
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {
+            "2": "t1",
+            "4": "t0"
+          },
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 1,
+          "history": [
+            {
+              "placements": {
+                "2": "t1"
+              },
+              "trayOrder": [
+                "t0",
+                "t1"
+              ]
+            }
+          ],
+          "commandIds": [
+            "7b69fa8f-27f5-43f1-8e6d-3d46b04efaec"
+          ],
+          "status": "won",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0.20400000000000001,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": {
+          "id": "win:meta18-7",
+          "attemptId": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "first": true,
+          "coins": 30,
+          "xp": 10,
+          "rankUps": 0,
+          "fragments": 1,
+          "cardCoins": 20,
+          "elapsedPlaying": 0.20400000000000001,
+          "baseCoins": 10,
+          "rankCoins": 0,
+          "collectionFragments": 4,
+          "rankLevel": 1,
+          "workshop": {
+            "from": 7,
+            "to": 8
+          },
+          "unlockedModes": [],
+          "dailyCoins": 0,
+          "taskCoins": 0,
+          "setCoins": 0,
+          "badges": [
+            "firstcard"
+          ]
+        },
+        "helpReceipts": {}
+      },
+      "after": {
+        "schemaVersion": 4,
+        "revision": 18,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 9,
+              "completions": 8,
+              "seconds": 0.20400000000000001,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            },
+            "firstcard": {
+              "earnedAt": "2026-11-23T12:00:00.000Z",
+              "eventId": "win:meta18-7"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": 0.20400000000000001,
+          "interstitialGate": {
+            "nextEligibleAtMs": 180204,
+            "actionsSinceRequest": 0,
+            "lastRequestId": "win:meta18-7",
+            "pendingUntilMs": null
+          }
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 240,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 80,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "campaignCursor": 8,
+          "fragments": 4,
+          "paidCardIds": [
+            "abacus"
+          ]
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "5e358ebc-cfe3-4a2e-837d-5aba4da2018f",
+          "puzzleId": "cm-own-01-009",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {},
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 0,
+          "history": [],
+          "commandIds": [],
+          "status": "playing",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": null,
+        "helpReceipts": {}
+      }
+    },
+    {
+      "evidence": "sdk-failed-after-shown",
+      "before": {
+        "schemaVersion": 4,
+        "revision": 15,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 8,
+              "completions": 8,
+              "seconds": 0.20600000000000002,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            },
+            "firstcard": {
+              "earnedAt": "2026-11-23T12:00:00.000Z",
+              "eventId": "win:meta18-7"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": null
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 240,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 80,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "campaignCursor": 8,
+          "fragments": 4,
+          "paidCardIds": [
+            "abacus"
+          ]
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {
+            "2": "t1",
+            "4": "t0"
+          },
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 1,
+          "history": [
+            {
+              "placements": {
+                "2": "t1"
+              },
+              "trayOrder": [
+                "t0",
+                "t1"
+              ]
+            }
+          ],
+          "commandIds": [
+            "df172723-d996-42a1-a323-9d386aa88525"
+          ],
+          "status": "won",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0.20600000000000002,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": {
+          "id": "win:meta18-7",
+          "attemptId": "meta18-7",
+          "puzzleId": "cm-own-01-008",
+          "first": true,
+          "coins": 30,
+          "xp": 10,
+          "rankUps": 0,
+          "fragments": 1,
+          "cardCoins": 20,
+          "elapsedPlaying": 0.20600000000000002,
+          "baseCoins": 10,
+          "rankCoins": 0,
+          "collectionFragments": 4,
+          "rankLevel": 1,
+          "workshop": {
+            "from": 7,
+            "to": 8
+          },
+          "unlockedModes": [],
+          "dailyCoins": 0,
+          "taskCoins": 0,
+          "setCoins": 0,
+          "badges": [
+            "firstcard"
+          ]
+        },
+        "helpReceipts": {}
+      },
+      "after": {
+        "schemaVersion": 4,
+        "revision": 18,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 1,
+          "quests": {
+            "dayKey": "2026-11-23",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 0,
+            "slots": [
+              {
+                "goalId": "win1",
+                "target": 1,
+                "progress": 1,
+                "paid": true
+              },
+              {
+                "goalId": "daily",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "eq4",
+                "target": 4,
+                "progress": 4,
+                "paid": true
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-02-252",
+                "mode": "daily",
+                "dayKey": "2026-11-23"
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 9,
+              "completions": 8,
+              "seconds": 0.20600000000000002,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            },
+            "firstcard": {
+              "earnedAt": "2026-11-23T12:00:00.000Z",
+              "eventId": "win:meta18-7"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": 0.20600000000000002,
+          "interstitialGate": {
+            "nextEligibleAtMs": 180206,
+            "actionsSinceRequest": 0,
+            "lastRequestId": "win:meta18-7",
+            "pendingUntilMs": null
+          }
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-11-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 240,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 80,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008"
+          ],
+          "campaignCursor": 8,
+          "fragments": 4,
+          "paidCardIds": [
+            "abacus"
+          ]
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "27a2aa5f-e93e-47f2-9d90-9064cc9c76a1",
+          "puzzleId": "cm-own-01-009",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {},
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 0,
+          "history": [],
+          "commandIds": [],
+          "status": "playing",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": null,
+        "helpReceipts": {}
+      }
+    }
+  ],
+  "scope": "Packaged actual UI/adapter with scripted native transport; NOT Android SDK/device"
+}

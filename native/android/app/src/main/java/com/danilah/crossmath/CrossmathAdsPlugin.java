@@ -87,7 +87,7 @@ public class CrossmathAdsPlugin extends Plugin {
         JSObject state=new JSObject();boolean rewarded=false,interstitial=false,hasBanner=false,bonus=false;
         try{boolean enabled=!disposed&&journal!=null&&provider!=null&&provider.configured();rewarded=enabled&&provider.rewardedReady();interstitial=enabled&&provider.interstitialReady();hasBanner=enabled&&provider.bannerReady();bonus=enabled&&provider.supportsWinBonus();}
         catch(Exception error){rewarded=false;interstitial=false;hasBanner=false;bonus=false;}
-        state.put("protocolVersion",3);state.put("rewarded",rewarded);state.put("interstitial",interstitial);state.put("banner",hasBanner);
+        state.put("protocolVersion",4);state.put("rewarded",rewarded);state.put("interstitial",interstitial);state.put("banner",hasBanner);
         JSArray kinds=new JSArray();kinds.put("hint");kinds.put("continue");if(bonus)kinds.put("win-bonus");state.put("rewardKinds",kinds);return state;
     }
     private void statusChanged(){if(!disposed)notifyListeners("availabilityChanged",status());}
@@ -145,7 +145,7 @@ public class CrossmathAdsPlugin extends Plugin {
             }catch(Exception error){journal=null;call.reject("Reward admission recovery unavailable");}
         });
     });}
-    private void safeShow(PluginCall call,boolean rewarded){try{show(call,rewarded);}catch(Exception error){if(current!=null&&current.call==call)finish(current,"failed");else resolve(call,"failed");}}
+    private void safeShow(PluginCall call,boolean rewarded){try{show(call,rewarded);}catch(Exception error){if(current!=null&&current.call==call){if(!current.lease.opened())finish(current,"failed");}else resolve(call,"failed");}}
     private void show(PluginCall call,boolean rewarded){
         String presentation=call.getString("presentationId"),id=rewarded?call.getString("id"):null;
         long startBefore=BridgeNumbers.counter(call.getData().opt("startBefore")),remaining=startBefore-System.currentTimeMillis();
@@ -167,9 +167,10 @@ public class CrossmathAdsPlugin extends Plugin {
                 public void earned(){if(rewarded&&show.lease.opened())persistReceipt(id,"earned");}
                 public void closed(){main.post(()->finish(show,show.lease.opened()?"shown":"cancelled"));}
                 public void failed(){main.post(()->finish(show,show.lease.opened()?"shown":"failed"));}
+                public void terminal(FullscreenOutcome outcome){main.post(()->finish(show,outcome.result,outcome.evidence));}
             };
             try{if(rewarded)provider.showRewarded(id,kind,callbacks);else provider.showInterstitial(callbacks);}
-            catch(Exception error){finish(show,"failed");}
+            catch(Exception error){if(!show.lease.opened())finish(show,"failed");/* admitted exception is unknown, not dismissal */}
         };
         main.postDelayed(()->{if(current==show&&show.lease.expire(SystemClock.elapsedRealtime()))finish(show,"unavailable");},remaining);
         if(rewarded){
@@ -180,12 +181,15 @@ public class CrossmathAdsPlugin extends Plugin {
         }else begin.run();
     }
     private void finish(Show show,String outcome){
+        finish(show,outcome,null);
+    }
+    private void finish(Show show,String outcome,String evidence){
         if(current!=show)return;
         show.lease.finish();current=null;
         // A terminal no-reward receipt is revisable by an honest late earned callback.
         if(show.requestId!=null&&show.reserved)persistReceipt(show.requestId,"cancelled".equals(outcome)||"shown".equals(outcome)?"cancelled":"failed");
-        JSObject closed=new JSObject();closed.put("presentationId",show.lease.id);closed.put("result",outcome);notifyListeners("fullscreenClosed",closed);
-        resolve(show.call,outcome);reconcileBanner();statusChanged();
+        JSObject closed=new JSObject();closed.put("presentationId",show.lease.id);closed.put("result",outcome);if(evidence!=null)closed.put("evidence",evidence);notifyListeners("fullscreenClosed",closed);
+        JSObject reply=new JSObject();reply.put("result",outcome);if(evidence!=null)reply.put("evidence",evidence);show.call.resolve(reply);reconcileBanner();statusChanged();
     }
     private void resolve(PluginCall call,String outcome){JSObject result=new JSObject();result.put("result",outcome);call.resolve(result);}
     @PluginMethod public void setBanner(PluginCall call){main.post(()->{

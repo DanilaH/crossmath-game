@@ -24,3 +24,5 @@ These archives contain only our game's public WebView payload extracted from pre
 ## 0.5.31 / 36
 
 `playtest531-web.zip`: SHA-256 `373f03c8235ec3def5029886fae2703b181c47cd019fe35bbe2a3db3bf3c295b`, exact public web of delivered APK `b22ab108390892be3200c64d8243f873d909f1f16319b7392c72f0a604136bf3`, tree `968b7f054026afc7bca1725e81ca1afa8c9c18dc`, HEAD `49a1e44c025caba73ac7498bc72b674fd4159592` / CI merge `c62c1cc419a1bbd5f45b812496819ce37a9c9ba7`. No state, keys or third-party assets. Native update is a separate device gate.
+
+`playtest536-web.zip`: SHA-256 `c587fc21f02057396a50c49d43c5cfe1ffe428b0432379884f295847e5ee1685`, all36 exact public entries from delivered0.5.36/41 APK `754b10b99960ff2cc22be3d351f47fa3dff4043aaa8abefd18bd098970160459`, HEAD `841d1e7e7719dbea6963460a604bb0018cc77f74`, CI46312278274. No key, SDK cache, state or donor assets. Native update is separate.
