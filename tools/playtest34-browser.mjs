@@ -49,23 +49,23 @@ try{
  // Real touch placement, replacement, swap, no-op, all return paths, Undo and cold restore.
  const {page,context}=await episode(browser,host.url,seed(),{width:390,height:844,video:out});await page.emulateMedia({reducedMotion:'no-preference'});await frame(page);await marker(page);
  page.on('pageerror',e=>errors.push(e.message));
- const s0=await save(page),start=await center(page,token('t0')),aim=await center(page,cell(0)),finger=fingerForGhost(aim,start);
+ const s0=await save(page),start=await center(page,token('t0')),aim=await center(page,cell(0)),finger=await fingerForGhost(page,aim,start);
  const preview=await drag(page,token('t0'),finger,{record:true,afterUp:async()=>{
   await page.locator('#pause:enabled').waitFor();
   const durations=await page.locator('#board').evaluate(e=>e.getAnimations({subtree:true}).filter(a=>a.effect.getKeyframes().some(f=>f.translate!==undefined)).map(a=>a.effect.getTiming().duration));assert.ok(durations.includes(130),'Accepted ghost landing is 130ms');
   await page.locator(token('t1')).tap();assert.equal(await page.locator(token('t1')).getAttribute('aria-pressed'),'true','Next input is available during landing');
- }});assert.equal(preview.target,'0');assert.ok(Math.abs(preview.x-aim.x)<1&&Math.abs(preview.y-aim.y)<1);assert.ok(finger.y-preview.y>=44);
+ }});assert.equal(preview.target,'0');assert.ok(Math.abs(preview.x-aim.x)<1&&Math.abs(preview.y-aim.y)<1);assert.ok(finger.y>preview.y,'Thumb stays below the dragged number');
  assert.equal((await save(page)).attempt.placements[0],'t0');assert.equal((await save(page)).attempt.boardRevision,1);
  await tap(page,cell(1));
- const original=await save(page),startBoard=await center(page,cell(0)),empty=await center(page,cell(3));await drag(page,cell(0),fingerForGhost(empty,startBoard));assert.equal((await save(page)).attempt.placements[3],'t0');assert.equal((await save(page)).attempt.placements[0],undefined);await tap(page,'#undo');assert.deepEqual((await save(page)).attempt.placements,original.attempt.placements);
+ const original=await save(page),startBoard=await center(page,cell(0)),empty=await center(page,cell(3));await drag(page,cell(0),empty);assert.equal((await save(page)).attempt.placements[3],'t0');assert.equal((await save(page)).attempt.placements[0],undefined);await tap(page,'#undo');assert.deepEqual((await save(page)).attempt.placements,original.attempt.placements);
  let before=await save(page);let from=await center(page,cell(0)),to=await center(page,cell(1));
- await drag(page,cell(0),fingerForGhost(to,from));let after=await save(page);assert.equal(after.attempt.placements[0],'t1');assert.equal(after.attempt.placements[1],'t0');assert.equal(after.attempt.boardRevision,before.attempt.boardRevision+1);
+ await drag(page,cell(0),to);let after=await save(page);assert.equal(after.attempt.placements[0],'t1');assert.equal(after.attempt.placements[1],'t0');assert.equal(after.attempt.boardRevision,before.attempt.boardRevision+1);
  await tap(page,'#undo');assert.deepEqual((await save(page)).attempt.placements,before.attempt.placements);
  from=await center(page,cell(0));before=await save(page);await drag(page,cell(0),{x:from.x,y:from.y-9});assert.equal((await save(page)).attempt.boardRevision,before.attempt.boardRevision,'Source hold is no-op');
- const fixed=await center(page,'#board .given');await drag(page,cell(0),fingerForGhost(fixed,from));after=await save(page);assert.equal(after.attempt.placements[0],undefined);assert.equal(after.attempt.placements[1],'t1');
+ const fixed=await center(page,'#board .given');await drag(page,cell(0),fixed);after=await save(page);assert.equal(after.attempt.placements[0],undefined);assert.equal(after.attempt.placements[1],'t1');
  await tap(page,'#undo');const undone=await save(page);if(JSON.stringify(undone.attempt.placements)!==JSON.stringify(before.attempt.placements))console.log(JSON.stringify({before:before.attempt,returned:after.attempt,undone:undone.attempt,events:await page.evaluate(()=>window.rc30.events)},null,2));assert.deepEqual(undone.attempt.placements,before.attempt.placements);
  await drag(page,cell(0),await center(page,'#traybox'));assert.equal((await save(page)).attempt.placements[0],undefined);await tap(page,'#undo');
- from=await center(page,token('t2'));to=await center(page,cell(0));await drag(page,token('t2'),fingerForGhost(to,from));assert.equal((await save(page)).attempt.placements[0],'t2');assert.equal(await page.locator(token('t0')).isVisible(),true);
+ from=await center(page,token('t2'));to=await center(page,cell(0));await drag(page,token('t2'),await fingerForGhost(page,to,from));assert.equal((await save(page)).attempt.placements[0],'t2');assert.equal(await page.locator(token('t0')).isVisible(),true);
  before=await save(page);await drag(page,token('t0'),{x:2,y:75});assert.equal((await save(page)).attempt.boardRevision,before.attempt.boardRevision);
  await page.reload();await ready(page);assert.deepEqual((await save(page)).attempt,before.attempt);rows.push({kind:'touch-commands',hoverEqualsCommit:true,swaps:1,noDoubleCommand:true,returnSamePhysicalId:true,coldRestore:true});
  const recording=page.video();await context.close();if(recording)await recording.saveAs(out+'/touch-1x.webm');
@@ -113,7 +113,7 @@ try{
   const p=getPuzzle('cm-own-02-220'),s=seed(p.puzzleId,language,theme),hole=p.cells.find(c=>c.given===undefined);
   const {page,context}=await episode(browser,host.url,s,{width,height,banner});await page.waitForFunction(h=>innerHeight===h,height-(banner?50:0));await marker(page);await frame(page);
   const before=await save(page),from=await center(page,token('t0')),to=await center(page,cell(hole.id));
-  const preview=await drag(page,token('t0'),fingerForGhost(to,from));assert.equal(preview.target,String(hole.id));assert.equal((await save(page)).attempt.placements[hole.id],'t0');
+  const preview=await drag(page,token('t0'),await fingerForGhost(page,to,from));assert.equal(preview.target,String(hole.id));assert.equal((await save(page)).attempt.placements[hole.id],'t0');
   const layout=await page.evaluate(()=>({hit:parseFloat(document.querySelector('#board').style.getPropertyValue('--hit')),pitch:parseFloat(document.querySelector('#board').style.getPropertyValue('--step')),tools:[...document.querySelectorAll('.tools button')].every(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}),width:document.documentElement.scrollWidth,view:innerWidth}));assert.ok(layout.tools&&layout.width<=layout.view);
   const placed=await save(page);await tap(page,'#sort');const sorted=await save(page);const available=sorted.attempt.trayOrder.filter(id=>!Object.values(sorted.attempt.placements).includes(id));
   assert.deepEqual(sorted.attempt.trayOrder.slice(0,available.length),available);await tap(page,'#undo');assert.deepEqual((await save(page)).attempt.trayOrder,placed.attempt.trayOrder);assert.deepEqual((await save(page)).attempt.placements,placed.attempt.placements);

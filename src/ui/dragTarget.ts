@@ -1,4 +1,4 @@
-/** PT01 candidate policy, CSS pixels; deliberately consumer-owned. */
+/** Touch mapping and target resolution in CSS pixels. */
 export interface Point {x:number;y:number}
 export interface Rect {left:number;top:number;right:number;bottom:number}
 export interface DragCell {id:number;rect:Rect;enabled:boolean}
@@ -7,10 +7,21 @@ export function clipRect(a:Rect,b:Rect):Rect|null{
  const r={left:Math.max(a.left,b.left),top:Math.max(a.top,b.top),right:Math.min(a.right,b.right),bottom:Math.min(a.bottom,b.bottom)};
  return r.right>r.left&&r.bottom>r.top?r:null;
 }
-export function ghostCenter(pointer:Point,start:Point,type:string,size:number,bounds:Rect):Point{
- const lift=type==='touch'?44+Math.max(0,Math.min(44,.35*(start.y-pointer.y))):0;
- const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
- return {x:clamp(pointer.x,bounds.left+size/2,bounds.right-size/2),y:clamp(pointer.y-lift,bounds.top+size/2,bounds.bottom-size/2)};
+const clamp=(v:number,min:number,max:number):number=>Math.max(min,Math.min(max,v));
+export function clampDragCenter(point:Point,size:number,bounds:Rect):Point {
+ return {x:clamp(point.x,bounds.left+size/2,bounds.right-size/2),
+   y:clamp(point.y,bounds.top+size/2,bounds.bottom-size/2)};
+}
+export interface TrayPickup { origin:Point; start:Point; gain:number; size:number; bounds:Rect }
+export function trayPickup(start:Point,size:number,bounds:Rect):TrayPickup {
+ const origin=clampDragCenter({x:start.x,y:bounds.bottom},size,bounds);
+ const required=Math.max(0,bounds.bottom-bounds.top-size);
+ const available=Math.max(80,start.y-bounds.top);
+ return {origin,start,gain:clamp(required/available,1.8,2.8),size,bounds};
+}
+export function trayDragCenter(pointer:Point,pickup:TrayPickup):Point {
+ const {origin,start,gain,size,bounds}=pickup;
+ return clampDragCenter({x:origin.x+pointer.x-start.x,y:origin.y+(pointer.y-start.y)*gain},size,bounds);
 }
 export function resolveDragTarget(point:Point,cells:readonly DragCell[],blocked:readonly Rect[],pitch:number,previous?:number,held?:number):number|undefined{
  const allowed=cells.filter(c=>c.enabled);

@@ -7,13 +7,13 @@ import type { Attempt, BoardAction, Puzzle } from '../core/types';
 import type { Feedback } from './feedback';
 import { moveIsCurrent } from './playFeedback';
 import type { MoveFeedback } from './playFeedback';
-import {clipRect,contains,ghostCenter,resolveDragTarget} from './dragTarget';
-import type {Rect} from './dragTarget';
+import {clampDragCenter,clipRect,contains,resolveDragTarget,trayDragCenter,trayPickup} from './dragTarget';
+import type {Point,Rect,TrayPickup} from './dragTarget';
 import {equationTints} from './equationTint';
 
 type Source={kind:'token'|'cell';id:string};
 type Target=Source|{kind:'return';id:string};
-interface Gesture{pointer:number;source:Source;piece:HTMLElement;x:number;y:number;drag:boolean;revision:number;commandId:string;type:string;size:number;sourceRect:Rect;leftSource:boolean;target:number|undefined}
+interface Gesture{pointer:number;source:Source;piece:HTMLElement;x:number;y:number;drag:boolean;revision:number;commandId:string;type:string;size:number;sourceRect:Rect;pickup?:TrayPickup;leftSource:boolean;target:number|undefined}
 interface Landing { cell: number; revision: number; from: DOMRect }
 export const equationText=(p:Puzzle,a:Attempt,index:number):string=>{const eq=p.equations[index]!;const [left,right,result]=eq.cells.map(id=>cellValue(p,a,id)??'□');return `${left} ${operatorGlyph[eq.op]} ${right} = ${result}`;};
 export class BoardView {
@@ -396,10 +396,14 @@ export class BoardView {
   private demonstrateFirstMove():void{
     this.tutorialTimer=null;if(this.disabled()||this.gesture||this.attempt.boardRevision!==0||this.reduced())return;this.tutorialShown=true;
     const token=this.tray.querySelector<HTMLElement>('[data-token]'),target=this.cells.get(2);if(!token||!target)return;
-    const from=token.getBoundingClientRect(),to=target.getBoundingClientRect(),ghost=token.cloneNode(true) as HTMLElement;
+    const source=token.getBoundingClientRect(),to=target.getBoundingClientRect(),ghost=token.cloneNode(true) as HTMLElement;
+    const bounds=this.boardBounds(),size=this.numberSize();
+    if(!bounds||!size||bounds.bottom-bounds.top<size||bounds.right-bounds.left<size)return;
+    const from=trayPickup({x:source.x+source.width/2,y:source.y+source.height/2},size,bounds).origin;
+    const dx=to.x+to.width/2-from.x,dy=to.y+to.height/2-from.y;
     ghost.removeAttribute('data-token');ghost.removeAttribute('aria-pressed');ghost.className='token tutorial-ghost';ghost.setAttribute('aria-hidden','true');ghost.setAttribute('tabindex','-1');
-    Object.assign(ghost.style,{position:'fixed',left:from.x+'px',top:from.y+'px',pointerEvents:'none',zIndex:'9'});document.body.append(ghost);
-    const animation=this.motion.animate(ghost,[{translate:'0 0',opacity:0,offset:0},{translate:'0 0',opacity:.7,offset:.15},{translate:`${to.x-from.x}px ${to.y-from.y}px`,opacity:.7,offset:.8},{translate:`${to.x-from.x}px ${to.y-from.y}px`,opacity:0,offset:1}],{duration:1100,easing:'ease-in-out'},{onFinish:()=>ghost.remove()});
+    Object.assign(ghost.style,{position:'fixed',left:from.x-size/2+'px',top:from.y-size/2+'px',width:size+'px',height:size+'px',minHeight:'0',pointerEvents:'none',zIndex:'9'});document.body.append(ghost);
+    const animation=this.motion.animate(ghost,[{translate:'0 0',opacity:0,offset:0},{translate:'0 0',opacity:.7,offset:.15},{translate:`${dx}px ${dy}px`,opacity:.7,offset:.8},{translate:`${dx}px ${dy}px`,opacity:0,offset:1}],{duration:1100,easing:'ease-in-out'},{onFinish:()=>ghost.remove()});
     animation?.addEventListener('cancel',()=>ghost.remove(),{once:true});
   }
   explain(text:string,indices:number[]):void{this.explanation=text;this.supportIndices=indices;this.render();}
@@ -408,9 +412,21 @@ export class BoardView {
   clearSelection():void{this.selected=null;this.explanation='';this.supportIndices=[];this.render();}
   private source(el:Element|null):Source|null{const e=el?.closest<HTMLElement>('[data-cell],[data-token]');if(!e||e.hidden||(e as HTMLButtonElement).disabled)return null;return e.dataset.cell!==undefined?{kind:'cell',id:e.dataset.cell}:{kind:'token',id:e.dataset.token!};}
   private visibleBounds():Rect{return {left:0,top:0,right:innerWidth,bottom:innerHeight};}
+  private boardBounds():Rect|null{
+    const scroll=clipRect(this.boardScroll.getBoundingClientRect(),this.visibleBounds());
+    return scroll&&clipRect(this.board.getBoundingClientRect(),scroll);
+  }
+  private numberSize():number {
+    return this.board.querySelector('.tile,.given')?.getBoundingClientRect().width??0;
+  }
   private dragDrop(g:Gesture,x:number,y:number):Target|null{
     const pointer={x,y},bounds=clipRect(this.playArea.getBoundingClientRect(),this.visibleBounds());if(!bounds)return null;
-    const center=ghostCenter(pointer,{x:g.x,y:g.y},g.type,g.size,bounds);
+    let intended:Point=pointer;
+    if(g.type==='touch'&&g.source.kind==='cell'){
+      intended={x:(g.sourceRect.left+g.sourceRect.right)/2+x-g.x,
+        y:(g.sourceRect.top+g.sourceRect.bottom)/2+y-g.y};
+    }
+    const center=g.pickup?trayDragCenter(pointer,g.pickup):clampDragCenter(intended,g.size,bounds);
     this.ghost.style.left=center.x+'px';this.ghost.style.top=center.y+'px';
     this.ghost.style.width=this.ghost.style.height=g.size+'px';
     this.ghost.style.fontSize=Math.max(12,Math.min(24,g.size*.5))+'px';
@@ -447,20 +463,53 @@ export class BoardView {
     this.render();
   }
   private movable(source:Source):boolean{return source.kind==='token'||this.attempt.placements[source.id]!==undefined;}
-  private down=(e:PointerEvent):void=>{if(e.isPrimary){this.consumedPointerClick=false;this.sortMotion.cancelAll();}const source=this.source(e.target as Element);if(!source||this.disabled()||this.gesture||!e.isPrimary||e.button!==0)return;
+  private showGhost(g:Gesture):void {
+    g.piece.classList.remove('grasping');
+    g.piece.classList.add('lifted');
+    this.ghost.textContent=String(g.source.kind==='token'
+      ?tokenValue(this.puzzle,g.source.id)
+      :cellValue(this.puzzle,this.attempt,Number(g.source.id)));
+    this.ghost.hidden=false;
+  }
+  private previewDrop(g:Gesture,x:number,y:number):void {
+    this.clearHover();
+    const target=this.dragDrop(g,x,y);
+    this.ghost.classList.toggle('over-cell',target?.kind==='cell');
+    if(target?.kind==='cell')this.cells.get(Number(target.id))?.classList.add('hover');
+    else if(target?.kind==='return'&&g.source.kind==='cell')this.tray.parentElement!.classList.add('hover');
+  }
+  private down=(e:PointerEvent):void=>{
+    if(e.pointerType==='touch'&&!e.isPrimary&&this.gesture){this.cancel();return;}
+    if(e.isPrimary){this.consumedPointerClick=false;this.sortMotion.cancelAll();}
+    const source=this.source(e.target as Element);
+    if(!source||this.disabled()||this.gesture||!e.isPrimary||e.button!==0)return;
     this.dismissTutorial();
     const piece=(e.target as Element).closest<HTMLElement>('[data-cell],[data-token]')!;
     if(this.movable(source))piece.classList.add('grasping');
     const hit=parseFloat(this.board.style.getPropertyValue('--hit'));
-    this.gesture={pointer:e.pointerId,source,piece,x:e.clientX,y:e.clientY,drag:false,revision:this.attempt.boardRevision,commandId:crypto.randomUUID(),type:e.pointerType,size:Math.min(48,hit),sourceRect:piece.getBoundingClientRect(),leftSource:false,target:undefined};document.body.setPointerCapture(e.pointerId);
+    const start={x:e.clientX,y:e.clientY},sourceRect=piece.getBoundingClientRect();
+    const bounds=e.pointerType==='touch'&&source.kind==='token'?this.boardBounds():null;
+    const size=bounds?Math.min(this.numberSize(),bounds.right-bounds.left,bounds.bottom-bounds.top):Math.min(48,hit);
+    const pickup=bounds&&size>0?trayPickup(start,size,bounds):undefined;
+    const g:Gesture={pointer:e.pointerId,source,piece,...start,drag:false,revision:this.attempt.boardRevision,
+      commandId:crypto.randomUUID(),type:e.pointerType,size,sourceRect,leftSource:false,target:undefined,
+      ...(pickup?{pickup}:{})};
+    this.gesture=g;
+    document.body.setPointerCapture(e.pointerId);
+    if(pickup){
+      this.showGhost(g);
+      this.previewDrop(g,start.x,start.y);
+    }
   };
-  private move=(e:PointerEvent):void=>{const g=this.gesture;if(!g||g.pointer!==e.pointerId||this.disabled())return;
-    if(!g.drag&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<8)return;
-    if(!this.movable(g.source))return;
-    if(!g.drag){g.drag=true;g.piece.classList.remove('grasping');g.piece.classList.add('lifted');this.ghost.textContent=String(g.source.kind==='token'?tokenValue(this.puzzle,g.source.id):cellValue(this.puzzle,this.attempt,Number(g.source.id)));this.ghost.hidden=false;this.feedback.cue('pick',{grasp:true});}
-    this.clearHover();const target=this.dragDrop(g,e.clientX,e.clientY);
-    this.ghost.classList.toggle('over-cell',target?.kind==='cell');
-    if(target?.kind==='cell')this.cells.get(Number(target.id))?.classList.add('hover');else if(target?.kind==='return'&&g.source.kind==='cell')this.tray.parentElement!.classList.add('hover');
+  private move=(e:PointerEvent):void=>{
+    const g=this.gesture;
+    if(!g||g.pointer!==e.pointerId||this.disabled()||!this.movable(g.source))return;
+    if(!g.drag&&Math.hypot(e.clientX-g.x,e.clientY-g.y)>=8){
+      g.drag=true;
+      if(!g.pickup)this.showGhost(g);
+      this.feedback.cue('pick',{grasp:true});
+    }
+    if(g.drag||g.pickup)this.previewDrop(g,e.clientX,e.clientY);
   };
   private up=(e:PointerEvent):void=>{const g=this.gesture;if(!g||g.pointer!==e.pointerId){
     // The tool dock activates on pointerup. Its modal can retarget the later
@@ -471,7 +520,7 @@ export class BoardView {
     const screen=this.playArea.closest<HTMLElement>('#play-screen')!,active=clipRect(screen.getBoundingClientRect(),this.visibleBounds());
     const completed=!!active&&contains(active,{x:e.clientX,y:e.clientY})&&g.revision===this.attempt.boardRevision&&!this.disabled();
     if(g.drag&&completed&&g.source.kind==='cell'&&!drop)drop={kind:'return',id:''};
-    if(g.drag&&(!drop||drop.kind==='return'&&g.source.kind==='token'))this.returnGhost(g);
+    if(g.drag&&(!completed||!drop||drop.kind==='return'&&g.source.kind==='token'))this.returnGhost(g);
     const released = g.drag && drop?.kind === 'cell' && !this.reduced()
       ? {cell: Number(drop.id), revision: g.revision, from: this.ghost.getBoundingClientRect()} : undefined;
     this.cancel();if(!completed)return;this.landing=released;const metadata={commandId:g.commandId,expectedRevision:g.revision};

@@ -111,7 +111,7 @@ try{
  // Real drag dispatch uses browser touch events without scrolling the target into view.
  const good=p.tray.findIndex(n=>n===answer[first.id]);
  const from=await page.locator(`[data-token="t${good}"]`).evaluate(rect),to=await page.locator(`#board [data-cell="${first.id}"]`).evaluate(rect);
- const session=await ctx.newCDPSession(page),a={x:from.x+from.width/2,y:from.y+from.height/2},b=fingerForGhost({x:to.x+to.width/2,y:to.y+to.height/2},a);
+ const session=await ctx.newCDPSession(page),a={x:from.x+from.width/2,y:from.y+from.height/2},b=await fingerForGhost(page,{x:to.x+to.width/2,y:to.y+to.height/2},a);
  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});
  await page.waitForTimeout(40);
  await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:a.x+(b.x-a.x)/2,y:a.y+(b.y-a.y)/2}]});

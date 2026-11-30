@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {ghostCenter,resolveDragTarget,clipRect} from '../src/ui/dragTarget';
+import {clampDragCenter,resolveDragTarget,clipRect,trayDragCenter,trayPickup} from '../src/ui/dragTarget';
 import {equationTints} from '../src/ui/equationTint';
 import {createAttempt,applyCommand} from '../src/core/engine';
 import {getPuzzle,boards,referenceBoards,additionalBoards} from '../src/content/catalog';
@@ -8,17 +8,22 @@ import type {Puzzle} from '../src/core/types';
 const bounds={left:0,top:0,right:390,bottom:844};
 const box=(x:number,y=100,size=20)=>({left:x-size/2,right:x+size/2,top:y-size/2,bottom:y+size/2});
 describe('PT01 exact rendered-centre resolver',()=>{
- it('uses 44/65/88 CSS px, continuous reverse travel and direct mouse/pen',()=>{
-  const start={x:100,y:500};
-  for(const [up,lift] of [[0,44],[60,65],[126,88],[60,65],[0,44],[-60,44]]){
-   const pointer={x:100,y:500-up!};expect(ghostCenter(pointer,start,'touch',48,bounds).y).toBeCloseTo(pointer.y-lift!);
+ it('starts on the bottom row, maps vertical travel absolutely and reverses exactly',()=>{
+  const start={x:130,y:500},board={left:60,right:330,top:100,bottom:388};
+  const pickup=trayPickup(start,32,board);
+  expect(pickup.origin).toEqual({x:130,y:372});
+  expect(pickup.gain).toBe(1.8);
+  for(const delta of [0,-20,-60,-100,-60,0]){
+   expect(trayDragCenter({x:142,y:500+delta},pickup)).toEqual({x:142,y:372+1.8*delta});
   }
-  for(const type of ['mouse','pen'])expect(ghostCenter(start,start,type,48,bounds)).toEqual(start);
-  expect(ghostCenter({x:1,y:1},start,'touch',48,bounds)).toEqual({x:24,y:24});
+  expect(trayDragCenter({x:999,y:0},pickup)).toEqual({x:314,y:116});
+  expect(trayDragCenter({x:0,y:880},pickup)).toEqual({x:76,y:372});
+  expect(trayPickup({x:120,y:165},32,board).gain).toBe(2.8);
  });
- it('clips for scrolling/insets/banner and uses the clamped rendered centre',()=>{
+ it('clips for scrolling/insets/banner and preserves direct pointers inside that geometry',()=>{
   const b=clipRect(bounds,{left:8,top:64,right:382,bottom:740})!;
-  expect(ghostCenter({x:0,y:40},{x:100,y:500},'touch',20,b)).toEqual({x:18,y:74});
+  expect(clampDragCenter({x:0,y:40},20,b)).toEqual({x:18,y:74});
+  expect(clampDragCenter({x:100,y:500},20,b)).toEqual({x:100,y:500});
   expect(clipRect(box(100),{left:0,top:0,right:90,bottom:80})).toBeNull();
  });
  it('prioritizes interiors, stable IDs, radius threshold and neighbour hysteresis',()=>{
