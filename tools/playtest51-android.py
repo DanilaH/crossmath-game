@@ -34,7 +34,11 @@ def shell(*args):
 def logs():
     return adb("logcat", "-d", "-s", "CrossmathAdsDemo:I", "AndroidRuntime:E").decode(errors="replace")
 def tree():
-    shell("uiautomator", "dump", "/sdcard/crossmath-p3-qa.xml")
+    path = "/sdcard/crossmath-p3-qa.xml"
+    shell("rm", "-f", path)
+    output = adb("shell", "uiautomator", "dump", "--compressed", path, timeout=24).decode(errors="replace")
+    if "dumped to" not in output:
+        raise ET.ParseError("No fresh UI hierarchy")
     return ET.fromstring(adb("exec-out", "cat", "/sdcard/crossmath-p3-qa.xml"))
 def label(node):
     return (node.get("text") or "") + " " + (node.get("content-desc") or "")
@@ -153,7 +157,7 @@ def place(board, solution):
         index = next(i for i, row in enumerate(available) if row[1] == value)
         token, value = available.pop(index)
         click(rf"Число {value}, экземпляр {token+1}(?!\d)", 12)
-        click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\.", 12)
+        click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\.", 24)
 
 def campaign(target="combined"):
     route = read_product("src/content/campaign47.json")["route"]
@@ -164,7 +168,9 @@ def campaign(target="combined"):
     for level, board_id in enumerate(route[:limit],1):
         wait(rf"Поле {level}(?!\d)", 12)
         place(boards[board_id],answers[board_id])
-        wait(rf"Поле {level} пройдено|Отлично!", 15, False)
+        wait(rf"Поле {level} пройдено|Отлично!", 20, False)
+        report["campaignWinsObserved"] = level
+        checkpoint()
         if level==limit and target!="interstitial":
             if target!="continue":
                 attempt("win-bonus",lambda:video("win-bonus",r"×3 монеты за видео"))
@@ -181,7 +187,7 @@ def campaign(target="combined"):
 
 def daily():
     click(r"Crossmath.*на главную|^\s*(На главную|Назад)\s*$",15)
-    click(r"Задача дня",18)
+    click(r"^\s*Календарь\s*$",18)
     click(r"^\s*Играть|Продолжить задачу",18)
     epoch=date.fromisoformat(read_product("docs/spec/product/content_v09/routes.json")["dailyEpoch"])
     day=date.fromisoformat(shell("date", "+%F"))
