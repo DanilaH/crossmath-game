@@ -1,5 +1,6 @@
 import { ActionInterstitialGate, isActionInterstitialGateState } from '@danilah/mini-games-kit/platform';
 import type { ActionInterstitialGateState, InterstitialRequestOutcome } from '@danilah/mini-games-kit/platform';
+import { product } from '../product/releaseProfile';
 import { config } from '../content/catalog';
 import { dateAvailable } from '../meta/calendar';
 import type { Save } from '../app/model';
@@ -8,13 +9,19 @@ import { endlessEnabled } from '../content/modeAvailability';
 import { validWinBonusTarget, winBonusOffer } from './winBonus';
 import type { WinBonusTarget } from './winBonus';
 
-export type RewardKind = 'hint' | 'continue' | 'win-bonus';
+export type StoreKind = 'store-hint' | 'store-coin';
+export type RewardKind = 'hint' | 'continue' | 'win-bonus' | StoreKind;
+const rewardKinds=['hint','continue','win-bonus','store-hint','store-coin'];
+const storeAmount={'store-hint':1,'store-coin':10} as const;
+function isStore(kind:RewardKind):kind is StoreKind {return kind==='store-hint'||kind==='store-coin';}
+const dayKey=(day:unknown):day is string=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day;
 export interface RewardRequest {
   id: string;
   profileId: string;
   kind: RewardKind;
   target?: { attemptId: string; runId?: string };
   win?: WinBonusTarget;
+  store?: {policy:'p3-demo-1'; day:string; amount:number};
 }
 export interface RewardEvent { id: string; profileId: string; outcome: 'earned' | 'cancelled' | 'failed' }
 type Settlement = RewardEvent['outcome'] | 'expired';
@@ -24,6 +31,7 @@ export interface AdState {
   lastReward: number | null;
   lastInterstitial: number | null;
   interstitialGate?: ActionInterstitialGateState;
+  interstitialPolicy?: 'p3-demo-60-v1';
 }
 
 export function createAdState(): AdState {
@@ -56,7 +64,9 @@ function interstitialGate(save: Save): ActionInterstitialGate {
     lastRequestId: null,
     pendingUntilMs: null,
   };
-  return new ActionInterstitialGate(() => activeSeconds(save) * 1000, gateConfig, state);
+  // An imported deadline uses the old interval. Only newly settled shows adopt 60s.
+  const options=product.demoCommerce?{...gateConfig,minIntervalMs:60000}:gateConfig;
+  return new ActionInterstitialGate(() => activeSeconds(save) * 1000, options, state);
 }
 
 function reserveResult(save: Save, resultId: string | undefined): ActionInterstitialGate | null {
@@ -75,6 +85,7 @@ export function beginInterstitial(save: Save, resultId: string): boolean {
   const gate = reserveResult(save, resultId);
   if (!gate) return false;
   save.ads.interstitialGate = gate.snapshot();
+  if(product.demoCommerce)save.ads.interstitialPolicy='p3-demo-60-v1';
   save.result!.interstitialRequested = true;
   return true;
 }
@@ -83,6 +94,7 @@ export function settleInterstitial(save: Save, resultId: string, outcome: Inters
   const gate = interstitialGate(save);
   if (!gate.settleRequest(resultId, outcome)) return false;
   save.ads.interstitialGate = gate.snapshot();
+  if(product.demoCommerce)save.ads.interstitialPolicy='p3-demo-60-v1';
   if (outcome === 'shown') save.ads.lastInterstitial = activeSeconds(save);
   return true;
 }
@@ -98,15 +110,21 @@ function eligibleTarget(save: Save, attempt: Attempt): boolean {
 }
 
 export function canRequestReward(save: Save, kind: RewardKind): boolean {
-  if (save.meta.screen !== 'play' || !endlessEnabled && save.attempt.mode === 'endless') return false;
   // Unknown pending is not a terminal cancellation, including after a cold restart.
   if(Object.values(save.ads.requests).some(entry=>entry.settlement===undefined))return false;
+  if(isStore(kind))return product.demoCommerce&&(kind==='store-hint'||!storeCoinClaimed(save,save.meta.effectiveDay));
+  if (save.meta.screen !== 'play' || !endlessEnabled && save.attempt.mode === 'endless') return false;
   if(kind==='win-bonus')return winBonusOffer(save)!==null;
   return kind === 'hint' ? save.attempt.status === 'playing' : eligibleTarget(save, save.attempt);
 }
 
+export function storeCoinClaimed(save:Save, day:string):boolean {
+  return Object.values(save.ads.requests).some(entry=>entry.request.kind==='store-coin'&&entry.request.store?.day===day&&entry.settlement==='earned');
+}
+
 export function createRewardRequest(save: Save, id: string, kind: RewardKind): RewardRequest {
   if(!id||Object.hasOwn(save.ads.requests,id))throw Error('Duplicate ad request');
+  if(isStore(kind)&&!canRequestReward(save,kind))throw Error('Ineligible resource video');
   const a = save.attempt;
   const target = kind === 'continue' ? {attemptId:a.id, ...(a.runId ? {runId:a.runId} : {})} : undefined;
   const request:RewardRequest = {id, profileId:save.profile.id, kind, ...(target ? {target} : {})};
@@ -118,6 +136,7 @@ export function createRewardRequest(save: Save, id: string, kind: RewardKind): R
     // It never chains a forced show after the player leaves the video.
     save.result!.interstitialRequested=true;
   }
+  if(isStore(kind))request.store={policy:'p3-demo-1',day:save.meta.effectiveDay,amount:storeAmount[kind]};
   save.ads.requests[id] = {request};
   return request;
 }
@@ -125,6 +144,9 @@ export function createRewardRequest(save: Save, id: string, kind: RewardKind): R
 // Only invoked from the session writer after matching a durable request.
 export function settleReward(save: Save, event: RewardEvent): void {
   const entry = save.ads.requests[event.id]!;
+  if(event.outcome==='earned'&&entry.request.kind==='store-coin'&&storeCoinClaimed(save,entry.request.store!.day)){
+    entry.settlement='expired';return;
+  }
   entry.settlement = event.outcome;
   if (event.outcome !== 'earned') return;
 
@@ -135,9 +157,16 @@ export function settleReward(save: Save, event: RewardEvent): void {
   const gate = interstitialGate(save);
   gate.recordEarnedReward();
   save.ads.interstitialGate = gate.snapshot();
+  if(product.demoCommerce)save.ads.interstitialPolicy='p3-demo-60-v1';
   save.ads.lastReward = activeSeconds(save);
   if (entry.request.kind === 'hint') {
     save.profile.hintCredits += config.rewardedHintCredits;
+    return;
+  }
+  if(isStore(entry.request.kind)){
+    const amount=entry.request.store!.amount;
+    if(entry.request.kind==='store-coin')save.profile.coins+=amount;
+    else save.profile.hintCredits+=amount;
     return;
   }
   if(entry.request.kind==='win-bonus'){
@@ -170,18 +199,27 @@ export function validateAdState(save: Save): void {
   const record = (value:unknown) => !!value && typeof value === 'object' && !Array.isArray(value);
   const time = (value:unknown) => value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
   if (!ads || !record(ads.requests) || !record(ads.continued) || !time(ads.lastReward) || !time(ads.lastInterstitial)
+    || ads.interstitialPolicy!==undefined&&ads.interstitialPolicy!=='p3-demo-60-v1'
     || ads.interstitialGate !== undefined && !isActionInterstitialGateState(ads.interstitialGate)) {
     throw Error('Invalid ad state');
   }
+  const earnedStoreDays=new Set<string>();
   for (const [id, entry] of Object.entries(ads.requests)) {
     const request = entry?.request;
     if (!id || request?.id !== id || request.profileId !== save.profile.id ||
-        !['hint', 'continue', 'win-bonus'].includes(request.kind) ||
+        !rewardKinds.includes(request.kind) ||
         (request.kind === 'continue' ? !request.target || typeof request.target.attemptId !== 'string'
           || !request.target.attemptId || (request.target.runId !== undefined && typeof request.target.runId !== 'string') : !!request.target)
         || (request.kind==='win-bonus' ? !validWinBonusTarget(request.win) || !!request.target : request.win!==undefined)
+        || (isStore(request.kind) ? request.store?.policy!=='p3-demo-1'||!dayKey(request.store.day)||
+          request.store.day>save.meta.effectiveDay||request.store.amount!==storeAmount[request.kind] : request.store!==undefined)
         || (entry.settlement !== undefined && !['earned', 'cancelled', 'failed', 'expired'].includes(entry.settlement))) {
       throw Error('Invalid ad request');
+    }
+    if(request.kind==='store-coin'&&entry.settlement==='earned'){
+      const day=request.store!.day;
+      if(earnedStoreDays.has(day))throw Error('Duplicate daily resource reward');
+      earnedStoreDays.add(day);
     }
   }
   for (const [scope,id] of Object.entries(ads.continued)) {

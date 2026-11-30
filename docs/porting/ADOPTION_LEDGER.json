@@ -12,7 +12,8 @@
     "version": "0.5.24",
     "versionCode": 29,
     "runtimeKit": "b1bf2026eda7dd68a5ccbc883946191e03d235af",
-    "reviewedHead": "e06f448f173635e68260dac14aa89bf7c1d4d5a7"
+    "reviewedHead": "e06f448f173635e68260dac14aa89bf7c1d4d5a7",
+    "p3Review": "P3 0.5.48 / 53, PR4. Updated commerce placement rows are verified independently; the remaining ledger retains the stated historical baseline."
   },
   "interpretation": "comparison answers functional parity for the named behavior at this snapshot. status answers workflow. ROADMAPPED = proposed research or acceptance stage, not owner commitment. Evidence locators use sourceInventory.commit + path and lookup by sourceFeatureId.",
   "features": [
@@ -2087,13 +2088,13 @@
       "sourceFeatureId": "guru-ad-protect",
       "status": "IMPLEMENTED_UNVERIFIED",
       "comparison": "PARTIAL",
-      "currentImplementation": "Shared ActionInterstitialGate: first five unique wins protected; a durable active-time deadline, 180s after shown, earned +120 capped at 420s without shortening prior protection, 30s retry on no-fill/refusal/cancellation, persisted reservation and result guard. Original clock, active config and real SDK differ or remain UNKNOWN.",
+      "currentImplementation": "Explicit demo policy: 60 active seconds after shown, first five unique wins protected, earned extension 120 capped 420; preserve imported deadline.",
       "codePath": "src/platform/adState.ts",
       "stage": "COMMERCIAL",
       "dependencies": "решение по экономике/провайдеру, тесты offline/cancel/restore",
-      "nextAction": "Validate actual selected Android ad provider, cancellation/no-fill, first five wins and earned/restart. Do not repeat the completed pilot.",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/5ad2985fe6b1da8d137530a2cd13d632b9f8f263/research/games/crossmath/porting/SOURCE_FEATURES.json#L896",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/04576ec2239e840176a1a412c06e82aa7b9253cb/src/platform/adState.ts",
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/platform/adState.ts",
       "additionalSourceEvidence": [
         "https://github.com/DanilaH/mini-games-kit/blob/6c8542981d292a8dd4621cd855cb18dab127b48b/research/games/crossmath/porting/guru-runtime-418-20261123/README.md",
         "https://github.com/DanilaH/mini-games-kit/blob/f4cca83706abc576c21d2b6eeb488562042126b9/research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md",
@@ -2108,13 +2109,14 @@
       "sourceFeatureId": "guru-ad-retry",
       "status": "EVIDENCE_GAP",
       "comparison": "UNKNOWN",
-      "currentImplementation": "Есть опциональный bridge, поведение реального SDK требует подключения",
-      "codePath": "src/platform/androidAds.ts",
+      "currentImplementation": "Thirty active seconds retry; Next from the exact committed result, protocol 4 terminal.",
+      "codePath": "src/platform/adState.ts",
       "stage": "COMMERCIAL",
       "dependencies": "решение по экономике/провайдеру, тесты offline/cancel/restore",
-      "nextAction": "Записать reload при обрыве сети и восстановлении | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/5ad2985fe6b1da8d137530a2cd13d632b9f8f263/research/games/crossmath/porting/SOURCE_FEATURES.json#L908",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/7d2f3e03cc482b6b6fed28abc3cfe7dd8fc3bef6/src/platform/androidAds.ts"
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/platform/adState.ts",
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
     },
     {
       "id": "easy-push-reward",
@@ -3946,13 +3948,14 @@
       "status": "EVIDENCE_GAP",
       "comparison": "MISSING",
       "originalBehavior": "Rewarded placement cm_extra_chance, лог-литерал Guru 3.5.2; размер и доступность награды UNKNOWN. В нативных ARM64 есть строковый литерал showRewardedAd, но достижимость кнопки и факт выдачи в оригинале UNKNOWN.",
-      "currentImplementation": "В 0.5.23 / 28 есть собственный необязательный ad bridge со скриптовыми callback, но нет доказанного живого размещения Guru, ключа или соответствующего отдельного rewarded-предложения.",
-      "codePath": "src/ui/gameUi.ts",
+      "currentImplementation": "Optional Daily video restores exactly one life to the eligible persisted attempt. Free retry remains.",
+      "codePath": "src/platform/adState.ts",
       "stage": "COMMERCIAL · отдельно после исследования и решения владельца, не в первой версии",
       "dependencies": "Реальный UI-триггер оригинала, eligibility, Native Ads SDK, квитанция и подтверждённая выдача, отмена/фон/повтор, legal/consent.",
-      "nextAction": "guru-rv-extra-chance: На оригинале guru352 найти вход/показ, снять 1× до→тап→показ/отмена→подтверждённая выдача и перезапуск; отдельно no-fill, офлайн и cooldown. До ORIGINAL_RUNTIME метка UNKNOWN. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/a02958791b6c5e2fec5e561fa9bee24252ab2a04/research/games/crossmath/porting/guru-commerce-issuance-20261123/README.md",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/9fa8ab94a7bfa21d343163d922f8395a720fb495/docs/PROJECT_DECISIONS.md"
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/platform/adState.ts",
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
     },
     {
       "id": "guru-rv-hint",
@@ -3960,18 +3963,19 @@
       "status": "EVIDENCE_GAP",
       "comparison": "MISSING",
       "originalBehavior": "G3/G4: literal showRewardedAd[...] in native ARM64 libapp.so; guru-commerce-issuance-20261123/README.md | 25.11: specialized get_hint_fallback interstitial and cancellation exclusion verified; separate HintStoreController success gate verified; exact indirect dispatch linkage and live grant remain UNKNOWN. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md | 2026-11-27: Resolved GDT dispatch cid2444+4402→129c8c4. Native wrapper tail checks cause only; native c76884 grant gate requests offer amount on true. Prior specialized fallback/cancel static proof retained; SDK/live grant UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
-      "currentImplementation": "Свой rewarded запрос с availability и earned-only durable receipt; нет interstitial fallback. Нативная выдача оригинала ещё UNKNOWN.",
-      "codePath": "src/ui/gameUi.ts",
+      "currentImplementation": "Optional Help video grants one persisted credit, separate Apply and 60-coin path retained.",
+      "codePath": "src/platform/adState.ts",
       "stage": "COMMERCIAL · отдельно после исследования и решения владельца, не в первой версии",
       "dependencies": "Реальный UI-триггер оригинала, eligibility, Native Ads SDK, квитанция и подтверждённая выдача, отмена/фон/повтор, legal/consent.",
-      "nextAction": "Exact GDT and isolated grant gate resolved. Original SDK/device, policy and persistent receipt remain open; no fallback implementation.",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/1c87c0d2b81f22cd927835b4ec1f382752432806/research/games/crossmath/porting/guru-economy-native-20261127/README.md",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/9fa8ab94a7bfa21d343163d922f8395a720fb495/docs/PROJECT_DECISIONS.md",
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/platform/adState.ts",
       "additionalSourceEvidence": [
         "https://github.com/DanilaH/mini-games-kit/blob/f4cca83706abc576c21d2b6eeb488562042126b9/research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md"
       ],
       "reviewedVersion": "0.5.24 / 29",
-      "reason": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/remote activation, real persistence and device settlement not proven. No implementation approval or acceptance promotion."
+      "reason": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/remote activation, real persistence and device settlement not proven. No implementation approval or acceptance promotion.",
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
     },
     {
       "id": "guru-rv-ticket",
@@ -3998,14 +4002,15 @@
       "status": "EVIDENCE_GAP",
       "comparison": "MISSING",
       "originalBehavior": "G3/G4: literal showRewardedAd[...] in native ARM64 libapp.so; guru-commerce-issuance-20261123/README.md | 2026-11-25 Native store_coin and store_hint dispatch, success gates and explicit 10 coin / 1 hint request recovered; UI availability, callback binding, caps and actual settlement UNKNOWN. research/games/crossmath/porting/guru-store-noads-20261125/README.md | 2026-11-27: Native cad5dc 24 entry controls on hint/coin/unsupported, pending/animation/earned; real +10 request and callback-bound +1 request verified at isolated boundaries. UI reachability, SDK, caps and persistent grants UNKNOWN. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
-      "currentImplementation": "0.5.24/29 has own hint/continue earned receipt pipeline; no store placement or separate offer.",
-      "codePath": "src/ui/gameUi.ts",
+      "currentImplementation": "Resources from wallet or settings. Separate store-hint and store-coin contexts share the durable earned journal.",
+      "codePath": "src/ui/resourceSheet.ts",
       "stage": "COMMERCIAL · отдельно после исследования и решения владельца, не в первой версии",
       "dependencies": "Реальный UI-триггер оригинала, eligibility, Native Ads SDK, квитанция и подтверждённая выдача, отмена/фон/повтор, legal/consent.",
-      "nextAction": "Isolated entry and exact callback binding resolved; verify original live availability/caps, SDK, actual persistent balance and interrupted/reopened store. #24 separate owner approval.",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/0b1a68d63a680bee804bf448f8f2f6fcf27ea67a/research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/d15ed8047dfbae56e0368aed2fd8224f7f1ab378/src/platform/adState.ts",
-      "reviewedVersion": "0.5.24 / 29"
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/ui/resourceSheet.ts",
+      "reviewedVersion": "0.5.24 / 29",
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
     },
     {
       "id": "guru-easy1-pool-substitution",
@@ -4498,15 +4503,15 @@
       "sourceFeatureId": "guru-ui-gameplay-banner",
       "status": "IMPLEMENTED_UNVERIFIED",
       "comparison": "PARTIAL",
-      "currentImplementation": "В 0.5.23 есть опциональный bridge управления баннером, но нет подтверждённого живого provider и платного impression. Макет поля не копирует оригинальный баннер.",
-      "codePath": "src/ui/gameUi.ts",
+      "currentImplementation": "Existing measured native sticky banner under the gameplay WebView. Modal, foreground and fullscreen gates remain.",
+      "codePath": "native/android/app/src/main/java/com/danilah/crossmath/ads/NativeBannerHost.java",
       "stage": "COMMERCIAL/later",
       "originalBehavior": "Внизу поля наблюдаемая баннерная рекламная поверхность под игровыми инструментами. Источник: VIDEO_OBSERVED ORIGINAL_RUNTIME video_2026-11-23_13-49-14.mp4 t=8–20s; video_2026-11-23_13-49-24.mp4 t=0–20s; research/games/crossmath/porting/guru-runtime-418-20261123/README.md",
       "sourceVersionStatus": "SOURCE BUILD UNKNOWN for this particular clip. Same recording batch as a verified 4.18.0 video is an inference, not proof.",
       "dependencies": "Проверенная версия референса и соответствующий видимый UI-trigger; src/ui/gameUi.ts, src/ui/metaView.ts, state/persistence, RU/EN, native host, accessibility + result lifecycle",
-      "nextAction": "На Android 4.18 проверить banner show/hide на поле/в меню/в результате; в нашей release check - actual SDK и safe-area, не имитировать прибыль рекламного показa.",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/6c8542981d292a8dd4621cd855cb18dab127b48b/research/games/crossmath/porting/guru-runtime-418-20261123/README.md",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/9fa8ab94a7bfa21d343163d922f8395a720fb495/src/ui/gameUi.ts",
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/native/android/app/src/main/java/com/danilah/crossmath/ads/NativeBannerHost.java",
       "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4",
       "monetization27Preparation": {
         "scope": "Owner 2026-11-28 #27 + isolated #14 candidate; no source parity promotion",
@@ -4998,14 +5003,16 @@
       "comparison": "MISSING",
       "stage": "COMMERCIAL · after actual SDK",
       "originalBehavior": "В Guru 4.17 появился отдельный MREC/fullscreen рекламный экран с удалённой конфигурацией. NATIVE_STATIC libapp.so Guru 4.17 package:math_collections/ui/pages/ads/single_full_mrec_ad_page.dart + RemoteConfigExtension|getMrecInterstitialConfig, exact strings absent in Guru 3.5.2. SDK/show/cadence UNKNOWN. | research/games/crossmath/porting/full-system-audit-20261123/README.md. Evidence tier: NATIVE_STATIC: candidate ad presentation, reachability and paid impression UNKNOWN.",
-      "currentImplementation": "В нашей игре есть optional fullscreen interstitial API, но MREC-экран с соответствующим placement/remote configuration и реальным SDK не реализован.",
-      "codePath": "src/platform/ads.ts",
-      "nextAction": "На оригинале 4.17 найти пользовательский маршрут и активную конфигурацию MREC; зафиксировать request→show/dismiss/no-fill, ad refresh и возврат к игре. Пока только NATIVE_STATIC, не делать ложную рекламную кнопку. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "currentImplementation": "Own adaptive inline demo banner under the Resource sheet offers. Native measurement and scroll/foreground checks, no claimed original MREC parity.",
+      "codePath": "native/android/app/src/releaseCheck/java/com/danilah/crossmath/ads/InlineDemoBanner.java",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/fd2186ed6f0397dddb4488788b2324b63424ff26/research/games/crossmath/porting/full-system-audit-20261123/README.md",
       "sourceVersionStatus": "Only specified archive version evidence",
       "dependencies": "Original device/version and access to correct event/store/Android SDK where relevant; separate owner decision, original art/sound replaced with authored alternatives, save state and user consent as applicable.",
       "acceptanceRequirement": "Original actual trigger and user-facing route observed and independently reproduced on specified version; optional paid provider: real SDK and durable receipt plus recovery; Crossmath behavior verified in exact APK on Android.",
-      "reason": "Исследование сохранило материал, но live activation/owner selection/SDK или оригинальные условия не доказаны; дорогая/коммерческая/социальная система вне текущего утверждённого выпуска. Не окончательное исключение."
+      "reason": "Исследование сохранило материал, но live activation/owner selection/SDK или оригинальные условия не доказаны; дорогая/коммерческая/социальная система вне текущего утверждённого выпуска. Не окончательное исключение.",
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/native/android/app/src/releaseCheck/java/com/danilah/crossmath/ads/InlineDemoBanner.java",
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
     },
     {
       "id": "guru-redeem-code-route",
@@ -5151,9 +5158,9 @@
       "comparison": "MISSING",
       "stage": "PLATFORM/PRIVACY · later with SDK",
       "originalBehavior": "У Guru есть отдельная удалённая конфигурация GDPR/согласия для персонализированных сервисов. NATIVE_STATIC both ELF RemoteConfigExtension|getGdprConfig, app privacy policy https://crossmath.gurugame.ai/policy.html; screenshots of user's regional consent, actual opt-out, analytics/ads gating and data deletion UNKNOWN. | research/games/crossmath/porting/full-system-audit-20261123/README.md. Evidence tier: NATIVE_STATIC + PUBLIC_POLICY, no actual region-dependent consent flow recorded.",
-      "currentImplementation": "0.5.36/41: actual age and consent are explicitly selected in optional Ads and data settings and durably read back in a separate native record before managed Yandex8.7 initialization; mandatory AppMetrica8.6 authorized by owner. Unknown choices fail closed. This is no reproduction of Guru remote GDPR policy or production CMP/legal acceptance; device network behavior NOT RUN.",
-      "codePath": "src/platform/androidAds.ts; native/android/app/src/releaseCheck/java/com/danilah/crossmath/ads/YandexDemoProvider.java",
-      "nextAction": "На оригинале Guru 3.5/4.17 сравнить применимые регионы, first run согласие/отказ/возврат к Settings, связь с объявлениями, telemetry and opt-out; для своей игры изучить действующие юридические требования перед SDK. | #39: complete actual demo/device gates in docs/acceptance/playtest39/README.md; retain original status/comparison until independent parity evidence. | #40 own0.5.37/42: protocol4 terminal-vs-admission and bounded optional-load recovery; see docs/acceptance/playtest40/README.md. Native SDK/phone NOT RUN; original parity/status unchanged. | P2 final own540/45: #40 CI600 / #41 CI604 software acceptance; #42/#43 exact CI and stable APK proof in PR4. Complete actual Android/SDK/update/physical feel from docs/acceptance/playtest43/PHONE_CHECKLIST_RU.md; no runtime/donor parity inferred. Real IDs/production/custom telemetry remain disabled and #35 PAUSED.",
+      "currentImplementation": "Ordinary Ads and data entry before managed demo SDK initialization, with explicit saved choices.",
+      "codePath": "src/ui/adPrivacy.ts",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/fd2186ed6f0397dddb4488788b2324b63424ff26/research/games/crossmath/porting/full-system-audit-20261123/README.md",
       "sourceVersionStatus": "Only specified archive version evidence",
       "dependencies": "Original device/version and access to correct event/store/Android SDK where relevant; separate owner decision, original art/sound replaced with authored alternatives, save state and user consent as applicable.",
@@ -5164,7 +5171,9 @@
         "behavior": "Explicit releaseCheck Yandex8.7.0 demo SDK; mandatory AppMetrica8.6.0 owner exception; original protocol3/cadence/payouts retained; actual age and consent choices before managed initialize.",
         "evidence": "docs/acceptance/playtest39/README.md",
         "scope": "Adapter/JVM/browser and optimized APK proof; physical demo paint/fullscreen/earned NOT RUN. Prior status/comparison unchanged."
-      }
+      },
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/ui/adPrivacy.ts",
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
     },
     {
       "id": "guru-feedback-route",
@@ -7208,12 +7217,12 @@
       "status": "RESEARCHED",
       "comparison": "MISSING",
       "originalBehavior": "deeecc PP41c60, deeed4 wrapper b66c38, deeeec success, deef8c mov #30, deef98 BL ae61ac; ef2bd0/ef2bdc second caller. Not evidence 10+30 total, always shown, or settled reward. research/games/crossmath/porting/guru-economy-20261125/README.md Additional: ef2b38 and deeeec require exact true; each success path issues 30 once at its direct callsite (not a proof of repeated callbacks). Separate ordinary continue handler ef21cc requests10; base grant can be skipped, all upstream wiring and final total UNKNOWN. | research/games/crossmath/porting/guru-reward-progression-20261125/README.md | 2026-11-27: 12 native tapClaimBtn scenarios × state/result/first marker. Other status + success requests30 (not +10 there); false or blocked states no coin. Full controller race/restart and total wallet UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
-      "currentImplementation": "No game_over_multi victory reward.",
-      "codePath": "src/platform/ads.ts",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/04576ec2239e840176a1a412c06e82aa7b9253cb/src/platform/ads.ts",
+      "currentImplementation": "Demo victory CTA pays +2× first unique Campaign/Free base after five protected wins; old #14 receipts remain valid.",
+      "codePath": "src/platform/winBonus.ts",
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/platform/winBonus.ts",
       "stage": "COMMERCIAL — owner choice",
       "dependencies": "Owner choice; original live evidence where unknown; preserve bank/save; provider and durable receipts for commercial changes.",
-      "nextAction": "Native successful branch requests30 standalone. #14 specify total vs extra explicitly; own base already paid, only approved delta, atomic idempotent receipt.",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/1c87c0d2b81f22cd927835b4ec1f382752432806/research/games/crossmath/porting/guru-economy-native-20261127/README.md",
       "reviewedVersion": "0.5.24 / 29",
       "reason": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/remote activation, real persistence and device settlement not proven. No implementation approval or acceptance promotion.",
@@ -7235,7 +7244,8 @@
         "physicalAndroid": "NOT RUN",
         "activation": "PENDING",
         "blocker": "MON-01 orphan pre-dispatch request (STATIC_SOURCE)"
-      }
+      },
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
     },
     {
       "id": "guru-win-coins-multi-config",
@@ -8663,15 +8673,16 @@
       "status": "DEFERRED",
       "comparison": "MISSING",
       "originalBehavior": "G4 NATIVE_STATIC cad6a8/ac, common store cad6bc/c0→cad6cc await and exact true cad6dc/e0/e4; coin branch cad784→cad7d0, qty10 cad83c, grant call cad858→a2654c await cad864. Actual wallet delta UNKNOWN. | research/games/crossmath/porting/guru-store-noads-20261125/README.md | 2026-11-27: Actual cad5dc success -> cad7d0 -> a2654c requests +10 reward/store; 4 finance/closed controls confirm prior snapshot and wait after financial boundary; real durable wallet UNKNOWN. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
-      "currentImplementation": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "currentImplementation": "Demo +10 coins once per profile effective request day, acknowledged after commit.",
       "codePath": "src/platform/adState.ts",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/d15ed8047dfbae56e0368aed2fd8224f7f1ab378/src/platform/adState.ts",
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/platform/adState.ts",
       "stage": "COMMERCIAL / later separate owner decision",
       "dependencies": "Owner-approved economy and scope; current platform/SDK/compliance and original live activation/receipt evidence; preserve atomic root and existing cooldown.",
-      "nextAction": "Native +10 financial request before animation. Actual settlement/cap/live unknown. #24 choose amount explicitly; receipt and wallet first, visual independent.",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/0b1a68d63a680bee804bf448f8f2f6fcf27ea67a/research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
       "reviewedVersion": "0.5.24 / 29",
-      "reason": "Native isolated/static source branch now verified; real Android/SDK/remote/settlement remain UNKNOWN. Owner-gated; not permanent exclusion."
+      "reason": "Native isolated/static source branch now verified; real Android/SDK/remote/settlement remain UNKNOWN. Owner-gated; not permanent exclusion.",
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
     },
     {
       "id": "guru-store-hint-reward-one",
@@ -8679,15 +8690,16 @@
       "status": "DEFERRED",
       "comparison": "MISSING",
       "originalBehavior": "G4 NATIVE_STATIC cad69c/a0, store cad6c0, true gate cad6e4; hint branch cad78c–7bc updates flag +0x83. c9339c→c933b8, qty1 c93400, free c93404, store_watch_ad c9340c, grant c93410→a28de4, reset c93434. Full indirect binding and exactly-once UNKNOWN. | research/games/crossmath/porting/guru-store-noads-20261125/README.md | 2026-11-27: Static callback binding c927ec PP39228=c932f8, c92840 -> c3ab20 stores closure+23; native 146e970 invokes closure -> c933b8 -> a28de4 +1 free/store_watch_ad then clears pending; 6 direct controls. Real animation and grant UNKNOWN. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
-      "currentImplementation": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "currentImplementation": "Demo +1 credit on an exact Store video earned receipt.",
       "codePath": "src/platform/adState.ts",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/d15ed8047dfbae56e0368aed2fd8224f7f1ab378/src/platform/adState.ts",
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/platform/adState.ts",
       "stage": "COMMERCIAL / later separate owner decision",
       "dependencies": "Owner-approved economy and scope; current platform/SDK/compliance and original live activation/receipt evidence; preserve atomic root and existing cooldown.",
-      "nextAction": "Exact animation completion binding resolved; native +1 request. Verify Android cancellation/interruption/restart/balance; own grant cannot depend on animation.",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/0b1a68d63a680bee804bf448f8f2f6fcf27ea67a/research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
       "reviewedVersion": "0.5.24 / 29",
-      "reason": "Native isolated/static source branch now verified; real Android/SDK/remote/settlement remain UNKNOWN. Owner-gated; not permanent exclusion."
+      "reason": "Native isolated/static source branch now verified; real Android/SDK/remote/settlement remain UNKNOWN. Owner-gated; not permanent exclusion.",
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
     },
     {
       "id": "guru-store-hint-pending-gate",
@@ -8695,15 +8707,16 @@
       "status": "DEFERRED",
       "comparison": "MISSING",
       "originalBehavior": "G4 NATIVE_STATIC cad640/44 enum equality; cad64c/654/658 getter +0x83, false continues to common store, true bypasses (other enum check cad670/674); success sets true cad7bc; separate grant callback resets false c93428/34. UI duration and process recovery UNKNOWN. | research/games/crossmath/porting/guru-store-noads-20261125/README.md | 2026-11-27: 24 native entry controls confirm hint pending true skips new watch, success sets flag true; 6 completion controls clear flag. UI flag alone does not prove receipt or idempotence. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
-      "currentImplementation": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "currentImplementation": "The shared pending receipt and fullscreen owner also fence Store.",
       "codePath": "src/platform/adState.ts",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/d15ed8047dfbae56e0368aed2fd8224f7f1ab378/src/platform/adState.ts",
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/platform/adState.ts",
       "stage": "COMMERCIAL / later separate owner decision",
       "dependencies": "Owner-approved economy and scope; current platform/SDK/compliance and original live activation/receipt evidence; preserve atomic root and existing cooldown.",
-      "nextAction": "Native true/false and callback reset verified. Use durable request identity and single-flight; test close/reopen/late callback, not just UI pending.",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/0b1a68d63a680bee804bf448f8f2f6fcf27ea67a/research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
       "reviewedVersion": "0.5.24 / 29",
-      "reason": "Native isolated/static source branch now verified; real Android/SDK/remote/settlement remain UNKNOWN. Owner-gated; not permanent exclusion."
+      "reason": "Native isolated/static source branch now verified; real Android/SDK/remote/settlement remain UNKNOWN. Owner-gated; not permanent exclusion.",
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
     },
     {
       "id": "guru-noads-purchase-missing-product",
@@ -8823,15 +8836,16 @@
       "status": "DEFERRED",
       "comparison": "MISSING",
       "originalBehavior": "Отдельный маршрут выдачи награды уровня /claim_reward",
-      "currentImplementation": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
-      "codePath": "src/ui/gameUi.ts",
-      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/04576ec2239e840176a1a412c06e82aa7b9253cb/src/ui/gameUi.ts",
+      "currentImplementation": "Own optional result CTA, with immediate normal Next and durable exact result identity.",
+      "codePath": "src/platform/winBonus.ts",
+      "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/platform/winBonus.ts",
       "stage": "COMMERCIAL / later separate owner decision",
       "dependencies": "Owner-approved economy and scope; current platform/SDK/compliance and original live activation/receipt evidence; preserve atomic root and existing cooldown.",
-      "nextAction": "Record original level reward screen sequence; retain previous +10/+30 evidence, separate actual amount and additive/replacement relationship. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "nextAction": "Confirm current optimized demo APK through actual Android logs, screenshots and exact earned/close or no-fill for this placement. See docs/acceptance/playtest51/README.md.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/ecf7eff1e111cd1922fb3013e0b48bdbbed3bcfe/research/games/crossmath/porting/guru-store-noads-20261125/README.md",
       "reviewedVersion": "0.5.24 / 29",
-      "reason": "Коммерческая система не входит в утверждённый первый выпуск; статический разбор не доказывает фактическую активацию и выдачу. Не окончательное исключение."
+      "reason": "Коммерческая система не входит в утверждённый первый выпуск; статический разбор не доказывает фактическую активацию и выдачу. Не окончательное исключение.",
+      "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4"
     },
     {
       "id": "guru-claim-coins-result-selector",

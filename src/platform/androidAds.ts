@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
-import type { AdAvailability, AdsProvider, FullscreenContext, FullscreenResult, FullscreenEvidence, RewardReconciliation, AdDiagnostic } from './ads';
+import type { AdAvailability, AdsProvider, FullscreenContext, FullscreenResult, FullscreenEvidence, RewardReconciliation, AdDiagnostic, InlineBannerBounds } from './ads';
 import type { RewardEvent, RewardRequest } from './adState';
 
 interface Presentation { presentationId:string; startBefore:number }
@@ -13,6 +13,7 @@ export interface NativeAds {
   showInterstitial(context:Presentation): Promise<Terminal>;
   cancelUnopened(context:{presentationId:string}):Promise<{state:'closed'|'opened'}>;
   reconcileReward(request:RewardRequest):Promise<RewardReconciliation>;
+  setInlineBanner?(options:{visible:boolean}&Partial<InlineBannerBounds>):Promise<void>;
   setBanner(options:{visible:boolean}): Promise<void>;
   addListener(event:'adDiagnostic',listener:(event:AdDiagnostic)=>void): Promise<PluginListenerHandle>;
   addListener(event:'availabilityChanged',listener:(status:AdAvailability)=>void): Promise<PluginListenerHandle>;
@@ -105,5 +106,6 @@ export function createAndroidAdsProvider(bridge:NativeAds):AdsProvider {
       return state;
     },
     setBanner:visible=>bridge.setBanner({visible}),
+    setInlineBanner:async bounds=>{await bridge.setInlineBanner?.({visible:!!bounds,...bounds});},
   };
 }

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 // It is never imported by the game. No provider SDK, painted ad or impression is claimed.
 const root=resolve(process.env.MON27_WEB??'dist'),out=resolve(process.env.MON27_OUT??'.test-output/mon27-ui');
 const stamp=JSON.parse(await readFile(root+'/native-build.json','utf8')),candidate=stamp.winBonusCandidate===true;
+const demoCommerce=stamp.demoCommerce===true;
 const {fixtures}=JSON.parse(await readFile('.test-output/meta18/fixtures.json','utf8'));
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.webp':'image/webp'};
 const server=createServer(async(req,res)=>{try{const p=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);assert.ok(p===root||p.startsWith(root+sep));res.setHeader('Content-Type',mime[extname(p)]??'text/html');res.end(await readFile(p===root?root+'/index.html':p));}catch{res.writeHead(404).end();}});
@@ -114,7 +115,7 @@ try{
   await tap(page,'#help');await tap(page,'#explain');await page.evaluate(()=>window.adsProtocolTest.mode='no-fill');await tap(page,'#ad-hint');
   await page.waitForFunction(()=>Object.values(JSON.parse(localStorage.getItem('crossmath.save.v1')).ads.requests).some(r=>r.settlement==='failed'));
   const failed=await save(page);assert.equal(failed.profile.hintCredits,0);assert.equal(failed.profile.coins,120);
-  assert.equal(await page.locator('#ad-hint:visible').count(),0);await tap(page,'#apply-help');await page.locator('#result:visible').waitFor();assert.equal((await save(page)).profile.coins,70);
+  assert.equal(await page.locator('#ad-hint:visible').count(),demoCommerce?1:0);if(demoCommerce)assert.equal(await page.locator('#ad-hint').isDisabled(),true);await tap(page,'#apply-help');await page.locator('#result:visible').waitFor();assert.equal((await save(page)).profile.coins,70);
   assert.equal(await page.evaluate(()=>window.adsProtocolTest.calls.filter(c=>c.format==='interstitial').length),0);
   await view(page,'no-fill-normal-help');await context.close();
  }
@@ -168,7 +169,7 @@ try{
  if(candidate){
   for(const capability of [true,false]){
    const seed=structuredClone(fixtures['before-8']),{context,page}=await episode(seed,{width:320,height:568},{capability,offline:capability});
-   await finishBoard(page);assert.equal(await page.locator('#win-rv-bonus:visible').count(),0);await tap(page,'#next');
+   await finishBoard(page);if(demoCommerce)await page.locator('#result[data-stage=settled]').waitFor();assert.equal(await page.locator('#win-rv-bonus:visible').count(),demoCommerce?1:0);if(demoCommerce)assert.equal(await page.locator('#win-rv-bonus').isDisabled(),true);await tap(page,'#next');
    if(!capability){await page.waitForFunction(()=>window.adsProtocolTest.open);await page.evaluate(()=>window.adsProtocolTest.finish(null));}
    await page.locator('#result').waitFor({state:'hidden'});await context.close();
   }
@@ -186,8 +187,8 @@ try{
  }
  if(candidate){
   const seed=structuredClone(fixtures['before-8']),{context,page}=await episode(seed,{width:390,height:844});
-  const before=await finishBoard(page);await page.locator('#win-rv-bonus:disabled').waitFor();
-  const p=await page.locator('#win-rv-bonus').boundingBox();await page.touchscreen.tap(p.x+p.width/2,p.y+p.height/2);
+  const before=await finishBoard(page);await page.locator('#win-rv-bonus:disabled').waitFor({state:'attached'});
+  const p=await page.locator('#win-rv-bonus').evaluate(node=>node.getBoundingClientRect().toJSON());await page.touchscreen.tap(p.x+p.width/2,p.y+p.height/2);
   assert.equal(await page.evaluate(()=>window.adsProtocolTest.calls.filter(c=>c.format==='rewarded').length),0,'No ad may interrupt committed reward animations');
   await page.locator('#win-rv-bonus:enabled').waitFor();assert.equal(await page.locator('#workshop-award').getAttribute('data-phase'),'done');
   await page.locator('#result [data-counting=true]').waitFor({state:'hidden'});

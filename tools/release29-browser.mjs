@@ -9,7 +9,7 @@ const banks=JSON.parse(await readFile('src/content/additionalBoards.json','utf8'
 const map=JSON.parse(await readFile('docs/acceptance/release29/content-map.json','utf8'));
 const rawAnswers=JSON.parse(await readFile('docs/experiments/content03/author_solutions.json','utf8'));
 const answers=Object.fromEntries(map.map(m=>[m.product,rawAnswers[m.source].answer]));
-const stamp=JSON.parse(await readFile('dist/native-build.json','utf8'));assert.equal(stamp.releaseCandidate,true);assert.equal(stamp.contentLab,false);assert.equal(stamp.leagueEnabled,true);assert.equal(stamp.winBonusCandidate,false);
+const stamp=JSON.parse(await readFile('dist/native-build.json','utf8'));assert.equal(stamp.releaseCandidate,true);assert.equal(stamp.contentLab,false);assert.equal(stamp.leagueEnabled,true);assert.equal(stamp.winBonusCandidate,true);assert.equal(stamp.demoCommerce,true);
 const modules=await viteServer({mode:'release-candidate',server:{middlewareMode:true},appType:'custom'});
 const {createSave,decodeSave}=await modules.ssrLoadModule('/src/app/model.ts'),{createAttempt}=await modules.ssrLoadModule('/src/core/engine.ts');
 const now='2026-11-28T12:00:00Z';

@@ -31,6 +31,8 @@ public final class YandexDemoProvider implements CrossmathAdProvider,DemoPrivacy
  private SdkShowToken current;private Runnable detachCurrent;
  private FrameLayout bannerFrame;private BannerAdView bannerAd;private String bannerGeometry;
  private long bannerImpressions;
+ private InlineDemoBanner inline;
+ private boolean commerce;
  private long bannerGeneration;private final AdLoadSlot<String> bannerLoad=new AdLoadSlot<>();private boolean bannerLoaded;
  public YandexDemoProvider(Context context,Executor io,Handler main){
   this.context=context.getApplicationContext();this.io=io;this.main=main;
@@ -41,12 +43,22 @@ public final class YandexDemoProvider implements CrossmathAdProvider,DemoPrivacy
  public boolean rewardedReady(){return configured()&&current==null&&rewards.peek()!=null;}
  public boolean interstitialReady(){return configured()&&current==null&&inters.peek()!=null;}
  public boolean bannerReady(){return configured();}
- public boolean supportsWinBonus(){return false;}
+ public boolean supportsWinBonus(){return commerce;}
+ public boolean supportsStore(){return commerce;}
  public boolean privacyLoaded(){return privacyLoaded;}
  public Boolean ageRestricted(){return choices==null?null:choices.ageRestricted;}
  public Boolean userConsent(){return choices==null?null:choices.consent;}
  public void start(Activity activity,Events events){
   this.activity=activity;this.events=events;
+  // releaseCheck also builds historical/lab payloads; only the RC commerce stamp enables P3.
+  try(java.io.InputStream input=context.getAssets().open("public/native-build.json")){
+   java.io.ByteArrayOutputStream stamp=new java.io.ByteArrayOutputStream();
+   byte[] buffer=new byte[1024];int count;
+   while((count=input.read(buffer))!=-1)stamp.write(buffer,0,count);
+   commerce=new org.json.JSONObject(stamp.toString("UTF-8")).optBoolean("demoCommerce",false);
+  }catch(Exception ignored){commerce=false;}
+  if(commerce)inline=new InlineDemoBanner(activity,main,this::trace);
+
   io.execute(()->{PrivacyChoices read=null;try{read=PrivacyChoices.decode(privacyFile.readFully());}catch(IOException error){/* absent/corrupt remains unknown */}
    final PrivacyChoices found=read;main.post(()->{if(disposed)return;choices=found;privacyLoaded=true;changed();maybeInitialize();});});
  }
@@ -100,14 +112,14 @@ public final class YandexDemoProvider implements CrossmathAdProvider,DemoPrivacy
  private void retireInterLoad(long token){try{interLoader.cancelLoading();inters.failed(token,now());}catch(RuntimeException error){interLoadUnavailable=true;inters.invalidate();trace("interstitial.cancel unknown; unavailable for this owner");}}
  public void recover(List<AdReceiptJournal.Receipt> unresolved){/* SDK provides no request-ID/SSV recovery evidence. Unknown stays unknown. */}
  public void showRewarded(String requestId,String kind,Fullscreen callbacks){
-  if(!rewardedReady()||!foreground()||!("hint".equals(kind)||"continue".equals(kind))){callbacks.failed();return;}
+  if(!rewardedReady()||!foreground()||!supportsReward(kind)){callbacks.failed();return;}
   RewardedAd ad=rewards.take();SdkShowToken token=token(true,callbacks,()->ad.setAdEventListener(null));
   ad.setAdEventListener(new RewardedAdEventListener(){
-   public void onAdShown(){main.post(()->{token.shown();callbacks.shown();trace("rewarded.shown");});}
-   public void onAdImpression(ImpressionData data){main.post(()->{token.impression();callbacks.impression();trace("rewarded.impression");});}
+   public void onAdShown(){main.post(()->{token.shown();callbacks.shown();trace("rewarded.shown placement="+kind);});}
+   public void onAdImpression(ImpressionData data){main.post(()->{token.impression();callbacks.impression();trace("rewarded.impression placement="+kind);});}
    public void onAdClicked(){}
-   public void onRewarded(Reward reward){main.post(()->{trace("rewarded.earned_callback");token.earned();});}
-   public void onAdDismissed(){main.post(()->{trace("rewarded.dismissed");token.close();});}
+   public void onRewarded(Reward reward){main.post(()->{trace("rewarded.earned_callback placement="+kind);token.earned();});}
+   public void onAdDismissed(){main.post(()->{trace("rewarded.dismissed placement="+kind);token.close();});}
    public void onAdFailedToShow(AdError error){main.post(()->{trace("rewarded.show_failed");token.failedToShow();});}
   });
   // No async gap between authority and the actual SDK show; rejected leases never call show.
@@ -161,12 +173,16 @@ public final class YandexDemoProvider implements CrossmathAdProvider,DemoPrivacy
   }}
   return bannerFrame;
  }
+ public View inlineBanner(int widthPx,int maxHeightPx){
+  return inline!=null&&configured()&&foreground()?inline.view(widthPx,maxHeightPx):null;
+ }
+
  public void bannerVisible(boolean visible){if(bannerVisible!=visible){bannerVisible=visible;trace(visible?"banner.view_visible (paint unverified)":"banner.hidden");if(bannerAd!=null)bannerAd.setAutomaticRefreshingEnabled(visible);}}
  private void destroyBanner(){++bannerGeneration;bannerLoad.invalidate();bannerLoaded=false;bannerGeometry=null;
   if(bannerAd!=null){bannerAd.setBannerAdEventListener(null);bannerAd.destroy();bannerAd=null;}if(bannerFrame!=null)bannerFrame.removeAllViews();bannerFrame=null;
  }
  private void invalidateCaches(){RewardedAd r=rewards.invalidate();if(r!=null)r.setAdEventListener(null);InterstitialAd i=inters.invalidate();if(i!=null)i.setAdEventListener(null);
-  if(rewardLoader!=null)rewardLoader.cancelLoading();if(interLoader!=null)interLoader.cancelLoading();destroyBanner();
+  if(rewardLoader!=null)rewardLoader.cancelLoading();if(interLoader!=null)interLoader.cancelLoading();destroyBanner();if(inline!=null)inline.clear();
  }
  public void dispose(){disposed=true;invalidateCaches();if(detachCurrent!=null)detachCurrent.run();detachCurrent=null;current=null;events=null;activity=null;}
  private static AdRequest request(String id){return new AdRequest.Builder(id).build();}

@@ -17,9 +17,10 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 const now='2026-11-28T12:00:00Z';
 const fresh=()=>createSave('release29',now,'UTC','original-attempt');
 describe.skipIf(!product.candidate)('RELEASE-01 coherent product',()=>{
- it('activates only the reviewed RC set without lab UI, payouts or win bonus',()=>{
+ it('activates only the reviewed RC set without lab UI, with the approved demo victory offer',()=>{
   expect(product.candidate).toBe(true);expect(product.issuance).toBe('d4-v2');expect(leagueEnabled).toBe(true);
-  expect(product.lab).toBe(false);expect(product.winBonusCandidate).toBe(false);
+  expect(product.lab).toBe(false);expect(product.winBonusCandidate).toBe(true);expect(product.demoCommerce).toBe(true);
+  expect(productProfile('release').winBonusCandidate).toBe(false);expect(productProfile('release').demoCommerce).toBe(false);
   expect(productProfile('release').candidate).toBe(false);expect(productProfile('release').issuance).toBe('legacy');
   expect(boards.length+referenceBoards.length).toBe(515);expect(additionalBoards.length).toBe(90);
   expect(new Set([...boards,...referenceBoards,...additionalBoards].map(p=>p.puzzleId)).size).toBe(605);

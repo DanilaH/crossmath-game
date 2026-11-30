@@ -73,7 +73,8 @@ describe.skipIf(!product.candidate)('Independent functional audit — regression
   let wins=0,roundtrips=0;
   const reload=async()=>{const before=structuredClone(session.state);session=make(await repo.load(),repo);expect(session.state).toEqual(before);roundtrips++;};
   for(let i=0;i<15;i++){if(i)expect(await session.next()).toBe(true);await win(session);wins++;await reload();}
-  expect(await session.enterLeague()).toBe(true);await reload();
+  expect(session.state.league?.active?.joinedAt).toBeGreaterThan(0);
+  expect(await session.enterLeague()).toBe(false);await reload();
   expect(await session.next()).toBe(true);const campaign=structuredClone(session.state.attempt);
   for(let day=0;day<20;day++){clock.now=dayFromIndex(calendarDayIndex('2026-10-01')+day)+'T12:00:00Z';await session.refreshDay();
    if(!session.state.league?.active)await session.enterLeague();

@@ -30,6 +30,13 @@ public interface CrossmathAdProvider {
     // Retain the same measured neutral view through loading/no-fill. Do not clear on load failure.
     boolean bannerReady();
     boolean supportsWinBonus();
+    default boolean supportsStore(){return false;}
+    default boolean supportsReward(String kind){
+        return "hint".equals(kind)||"continue".equals(kind)||"win-bonus".equals(kind)&&supportsWinBonus()||
+            ("store-hint".equals(kind)||"store-coin".equals(kind))&&supportsStore();
+    }
+    default View inlineBanner(int widthPx,int maxHeightPx){return null;}
+
     // Async preload with bounded retry/backoff. start/refresh may never block first paint.
     // Completion changes readiness only. Duplicate/late load callbacks never authorize show.
     void start(Activity activity,Events events);

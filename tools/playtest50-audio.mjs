@@ -64,7 +64,7 @@ try{
       const activeRmsDb=10*Math.log10(squares.reduce((a,b)=>a+b)/squares.length);
       const appliedGainDb=Math.min(-27-activeRmsDb,-2-capture.peakDbFS);
       execFileSync('ffmpeg',['-v','error','-y','-i',directory+'/audio.webm',
-        '-af',`volume=${appliedGainDb}dB,apad,atrim=duration=20`,'-ac','1','-ar','24000',
+        '-af',`aresample=24000:async=1:first_pts=0,volume=${appliedGainDb}dB,apad=whole_len=480000,atrim=end_sample=480000`,'-ac','1','-ar','24000',
         output+`/Crossmath-sound-${palette}.wav`]);
       rows.push({palette,activeRmsDb,appliedGainDb,capture,cues});
     }finally{await context.close();host.close();}

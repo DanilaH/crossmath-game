@@ -8,7 +8,7 @@ const saved=await readFile(stampPath),stamp=JSON.parse(saved),apk=await readFile
 assert.equal(stamp.releaseCandidate,true);const attempts=[];
 try{
  for(const kind of ['actual-rc','production-shaped-legacy']){
-  if(kind==='production-shaped-legacy')await writeFile(stampPath,JSON.stringify({...stamp,channel:'release',releaseCandidate:false,additionalBank:false,leagueEnabled:false,freeIssuancePolicy:'legacy',contentLab:false,leagueLab:false,winBonusCandidate:false}));
+  if(kind==='production-shaped-legacy')await writeFile(stampPath,JSON.stringify({...stamp,channel:'release',releaseCandidate:false,additionalBank:false,leagueEnabled:false,freeIssuancePolicy:'legacy',contentLab:false,leagueLab:false,winBonusCandidate:false,demoCommerce:false}));
   const r=spawnSync('./gradlew',['--no-daemon','preReleaseBuild'],{cwd:'native/android',encoding:'utf8',maxBuffer:8*1024*1024});
   const log=(r.stdout??'')+(r.stderr??'');await writeFile(`${out}/production-${kind}.log`,log);
   assert.notEqual(r.status,0,'Production build must remain closed');assert.ok(log.includes('P2 production activation CLOSED:'),'Expected explicit production gate, not an unrelated Gradle failure');attempts.push({profile:kind,status:'PASS',expectedBuildExit:r.status,matchedExplicitClosedGate:true});

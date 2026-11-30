@@ -33,7 +33,7 @@ try{
   await finishBoard(page);const before=await save(page);await tap(page,'#next');await page.waitForFunction(()=>!!window.rc30.live);
   await page.evaluate(e=>window.rc30.terminal(e==='sdk-failed-before-shown'?'failed':'shown',e),evidence);await page.locator('#result').waitFor({state:'hidden'});await page.locator('#help:enabled').waitFor();
   const after=await save(page),failed=evidence==='sdk-failed-before-shown';assert.equal(after.ads.lastInterstitial,failed?before.ads.lastInterstitial:Object.values(before.career.modes).reduce((n,m)=>n+m.seconds,0));
-  const active=Object.values(before.career.modes).reduce((n,m)=>n+m.seconds,0);assert.equal(after.ads.interstitialGate.nextEligibleAtMs,active*1000+(failed?30000:180000));
+  const active=Object.values(before.career.modes).reduce((n,m)=>n+m.seconds,0);assert.equal(after.ads.interstitialGate.nextEligibleAtMs,active*1000+(failed?30000:60000));
   assert.equal(after.profile.hintCredits,before.profile.hintCredits);assert.equal(after.profile.coins,before.profile.coins);rows.push({evidence,before,after});await context.close();
  }
  assert.deepEqual(errors,[]);assert.equal(rows.length,7);await writeFile(out+'/report.json',JSON.stringify({status:'PASS',protocol:4,cases:rows,scope:'Packaged actual UI/adapter with scripted native transport; NOT Android SDK/device'},null,2));console.log('PT40 PASS · 7 packaged fault/outcome scenarios; actual input, Next, receipts, listener retirement');

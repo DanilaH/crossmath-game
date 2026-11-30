@@ -3,6 +3,10 @@ package com.danilah.crossmath;
 import android.os.*;
 import android.util.AtomicFile;
 import android.view.ViewTreeObserver;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.graphics.Rect;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.danilah.crossmath.ads.*;
@@ -21,6 +25,10 @@ public class CrossmathAdsPlugin extends Plugin {
     private volatile boolean disposed;
     private boolean foreground=true,bannerDesired;
     private NativeBannerHost banner;
+    private Rect inlineBounds;
+    private View inlineView;
+    private int inlineBaseWidth,inlineBaseHeight;
+
     private Show current;
     private ViewTreeObserver.OnWindowFocusChangeListener focus;
     private static final class Show {
@@ -33,7 +41,7 @@ public class CrossmathAdsPlugin extends Plugin {
     @Override public void load(){
         provider=createProvider();
         focus=hasFocus->reconcileBanner();bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);
-        bridge.getWebView().addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol)reconcileBanner();});
+        bridge.getWebView().addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot){inlineBounds=null;hideInline();reconcileBanner();}});
         GameStoragePlugin.IO.execute(()->{
             try{
                 File directory=new File(getContext().getNoBackupFilesDir(),"crossmath-ads-v2");
@@ -92,7 +100,7 @@ public class CrossmathAdsPlugin extends Plugin {
         try{boolean enabled=!disposed&&journal!=null&&provider!=null&&provider.configured();rewarded=enabled&&provider.rewardedReady();interstitial=enabled&&provider.interstitialReady();hasBanner=enabled&&provider.bannerReady();bonus=enabled&&provider.supportsWinBonus();}
         catch(Exception error){rewarded=false;interstitial=false;hasBanner=false;bonus=false;}
         state.put("protocolVersion",4);state.put("rewarded",rewarded);state.put("interstitial",interstitial);state.put("banner",hasBanner);
-        JSArray kinds=new JSArray();kinds.put("hint");kinds.put("continue");if(bonus)kinds.put("win-bonus");state.put("rewardKinds",kinds);return state;
+        JSArray kinds=new JSArray();kinds.put("hint");kinds.put("continue");if(bonus)kinds.put("win-bonus");if(provider!=null&&provider.supportsStore()){kinds.put("store-hint");kinds.put("store-coin");}state.put("rewardKinds",kinds);return state;
     }
     private void statusChanged(){if(!disposed)notifyListeners("availabilityChanged",status());}
     @PluginMethod public void availability(PluginCall call){GameStoragePlugin.IO.execute(this::retryReceipts);main.post(()->{try{if(!disposed)provider.refresh();call.resolve(status());}catch(Exception error){call.reject("Ad availability failed");}});}
@@ -155,7 +163,7 @@ public class CrossmathAdsPlugin extends Plugin {
         long startBefore=BridgeNumbers.counter(call.getData().opt("startBefore")),remaining=startBefore-System.currentTimeMillis();
         String kind=call.getString("kind"),profile=call.getString("profileId");
         if(current!=null||!active()||journal==null||!provider.configured()||remaining<=0||remaining>1500||presentation==null||presentation.isEmpty()||
-          (rewarded? !provider.rewardedReady()||!Arrays.asList("hint","continue","win-bonus").contains(kind)||"win-bonus".equals(kind)&&!provider.supportsWinBonus():!provider.interstitialReady())){
+          (rewarded? !provider.rewardedReady()||!provider.supportsReward(kind):!provider.interstitialReady())){
             if(rewarded&&journal!=null){GameStoragePlugin.IO.execute(()->{try{journal.reserve(id,profile,kind);persistReceipt(id,"failed");}catch(Exception error){/* Do not overwrite a pre-existing request. */}});}
             resolve(call,"unavailable");return;
         }
@@ -206,16 +214,68 @@ public class CrossmathAdsPlugin extends Plugin {
     private void reconcileBanner(){
         if(provider==null)return;
         try{
-            boolean visible=bannerDesired&&active()&&current==null&&journal!=null&&provider.configured()&&provider.bannerReady();
+            if(!active()||current!=null)hideInline();
+            boolean visible=inlineBounds==null&&bannerDesired&&active()&&current==null&&journal!=null&&provider.configured()&&provider.bannerReady();
             if(visible){if(banner==null)banner=new NativeBannerHost(bridge.getWebView(),this::reconcileBanner);visible=banner.width()>0&&banner.apply(provider.banner(banner.width()));}
             else if(banner!=null)banner.hide();
             provider.bannerVisible(visible);
         }catch(Exception error){if(banner!=null)banner.hide();}
     }
+    @PluginMethod public void setInlineBanner(PluginCall call){main.post(()->{
+        if(!Boolean.TRUE.equals(call.getBoolean("visible",false))){
+            inlineBounds=null;hideInline();reconcileBanner();call.resolve();return;
+        }
+        if(!active()||current!=null||journal==null||!provider.configured()||!provider.supportsStore()){
+            hideInline();call.resolve();return;
+        }
+        View web=bridge.getWebView();
+        long viewportW=BridgeNumbers.counter(call.getData().opt("viewportWidth"));
+        long viewportH=BridgeNumbers.counter(call.getData().opt("viewportHeight"));
+        long x=BridgeNumbers.counter(call.getData().opt("x")),y=BridgeNumbers.counter(call.getData().opt("y"));
+        long w=BridgeNumbers.counter(call.getData().opt("width")),h=BridgeNumbers.counter(call.getData().opt("height"));
+        if(viewportW<200||viewportW>2000||viewportH<240||viewportH>2600||x<0||y<0||w<100||h<100||w>viewportW-x||h>viewportH-y){
+            inlineBounds=null;hideInline();reconcileBanner();call.resolve();return;
+        }
+        double scale=web.getWidth()/(double)viewportW;
+        if(Math.abs(web.getHeight()-viewportH*scale)>3){
+            inlineBounds=null;hideInline();call.resolve();return;
+        }
+        Rect bounds=new Rect((int)Math.ceil(x*scale),(int)Math.ceil(y*scale),(int)Math.floor((x+w)*scale),(int)Math.floor((y+h)*scale));
+        inlineBounds=bounds;
+        inlineBaseWidth=web.getWidth();inlineBaseHeight=web.getHeight();
+        reconcileBanner();
+        try{showInline(web,bounds);}catch(RuntimeException failure){hideInline();}
+        call.resolve();
+    });}
+    private void showInline(View web,Rect bounds){
+        if(web.getWidth()!=inlineBaseWidth||web.getHeight()!=inlineBaseHeight){hideInline();return;}
+        View creative=provider.inlineBanner(bounds.width(),bounds.height());
+        if(creative==null){hideInline();return;}
+        creative.measure(View.MeasureSpec.makeMeasureSpec(bounds.width(),View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(bounds.height(),View.MeasureSpec.AT_MOST));
+        int width=creative.getMeasuredWidth(),height=creative.getMeasuredHeight();
+        if(width<=0||height<=0||width>bounds.width()||height>bounds.height()){hideInline();return;}
+        ViewGroup content=getActivity().findViewById(android.R.id.content);
+        int[] origin=new int[2],page=new int[2];content.getLocationInWindow(origin);web.getLocationInWindow(page);
+        int left=page[0]-origin[0]-content.getPaddingLeft()+bounds.left+(bounds.width()-width)/2;
+        int top=page[1]-origin[1]-content.getPaddingTop()+bounds.top+(bounds.height()-height)/2;
+        FrameLayout.LayoutParams size=new FrameLayout.LayoutParams(width,height);
+        size.leftMargin=left;size.topMargin=top;
+        if(inlineView!=creative){hideInline();content.addView(creative,size);inlineView=creative;
+            android.util.Log.i("CrossmathAdsDemo","store-inline.view_visible x="+left+" y="+top+" width="+width+" height="+height+" paint unverified");
+        }else{
+            FrameLayout.LayoutParams previous=(FrameLayout.LayoutParams)creative.getLayoutParams();
+            if(previous.width!=width||previous.height!=height||previous.leftMargin!=left||previous.topMargin!=top)creative.setLayoutParams(size);
+        }
+    }
+    private void hideInline(){
+        if(inlineView!=null&&inlineView.getParent() instanceof ViewGroup)((ViewGroup)inlineView.getParent()).removeView(inlineView);
+        inlineView=null;
+    }
     @Override protected void handleOnPause(){foreground=false;reconcileBanner();if(current!=null&&!current.lease.opened())finish(current,"cancelled");}
     @Override protected void handleOnResume(){foreground=true;reconcileBanner();statusChanged();}
     @Override protected void handleOnDestroy(){
-        disposed=true;foreground=false;
+        disposed=true;foreground=false;hideInline();
         if(current!=null){Show show=current;current=null;show.lease.finish();resolve(show.call,"cancelled");}
         if(focus!=null&&bridge.getWebView().getViewTreeObserver().isAlive())bridge.getWebView().getViewTreeObserver().removeOnWindowFocusChangeListener(focus);
         if(banner!=null)banner.dispose();provider.dispose();

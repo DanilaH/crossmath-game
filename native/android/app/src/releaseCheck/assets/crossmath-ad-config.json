@@ -10,5 +10,5 @@
     "rewarded": "demo-rewarded-yandex"
   },
   "initialization": "manual-after-first-frame-and-explicit-age-consent",
-  "supportsWinBonus": false
+  "supportsWinBonusInP3Demo": true
 }

@@ -1,3 +1,4 @@
+import {ResourceSheet} from './resourceSheet';
 import {discoveryKeys} from '../meta/discovery';
 import type {DiscoveryKey} from '../meta/discovery';
 import {product} from '../product/releaseProfile';
@@ -63,6 +64,7 @@ export class GameUi {
   private readonly feedback:Feedback;
   private readonly buttonFeel:ButtonFeel;
   private readonly adPrivacy:AdPrivacySettings;
+  private readonly resources:ResourceSheet|undefined;
   private readonly meta:MetaView;private navigationBlocked=false;
   private busy=false;private ready=false;private blocked=false;private saveFailed=false;
   private wasActive=false;private lastTime=performance.now();private elapsed=0;
@@ -76,7 +78,26 @@ export class GameUi {
     this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),scope=>{if(scope==='availability')this.renderAds();else if(scope==='geometry')this.board.resize();else this.render();}):undefined;
     this.feedback=new Feedback(()=>session.state.settings);
     this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
-    this.adPrivacy=new AdPrivacySettings(nativePrivacyBridge(),()=>this.language,value=>this.blocker('modal',value),()=>this.buttonFeel.defer(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
+    this.adPrivacy=new AdPrivacySettings(nativePrivacyBridge(),()=>this.language,value=>this.blocker('privacy',value),()=>this.buttonFeel.defer(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
+    if(product.demoCommerce){
+      this.resources=new ResourceSheet(this.ads,()=>this.session.state,()=>this.language,
+        ()=>this.busy||this.session.writing||this.saveFailed||document.hidden,
+        value=>this.blocker('resources',value),kind=>{if(this.ads)this.run(time=>this.ads!.reward(kind,time));},
+        ()=>this.adPrivacy.needsChoice(),()=>this.adPrivacy.open());
+      const wallet=$('wallet'),settings=document.createElement('button');
+      wallet.setAttribute('role','button');wallet.tabIndex=0;wallet.setAttribute('aria-haspopup','dialog');
+      settings.id='settings-resources';settings.className='hub-button';settings.type='button';
+      settings.setAttribute('aria-haspopup','dialog');$('settings-options').after(settings);
+      for(const node of [wallet,settings])node.onclick=()=>{if(this.ready&&!this.busy&&!session.writing&&!this.saveFailed)this.resources?.open(node);};
+      wallet.onkeydown=event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();wallet.click();}};
+      for(const id of ['ad-hint','ad-continue','result-actions']){
+        const link=document.createElement('button');link.type='button';link.hidden=true;
+        link.className='control ad-privacy-link';link.dataset.adPrivacy=id;
+        link.onclick=()=>this.adPrivacy.open();
+        const anchor=$(id);
+        if(id==='result-actions')anchor.append(link);else anchor.after(link);
+      }
+    }
     this.resultPresentation=new ResultPresentation(()=>session.state,(key,generation)=>this.feedback.resultCue(key,generation),active=>this.feedback.cancelPresentation(active));
     this.board=new BoardView($('board'),$('tray'),$('note'),this.feedback,()=>this.busy||session.writing||this.blocked||this.saveFailed||!this.ready,()=>this.reduced(),(action,metadata)=>this.command(action,metadata),()=>this.language);
     this.meta=new MetaView($('hub'),{
@@ -141,7 +162,7 @@ export class GameUi {
       const caption=document.createElement('span');caption.dataset.bonusCaption='';bonus.append(video,caption);
       bonus.onclick=()=>{if(!this.winBonusAnimating())this.run(time=>this.ads!.reward('win-bonus',time));};
       $('result-actions').append(bonus);
-      this.bonusObserver=new MutationObserver(()=>{bonus.disabled=this.busy||session.writing||this.saveFailed||this.blocked||this.winBonusAnimating();});
+      this.bonusObserver=new MutationObserver(()=>{bonus.classList.toggle('offer-awaiting-presentation',product.demoCommerce&&this.winBonusAnimating());bonus.disabled=this.busy||session.writing||this.saveFailed||this.blocked||this.winBonusAnimating()||!this.ads?.rewardAvailable('win-bonus');});
       this.bonusObserver.observe($('result'),{subtree:true,attributes:true,attributeFilter:['data-counting','data-phase','hidden']});
     }
     $('next').onclick=()=>{
@@ -416,7 +437,7 @@ export class GameUi {
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
   setReady():void{this.ready=true;this.feedback.prewarm();this.adPrivacy.start();this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
-  feedbackReasons(reasons:readonly string[]):void{this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace'].includes(r)))this.buttonFeel.suspend();}
+  feedbackReasons(reasons:readonly string[]):void{this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r)))this.buttonFeel.suspend();}
   activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.meta.skipWorkshopReveal();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();queueMicrotask(()=>this.checkpoint());}this.render();}
   private checkpoint():void{
     if(this.busy||this.board.hasGesture||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;
@@ -728,6 +749,7 @@ export class GameUi {
   }
   private renderAds():void {
     if(this.disposed)return;const s=this.session.state,a=s.attempt;
+    this.resources?.render();
     this.ads?.updateBanner(this.ready&&!this.blocked&&!this.saveFailed&&s.meta.screen==='play'&&a.status==='playing');
     for(const [id,kind,ru,en] of [
       ['ad-hint','hint','Кредит подсказки за видео','Watch for one hint credit'],
@@ -735,10 +757,19 @@ export class GameUi {
     ] as const){
       const button=$<HTMLButtonElement>(id);
       text(button,this.t(ru,en));
-      button.hidden=!this.ads?.rewardAvailable(kind);
-      button.disabled=this.busy||this.session.writing||this.saveFailed;
+      const eligible=s.meta.screen==='play'&&(kind==='hint'?a.status==='playing':a.mode==='daily'&&a.status==='out-of-lives'&&!s.ads.continued[a.id]);
+      const available=this.ads?.rewardAvailable(kind)??false;
+      button.hidden=!available&&!(product.demoCommerce&&eligible&&this.ads);
+      button.disabled=!available||this.busy||this.session.writing||this.saveFailed;
+      if(product.demoCommerce&&eligible&&!available)text(button,this.t(ru+' · недоступно сейчас',en+' · currently unavailable'));
     }
     if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
+    const privacyChoice=this.adPrivacy.needsChoice();
+    for(const node of document.querySelectorAll<HTMLButtonElement>('[data-ad-privacy]')){
+      const id=node.dataset.adPrivacy;
+      node.hidden=!privacyChoice||(id==='result-actions'?!winBonusOffer(s):$(id!).hidden);
+      text(node,this.t('Реклама и данные','Ads and data'));
+    }
     const adStatus=$('ad-hint-status'),rewardStatus=this.ads?.rewardStatus('hint');
     adStatus.hidden=!rewardStatus;
     adStatus.textContent=rewardStatus==='earned'?this.t('Кредит подсказки сохранён.','Your hint credit is saved.')
@@ -747,9 +778,15 @@ export class GameUi {
       :rewardStatus?this.t('Видео сейчас недоступно. Попробуйте позже.','Video is unavailable. Please try again later.'):'';
     if(winBonusCandidate){
       const button=$<HTMLButtonElement>('win-rv-bonus'),offer=winBonusOffer(s);
-      button.hidden=!offer||!this.ads?.rewardAvailable('win-bonus');
-      button.disabled=this.busy||this.session.writing||this.saveFailed||this.blocked||this.winBonusAnimating();
-      if(offer){const label=this.t(`+${quantity(this.language,offer.delta,'coin')} за видео`,`Watch for +${quantity(this.language,offer.delta,'coin')}`);button.querySelector('[data-bonus-caption]')!.textContent=label;button.setAttribute('aria-label',label);}
+      const claimed=product.demoCommerce&&Object.values(s.ads.requests).find(entry=>entry.settlement==='earned'&&entry.request.win?.resultId===s.result?.id&&entry.request.win);
+      const available=this.ads?.rewardAvailable('win-bonus')??false;
+      button.hidden=!(offer&&(product.demoCommerce||available)||claimed);
+      button.classList.toggle('offer-awaiting-presentation',product.demoCommerce&&this.winBonusAnimating());
+      button.disabled=!available||!!claimed||this.busy||this.session.writing||this.saveFailed||this.blocked||this.winBonusAnimating();
+      if(offer&&product.demoCommerce||claimed){
+        const label=claimed?this.t('Бонус получен','Bonus claimed'):this.t(`×3 монеты за видео · +${offer!.delta}`,`3× coins with video · +${offer!.delta}`);
+        text(button.querySelector<HTMLElement>('[data-bonus-caption]')!,label);attr(button,'aria-label',label);
+      }else if(offer){const label=this.t(`+${quantity(this.language,offer.delta,'coin')} за видео`,`Watch for +${quantity(this.language,offer.delta,'coin')}`);button.querySelector('[data-bonus-caption]')!.textContent=label;button.setAttribute('aria-label',label);}
     }
   }
   render():void{if(this.disposed)return;this.measurePresented();
@@ -777,7 +814,10 @@ export class GameUi {
     }
     document.body.classList.toggle('calm',this.reduced());
     if(!this.resultPresentation.ownsVisuals(s,this.language))writeHudVisual(s.profile,this.language);
-    attr($('wallet'),'aria-label',quantity(this.language,s.profile.coins,'coin'));
+    const walletBalance=quantity(this.language,s.profile.coins,'coin');
+    attr($('wallet'),'aria-label',product.demoCommerce?this.t('Ресурсы · ','Resources · ')+walletBalance:walletBalance);
+    const resources=document.getElementById('settings-resources');
+    if(resources)text(resources,this.t('Ресурсы','Resources'));
     attr($('rank'),'aria-label',this.t(`Ранг ${s.profile.rank}. ${s.profile.xp} из ${rankThreshold(s.profile.rank)} опыта`,`Rank ${s.profile.rank}. ${s.profile.xp} of ${rankThreshold(s.profile.rank)} XP`));
     const threshold=rankThreshold(s.profile.rank),xp=$('xp');
     attr(xp,'aria-valuemin','0');attr(xp,'aria-valuemax',String(threshold));attr(xp,'aria-valuenow',String(s.profile.xp));attr(xp,'aria-valuetext',this.t(`${s.profile.xp} из ${threshold} опыта`,`${s.profile.xp} of ${threshold} XP`));
@@ -925,6 +965,12 @@ export class GameUi {
     for (const id of ['keep-board','replace-board']) $<HTMLButtonElement>(id).disabled = this.busy || !!this.replacement?.recovery;
     for(const choice of $('avatar-grid').querySelectorAll<HTMLButtonElement>('button'))choice.disabled=this.busy||this.session.writing;
     if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
+    const privacyChoice=this.adPrivacy.needsChoice();
+    for(const node of document.querySelectorAll<HTMLButtonElement>('[data-ad-privacy]')){
+      const id=node.dataset.adPrivacy;
+      node.hidden=!privacyChoice||(id==='result-actions'?!winBonusOffer(s):$(id!).hidden);
+      text(node,this.t('Реклама и данные','Ads and data'));
+    }
     if(this.reduced())this.scoreReadout.finish();
     this.feedback.sync();this.repaint();
     if(playing)this.playNewField(a.id);
@@ -934,6 +980,6 @@ export class GameUi {
     if(playing)this.board.resize();
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
   }
-  onBack():boolean{if(this.adPrivacy.onBack())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.adPrivacy.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  onBack():boolean{if(this.adPrivacy.onBack()||this.resources?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
+  dispose():void{this.disposed=true;if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.adPrivacy.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

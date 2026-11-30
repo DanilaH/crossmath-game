@@ -48,7 +48,7 @@ try{
    assert.equal(last(await save(page)).settlement,undefined);
    await page.clock.install({time:new Date(seed.meta.effectiveDay+'T12:00:00Z')});await page.clock.fastForward(600000);
    assert.equal(last(await save(page)).settlement,undefined,'Unknown admitted request cannot expire by time');
-   await tap(page,'#help');assert.equal(await page.locator('#ad-hint:visible').count(),0);await tap(page,'#close-help');
+   await tap(page,'#help');assert.equal(await page.locator('#ad-hint:visible').isDisabled(),true,'Unknown request leaves an honest disabled CTA');await tap(page,'#close-help');
    await finishBoard(page);await tap(page,'#next');await page.locator('#result').waitFor({state:'hidden'});
    assert.equal((await journal(page)).calls.filter(c=>c.format==='interstitial').length,0,'Unknown request blocks competing interstitial');
    await page.evaluate(id=>window.rc30.lateEarn(id),request.id);await waitSettlement(page,'earned');

@@ -8,11 +8,12 @@ if(stamp.channel!==(release?'release':'playtest'))throw Error('Wrong web build c
 if(stamp.freeIssuancePolicy!==(pilot?'d4-v2':'legacy'))throw Error('Wrong Free issuance policy');
 if((stamp.leagueLab??false)!==league)throw Error('Wrong league channel');
 if(stamp.contentLab!==lab)throw Error('Wrong laboratory channel');
-if((stamp.winBonusCandidate??false)!==win)throw Error('Wrong win-bonus channel');
+if((stamp.winBonusCandidate??false)!==(win||candidate))throw Error('Wrong win-bonus channel');
+if(stamp.demoCommerce!==candidate||stamp.versionCode!==config.versionCode)throw Error('Wrong demo commerce or compiled version');
 async function walk(dir){const files=[];for(const entry of await readdir(dir,{withFileTypes:true})){const p=dir+'/'+entry.name;if(entry.isDirectory())files.push(...await walk(p));else files.push(p);}return files;}
 const files=await walk('dist');
 for(const path of files){
- if(!win&&release&&/\.js$/.test(path)&&/win-rv-bonus/.test(await readFile(path,'utf8')))throw Error('Victory-bonus UI in regular web');
+ if(!win&&!candidate&&release&&/\.js$/.test(path)&&/win-rv-bonus/.test(await readFile(path,'utf8')))throw Error('Victory-bonus UI in regular web');
  if(!lab&&release&&(config.releaseExcludedPaths.includes(path.slice(5))||path.endsWith('/content-lab.html')))throw Error('Excluded path in web payload');
  if(!league&&!candidate&&release&&/\.js$/.test(path)&&/league-open|league-join/.test(await readFile(path,'utf8')))throw Error('Experimental league UI in production web');
  if(!lab&&release&&/\.js$/.test(path)&&/cm-lab-17-|crossmath\.content03\.lab|content-lab-open/.test(await readFile(path,'utf8')))throw Error('Experimental content in production web');

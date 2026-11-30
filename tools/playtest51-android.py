@@ -1,0 +1,209 @@
+"""Best-effort genuine Yandex demo run on an isolated disposable USER emulator.
+
+Uses the assembled releaseCheck, UIAutomator, touchscreen and SDK logs.
+Never clicks an ad creative or changes an installed user's data.
+"""
+from datetime import date
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+apk, out = map(Path, sys.argv[1:3])
+out.mkdir(parents=True, exist_ok=True)
+package = "com.danilah.crossmath.releasecheck"
+checks = {x: "NOT RUN" for x in ("installed", "sticky", "inline", "store-coin", "store-hint", "hint", "continue", "win-bonus", "interstitial")}
+config = json.loads(Path("android-project.json").read_text())
+report = {"checks": checks, "versionName": config["versionName"], "versionCode": config["versionCode"],
+          "apkSha256": hashlib.sha256(apk.read_bytes()).hexdigest(), "transport": "actual Android UI / Yandex demo logs; emulator, no physical phone"}
+def adb(*args, timeout=15):
+    return subprocess.check_output(["adb", *args], timeout=timeout, stderr=subprocess.STDOUT)
+def shell(*args):
+    return adb("shell", *args).decode(errors="replace").strip()
+def logs():
+    return adb("logcat", "-d", "-s", "CrossmathAdsDemo:I", "AndroidRuntime:E").decode(errors="replace")
+def tree():
+    shell("uiautomator", "dump", "/sdcard/crossmath-p3-qa.xml")
+    return ET.fromstring(adb("exec-out", "cat", "/sdcard/crossmath-p3-qa.xml"))
+def label(node):
+    return (node.get("text") or "") + " " + (node.get("content-desc") or "")
+def wait(rx, timeout=45, enabled=True):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            node = next((n for n in tree().iter("node") if re.search(rx, label(n), re.I)
+                         and (not enabled or n.get("enabled") == "true")), None)
+            if node is not None:
+                return node
+        except (ET.ParseError, subprocess.SubprocessError):
+            pass
+        time.sleep(.5)
+    raise TimeoutError(rx)
+def tap(node):
+    x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
+    if right <= x or bottom <= y:
+        raise AssertionError("Empty UI bounds")
+    shell("input", "tap", str((x + right)//2), str((y + bottom)//2))
+def click(rx, timeout=45):
+    tap(wait(rx, timeout))
+def screenshot(name):
+    (out / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
+def observation(marker, timeout=18):
+    until = time.monotonic() + timeout
+    while time.monotonic() < until:
+        if marker in logs():
+            return True
+        time.sleep(1)
+    return False
+def dismiss(kind, limit=57):
+    started = time.monotonic()
+    taken = False
+    while time.monotonic() - started < limit:
+        trace = logs()
+        if "rewarded.dismissed placement="+kind in trace or kind == "interstitial" and "interstitial.dismissed" in trace:
+            return True
+        # Only the explicitly labelled SDK close control. No coordinate-guessed creative taps.
+        try:
+            node = wait(r"^\s*(Close|Skip|Закрыть|Пропустить)( ad| рекламу)?\s*$", 2)
+            if "android.webkit.WebView" != node.get("class") and ("rewarded.shown placement="+kind in trace or kind=="interstitial" and "interstitial.shown" in trace):
+                tap(node);taken = True
+        except (TimeoutError, subprocess.SubprocessError):
+            pass
+        if not taken and time.monotonic() - started > 45:
+            shell("input", "keyevent", "4");taken = True
+        time.sleep(1)
+    return False
+def video(kind, control):
+    click(control, 37)
+    if not observation("rewarded.shown placement="+kind):
+        checks[kind] = "NO SDK SHOWN CALLBACK"
+        return False
+    screenshot(kind+"-sdk")
+    terminal = dismiss(kind)
+    trace = logs()
+    callbacks = {event: "rewarded."+event+" placement="+kind in trace for event in ("shown","impression","earned_callback","dismissed")}
+    checks[kind] = callbacks
+    return terminal and callbacks["earned_callback"]
+def read_product(path):
+    return json.loads(Path(path).read_text())
+
+def place(board, solution):
+    available = list(enumerate(board["tray"]))
+    for cell in (c for c in board["cells"] if "given" not in c):
+        value = solution[cell["id"]]
+        index = next(i for i, row in enumerate(available) if row[1] == value)
+        token, value = available.pop(index)
+        click(rf"Число {value}, экземпляр {token+1}(?!\d)", 12)
+        click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\.", 12)
+
+def campaign():
+    route = read_product("src/content/campaign47.json")["route"]
+    boards = {p["puzzleId"]:p for family in ("content_v09","content_v2") for p in read_product(f"docs/spec/product/{family}/boards.json")}
+    answers = {key: row["answer"] for family in ("content_v09","content_v2")
+               for key,row in read_product(f"docs/spec/product/{family}/author_solutions.json").items()}
+    for level, board_id in enumerate(route[:7],1):
+        wait(rf"Поле {level}(?!\d)", 12)
+        place(boards[board_id],answers[board_id])
+        wait("Поле решено", 15)
+        if level==7:
+            attempt("win-bonus",lambda:video("win-bonus",r"×3 монеты за видео"))
+            return
+        click("Следующее поле")
+        if level==6:
+            shown=observation("interstitial.shown",18)
+            if shown:
+                screenshot("interstitial-sdk")
+                dismiss("interstitial")
+            trace=logs()
+            checks["interstitial"]={event:"interstitial."+event in trace for event in ("shown","impression","dismissed")}
+
+def daily():
+    click(r"Crossmath.*на главную|^\s*На главную\s*$",15)
+    click(r"Задача дня",18)
+    click(r"^\s*Играть|Продолжить задачу",18)
+    epoch=date.fromisoformat(read_product("docs/spec/product/content_v09/routes.json")["dailyEpoch"])
+    day=date.fromisoformat(shell("date", "+%F"))
+    pool=[p for path in ("docs/spec/product/content_v2/boards.json","src/content/additionalBoards.json")
+          for p in read_product(path) if p["bucket"]=="daily"]
+    board=pool[(day-epoch).days%len(pool)]
+    answer_file=read_product("docs/spec/product/content_v2/author_solutions.json")
+    if board["puzzleId"] in answer_file:
+        answer=answer_file[board["puzzleId"]]["answer"]
+    else:
+        mapping=next(x for x in read_product("docs/acceptance/release29/content-map.json") if x["product"]==board["puzzleId"])
+        answer=read_product("docs/experiments/content03/author_solutions.json")[mapping["source"]]["answer"]
+    blanks=[c for c in board["cells"] if "given" not in c]
+    wrong=answer.copy()
+    for i, cell in enumerate(blanks):
+        wrong[cell["id"]]=answer[blanks[(i+1)%len(blanks)]["id"]]
+    try:
+        place(board,wrong)
+    except TimeoutError:
+        # A third wrong equation may end input before every token is used.
+        wait(r"Жизни закончились",4,False)
+    targets=[c for c in blanks if wrong[c["id"]]!=answer[c["id"]]]
+    for i in range(5):
+        try:
+            wait(r"Жизни закончились",2,False)
+            break
+        except TimeoutError:
+            for cell in targets[:2]:
+                click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\.",6)
+    if video("continue",r"Ещё одна жизнь за видео"):
+        wait(r"1\s*/\s*3",12,False)
+        screenshot("continue-paid")
+
+def attempt(name, action):
+    try:
+        action()
+    except (TimeoutError, AssertionError, subprocess.SubprocessError) as error:
+        if checks[name] == "NOT RUN":
+            checks[name] = {"attempted": True, "error": str(error)[:230]}
+
+try:
+    report.update(androidApi=shell("getprop", "ro.build.version.sdk"), systemBuild=shell("getprop", "ro.build.type"),
+                  model=shell("getprop", "ro.product.model"),
+                  webView=shell("dumpsys", "webviewupdate").splitlines()[:4])
+    assert report["systemBuild"] == "user", "Release test requires a USER system image"
+    assert "Success" in adb("install", "-r", str(apk), timeout=50).decode()
+    adb("logcat", "-c")
+    shell("am", "start", "-W", "-n", package+"/com.danilah.crossmath.MainActivity")
+    wait(r"Число 5, экземпляр 1", 40)
+    checks["installed"] = "PASS"
+    click(r"Ресурсы.*монет")
+    wait(r"10 монет за видео", 25, False)
+    screenshot("privacy-before")
+    click(r"^\s*Реклама и данные\s*$")
+    click(r"13 лет и старше")
+    click(r"Не согласен")
+    click(r"Сохранить выбор")
+    wait(r"Выбор сохранён")
+    click(r"^\s*Закрыть\s*$")
+    checks["sticky"] = {"impression":observation("banner.impression", 35), "loaded":"banner.loaded" in logs()}
+    screenshot("sticky")
+    click(r"Ресурсы.*монет")
+    checks["inline"] = {"impression":observation("store-inline.impression", 35), "loaded":"store-inline.loaded" in logs(), "measured":"store-inline.view_visible" in logs()}
+    screenshot("inline")
+    click(r"^\s*Закрыть\s*$", 15)
+    attempt("interstitial",campaign)
+    attempt("continue",daily)
+    click(r"Ресурсы.*монет",15)
+    attempt("store-coin", lambda: video("store-coin",r"10 монет за видео"))
+    # A fullscreen with no real terminal can block subsequent offers. Report that state verbatim.
+    attempt("store-hint", lambda: video("store-hint",r"1 подсказка за видео"))
+    click(r"^\s*Закрыть\s*$", 15)
+    click(r"^\s*Помощь\s*$")
+    attempt("hint", lambda: video("hint",r"Кредит подсказки за видео"))
+except (TimeoutError, AssertionError, subprocess.SubprocessError) as error:
+    report["interruption"] = str(error)[:300]
+finally:
+    try:
+        (out/"logcat.txt").write_text(logs())
+    except subprocess.SubprocessError:
+        pass
+    (out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+    print(json.dumps(report,ensure_ascii=False))

@@ -28,7 +28,7 @@ with zipfile.ZipFile(a.apk) as z:
         assert ad_sdk==json.loads(Path('native/android/app/src/releaseCheck/assets/crossmath-ad-config.json').read_text())
         assert ad_sdk['mode']=='demo' and ad_sdk['sdkVersion']=='8.7.0' and ad_sdk['appMetricaVersion']=='8.6.0'
         assert ad_sdk['placements']=={'banner':'demo-banner-yandex','interstitial':'demo-interstitial-yandex','rewarded':'demo-rewarded-yandex'}
-        assert ad_sdk['supportsWinBonus'] is False
+        assert ad_sdk['supportsWinBonusInP3Demo'] is True
         assert 'com.yandex.mobile.ads.core.initializer.YandexAdsInitializeProvider' in manifest
         assert re.search(r'com.yandex.mobile.ads.AUTOMATIC_SDK_INITIALIZATION[^\n]*\n[^\n]*android:value[^\n]*0x0',manifest),'Automatic SDK initialization must be disabled'
         assert 'android.permission.ACCESS_FINE_LOCATION' not in badging and 'android.permission.ACCESS_COARSE_LOCATION' not in badging
@@ -46,7 +46,8 @@ with zipfile.ZipFile(a.apk) as z:
     assert stamp.get('leagueEnabled',False)==(a.release_candidate or a.league_lab)
     assert stamp.get('leagueLab',False)==a.league_lab,'Wrong league channel'
     assert stamp.get('contentLab',False)==a.content_lab,'Wrong laboratory channel'
-    assert stamp.get('winBonusCandidate',False) is False,'Victory bonus candidate must not enter the delivered regular APK'
+    assert stamp.get('winBonusCandidate',False)==a.release_candidate
+    assert stamp.get('demoCommerce',False)==a.release_candidate and stamp['versionCode']==cfg['versionCode'],'Demo commerce excluded from regular APK'
     assert not set(cfg['releaseExcludedPaths'])&set(public)
     for path in Path('dist').rglob('*'):
         if not path.is_file():continue
@@ -66,7 +67,7 @@ with zipfile.ZipFile(a.apk) as z:
     ads_descriptor='L'+cfg['appId'].replace('.','/')+'/CrossmathAdsPlugin;'
     ads_plugin=[b for b in blocks if re.search(r"Class descriptor\s*:\s*'"+re.escape(ads_descriptor)+"'",b)]
     assert ads_plugin,'Optional ads bridge removed by R8'
-    for method in ['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner','adPrivacy','saveAdPrivacy']:
+    for method in ['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner','setInlineBanner','adPrivacy','saveAdPrivacy']:
         assert any(re.search(r"name\s*:\s*'"+method+"'",b) for b in ads_plugin),method
     haptic_descriptor='L'+cfg['appId'].replace('.','/')+'/CrossmathHapticsPlugin;'
     haptic_plugin=[b for b in blocks if re.search(r"Class descriptor\s*:\s*'"+re.escape(haptic_descriptor)+"'",b)]

@@ -33,7 +33,7 @@ export async function tap(page,selector){
  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(r)));
  // Ordinary commands own the shared writer until the navigation control is enabled again.
  // Fullscreen calls deliberately stay pending so the test can deliver their native callbacks.
- if(!['#ad-hint','#ad-continue','#next'].includes(selector))await page.locator('#pause:not([disabled])').waitFor({state:'attached'});
+ if(!['#ad-hint','#ad-continue','#next','#win-rv-bonus','#store-coin','#store-hint'].includes(selector))await page.locator('#pause:not([disabled])').waitFor({state:'attached'});
 }
 export async function episode(browser,url,seed,{width=320,height=568,protocol=3,banner=false,config={},video,clockInstall=false,now,realPerformance=false}={}){
  const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,timezoneId:'UTC',reducedMotion:'reduce',...(video?{recordVideo:{dir:video,size:{width,height}}}:{})});
@@ -83,8 +83,8 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
    duplicate(id){const r=read().records[id];return window.Capacitor.nativePromise('CrossmathAds','showRewarded',{...r,startBefore:Date.now()+1000});},
   };
   for(const type of ['pointerdown','pointerup','pointercancel','click'])document.addEventListener(type,e=>{c.events.push({type,target:e.target.id||e.target.className,x:e.clientX,y:e.clientY});if(c.events.length>30)c.events.shift();},true);
-  function status(){const privacy=control().privacy;const allowed=!privacy||(typeof privacy.ageRestricted==='boolean'&&typeof privacy.consent==='boolean');return {protocolVersion:protocol,rewarded:allowed&&!control().offline,interstitial:allowed&&!control().offline,banner:allowed&&!control().offline,rewardKinds:['hint','continue']};}
-  const methods=[...(config.privacy?['adPrivacy','saveAdPrivacy']:[]),'availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner'];
+  function status(){const privacy=control().privacy;const allowed=!privacy||(typeof privacy.ageRestricted==='boolean'&&typeof privacy.consent==='boolean');return {protocolVersion:protocol,rewarded:allowed&&!control().offline,interstitial:allowed&&!control().offline,banner:allowed&&!control().offline,rewardKinds:['hint','continue',...(control().commerce?['win-bonus','store-hint','store-coin']:[])]};}
+  const methods=[...(config.privacy?['adPrivacy','saveAdPrivacy']:[]),'availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner',...(config.commerce?['setInlineBanner']:[])];
   window.androidBridge={};window.Capacitor={
    PluginHeaders:[{name:'CrossmathHaptics',methods:['configure','pulse'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathAds',methods:[...methods.map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]},
     {name:'GameStorage',methods:['get','set','remove','list','compareAndSet'].map(name=>({name,rtype:'promise'}))},
@@ -127,8 +127,9 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
      return {state:c.live?.options.id===r.id?'opened':'unknown'};
     }
     if(method==='cancelUnopened')return {state:c.live?'opened':'closed'};
+    if(method==='setInlineBanner'){j.calls.push({format:'inline',...options});write(j);return;}
     if(method==='setBanner'){j.calls.push({format:'banner',visible:options.visible});write(j);await window.__rc30Resize(options.visible);return;}
-    const rewarded=method==='showRewarded';j.calls.push({format:rewarded?'rewarded':'interstitial',id:options.id});
+    const rewarded=method==='showRewarded';j.calls.push({format:rewarded?'rewarded':'interstitial',id:options.id,...(options.kind?{kind:options.kind}:{})});
     if(rewarded){
      const entry=JSON.parse(localStorage.getItem(key)).ads.requests[options.id];
      if(!entry||entry.request.profileId!==options.profileId)throw Error('Show before durable game reservation');

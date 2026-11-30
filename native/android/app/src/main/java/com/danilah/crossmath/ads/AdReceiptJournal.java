@@ -21,7 +21,7 @@ public final class AdReceiptJournal {
     public synchronized void reserve(String id,String profileId,String kind) throws IOException {
         refresh();
         check(id);check(profileId);
-        if(!Arrays.asList("hint","continue","win-bonus").contains(kind))throw new IOException("Unknown kind");
+        if(!Arrays.asList("hint","continue","win-bonus","store-hint","store-coin").contains(kind))throw new IOException("Unknown kind");
         if(entries.containsKey(id))throw new IOException("Request already reserved");
         LinkedHashMap<String,Receipt> next=new LinkedHashMap<>(entries);
         next.put(id,new Receipt(id,profileId,kind,null,false,false));commit(next);
@@ -29,7 +29,7 @@ public final class AdReceiptJournal {
     /** Fence absence/preparation before returning a no-reward answer. CAD2 unknowns stay armed. */
     public synchronized Receipt reconcile(String id,String profile,String kind,boolean provenUnopened) throws IOException {
         refresh();check(id);check(profile);
-        if(!Arrays.asList("hint","continue","win-bonus").contains(kind))throw new IOException("Unknown kind");
+        if(!Arrays.asList("hint","continue","win-bonus","store-hint","store-coin").contains(kind))throw new IOException("Unknown kind");
         Receipt old=entries.get(id);
         if(old!=null&&(!old.profileId.equals(profile)||!old.kind.equals(kind)))throw new IOException("Request identity mismatch");
         if(old!=null&&(old.outcome!=null||old.armed&&!provenUnopened))return old;
@@ -100,7 +100,7 @@ public final class AdReceiptJournal {
         for(int i=0;i<count;i++){
             String id=get(in),profile=get(in),kind=get(in),outcome=get(in);boolean ack=in.readBoolean(),armed=version==0x43414432||in.readBoolean();
             check(id);check(profile);
-            if(!Arrays.asList("hint","continue","win-bonus").contains(kind)||!Arrays.asList("","earned","cancelled","failed").contains(outcome)||outcome.isEmpty()&&ack||result.containsKey(id))throw new IOException("Corrupt receipt");
+            if(!Arrays.asList("hint","continue","win-bonus","store-hint","store-coin").contains(kind)||!Arrays.asList("","earned","cancelled","failed").contains(outcome)||outcome.isEmpty()&&ack||result.containsKey(id))throw new IOException("Corrupt receipt");
             result.put(id,new Receipt(id,profile,kind,outcome.isEmpty()?null:outcome,ack,armed));
         }
         if(in.available()!=0)throw new IOException("Trailing receipt data");return result;

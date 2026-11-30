@@ -97,6 +97,8 @@ describe('P2 #42 app-owned schema; synthetic QA, no external transport',()=>{
  it('parked-mode entry keeps a real parked attempt and does not count a failed replacement prompt',async()=>{
   const f=await fixture();for(let i=0;i<3;i++){await solve(f.s);await drained();await f.s.next();}
   const old=f.s.state.attempt.id;expect(await f.s.openFreeTrack('relax')).toBe('opened');await drained();expect(f.s.state.meta.inactive.campaign!.attempt.id).toBe(old);expect(f.events('puzzle_parked')).toHaveLength(1);
+  const puzzle=getPuzzle(f.s.state.attempt.puzzleId),cell=puzzle.cells.find(c=>c.given===undefined)!;
+  await f.s.command({type:'PlaceFromTray',tokenId:'t0',cellId:cell.id});
   const current=f.s.state.attempt.id;expect(await f.s.openFreeTrack('relax',false,0,true)).toBe('confirm_replace');await drained();expect(f.events('puzzle_restarted')).toHaveLength(0);expect(f.s.state.attempt.id).toBe(current);
  });
  it('actual rich receipt emits full-set, instrument, rank and badges only after its confirming write',async()=>{

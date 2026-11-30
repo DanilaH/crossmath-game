@@ -1,3 +1,4 @@
+import {product} from '../product/releaseProfile';
 import { DurableReceiptQueue } from '@danilah/mini-games-kit/platform';
 import type { InterstitialRequestOutcome } from '@danilah/mini-games-kit/platform';
 import type { GameSession } from '../app/session';
@@ -19,7 +20,9 @@ export interface FullscreenContext {
   terminal?(evidence:FullscreenEvidence):void;
 }
 
+export interface InlineBannerBounds {x:number;y:number;width:number;height:number;viewportWidth:number;viewportHeight:number}
 export interface AdsProvider {
+  setInlineBanner?(bounds:InlineBannerBounds|undefined):Promise<void>;
   watchDiagnostics?(listener:(event:AdDiagnostic)=>void):Promise<Unsubscribe>;
   availability(): Promise<AdAvailability>;
   watchAvailability(listener: (state:AdAvailability) => void): Promise<Unsubscribe>;
@@ -222,6 +225,12 @@ export class AdsController {
     return entry?entry.settlement??'pending':Object.values(this.session.state.ads.requests).some(r=>r.settlement===undefined)?'pending':undefined;
   }
 
+  storeSupported():boolean {return !!this.availability.rewardKinds?.includes('store-coin');}
+  async setInlineBanner(bounds:InlineBannerBounds|undefined):Promise<void> {
+    if(this.disposed||bounds&&(this.fullscreen||this.admission))return;
+    try{await this.provider.setInlineBanner?.(bounds);}catch{/* optional native slot */}
+  }
+
   dismissRewardStatus(kind:RewardKind):void {
     if(this.rewardStatus(kind)!=='pending')this.recentRewards.delete(kind);
   }
@@ -230,7 +239,7 @@ export class AdsController {
     if(this.disposed)return 'disposed';
     if(this.admission||this.fullscreen||this.fullscreenWork)return 'fullscreen-in-flight';
     if(!this.availability.rewarded)return 'provider-unavailable';
-    if(kind==='win-bonus'&&((this.availability.protocolVersion??0)<2||!this.availability.rewardKinds?.includes(kind)))return 'unsupported-placement';
+    if(kind!=='hint'&&kind!=='continue'&&((this.availability.protocolVersion??0)<(kind==='win-bonus'?2:4)||!this.availability.rewardKinds?.includes(kind)))return 'unsupported-placement';
     if(Object.values(this.session.state.ads.requests).some(entry=>entry.settlement===undefined))return 'pending-receipt';
     return canRequestReward(this.session.state,kind)?'eligible':'ineligible-target';
   }
@@ -328,7 +337,8 @@ export class AdsController {
       this.report('terminal',format,terminalEvidence??result,diagnosticKey);
       // Admission keeps input held; only explicit SDK failure before any shown evidence
       // overrides its protective cooldown. Legacy/generic failures stay conservative.
-      await onResult?.(opened&&terminalEvidence!=='sdk-failed-before-shown'?'shown':result);
+      const legacyAdmission=(!product.demoCommerce||(this.availability.protocolVersion??0)<4)&&opened&&terminalEvidence!=='sdk-failed-before-shown';
+      await onResult?.(legacyAdmission?'shown':result);
       return result;
     });
     this.fullscreenWork=work;

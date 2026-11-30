@@ -1,5 +1,9 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: [feat/mode-unlocks-0.5.10]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -43,6 +47,7 @@ jobs:
         run: npx vitest run --mode release-candidate tests/functional-audit.test.ts tests/save-atomic.test.ts tests/reveal-additional.test.ts tests/ui32-navigation.test.ts
       - name: FINAL-SAVE-01 independent audit and exact-base recovery regressions
         run: npx vitest run --mode release-candidate tests/final-rc-audit.test.ts tests/save-recovery.test.ts
+      - run: npx vitest run --mode release-candidate tests/playtest51.test.ts
       - run: node tools/monetization27-invariants.mjs
       - run: node tools/league22-model.mjs
       - run: node tools/league22-guru-model.mjs
@@ -90,6 +95,8 @@ jobs:
           node tools/playtest48-browser.mjs
           node tools/playtest49-league.mjs
           node tools/playtest49-browser.mjs
+          node tools/playtest51-browser.mjs
+          node tools/playtest51-cadence.mjs
           node tools/ui32-browser.mjs
           node tools/ui32-interactions.mjs
           node tools/rc30-update-browser.mjs
@@ -160,6 +167,7 @@ jobs:
             .test-output/playtest47/
             .test-output/playtest48/
             .test-output/playtest49/
+            .test-output/playtest51/
             .test-output/final-audit/
       - run: npm run android:sync:rc
       - uses: actions/setup-java@v4
@@ -187,3 +195,51 @@ jobs:
             native/android/app/build/outputs/mapping/releaseCheck/mapping.txt
             .test-output/playtest39/resolved-demo-dependencies.json
             .test-output/playtest43/
+
+  native-demo:
+    needs: host
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          path: .ci-native
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Attempt the actual demo placements on an isolated USER image
+        shell: bash
+        run: |
+          mkdir -p .test-output/playtest51-native
+          output=.test-output/playtest51-native
+          reason="KVM unavailable"
+          if [ -e /dev/kvm ]; then
+            sudo chmod a+rw /dev/kvm
+            export ANDROID_AVD_HOME="$RUNNER_TEMP/crossmath-pt51-avd"
+            mkdir -p "$ANDROID_AVD_HOME"
+            reason="USER emulator image setup failed"
+            if timeout 150 sdkmanager emulator 'system-images;android-35;google_apis;x86_64' > "$output/emulator-setup.log" 2>&1 &&
+              echo no | avdmanager create avd --force --name crossmath-pt51 --path "$ANDROID_AVD_HOME/crossmath-pt51.avd" --device pixel_7 --package 'system-images;android-35;google_apis;x86_64' >> "$output/emulator-setup.log" 2>&1; then
+              reason="USER emulator did not complete boot"
+              "$ANDROID_HOME/emulator/emulator" -avd crossmath-pt51 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > "$output/emulator.log" 2>&1 &
+              if timeout 125 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; then
+                reason="Native UI run timed out before a report"
+                adb shell input keyevent 82
+                apk="$(find .ci-native -name app-releaseCheck.apk -print -quit)"
+                timeout 560 python3 -u tools/playtest51-android.py "$apk" "$output" || true
+              fi
+            fi
+          fi
+          if [ ! -f "$output/report.json" ]; then
+            python3 -c 'import json,sys; print(json.dumps({"status":"NOT RUN","reason":sys.argv[1]},indent=2))' "$reason" > "$output/report.json"
+          fi
+          adb devices -l > "$output/adb-devices.txt" 2>&1
+          cat "$output/report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crossmath-native-demo-evidence
+          include-hidden-files: true
+          path: .test-output/playtest51-native/

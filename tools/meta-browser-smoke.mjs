@@ -5,6 +5,7 @@ import { resolve,extname } from 'node:path';
 import assert from 'node:assert/strict';
 
 const root=resolve('dist'),out=resolve('.test-output/meta-ui');await mkdir(out,{recursive:true});
+const p3=JSON.parse(await readFile(root+'/native-build.json','utf8')).releaseCandidate===true;
 const releaseBoards=JSON.parse(await readFile('docs/spec/product/content_v2/boards.json','utf8'));
 const boards=JSON.parse(await readFile('docs/spec/product/content_v09/boards.json','utf8')).concat(releaseBoards,JSON.parse(await readFile('src/content/additionalBoards.json','utf8')));
 const answers={...JSON.parse(await readFile('docs/spec/product/content_v09/author_solutions.json','utf8')), ...JSON.parse(await readFile('docs/spec/product/content_v2/author_solutions.json','utf8'))};
@@ -36,6 +37,8 @@ try{
   await page.setViewportSize({width,height});
   await page.waitForFunction(()=>window.viewportSettled);
  };
+ const hasFreeKind=(attempt,kind)=>p3?attempt.freeTierPolicy==='tier-v1'&&
+   boards.find(board=>board.puzzleId===attempt.puzzleId).difficulty===(kind==='relax'?'easy':'standard'):attempt.freeTrack===kind;
  const openModes = async () => {
   await tap('#tab-modes');
   await page.locator('#hub[data-screen=modes]').waitFor();
@@ -66,7 +69,8 @@ try{
   if(win===3){
    const frame=page.locator('#instrument-reward');
    assert.equal(await frame.innerText(),'Рамка счётов · 1/4');
-   assert.equal(await page.locator('#result-unlock').innerText(),'Попробовать спокойную игру');
+   if(p3)await page.locator('#result-free:visible').waitFor();
+   else assert.equal(await page.locator('#result-unlock').innerText(),'Попробовать спокойную игру');
    await page.locator('#workshop-award [data-part="1"]:visible').waitFor();
    assert.equal(await page.locator('#next').isEnabled(),true);
    for (const [width,height] of [[320,568],[390,844]]) {
@@ -76,13 +80,13 @@ try{
     assert.ok(box && box.height>=48 && box.y>=0 && box.y+box.height<=height);
    }
    await page.setViewportSize({width:320,height:568});
-   const milestone = await page.evaluate(() => {
+   const milestone = await page.evaluate(p3 => {
     const bounds = id => document.getElementById(id).getBoundingClientRect();
     const next = document.getElementById('next'), button = next.getBoundingClientRect();
     return {partBottom:bounds('instrument-reward').bottom, progressBottom:bounds('workshop-award').bottom,
-     labelWidth:bounds('result-detail').width, buttonBottom:button.bottom,
+     labelWidth:bounds(p3?'result-meta':'result-detail').width, buttonBottom:button.bottom,
      hit:next.contains(document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2))};
-   });
+   },p3);
    assert.ok(milestone.hit && milestone.buttonBottom <= 568 && milestone.labelWidth > 200
     && milestone.partBottom <= 568 && milestone.partBottom > milestone.progressBottom, JSON.stringify(milestone));
    await page.setViewportSize({width:390,height:844});
@@ -102,11 +106,13 @@ try{
    assert.equal(restored.profile.coins,s.profile.coins);
    await page.locator('#reward-breakdown').scrollIntoViewIfNeeded();
    assert.equal(await page.locator('#result-details summary').count(),0,'Visible inline breakdown replaces ellipsis');
-   assert.match(await page.locator('#reward-breakdown').innerText(),/Новый режим · Спокойная игра/);
+   if(p3)assert.match(await page.locator('#reward-breakdown').innerText(),/Новых деталей: 1/);
+   else assert.match(await page.locator('#reward-breakdown').innerText(),/Новый режим · Спокойная игра/);
    checks.push('frame in tray, direct abacus inspection, same result on close and cold reload; no duplicate grant');
-   await tap('#home');await openModes();assert.equal(await page.locator('#free-open').isEnabled(),true);await tap('#free-open');const free=await snapshot();assert.equal(free.attempt.mode,'free');assert.equal(free.meta.inactive.campaign.attempt.status,'won');await tap('#home');await page.reload();await ready();await tap('#continue-game');assert.equal((await snapshot()).attempt.id,free.attempt.id);await tap('#home');await openModes();await tap('#campaign-continue');assert.equal((await snapshot()).attempt.mode,'campaign');await solve();win=4;assert.equal((await snapshot()).profile.fragments,2);}
+   await tap('#home');await openModes();assert.equal(await page.locator('#free-open').isEnabled(),true);await tap('#free-open');if(p3)await tap('#free-tier-easy');const free=await snapshot();assert.equal(free.attempt.mode,'free');assert.equal(free.meta.inactive.campaign.attempt.status,'won');await tap('#home');await page.reload();await ready();await tap('#continue-game');assert.equal((await snapshot()).attempt.id,free.attempt.id);await tap('#home');await openModes();await tap('#campaign-continue');assert.equal((await snapshot()).attempt.mode,'campaign');await solve();win=4;assert.equal((await snapshot()).profile.fragments,2);}
  }
- assert.equal(await page.locator('#result-unlock').innerText(),'Открыть задачу дня');
+ if(p3)await page.locator('#result-daily-open:visible').waitFor();
+ else assert.equal(await page.locator('#result-unlock').innerText(),'Открыть задачу дня');
  const fifth=await snapshot();assert.equal(fifth.meta.quests.slots.every(s=>s.progress===0&&!s.paid),true);checks.push('fresh profile: unlocks at 3/5; fifth win creates missions without retroactive credit; Free/campaign slots restore');
  await tap('#home');
  assert.equal(await page.locator('.resume-card h1').innerText(),'Поле 6');
@@ -127,7 +133,7 @@ try{
      documentHeight:document.documentElement.scrollHeight,navHeight:rect('#root-tabs').height,scrollY,
      hubTop:rect('#hub').top,hubBottom:rect('#hub').bottom,hubHeight:document.getElementById('hub').scrollHeight};
   });
-  if(height===480&&width===320){
+  if(width===320){
    // #36 explicitly permits necessary compact scrolling; no arbitrary trailing space.
    assert.ok(data.hubHeight-Math.max(...data.panelBottoms)+data.hubTop<=10,JSON.stringify(data));
    if(Math.max(...data.panelBottoms)>data.hubBottom+1){
@@ -205,8 +211,9 @@ try{
  assert.equal(await page.locator('#game-choice').isHidden(),true);
  await page.locator('#free-open').scrollIntoViewIfNeeded();
  await visibleTap('#free-open');
+ if(p3)await visibleTap('#free-tier-easy');
  await page.waitForFunction(() => document.querySelector('#hub').hidden);
- assert.equal((await snapshot()).attempt.freeTrack,'relax');
+ assert.ok(hasFreeKind((await snapshot()).attempt,'relax'));
  await tap('#home');
  await page.reload(); await ready();
  await page.setViewportSize({width:390,height:844});
@@ -233,14 +240,22 @@ try{
  const fixture=await snapshot();fixture.profile.solvedIds=[...new Set([...fixture.profile.solvedIds,...boards.map(p=>p.puzzleId)])].slice(0,228);fixture.profile.fragments=48;fixture.profile.paidCardIds=JSON.parse(await readFile('docs/spec/product/meta_v08/config.json','utf8')).cards.map(c=>c.id);fixture.meta.screen='album';fixture.meta.quests=null;
  await page.evaluate(save=>localStorage.setItem('crossmath.save.v1',JSON.stringify(save)),fixture);await page.reload();await ready();assert.equal(await page.locator('.collection-card').count(),12);assert.equal(await page.locator('.collection-card svg g[display="none"]').count(),0);assert.match(await page.locator('.collection-summary').innerText(),/Мастерская собрана/);await page.screenshot({path:out+'/album-complete-fixture.png',fullPage:true});
  fixture.profile.solvedIds.push(boards.find(board=>!fixture.profile.solvedIds.includes(board.puzzleId)).puzzleId);await page.evaluate(save=>localStorage.setItem('crossmath.save.v1',JSON.stringify(save)),fixture);await page.reload();await ready();assert.equal((await snapshot()).profile.fragments,48);assert.equal(await page.locator('.collection-card svg g[display="none"]').count(),0);checks.push('labelled 228/229 fixtures: complete 12-card album stays available, no 49th fragment');
- // The labelled 229-win fixture above gives access to both Free tracks.
+ // Actual confirmation, failed write, retry and focus restoration after a meaningful board.
+ const tierButton=kind=>kind==='relax'?'#free-tier-easy':'#free-tier-standard';
+ const requestFree=async(kind,withPicker=true)=>{
+   if(!p3)return tap(kind==='relax'?'#free-open':'#challenge-open');
+   if(withPicker)await tap('#free-open');
+   await tap(tierButton(kind));
+ };
+ const freeFocus=kind=>p3?tierButton(kind).slice(1):kind==='relax'?'free-open':'challenge-open';
+
  await page.setViewportSize({width:390,height:844});
- await tap('#home');await openModes();await tap('#free-open');
+ await tap('#home');await openModes();await requestFree('relax');
  const free = (await snapshot()).attempt;
  const editable = boards.find(board=>board.puzzleId===free.puzzleId).cells.find(cell=>cell.given===undefined);
  await tap('[data-token="t0"]');await tap(`[data-cell="${editable.id}"]`);await tap('#home');
  await page.reload();await ready();
- await openModes();await tap('#challenge-open');
+ await openModes();await requestFree('challenge');
  await page.locator('#replace-dialog[open]').waitFor();
  assert.equal(await page.locator('#game-choice').isHidden(),true);
  await page.waitForFunction(()=>document.activeElement.id==='keep-board');
@@ -249,10 +264,10 @@ try{
  assert.equal(Object.keys(beforeReplace.attempt.placements).length,1);
  await page.screenshot({path:out+'/u1-ru-dialog.png'});
  await page.keyboard.press('Escape');
- await page.waitForFunction(()=>!document.querySelector('#replace-dialog').open&&document.activeElement.id==='challenge-open');
+ await page.waitForFunction(id=>!document.querySelector('#replace-dialog').open&&document.activeElement.id===id,freeFocus('challenge'));
  assert.deepEqual((await snapshot()).attempt,beforeReplace.attempt);
  await page.screenshot({path:out+'/u1-ru-cancel.png'});
- await tap('#challenge-open');await page.waitForFunction(()=>document.activeElement.id==='keep-board');
+ await requestFree('challenge',!p3);await page.waitForFunction(()=>document.activeElement.id==='keep-board');
  await page.evaluate(()=>{
    const persist=Storage.prototype.setItem;
    Storage.prototype.setItem=function(key,value){if(key==='crossmath.save.v1'&&window.failReplace)throw Error('scripted primary write failure');return persist.call(this,key,value);};
@@ -262,34 +277,41 @@ try{
  assert.deepEqual((await snapshot()).attempt,beforeReplace.attempt);
  await page.evaluate(()=>{window.failReplace=false;});
  await tap('#replace-board');await page.locator('#replace-dialog').waitFor({state:'hidden'});
- assert.equal((await snapshot()).attempt.freeTrack,'challenge');
+ assert.ok(hasFreeKind((await snapshot()).attempt,'challenge'));
+ if(p3){const active=(await snapshot()).attempt,cell=boards.find(board=>board.puzzleId===active.puzzleId).cells.find(c=>c.given===undefined);await tap('[data-token="t0"]');await tap(`[data-cell="${cell.id}"]`);}
  assert.notEqual((await snapshot()).attempt.id,free.id);
  await page.screenshot({path:out+'/u1-ru-confirm.png'});
  await tap('#home');await tap('#pause');
  assert.equal(await page.locator('#pause-title').innerText(),'Настройки');
  await page.selectOption('#language','en');await page.locator('#resume:enabled').waitFor();await tap('#resume');
  assert.equal((await snapshot()).attempt.userPaused,false);
- await page.reload();await ready();await openModes();await tap('#free-open');
+ await page.reload();await ready();await openModes();await requestFree('relax');
  await page.waitForFunction(()=>document.activeElement.id==='keep-board');
- assert.equal(await page.locator('#replace-title').innerText(),'Start another Free Play board?');
+ assert.equal(await page.locator('#replace-title').innerText(),p3?'Start a new game?':'Start another Free Play board?');
  const challenge=(await snapshot()).attempt;
  await page.screenshot({path:out+'/u1-en-dialog.png'});
- await page.locator('#keep-board').tap();
- await page.waitForFunction(()=>!document.querySelector('#replace-dialog').open&&document.activeElement.id==='free-open');
+ if(p3){
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(id=>!document.querySelector('#replace-dialog').open&&document.activeElement.id===id,freeFocus('relax'));
+ }else{
+  await page.locator('#keep-board').tap();
+  await page.waitForFunction(()=>!document.querySelector('#replace-dialog').open&&document.activeElement.id==='free-open');
+ }
  assert.deepEqual((await snapshot()).attempt,challenge);
  await page.screenshot({path:out+'/u1-en-cancel.png'});
- await tap('#free-open');await page.waitForFunction(()=>document.activeElement.id==='keep-board');
+ await requestFree('relax',!p3);await page.waitForFunction(()=>document.activeElement.id==='keep-board');
  await tap('#replace-board');await page.locator('#replace-dialog').waitFor({state:'hidden'});
- assert.equal((await snapshot()).attempt.freeTrack,'relax');
+ assert.ok(hasFreeKind((await snapshot()).attempt,'relax'));
  assert.deepEqual((await snapshot()).attempt.placements,{});
  await page.screenshot({path:out+'/u1-en-confirm.png'});
  checks.push('U1: Russian and English cold starts, safe default focus, Escape and Keep restore trigger and tokens, confirmed replacement, failed write and explicit retry');
  const hell=releaseBoards.find(board=>board.campaignPosition===147);
  const dense=await snapshot();
  dense.profile.campaignCursor=hell.campaignPosition-1;
+ delete dense.campaignPlan;
  dense.meta.screen='play';dense.meta.activeSlot='campaign';delete dense.meta.inactive.campaign;dense.result=null;
  dense.attempt={...dense.attempt,id:'dense-v2-check',puzzleId:hell.puzzleId,contentVersion:hell.contentVersion,rulesetVersion:hell.rulesetVersion,mode:'campaign',placements:{},trayOrder:hell.tray.map((_,i)=>'t'+i),history:[],commandIds:[],boardRevision:0};
- delete dense.attempt.freeTrack;delete dense.attempt.freeIndex;delete dense.attempt.freeAssignmentVersion;
+ delete dense.attempt.freeTierPolicy;delete dense.attempt.freeTierIndex;delete dense.attempt.freeTrack;delete dense.attempt.freeIndex;delete dense.attempt.freeAssignmentVersion;
  await page.evaluate(save=>localStorage.setItem('crossmath.save.v1',JSON.stringify(save)),dense);await page.reload();await ready();
  assert.equal((await snapshot()).attempt.id,dense.attempt.id);
  for(const [width,height] of [[320,480],[320,568],[390,844]]){

@@ -6,6 +6,7 @@ import { chromium } from '@playwright/test';
 
 const before=process.env.CORE00_BASELINE==='1';
 const root=resolve(process.env.CORE00_WEB??'dist');
+const p3=JSON.parse(await readFile(root+'/native-build.json','utf8')).demoCommerce===true;
 const out=resolve(process.env.CORE00_OUTPUT??'.test-output/core00');
 const config=JSON.parse(await readFile('docs/spec/product/meta_v08/config.json','utf8'));
 const readBank=async version=>({
@@ -117,7 +118,8 @@ try {
   await page.keyboard.press('Escape');await page.locator('#game-choice').waitFor({state:'hidden'});
   await tap(page,'#tab-modes');await page.locator('#hub[data-screen=modes]').waitFor();await shot('modes');
   assert.equal(await page.locator('#endless-open').count(),before?1:0);
-  assert.equal(await page.locator('#challenge-open').isEnabled(),true);
+  const freePicker=await page.locator('#challenge-open').count()===0;
+  assert.equal(await page.locator(freePicker?'#free-open':'#challenge-open').isEnabled(),true);
   await tap(page,'#tab-calendar');await page.locator('#hub[data-screen=calendar]').waitFor();
   await page.locator('#calendar-goals').tap();
   await page.locator('[data-quest="1"]').scrollIntoViewIfNeeded();await shot('daily-goals');
@@ -188,7 +190,7 @@ try {
  assert.deepEqual(award.unlockedModes,before?['challenge','endless']:['challenge']);
  assert.equal(award.baseCoins,config.difficultyRewards[board15.difficulty].coins);
  await thresholdPage.screenshot({path:resolve(out,'campaign-15-unlock.png')});
- if(!before){
+ if(!before&&!p3){
   await tap(thresholdPage,'#result-unlock');await thresholdPage.locator('#level').filter({hasText:'Испытание'}).waitFor();
   assert.equal((await save(thresholdPage)).attempt.freeTrack,'challenge');
  }
@@ -198,10 +200,17 @@ try {
  const freeSeed=oldRun('ru','dark');
  freeSeed.meta={...clean.meta,screen:'modes'};freeSeed.attempt=clean.attempt;freeSeed.career=structuredClone(clean.career);
  const freePage=await open(free,freeSeed);
- await freePage.locator('#free-open:enabled').tap();await freePage.locator('#board:visible').waitFor();
+ await freePage.locator('#free-open:enabled').tap();
+ if(p3)await tap(freePage,'#free-tier-easy');
+ await freePage.locator('#board:visible').waitFor();
  const freeResult=await solve(freePage);
- assert.equal(freeResult.relaxGoalProgress,1);
- assert.equal(await freePage.locator('#relax-goal-result').isHidden(),false,'#37 shows the actual changed track progress inline');
+ if(p3){
+  assert.equal((await save(freePage)).attempt.freeTierPolicy,'tier-v1');
+  assert.equal(freeResult.first,true);
+ }else{
+  assert.equal(freeResult.relaxGoalProgress,1);
+  assert.equal(await freePage.locator('#relax-goal-result').isHidden(),false,'#37 shows the actual changed track progress inline');
+ }
  await freePage.screenshot({path:resolve(out,'relax-first-win.png')});
  await free.close();
 

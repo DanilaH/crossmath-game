@@ -17,7 +17,7 @@ export function vibrationFor(kind: Cue, detail: CueDetail): number | number[] | 
 }
 const keys=['ui','pick','wood0','wood1','wood2','swap','right','right-contact','right-double','right-swap','wrong','wrong-contact','wrong-swap','return','sort','undo','start','win','coin','xp','rank','league','award'] as const;
 type Sample=typeof keys[number];
-const soft=new Set(['user','modal','navigation','replace']);
+const soft=new Set(['user','modal','navigation','replace','resources','privacy']);
 export function feedbackEligibility(reasons:readonly string[]):{ui:boolean;gameplay:boolean}{
  return {ui:!reasons.some(reason=>!soft.has(reason)),gameplay:reasons.length===0};
 }

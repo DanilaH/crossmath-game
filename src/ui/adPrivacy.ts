@@ -1,4 +1,5 @@
 import {Capacitor,registerPlugin} from '@capacitor/core';
+import {product} from '../product/releaseProfile';
 import type {Language} from './locale';
 export interface PrivacyStatus {enabled:boolean;loaded:boolean;ageRestricted?:boolean|null;consent?:boolean|null}
 export interface PrivacyBridge {adPrivacy():Promise<PrivacyStatus>;saveAdPrivacy(choices:{ageRestricted:boolean;consent:boolean}):Promise<PrivacyStatus>}
@@ -9,16 +10,17 @@ export function nativePrivacyBridge():PrivacyBridge|undefined {
 /** Ordinary, optional settings; no SDK or game-save authority in this view. */
 export class AdPrivacySettings {
  private disposed=false;private started=false;private writing=false;private enabled=false;
- private age:boolean|undefined;private consent:boolean|undefined;private loaded=false;private generation=0;
+ private age:boolean|undefined;private consent:boolean|undefined;private loaded=false;private saved=false;private generation=0;
  private timer:ReturnType<typeof setTimeout>|undefined;
  private readonly entry=document.createElement('button');private readonly dialog=document.createElement('dialog');
  constructor(private readonly bridge:PrivacyBridge|undefined,private readonly language:()=>Language,private readonly block:(blocked:boolean)=>void,private readonly ack:()=>((accepted:boolean)=>void)|undefined,private readonly canOpen:()=>boolean){
   this.entry.textContent='Реклама и данные';this.entry.dataset.en='Ads and data';this.entry.id='privacy-open';this.entry.type='button';this.entry.className='hub-button';this.entry.hidden=true;this.entry.setAttribute('aria-haspopup','dialog');
-  document.getElementById('settings-options')!.append(this.entry);
+  const settings=document.getElementById('settings-options')!;
+  if(product.demoCommerce)settings.after(this.entry);else settings.append(this.entry);
   this.dialog.id='privacy-dialog';this.dialog.className='privacy-dialog';this.dialog.setAttribute('aria-labelledby','privacy-title');
   this.dialog.innerHTML='<h2 id="privacy-title"></h2><p id="privacy-description"></p><fieldset><legend id="privacy-age-label"></legend><div class="buttons"><button type="button" id="privacy-age-child"></button><button type="button" id="privacy-age-adult"></button></div></fieldset><fieldset><legend id="privacy-consent-label"></legend><div class="buttons"><button type="button" id="privacy-consent-yes"></button><button type="button" id="privacy-consent-no"></button></div></fieldset><p id="privacy-status" role="status"></p><p><a id="privacy-policy" href="https://yandex.com/legal/confidential/" target="_blank" rel="noopener noreferrer"></a></p><div class="buttons"><button type="button" id="privacy-close"></button><button type="button" id="privacy-save" class="primary"></button></div>';
   document.body.append(this.dialog);
-  this.entry.onclick=()=>{if(!this.enabled||!this.canOpen())return;this.localize();this.block(true);this.dialog.showModal();void this.read();};
+  this.entry.onclick=()=>this.open();
   for(const [id,key,value] of [['privacy-age-child','age',true],['privacy-age-adult','age',false],['privacy-consent-yes','consent',true],['privacy-consent-no','consent',false]] as const)this.node(id).onclick=()=>{if(this.writing)return;++this.generation;this[key]=value;this.render();};
   this.node('privacy-save').onclick=()=>{if(!this.bridge||this.writing||!this.loaded||this.age===undefined||this.consent===undefined)return;
    const acknowledge=this.ack();++this.generation;this.writing=true;this.message('Сохраняем…','Saving…');this.render();
@@ -26,10 +28,15 @@ export class AdPrivacySettings {
   };
   this.node('privacy-close').onclick=()=>this.close();this.dialog.oncancel=e=>{e.preventDefault();this.close();};
  }
+ needsChoice():boolean {return this.enabled&&!this.saved;}
+ open():void {
+  if(!this.enabled||!this.canOpen()||this.dialog.open)return;
+  this.localize();this.block(true);this.dialog.showModal();void this.read();
+ }
  start():void{if(this.started||this.disposed||!this.bridge)return;this.started=true;void this.read(0);}
  private node(id:string):HTMLButtonElement{return this.dialog.querySelector('#'+id) as HTMLButtonElement;}
  private async read(attempt=0):Promise<void>{if(this.writing)return;const generation=++this.generation;try{const status=await this.bridge!.adPrivacy();if(this.disposed||this.writing||generation!==this.generation)return;this.apply(status);if(status.enabled&&!status.loaded&&attempt<5)this.timer=setTimeout(()=>void this.read(attempt+1),500);else if(!status.loaded)this.message('Настройки ещё загружаются. Закройте и откройте окно ещё раз.','Choices are still loading. Close and reopen this window.');}catch{if(!this.disposed)this.message('Рекламный сервис недоступен. Играйте дальше.','Advertising is unavailable. You can keep playing.');}}
- private apply(status:PrivacyStatus):void{this.enabled=status.enabled;this.loaded=status.loaded;this.age=typeof status.ageRestricted==='boolean'?status.ageRestricted:undefined;this.consent=typeof status.consent==='boolean'?status.consent:undefined;this.entry.hidden=!status.enabled;this.localize();this.render();}
+ private apply(status:PrivacyStatus):void{this.enabled=status.enabled;this.loaded=status.loaded;this.saved=typeof status.ageRestricted==='boolean'&&typeof status.consent==='boolean';this.age=typeof status.ageRestricted==='boolean'?status.ageRestricted:undefined;this.consent=typeof status.consent==='boolean'?status.consent:undefined;this.entry.hidden=!status.enabled;this.localize();this.render();}
  private localize():void{const en=this.language()==='en';const texts:Record<string,[string,string]>={
   'privacy-title':['Реклама и данные','Ads and data'],'privacy-description':['В этой тестовой сборке используется реклама Яндекса и обязательный компонент AppMetrica. SDK может обрабатывать сведения об устройстве и использовании приложения. Сделайте оба выбора, чтобы включить тестовые запросы. До сохранения выбора реклама выключена.','This test build uses Yandex ads and the required AppMetrica component. The SDK may process device and app usage data. Make both choices to enable demo requests. Ads stay off until choices are saved.'],
   'privacy-age-label':['Возраст игрока','Player age'],'privacy-age-child':['Младше 13 лет','Under 13'],'privacy-age-adult':['13 лет и старше','13 or older'],

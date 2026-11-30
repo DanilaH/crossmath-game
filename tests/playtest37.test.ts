@@ -42,7 +42,7 @@ describe('P1-02 committed result projection',()=>{
  });
  it('skips empty reward and unjoined League stages on a replay',()=>{
   const {before,after}=pair({first:false,coins:0,xp:0});after.profile={...before.profile};const p=resultProjection(before,after,[])!,plan=resultPlan(p);
-  expect(plan.stages.map(s=>s.name)).toEqual(['board-win','entrance']);expect(plan.duration).toBe(520);
+  expect(plan.stages.map(s=>s.name)).toEqual(['board-win','entrance']);expect(plan.duration).toBe(500);
  });
  it('excludes quarantined League data and refuses a previously admitted receipt',()=>{
   const {before,after}=pair({league:{weekId:'p:2026-11-23:league-lab-3',points:1}});after.leagueQuarantine={version:1,raw:{}};

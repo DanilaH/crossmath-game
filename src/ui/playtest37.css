@@ -65,3 +65,18 @@
 html[data-host="browser"] .result-overlay {padding-bottom:max(8px,env(safe-area-inset-bottom,0px));}
 body.calm :is(.result-overlay,.result-card,.result-chip) {animation:none;transition:none;}
 body.calm #shell #play-screen #result.result-overlay {max-height:none;overflow:visible;}
+
+#resource-sheet {width:min(390px,94vw);max-height:90dvh;overflow:auto;padding:14px 16px 18px;overscroll-behavior:contain;}
+#resources-close {float:right;min-height:44px;margin:0 0 4px 8px;}
+#resource-title {margin:6px 0 10px;}
+#resource-balances {margin:0 0 12px;transform-origin:left center;}
+.resource-offers {display:grid;gap:8px;}
+.resource-offers .hub-button:not([hidden]) {display:flex;align-items:center;gap:10px;min-height:48px;text-align:left;margin:0;}
+#resource-status {margin:0;min-height:20px;font-size:.87rem;}
+#store-inline-ad:not([hidden]) {height:min(250px,38dvh);margin-top:10px;background:color-mix(in srgb,var(--play-ink) 5%,transparent);border-radius:9px;}
+#wallet[role=button]{cursor:pointer;}
+#pause-dialog :is(#settings-resources,#privacy-open):not([hidden]) {width:100%;min-height:44px;}
+
+#win-rv-bonus.offer-awaiting-presentation {visibility:hidden;}
+.ad-privacy-link {min-height:44px;}
+#result-actions .ad-privacy-link {grid-column:1/-1;}

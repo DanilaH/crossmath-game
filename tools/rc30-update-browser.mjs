@@ -41,7 +41,7 @@ try{
    const before=await save(page);if(state==='quarantined'){assert.ok(before.leagueQuarantine);assert.ok(before.leagueReceiptQuarantine);}else assert.equal(before.league.active?.policy.version??before.league.history.at(-1).policyVersion,spec.policy);
    if(state!=='quarantined')assert.ok(before.league.history.length>0);host.use(rc);await page.reload();await ready(page);const after=await save(page);preserved(before,after,spec.name+' '+state);assert.deepEqual(after.ads,before.ads);
    if(state==='active'){
-    await tap(page,'#tab-modes');await tap(page,'#free-open');await page.locator('#help:enabled').waitFor();const restored=await save(page),parked=before.meta.inactive.free;
+    await tap(page,'#tab-modes');await tap(page,'#free-resume');await page.locator('#help:enabled').waitFor();const restored=await save(page),parked=before.meta.inactive.free;
     assert.deepEqual(restored.attempt.placements,parked.attempt.placements);assert.deepEqual(restored.attempt.trayOrder,parked.attempt.trayOrder);assert.equal(restored.attempt.puzzleId,parked.attempt.puzzleId);
     await tap(page,'#undo');await page.locator('#help:enabled').waitFor();await place(page);await tap(page,'#home');
     await tap(page,'#tab-calendar');await tap(page,'#daily-play');await page.locator('#help:enabled').waitFor();assert.deepEqual((await save(page)).attempt.placements,before.attempt.placements);await tap(page,'#home');
@@ -49,7 +49,7 @@ try{
    if(state==='completed'&&!['rc527','rc528','rc529','rc531','rc530','rc532','rc533','rc534','rc535','rc536'].includes(spec.name)){
     if(await page.locator('#home:visible').count())await tap(page,'#home');
     const oldCalendar=await viteServer({root,mode:'league-lab',server:{middlewareMode:true,watch:null},appType:'custom'});
-    let unissued;try{const old=await oldCalendar.ssrLoadModule('/src/meta/calendar.ts');unissued=Array.from({length:332},(_,i)=>new Date(Date.parse(before.meta.effectiveDay+'T12:00:00Z')-i*86400000).toISOString().slice(0,10)).find(day=>dateAvailable(before.profile.createdAt,before.profile.timeZone,before.meta.effectiveDay,day)&&!before.meta.assignments[day]&&old.calendarPuzzle(day)!==calendarPuzzle(day));assert.ok(unissued,'Unissued date changes under calendar-v3');}finally{await oldCalendar.close();}
+    let unissued;try{const old=await oldCalendar.ssrLoadModule('/src/meta/calendar.ts');unissued=Array.from({length:332},(_,i)=>new Date(Date.parse(before.meta.effectiveDay+'T12:00:00Z')-i*86400000).toISOString().slice(0,10)).find(day=>dateAvailable(before.meta.effectiveDay,day)&&!before.meta.assignments[day]&&old.calendarPuzzle(day)!==calendarPuzzle(day));assert.ok(unissued,'Unissued date changes under calendar-v3');}finally{await oldCalendar.close();}
     await tap(page,'#tab-calendar');for(let m=0;m<12&&!await page.locator(`.month-day[data-day="${unissued}"]`).count();m++){await page.locator('#calendar-prev-month').scrollIntoViewIfNeeded();await tap(page,'#calendar-prev-month');}await page.locator(`.month-day[data-day="${unissued}"]`).scrollIntoViewIfNeeded();await tap(page,`.month-day[data-day="${unissued}"]`);assert.equal((await save(page)).meta.calendarSelectedDay,unissued,'Selected unissued date');await page.locator('#daily-play').scrollIntoViewIfNeeded();await tap(page,'#daily-play');await page.locator('#help:enabled').waitFor();assert.equal((await save(page)).attempt.puzzleId,calendarPuzzle(unissued));
    }
    if(state==='issued'){await tap(page,'#continue-game');await place(page);assert.equal((await save(page)).attempt.puzzleId,before.attempt.puzzleId);}

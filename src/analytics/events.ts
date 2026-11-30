@@ -1,6 +1,8 @@
 import type { Save, HelpReceipt } from '../app/model';
 import type { Attempt, BoardAction } from '../core/types';
 import { getPuzzle } from '../content/catalog';
+import type { RewardKind } from '../platform/adState';
+import { versionCode } from '../../android-project.json';
 import { version } from '../../package.json';
 
 export type EntrySource='first-action'|'campaign'|'free'|'daily'|'quest'|'next'|'replay'|'resume'|'navigation'|'help'|'ad'|'system';
@@ -16,7 +18,7 @@ export interface EventParams {
  puzzle_left:{destination:string}; puzzle_parked:{destination:string}; puzzle_restarted:Record<string,never>;
  help_requested:{kind:'explain'|'reveal';quoteCoins:number;quoteCredits:number;balanceCoins:number;balanceCredits:number;available:boolean};
  help_outcome:{kind:'explain'|'reveal';outcome:HelpReceipt['outcome']|'error';stage:'quote'|'commit'|'attempt';coinsDebited:number;creditsDebited:number};
- reward_settled:{kind:'hint'|'continue'|'win-bonus';target:'profile'|'attempt'|'result';coins:number;credits:number;lives:number};
+ reward_settled:{kind:RewardKind;target:'profile'|'attempt'|'result';coins:number;credits:number;lives:number};
  daily_offered:{surface:'home'|'calendar';day:string}; daily_started:{day:string}; daily_completed:{day:string};
  quest_set_issued:{issue:number}; quest_set_replaced:{slot:number}; quest_set_completed:Record<string,never>;
  league_joined:Record<string,never>; league_points_applied:{points:number}; rank_up:{from:number;to:number};
@@ -31,7 +33,7 @@ export interface EventParams {
  ad_return_to_input:{format:AdFormat;latencyMs:number|null};
 }
 export type EventName=keyof EventParams;
-export type ProductEvent<N extends EventName=EventName>={schemaVersion:1;eventId:string;cohortKey:string;attemptKey:string|null;clientVersion:string;contentVersion:string;balanceVersion:string;channel:'demo'|'test'|'production';mode:Exclude<Attempt['mode'],'endless'>|null;difficulty:ReturnType<typeof getPuzzle>['difficulty']|null;puzzleId:string|null;profileDay:string;entrySource:EntrySource;name:N;params:Readonly<EventParams[N]>};
+export type ProductEvent<N extends EventName=EventName>={schemaVersion:1;eventId:string;cohortKey:string;attemptKey:string|null;clientVersion:string;versionCode:number;contentVersion:string;balanceVersion:string;channel:'demo'|'test'|'production';mode:Exclude<Attempt['mode'],'endless'>|null;difficulty:ReturnType<typeof getPuzzle>['difficulty']|null;puzzleId:string|null;profileDay:string;entrySource:EntrySource;name:N;params:Readonly<EventParams[N]>};
 export interface EventSink { send(event:Readonly<ProductEvent>):void|Promise<void> }
 export type MeasurementCause=
  |{type:'system'}|{type:'command';action:BoardAction['type'];wrong:boolean;operation:string}
@@ -84,7 +86,7 @@ export class Measurements {
    const identity=JSON.stringify([save.profile.id,name,key]);if(this.seen.has(identity))return;
    this.seen.add(identity);if(this.seen.size>512)this.seen.delete(this.seen.values().next().value!);
    // Capture bounded primitive fields before returning to the caller. Never retain a Save in a queue.
-   const context={schemaVersion:1 as const,clientVersion:version,contentVersion:save.contentVersion,balanceVersion:save.balanceVersion,channel:this.channel,mode:attempt?.mode??null,difficulty:attempt?getPuzzle(attempt.puzzleId).difficulty:null,puzzleId:attempt?.puzzleId??null,profileDay:save.meta.effectiveDay,entrySource:source,name,params:Object.freeze(payload)};
+   const context={schemaVersion:1 as const,clientVersion:version,versionCode,contentVersion:save.contentVersion,balanceVersion:save.balanceVersion,channel:this.channel,mode:attempt?.mode??null,difficulty:attempt?getPuzzle(attempt.puzzleId).difficulty:null,puzzleId:attempt?.puzzleId??null,profileDay:save.meta.effectiveDay,entrySource:source,name,params:Object.freeze(payload)};
    const profile=save.profile.id,attemptId=attempt?.id;++this.inFlight;
    void Promise.all([hash(identity),hash('cohort:'+profile),attemptId?hash(JSON.stringify(['attempt',profile,attemptId])):Promise.resolve(null)]).then(async([eventId,cohortKey,attemptKey])=>{
     await this.sink!.send(Object.freeze({...context,eventId:eventId!,cohortKey:cohortKey!,attemptKey:attemptKey!}) as unknown as ProductEvent);
@@ -171,8 +173,8 @@ export class Measurements {
    if(cause.type==='reward'){
     const {id,coins,credits,lives}=cause,entry=after.ads.requests[id];
     if(entry?.settlement==='earned'&&before.ads.requests[id]?.settlement!=='earned'&&(coins>0||credits>0||lives>0)){
-     const request=entry.request,target=request.kind==='win-bonus'?'result':request.kind==='hint'?'profile':'attempt';
-     const targetAttempt=request.kind==='hint'?null:request.kind==='continue'?[a,...Object.values(after.meta.inactive).map(slot=>slot.attempt)].find(t=>t.id===request.target?.attemptId)??null:[{attempt:a,result:after.result},...Object.values(after.meta.inactive)].find(slot=>slot.result?.id===request.win?.resultId)?.attempt??null;
+     const request=entry.request,target=request.kind==='win-bonus'?'result':request.kind==='continue'?'attempt':'profile';
+     const targetAttempt=request.kind==='continue'?[a,...Object.values(after.meta.inactive).map(slot=>slot.attempt)].find(t=>t.id===request.target?.attemptId)??null:request.kind==='win-bonus'?[{attempt:a,result:after.result},...Object.values(after.meta.inactive)].find(slot=>slot.result?.id===request.win?.resultId)?.attempt??null:null;
      const params={kind:request.kind,target,coins,credits,lives} as const;
      this.emit(after,'reward_settled',id,params,'ad',targetAttempt);this.emit(after,'ad_reward_settled',id,params,'ad',targetAttempt);
     }

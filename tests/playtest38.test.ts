@@ -1,7 +1,10 @@
 import {describe,it,expect} from 'vitest';
 import {createSave,decodeSave} from '../src/app/model';
 import {feedbackEligibility} from '../src/ui/feedback';
-import manifest from '../tools/audio38/manifest.json';
+import historical from '../tools/audio38/manifest.json';
+import a from '../tools/audio50/manifest-a.json';
+import b from '../tools/audio50/manifest-b.json';
+import provenance from '../tools/audio50/sources.json';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 describe('PT38 sampled feedback contracts',()=>{
@@ -14,11 +17,19 @@ describe('PT38 sampled feedback contracts',()=>{
   for(const reason of ['user','modal','navigation','replace'])expect(feedbackEligibility([reason])).toEqual({ui:true,gameplay:false});
   for(const reason of ['native-background','document-hidden','window-blur','ad','disposed','unknown'])expect(feedbackEligibility(['user',reason])).toEqual({ui:false,gameplay:false});
  });
- it('ships exact licensed, bounded PCM samples and two alternatives in all four categories',()=>{
+ it('ships licensed bounded PCM and records both complete physical palettes',()=>{
   let bytes=0;
-  for(const clip of manifest.clips){const file=readFileSync(clip.path);expect(createHash('sha256').update(file).digest('hex')).toBe(clip.sha256);expect(file.subarray(0,4).toString()).toBe('RIFF');if(!clip.audition)bytes+=file.length;}
-  expect(bytes).toBe(manifest.runtimeBytes);expect(bytes).toBeLessThanOrEqual(500*1024);expect(manifest.conservativeFourVoicePeakDbFS).toBeLessThan(-1);
-  for(const category of ['wood','ui','right','win'])for(const alternative of ['A','B'])expect(manifest.clips.some(c=>c.key===category+'-'+alternative&&c.audition)).toBe(true);
-  for(const source of manifest.sources)expect(createHash('sha256').update(readFileSync(source.file)).digest('hex')).toBe(source.originalSha256);
+  expect(a.samples.map(clip=>clip.file)).toEqual(b.samples.map(clip=>clip.file));
+  for(const clip of a.samples){
+   const file=readFileSync('public/audio/'+clip.file);
+   expect(createHash('sha256').update(file).digest('hex')).toBe(clip.sha256);
+   expect(file.subarray(0,4).toString()).toBe('RIFF');
+   expect(file.readUInt32LE(24)).toBe(22050);
+   expect(clip.peakDbFS).toBeLessThan(-1);
+   bytes+=file.length;
+  }
+  expect(bytes).toBeLessThanOrEqual(500*1024);
+  for(const source of Object.values(provenance))expect(source.license).toBe('CC0-1.0');
+  for(const source of historical.sources)expect(createHash('sha256').update(readFileSync(source.file)).digest('hex')).toBe(source.originalSha256);
  });
 });
