@@ -14,12 +14,19 @@ import time
 import xml.etree.ElementTree as ET
 
 apk, out = map(Path, sys.argv[1:3])
+scenario = sys.argv[3] if len(sys.argv)>3 else "combined"
+assert scenario in ("combined","inline","store-coin","store-hint","hint","continue","win-bonus","interstitial")
 out.mkdir(parents=True, exist_ok=True)
 package = "com.danilah.crossmath.releasecheck"
 checks = {x: "NOT RUN" for x in ("installed", "sticky", "inline", "store-coin", "store-hint", "hint", "continue", "win-bonus", "interstitial")}
 config = json.loads(Path("android-project.json").read_text())
-report = {"checks": checks, "versionName": config["versionName"], "versionCode": config["versionCode"],
+report = {"scenario":scenario,"checks": checks, "versionName": config["versionName"], "versionCode": config["versionCode"],
           "apkSha256": hashlib.sha256(apk.read_bytes()).hexdigest(), "transport": "actual Android UI / Yandex demo logs; emulator, no physical phone"}
+def checkpoint():
+    target = out/"report.json"
+    replacement = target.with_suffix(".tmp")
+    replacement.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+    replacement.replace(target)
 def adb(*args, timeout=15):
     return subprocess.check_output(["adb", *args], timeout=timeout, stderr=subprocess.STDOUT)
 def shell(*args):
@@ -121,17 +128,20 @@ def video(kind, control):
     click(control, 37)
     if not observation("rewarded.shown placement="+kind):
         checks[kind] = "NO SDK SHOWN CALLBACK"
+        checkpoint()
         return False
     screenshot(kind+"-sdk")
     terminal = dismiss(kind)
     trace = logs()
     callbacks = {event: "rewarded."+event+" placement="+kind in trace for event in ("shown","impression","earned_callback","dismissed")}
     checks[kind] = callbacks
+    checkpoint()
     if terminal and callbacks["earned_callback"] and visible_balance:
         expected = int(visible_balance[1]) + (10 if kind == "store-coin" else 1)
         wait(field+rf": {expected}(?!\d)", 15, False)
         callbacks["visibleReward"] = expected-int(visible_balance[1])
         screenshot(kind+"-paid")
+        checkpoint()
     return terminal and callbacks["earned_callback"]
 def read_product(path):
     return json.loads(Path(path).read_text())
@@ -145,17 +155,19 @@ def place(board, solution):
         click(rf"Число {value}, экземпляр {token+1}(?!\d)", 12)
         click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\.", 12)
 
-def campaign():
+def campaign(target="combined"):
     route = read_product("src/content/campaign47.json")["route"]
     boards = {p["puzzleId"]:p for family in ("content_v09","content_v2") for p in read_product(f"docs/spec/product/{family}/boards.json")}
     answers = {key: row["answer"] for family in ("content_v09","content_v2")
                for key,row in read_product(f"docs/spec/product/{family}/author_solutions.json").items()}
-    for level, board_id in enumerate(route[:7],1):
+    limit = {"continue":5,"win-bonus":6,"interstitial":6,"combined":7}[target]
+    for level, board_id in enumerate(route[:limit],1):
         wait(rf"Поле {level}(?!\d)", 12)
         place(boards[board_id],answers[board_id])
         wait(rf"Поле {level} пройдено|Отлично!", 15, False)
-        if level==7:
-            attempt("win-bonus",lambda:video("win-bonus",r"×3 монеты за видео"))
+        if level==limit and target!="interstitial":
+            if target!="continue":
+                attempt("win-bonus",lambda:video("win-bonus",r"×3 монеты за видео"))
             return
         click(r"Следующее поле|Продолжить кампанию")
         if level==6:
@@ -165,9 +177,10 @@ def campaign():
                 dismiss("interstitial")
             trace=logs()
             checks["interstitial"]={event:"interstitial."+event in trace for event in ("shown","impression","dismissed")}
+            checkpoint()
 
 def daily():
-    click(r"Crossmath.*на главную|^\s*На главную\s*$",15)
+    click(r"Crossmath.*на главную|^\s*(На главную|Назад)\s*$",15)
     click(r"Задача дня",18)
     click(r"^\s*Играть|Продолжить задачу",18)
     epoch=date.fromisoformat(read_product("docs/spec/product/content_v09/routes.json")["dailyEpoch"])
@@ -217,6 +230,7 @@ try:
     assert "Success" in adb("install", "-r", str(apk), timeout=50).decode()
     adb("logcat", "-c")
     checks["installed"] = "PASS"
+    checkpoint()
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")
     start=shell("am", "start", "-W", "-n", package+"/com.danilah.crossmath.MainActivity")
@@ -237,9 +251,28 @@ try:
     click(r"^\s*Закрыть\s*$")
     checks["sticky"] = {"impression":observation("banner.impression", 35), "loaded":"banner.loaded" in logs()}
     screenshot("sticky")
+    checkpoint()
     click(r"Ресурсы\s*[·].*монет")
     checks["inline"] = {"impression":observation("store-inline.impression", 35), "loaded":"store-inline.loaded" in logs(), "measured":"store-inline.view_visible" in logs()}
     screenshot("inline")
+    checkpoint()
+    if scenario=="inline":
+        sys.exit(0)
+    if scenario in ("store-coin","store-hint"):
+        control = r"10 монет за видео" if scenario=="store-coin" else r"1 подсказка за видео"
+        attempt(scenario,lambda:video(scenario,control))
+        sys.exit(0)
+    if scenario in ("continue","win-bonus","interstitial"):
+        click(r"^\s*Закрыть\s*$",15)
+        campaign(scenario)
+        if scenario=="continue":
+            attempt("continue",daily)
+        sys.exit(0)
+    if scenario=="hint":
+        click(r"^\s*Закрыть\s*$",15)
+        click(r"^\s*Помощь\s*$")
+        attempt("hint",lambda:video("hint",r"Кредит подсказки за видео"))
+        sys.exit(0)
     attempt("store-coin", lambda: video("store-coin",r"10 монет за видео"))
     attempt("store-hint", lambda: video("store-hint",r"1 подсказка за видео"))
     click(r"^\s*Закрыть\s*$", 15)
@@ -265,5 +298,5 @@ finally:
         (out/"logcat.txt").write_text(logs())
     except subprocess.SubprocessError:
         pass
-    (out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+    checkpoint()
     print(json.dumps(report,ensure_ascii=False))

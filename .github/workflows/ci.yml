@@ -1,11 +1,11 @@
-name: P3 inline demo Android regression
+name: P3 native demo placements on separate device profiles
 on: push
 permissions:
   contents: read
 jobs:
-  inline-native-demo:
+  build-demo-apk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -49,8 +49,35 @@ jobs:
         working-directory: native/android
         env:
           ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
+      - name: Hash the disposable test APK
+        working-directory: native/android/app/build/outputs/apk/releaseCheck
+        run: sha256sum app-releaseCheck.apk > app-releaseCheck.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ephemeral-demo-apk-for-scenario-jobs
+          path: native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.*
+  native-demo:
+    needs: build-demo-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        placement: [inline, store-coin, store-hint, hint, continue, win-bonus, interstitial]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: ephemeral-demo-apk-for-scenario-jobs
+          path: .ci-native
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Attempt the actual demo placements on an isolated USER image
         shell: bash
+        env:
+          DEMO_SCENARIO: ${{ matrix.placement }}
         run: |
           mkdir -p .test-output/playtest51-native
           output=.test-output/playtest51-native
@@ -72,9 +99,9 @@ jobs:
               if timeout 125 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; then
                 reason="Native UI run timed out before a report"
                 adb shell input keyevent 82
-                apk=native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
-                sha256sum "$apk"
-                timeout 560 python3 -u tools/playtest51-android.py "$apk" "$output" || true
+                apk=.ci-native/app-releaseCheck.apk
+                (cd .ci-native && sha256sum -c app-releaseCheck.sha256)
+                timeout 560 python3 -u tools/playtest51-android.py "$apk" "$output" "$DEMO_SCENARIO" || true
               fi
             fi
           fi
@@ -86,6 +113,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: crossmath-native-demo-evidence
+          name: crossmath-native-demo-${{ matrix.placement }}
           include-hidden-files: true
           path: .test-output/playtest51-native/

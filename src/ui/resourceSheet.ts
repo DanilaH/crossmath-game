@@ -6,7 +6,6 @@ import type {Language} from './locale';
 
 export class ResourceSheet {
   private readonly dialog=document.createElement('dialog');
-  private readonly inlineDebug=document.createElement('output');
   private readonly observer:ResizeObserver;
   private timer:number|undefined;
   private returnFocus:HTMLElement|undefined;
@@ -23,8 +22,6 @@ export class ResourceSheet {
     this.dialog.id='resource-sheet';
     this.dialog.setAttribute('aria-labelledby','resource-title');
     this.dialog.innerHTML='<button id="resources-close" type="button" autofocus></button><h2 id="resource-title"></h2><p id="resource-balances" aria-live="polite"></p><div class="resource-offers"><button class="hub-button" id="store-coin" type="button"></button><button class="hub-button" id="store-hint" type="button"></button><p id="resource-status" role="status"></p><button class="hub-button" id="resources-privacy" type="button" hidden></button></div><div id="store-inline-ad" aria-hidden="true" hidden></div>';
-    this.inlineDebug.style.cssText='position:fixed;top:3px;left:16px;font-size:10px;pointer-events:none';
-    this.dialog.append(this.inlineDebug);
     document.body.append(this.dialog);
     for(const kind of ['store-coin','store-hint'] as const){
       const button=this.node(kind);
@@ -73,15 +70,11 @@ export class ResourceSheet {
     if(this.dialog.open)this.timer=window.setTimeout(()=>{this.timer=undefined;this.refreshInline();},400);
   };
   private refreshInline():void{
-    if(this.inlineWork||document.hidden||!this.dialog.open||this.isBlocked()||!this.ads?.storeSupported()){
-      this.inlineDebug.textContent='QA inline guard '+[!!this.inlineWork,document.hidden,this.dialog.open,this.isBlocked(),this.ads?.storeSupported()].join('/');
-      return;
-    }
+    // Reward controls wait for the save writer. The visible slot stays anchored
+    // while a background write is in progress, with native fullscreen checks intact.
+    if(this.inlineWork||document.hidden||!this.dialog.open||!this.ads?.storeSupported())return;
     const slot=this.node('store-inline-ad'),r=slot.getBoundingClientRect(),frame=this.dialog.getBoundingClientRect();
-    if(slot.hidden||r.top<Math.max(0,frame.top)||r.bottom>Math.min(innerHeight,frame.bottom)||r.left<0||r.right>innerWidth){
-      this.inlineDebug.textContent='QA inline range '+[slot.hidden,r.top,r.bottom,frame.top,frame.bottom,r.left,r.right,innerWidth,innerHeight].join('/');
-      return;
-    }
+    if(slot.hidden||r.top<Math.max(0,frame.top)||r.bottom>Math.min(innerHeight,frame.bottom)||r.left<0||r.right>innerWidth)return;
     // The Android view sits above the WebView. Only admit a slot whose corners
     // and centre are hit-testable on this sheet, including over nested dialogs.
     const inset=12;
@@ -90,11 +83,7 @@ export class ResourceSheet {
       [r.left+inset,r.bottom-inset],[r.right-inset,r.bottom-inset],
       [r.left+r.width/2,r.top+r.height/2],
     ];
-    if(r.width<100||r.height<100||samplePoints.some(([x,y])=>document.elementFromPoint(x,y)!==slot)){
-      this.inlineDebug.textContent='QA inline hit '+samplePoints.map(([x,y])=>document.elementFromPoint(x,y)?.id||document.elementFromPoint(x,y)?.tagName).join('/');
-      return;
-    }
-    this.inlineDebug.textContent='QA inline dispatch '+[r.left,r.top,r.width,r.height,innerWidth,innerHeight].join('/');
+    if(r.width<100||r.height<100||samplePoints.some(([x,y])=>document.elementFromPoint(x,y)!==slot))return;
     const x=Math.ceil(r.left),y=Math.ceil(r.top);
     const bounds:InlineBannerBounds={x,y,width:Math.floor(r.right)-x,height:Math.floor(r.bottom)-y,viewportWidth:innerWidth,viewportHeight:innerHeight};
     this.lastInline=performance.now();this.wasInline=true;
