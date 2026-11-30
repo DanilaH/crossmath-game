@@ -126,6 +126,14 @@ def dismiss(kind, limit=68):
     return False
 def video(kind, control):
     visible_balance = None
+    win_delta = None
+    if kind=="win-bonus":
+        label_before = label(wait(control,18,False))
+        delta = re.search(r"\+\s*(\d+)", label_before)
+        wallet = re.search(r"Ресурсы\s*·\s*(\d+)", label(wait(r"Ресурсы.*монет",12,False)))
+        if delta and wallet:
+            win_delta = int(delta[1])
+            win_total = int(wallet[1])+win_delta
     if kind in ("store-coin","store-hint"):
         field = "Монеты" if kind == "store-coin" else "Подсказки"
         visible_balance = re.search(field+r": (\d+)", label(wait(field+r": \d+", 12, False)))
@@ -140,6 +148,16 @@ def video(kind, control):
     callbacks = {event: "rewarded."+event+" placement="+kind in trace for event in ("shown","impression","earned_callback","dismissed")}
     checks[kind] = callbacks
     checkpoint()
+    if kind=="win-bonus" and callbacks["earned_callback"] and win_delta and scenario=="win-bonus":
+        if not terminal:
+            shell("am","force-stop",package)
+            shell("am","start","-W","-n",package+"/com.danilah.crossmath.MainActivity")
+        wait(r"Бонус получен",28,False)
+        wait(rf"Ресурсы\s*·\s*{win_total}(?!\d)",15,False)
+        callbacks["visibleReward"] = win_delta
+        callbacks["verifiedAfterColdLaunch"] = not terminal
+        screenshot("win-bonus-paid")
+        checkpoint()
     if terminal and callbacks["earned_callback"] and visible_balance:
         expected = int(visible_balance[1]) + (10 if kind == "store-coin" else 1)
         wait(field+rf": {expected}(?!\d)", 15, False)
@@ -156,7 +174,22 @@ def place(board, solution):
         value = solution[cell["id"]]
         index = next(i for i, row in enumerate(available) if row[1] == value)
         token, value = available.pop(index)
-        click(rf"Число {value}, экземпляр {token+1}(?!\d)", 12)
+        piece = rf"Число {value}, экземпляр {token+1}(?!\d)"
+        try:
+            click(piece, 5)
+        except TimeoutError:
+            try:
+                click("Предыдущие числа", 4)
+            except TimeoutError:
+                pass
+            for page in range(4):
+                try:
+                    click(piece, 4)
+                    break
+                except TimeoutError:
+                    if page==3:
+                        raise
+                    click("Следующие числа", 6)
         click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\.", 24)
 
 def campaign(target="combined"):
@@ -189,6 +222,9 @@ def daily():
     click(r"Crossmath.*на главную|^\s*(На главную|Назад)\s*$",15)
     click(r"^\s*Календарь\s*$",18)
     click(r"^\s*Играть|Продолжить задачу",18)
+    report["dailyStartedOn"] = shell("date","+%F")
+    screenshot("daily-attempt")
+    checkpoint()
     epoch=date.fromisoformat(read_product("docs/spec/product/content_v09/routes.json")["dailyEpoch"])
     day=date.fromisoformat(shell("date", "+%F"))
     pool=[p for path in ("docs/spec/product/content_v2/boards.json","src/content/additionalBoards.json")
@@ -217,6 +253,7 @@ def daily():
         except TimeoutError:
             for cell in targets[:2]:
                 click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\.",6)
+    screenshot("daily-out-of-lives")
     if video("continue",r"Ещё одна жизнь за видео"):
         wait(r"1\s*/\s*3",12,False)
         screenshot("continue-paid")
@@ -244,7 +281,7 @@ try:
     if "Error" in start:
         raise AssertionError(start)
     screenshot("after-launch")
-    wait(r"Ресурсы.*монет|Реклама и данные|Число 5", 45, False)
+    wait(r"Ресурсы.*монет|Реклама и данные|Число 5", 70, False)
     screenshot("first-field")
     click(r"Ресурсы\s*[·].*монет")
     wait(r"10 монет за видео", 25, False)
