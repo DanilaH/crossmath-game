@@ -3,7 +3,10 @@ package com.danilah.crossmath.ads;
 import android.app.Activity;
 import android.os.Handler;
 import android.os.SystemClock;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import com.yandex.mobile.ads.banner.BannerAdEventListener;
 import com.yandex.mobile.ads.banner.BannerAdSize;
 import com.yandex.mobile.ads.banner.BannerAdView;
@@ -18,6 +21,7 @@ final class InlineDemoBanner {
     private final Handler main;
     private final Consumer<String> trace;
     private final AdLoadSlot<BannerAdView> load=new AdLoadSlot<>();
+    private FrameLayout frame;
     private BannerAdView banner;
     private int width,height,generation;
     private boolean loaded;
@@ -37,13 +41,29 @@ final class InlineDemoBanner {
             height=maxHeightDp;
         }
         if(banner==null){
+            BannerAdSize size=BannerAdSize.inline(activity,width,height);
             banner=new BannerAdView(activity);
-            banner.setAdSize(BannerAdSize.inline(activity,width,height));
+            banner.setAdSize(size);
             banner.setAutomaticRefreshingEnabled(false);
+            frame=new FrameLayout(activity);
+            frame.addView(banner,new FrameLayout.LayoutParams(size.getWidthInPixels(activity),
+                ViewGroup.LayoutParams.WRAP_CONTENT,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+            frame.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+                public void onViewAttachedToWindow(View attached){attached.post(()->{
+                    if(attached==frame&&attached.isAttachedToWindow())request();
+                });}
+                public void onViewDetachedFromWindow(View detached){}
+            });
         }
-        if(loaded)return banner;
+        if(frame.getMinimumWidth()!=widthPx)frame.setMinimumWidth(widthPx);
+        if(frame.getMinimumHeight()!=maxHeightPx)frame.setMinimumHeight(maxHeightPx);
+        if(frame.isAttachedToWindow())request();
+        return frame;
+    }
+    private void request(){
+        if(loaded)return;
         long token=load.begin(SystemClock.elapsedRealtime());
-        if(token<0)return banner;
+        if(token<0)return;
         final BannerAdView candidate=banner;
         final int owner=generation;
         candidate.setBannerAdEventListener(new BannerAdEventListener(){
@@ -70,8 +90,10 @@ final class InlineDemoBanner {
         try{
             candidate.loadAd(new AdRequest.Builder("demo-banner-yandex").build());
             trace.accept("store-inline.request");
-        }catch(RuntimeException error){load.failed(token,SystemClock.elapsedRealtime());}
-        return banner;
+        }catch(RuntimeException error){
+            load.failed(token,SystemClock.elapsedRealtime());
+            trace.accept("store-inline.load_failed");
+        }
     }
     void clear(){
         ++generation;
@@ -81,9 +103,11 @@ final class InlineDemoBanner {
     }
     private void destroy(){
         if(banner==null)return;
-        if(banner.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)banner.getParent()).removeView(banner);
+        if(frame.getParent() instanceof ViewGroup)((ViewGroup)frame.getParent()).removeView(frame);
+        frame.removeView(banner);
         banner.setBannerAdEventListener(null);
         banner.destroy();
         banner=null;
+        frame=null;
     }
 }

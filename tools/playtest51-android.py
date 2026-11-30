@@ -43,6 +43,21 @@ def wait(rx, timeout=45, enabled=True):
             pass
         time.sleep(.5)
     raise TimeoutError(rx)
+def dismiss_immersive_confirmation():
+    deadline = time.monotonic() + 14
+    while time.monotonic() < deadline:
+        try:
+            nodes = list(tree().iter("node"))
+            if any("com.danilah.crossmath.releasecheck" == n.get("package") for n in nodes):
+                return
+            notice = any(n.get("resource-id") == "android:id/immersive_cling_title" for n in nodes)
+            if notice:
+                tap(next(n for n in nodes if n.get("resource-id") == "android:id/ok"))
+                report["androidImmersiveConfirmation"] = "dismissed"
+                return
+        except (StopIteration, ET.ParseError, subprocess.SubprocessError):
+            pass
+        time.sleep(.3)
 def tap(node):
     x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
     if right <= x or bottom <= y:
@@ -59,22 +74,34 @@ def observation(marker, timeout=18):
             return True
         time.sleep(1)
     return False
-def dismiss(kind, limit=57):
+def dismiss(kind, limit=68):
     started = time.monotonic()
-    taken = False
+    caption = r"^\s*(Close|Skip|Закрыть|Пропустить)( ad| рекламу)?\s*$"
+    back_sent = False
+    snapshots = set()
     while time.monotonic() - started < limit:
         trace = logs()
         if "rewarded.dismissed placement="+kind in trace or kind == "interstitial" and "interstitial.dismissed" in trace:
             return True
-        # Only the explicitly labelled SDK close control. No coordinate-guessed creative taps.
         try:
-            node = wait(r"^\s*(Close|Skip|Закрыть|Пропустить)( ad| рекламу)?\s*$", 2)
-            if "android.webkit.WebView" != node.get("class") and ("rewarded.shown placement="+kind in trace or kind=="interstitial" and "interstitial.shown" in trace):
-                tap(node);taken = True
-        except (TimeoutError, subprocess.SubprocessError):
+            window = tree()
+            elapsed = time.monotonic() - started
+            for anchor in (12,24,40,55):
+                if elapsed >= anchor and anchor not in snapshots:
+                    snapshots.add(anchor)
+                    screenshot(f"{kind}-sdk-{anchor}s")
+                    (out/f"{kind}-sdk-{anchor}s.xml").write_bytes(ET.tostring(window,encoding="utf-8"))
+            for node in window.iter("node"):
+                resource = node.get("resource-id", "").lower()
+                if (re.search(caption, label(node), re.I) and re.search("close|skip", resource) and
+                    node.get("package") == package and node.get("clickable") == "true" and node.get("enabled") == "true"):
+                    tap(node)
+                    break
+        except (ET.ParseError, subprocess.SubprocessError):
             pass
-        if not taken and time.monotonic() - started > 45:
-            shell("input", "keyevent", "4");taken = True
+        if not back_sent and time.monotonic() - started > 49:
+            shell("input", "keyevent", "4")
+            back_sent = True
         time.sleep(1)
     return False
 def video(kind, control):
@@ -108,11 +135,11 @@ def campaign():
     for level, board_id in enumerate(route[:7],1):
         wait(rf"Поле {level}(?!\d)", 12)
         place(boards[board_id],answers[board_id])
-        wait("Поле решено", 15)
+        wait(rf"Поле {level} пройдено|Отлично!", 15, False)
         if level==7:
             attempt("win-bonus",lambda:video("win-bonus",r"×3 монеты за видео"))
             return
-        click("Следующее поле")
+        click(r"Следующее поле|Продолжить кампанию")
         if level==6:
             shown=observation("interstitial.shown",18)
             if shown:
@@ -171,10 +198,18 @@ try:
     assert report["systemBuild"] == "user", "Release test requires a USER system image"
     assert "Success" in adb("install", "-r", str(apk), timeout=50).decode()
     adb("logcat", "-c")
-    shell("am", "start", "-W", "-n", package+"/com.danilah.crossmath.MainActivity")
-    wait(r"Число 5, экземпляр 1", 40)
     checks["installed"] = "PASS"
-    click(r"Ресурсы.*монет")
+    shell("input", "keyevent", "KEYCODE_WAKEUP")
+    shell("wm", "dismiss-keyguard")
+    start=shell("am", "start", "-W", "-n", package+"/com.danilah.crossmath.MainActivity")
+    report["launch"]=start[:600]
+    if "Error" in start:
+        raise AssertionError(start)
+    screenshot("after-launch")
+    dismiss_immersive_confirmation()
+    wait(r"Ресурсы.*монет|Реклама и данные|Число 5", 45, False)
+    screenshot("first-field")
+    click(r"Ресурсы\s*[·].*монет")
     wait(r"10 монет за видео", 25, False)
     screenshot("privacy-before")
     click(r"^\s*Реклама и данные\s*$")
@@ -185,21 +220,29 @@ try:
     click(r"^\s*Закрыть\s*$")
     checks["sticky"] = {"impression":observation("banner.impression", 35), "loaded":"banner.loaded" in logs()}
     screenshot("sticky")
-    click(r"Ресурсы.*монет")
+    click(r"Ресурсы\s*[·].*монет")
     checks["inline"] = {"impression":observation("store-inline.impression", 35), "loaded":"store-inline.loaded" in logs(), "measured":"store-inline.view_visible" in logs()}
     screenshot("inline")
-    click(r"^\s*Закрыть\s*$", 15)
-    attempt("interstitial",campaign)
-    attempt("continue",daily)
-    click(r"Ресурсы.*монет",15)
     attempt("store-coin", lambda: video("store-coin",r"10 монет за видео"))
-    # A fullscreen with no real terminal can block subsequent offers. Report that state verbatim.
     attempt("store-hint", lambda: video("store-hint",r"1 подсказка за видео"))
     click(r"^\s*Закрыть\s*$", 15)
     click(r"^\s*Помощь\s*$")
     attempt("hint", lambda: video("hint",r"Кредит подсказки за видео"))
+    click(r"^\s*(Закрыть|К полю)\s*$", 12)
+    attempt("interstitial",campaign)
+    attempt("continue",daily)
 except (TimeoutError, AssertionError, subprocess.SubprocessError) as error:
     report["interruption"] = str(error)[:300]
+    try:
+        screenshot("interruption")
+        (out/"window.xml").write_bytes(ET.tostring(tree(),encoding="utf-8"))
+    except (ET.ParseError,FileNotFoundError,subprocess.SubprocessError):
+        pass
+    try:
+        report["focused"]=[line.strip() for line in shell("dumpsys","window").splitlines() if "mCurrentFocus" in line or "mFocusedApp" in line]
+        (out/"startup-logcat.txt").write_bytes(adb("logcat","-d","-s","ActivityTaskManager:I","AndroidRuntime:E","chromium:E","Capacitor/Console:E","CrossmathAdsDemo:I"))
+    except subprocess.SubprocessError:
+        pass
 finally:
     try:
         (out/"logcat.txt").write_text(logs())
