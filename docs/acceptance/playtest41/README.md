@@ -45,3 +45,7 @@ Before is exact536; after is candidate538 packaged web. Both use trusted touch i
 [Ordinary win ·1× GIF](normal-1x.gif) · [Rank/League/rare ·1× GIF](rank-league-rare-1x.gif). Full traces/recordings are also uploaded by project CI.
 
 KIT IMPACT: REUSE OwnedDomMotion/value-transfer/receipt projection; CANDIDATE stable stage ownership after an independent second consumer. No runtime extraction or donor parity promotion. One combined stable-signed APK is delivered only after #40–43, no publication.
+
+## Full-CI timing correction
+
+CI602 reached the existing meta smoke and failed its immediate `innerText` assertion for the third-win part while the result was still revealing. The new stage assertions cover concealment until the award beat; the old smoke checks settled content and geometry. Its solve helper now waits for the existing `data-stage=settled` boundary before those same assertions (none removed). No product change or fixed sleep. Full CI is rerun on this correction.
