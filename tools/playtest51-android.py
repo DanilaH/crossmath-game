@@ -220,7 +220,7 @@ def campaign(target="combined"):
 
 def daily():
     click(r"Crossmath.*на главную|^\s*(На главную|Назад)\s*$",15)
-    click(r"^\s*Календарь\s*$",18)
+    click(r"^\s*(День|Календарь)\s*$",24)
     click(r"^\s*Играть|Продолжить задачу",18)
     report["dailyStartedOn"] = shell("date","+%F")
     screenshot("daily-attempt")
