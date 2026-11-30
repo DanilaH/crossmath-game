@@ -13,14 +13,28 @@ const snapshot=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('crossmat
 const ready=async page=>{try{await page.locator('html[data-state=ready]').waitFor();}catch(error){await page.screenshot({path:resolve(out,'startup-failure.png')});console.error('STARTUP',await page.locator('body').innerText(),errors);throw error;}};
 async function tap(page,selector){await page.locator(selector).tap();await page.locator('#home:enabled').waitFor();}
 async function homeBudget(page){
- const d=await page.evaluate(()=>{const tab=document.querySelector('#root-tabs').getBoundingClientRect(),last=document.querySelector('#hub .home-quick').getBoundingClientRect();return {height:document.documentElement.scrollHeight,view:innerHeight,width:innerWidth,last:last.bottom+scrollY,nav:tab.height};});
- if(d.width===320&&d.view===480){
-  assert.ok(Math.abs(d.height-d.last-d.nav)<=10,JSON.stringify(d));
-  if(d.height>d.view+1){await page.mouse.move(160,240);await page.mouse.wheel(0,480);await page.waitForFunction(()=>scrollY>0);}
-  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-  assert.equal(await page.locator('#daily-primary').evaluate(e=>{const r=e.getBoundingClientRect(),tab=document.querySelector('#root-tabs').getBoundingClientRect();return r.top>=60&&r.bottom<=tab.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true);
-  await page.evaluate(()=>scrollTo(0,0));
- }else assert.ok(d.height<=d.view+1,'Home fits without vertical scroll: '+JSON.stringify(d));
+ const d=await page.evaluate(()=>{
+  const hub=document.querySelector('#hub'),port=hub.getBoundingClientRect(),last=hub.querySelector('.home-quick').getBoundingClientRect();
+  return {height:document.documentElement.scrollHeight,view:innerHeight,width:innerWidth,scrollable:hub.scrollHeight>hub.clientHeight+1,
+   trailing:hub.scrollHeight-(last.bottom-port.top+hub.scrollTop),port:{x:port.x,y:port.y,width:port.width,height:port.height}};
+ });
+ assert.ok(d.height<=d.view+1,'Home document fits the viewport '+JSON.stringify(d));
+ if(d.width===320){
+  const daily=()=>page.locator('#daily-primary').evaluate(e=>{
+   const r=e.getBoundingClientRect(),tab=document.querySelector('#root-tabs').getBoundingClientRect();
+   return r.top>=60&&r.bottom<=tab.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+  });
+  if(d.scrollable){
+   assert.ok(d.trailing<=10,JSON.stringify(d));
+   if(!await daily()){
+    await page.mouse.move(d.port.x+d.port.width/2,d.port.y+d.port.height/2);
+    await page.mouse.wheel(0,Math.min(140,d.port.height/2));
+    await page.waitForFunction(()=>document.getElementById('hub').scrollTop>0);
+   }
+  }
+  assert.equal(await daily(),true,'Daily remains reachable in the compact hub');
+  await page.evaluate(()=>{document.getElementById('hub').scrollTop=0;});
+ }
 }
 async function view(page,name){
  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
@@ -31,7 +45,7 @@ async function view(page,name){
  if(await page.locator('#hub[data-screen=home]').count())await homeBudget(page);
  assert.ok(v.scroll<=v.width+1,JSON.stringify(v));assert.equal(v.font,'16px');assert.equal(v.pointTextFits,true);
  assert.equal(await page.locator('.league-name').filter({hasText:/^Bot$|^Бот$/}).count(),0);
- if(await page.locator('.league-table').count())assert.equal(await page.locator('.league-table .league-row:not(.is-self) .league-avatar[style*=background-image]').count(),9);
+ if(await page.locator('.league-table').count())assert.equal(await page.locator('.league-table .league-row:not(.is-self) :is(.league-avatar,.league-avatar-face)[style*=background-image]').count(),9);
  assert.ok(v.table.every(r=>r.left>=0&&r.right<=v.width+1));
  await page.screenshot({path:resolve(out,name+'.png'),fullPage:false});checks.push({name,...v});
 }

@@ -57,8 +57,25 @@ try{
     await tap(page,'#daily-today');assert.equal((await snapshot(page)).meta.calendarTrophyMonth,undefined);
     await view(page,key+'-today');
    }else{
-    const home=await page.evaluate(()=>{const tab=document.querySelector('#root-tabs').getBoundingClientRect().top;return {height:document.documentElement.scrollHeight,view:innerHeight,fit:['#campaign-primary','#new-game','#daily-primary','#album-open'].every(selector=>{const r=document.querySelector(selector).getBoundingClientRect();return r.top>=0&&r.bottom<=tab;})};});
-    if(height>480){assert.equal(home.height,home.view);assert.equal(home.fit,true);}else{if(home.height>home.view+1){await page.mouse.move(width/2,height/2);await page.mouse.wheel(0,height);await page.waitForFunction(()=>scrollY>0);}await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert.equal(await page.locator('#daily-primary').evaluate(e=>{const r=e.getBoundingClientRect(),tab=document.querySelector('#root-tabs').getBoundingClientRect();return r.top>=0&&r.bottom<=tab.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true);}
+    const home=await page.evaluate(()=>{
+     const tab=document.querySelector('#root-tabs').getBoundingClientRect().top,hub=document.getElementById('hub');
+     return {height:document.documentElement.scrollHeight,view:innerHeight,scrollable:hub.scrollHeight>hub.clientHeight+1,
+      fit:['#campaign-primary','#new-game','#daily-primary','#album-open'].every(selector=>{const r=document.querySelector(selector).getBoundingClientRect();return r.top>=0&&r.bottom<=tab;})};
+    });
+    assert.equal(home.height,home.view);
+    if(width>320||!home.scrollable)assert.equal(home.fit,true);
+    else{
+     const dailyReachable=()=>page.locator('#daily-primary').evaluate(e=>{
+      const r=e.getBoundingClientRect(),tab=document.querySelector('#root-tabs').getBoundingClientRect();
+      return r.top>=0&&r.bottom<=tab.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+     });
+     if(!await dailyReachable()){
+      const hub=await page.locator('#hub').boundingBox();
+      await page.mouse.move(hub.x+hub.width/2,hub.y+hub.height/2);await page.mouse.wheel(0,Math.min(140,hub.height/2));
+      await page.waitForFunction(()=>document.getElementById('hub').scrollTop>0);
+     }
+     assert.equal(await dailyReachable(),true);
+    }
    }
    const after=await snapshot(page);assert.deepEqual(after.profile,before.profile);assert.deepEqual(after.career,before.career);assert.deepEqual(after.result,before.result);
   }

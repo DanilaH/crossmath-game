@@ -272,7 +272,11 @@ try{
  traces.toolEvents=await log(drill.page);
  if(!baseline){
   const durations=traces.toolEvents.filter(e=>e.type==='audio').map(e=>Math.round(e.duration*1000));
-  for(const duration of [153,145,127,118])assert.ok(durations.includes(duration),JSON.stringify(durations));
+  const {samples}=JSON.parse(await readFile('tools/audio50/manifest-a.json','utf8'));
+  for(const cue of ['wrong-contact','sort','undo','return']){
+   const clip=samples.find(sample=>sample.file===cue+'.wav');
+   assert.ok(clip&&durations.includes(Math.round(clip.durationMs)),JSON.stringify({cue,durations}));
+  }
  }
  await endDrill();await drill.context.close();
 
