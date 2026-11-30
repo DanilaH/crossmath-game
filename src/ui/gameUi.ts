@@ -112,7 +112,7 @@ export class GameUi {
     $('result-main').onclick=()=>this.navigate('home');
     $('result-home').onclick=()=>campaignResultStatus(session.state)==='finish' ? this.navigate('home') : this.navigate('modes',true);
     $('defeat-calendar').onclick = () => this.navigate('calendar');
-    $('instrument-reward').onclick = () => this.meta.openInstrumentReward(session.state);
+    $('instrument-reward').onclick = () => {const wasOpen=$<HTMLDialogElement>('card-dialog').open;this.meta.openInstrumentReward(session.state);if(!wasOpen&&$<HTMLDialogElement>('card-dialog').open)session.measurements.resultAction(session.state,'detail');};
     $('rank').onclick=()=>{if(!this.busy&&!this.saveFailed)this.meta.openRank(session.state);};
     for(const id of ['retry-daily','result-replay'])$(id).onclick=()=>this.run(async()=>({committed:await session.restart()}),()=>{this.board.clearSelection();window.scrollTo(0,0);});
     $('undo').onclick=()=>this.command({type:'Undo'});$('sort').onclick=()=>this.command({type:'SortTray'});$('return').onclick=()=>this.board.returnSelected();
@@ -547,6 +547,9 @@ export class GameUi {
       ? this.t('Покажем правильное число. Мешающие неверные фишки вернутся в лоток.', 'Reveal the correct number. Any pieces in the way go back to the tray.')
       : this.t('Сейчас нет доказуемого хода из этой расстановки. Можно исправить гипотезу или отдельно показать число.', 'No step can be proved from this layout. Change a placement or reveal a number.');
     this.updateHelpPrice();
+    const quote=hintPayment(this.session.state.profile);
+    this.session.measurements.helpRequested(this.session.state,kind,this.helpOperation,quote.costCoins,quote.costCredits,!!this.helpPlan&&quote.missingCoins===0);
+    if(!this.helpPlan||quote.missingCoins>0)this.session.measurements.emit(this.session.state,'help_outcome',this.helpOperation+':'+kind+':quote',{kind,outcome:!this.helpPlan?'no_step':'insufficient_resource',stage:'quote',coinsDebited:0,creditsDebited:0},'help');
     description.scrollIntoView({block:'nearest'});
   }
 
@@ -635,7 +638,27 @@ export class GameUi {
     const workshop=$('workshop-award');
     return !!$('result').querySelector('[data-counting="true"]')||!workshop.hidden&&workshop.dataset.phase!=='done';
   }
-  render():void{if(this.disposed)return;const s=this.session.state,a=s.attempt,p=getPuzzle(a.puzzleId),settings=s.settings;
+  private measurementFrame:number|undefined;
+  private measurePresented():void {
+    const measurement=this.session.measurements;
+    if(!this.ready||!measurement.enabled||this.measurementFrame!==undefined)return;
+    this.measurementFrame=requestAnimationFrame(()=>{
+      this.measurementFrame=undefined;
+      if(this.disposed||document.hidden||!this.ready)return;
+      const save=this.session.state,surface=save.meta.screen;
+      const daily=surface==='home'?document.getElementById('daily-primary'):surface==='calendar'?document.getElementById('daily-play'):null;
+      if(daily&&save.profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins&&!(daily as HTMLButtonElement).disabled&&daily.checkVisibility({checkVisibilityCSS:true,checkOpacity:true})){
+        const day=surface==='calendar'?document.querySelector<HTMLElement>('.daily-selection')?.dataset.day??save.meta.effectiveDay:save.meta.effectiveDay;
+        measurement.dailyOffered(save,surface as 'home'|'calendar',day);
+      }
+      if(surface!=='play')return;
+      const available=!this.busy&&!this.session.writing&&!this.blocked&&!this.saveFailed&&!this.pendingStart&&!save.attempt.userPaused&&!document.querySelector('dialog[open]');
+      if(available)measurement.playable(save);
+      measurement.input(save,available);
+    });
+  }
+  render():void{if(this.disposed)return;this.measurePresented();
+    const s=this.session.state,a=s.attempt,p=getPuzzle(a.puzzleId),settings=s.settings;
     if(this.renderedLanguage!==this.language){
       this.renderedLanguage=this.language;
       localizeDocument(this.language);
@@ -812,5 +835,5 @@ export class GameUi {
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
   }
   onBack():boolean{if(this.adPrivacy.onBack())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.adPrivacy.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  dispose():void{this.disposed=true;if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.adPrivacy.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

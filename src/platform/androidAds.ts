@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
-import type { AdAvailability, AdsProvider, FullscreenContext, FullscreenResult, FullscreenEvidence, RewardReconciliation } from './ads';
+import type { AdAvailability, AdsProvider, FullscreenContext, FullscreenResult, FullscreenEvidence, RewardReconciliation, AdDiagnostic } from './ads';
 import type { RewardEvent, RewardRequest } from './adState';
 
 interface Presentation { presentationId:string; startBefore:number }
@@ -14,6 +14,7 @@ export interface NativeAds {
   cancelUnopened(context:{presentationId:string}):Promise<{state:'closed'|'opened'}>;
   reconcileReward(request:RewardRequest):Promise<RewardReconciliation>;
   setBanner(options:{visible:boolean}): Promise<void>;
+  addListener(event:'adDiagnostic',listener:(event:AdDiagnostic)=>void): Promise<PluginListenerHandle>;
   addListener(event:'availabilityChanged',listener:(status:AdAvailability)=>void): Promise<PluginListenerHandle>;
   addListener(event:'fullscreenClosed',listener:(event:Terminal&{presentationId:string})=>void): Promise<PluginListenerHandle>;
   addListener(event:'fullscreenOpened',listener:(event:{presentationId:string})=>void): Promise<PluginListenerHandle>;
@@ -87,6 +88,9 @@ export function createAndroidAdsProvider(bridge:NativeAds):AdsProvider {
   };
   return {
     availability:()=>bridge.availability(),
+    watchDiagnostics:async listener=>{const handle=await bridge.addListener('adDiagnostic',event=>{
+      if(event&&['rewarded','interstitial','banner'].includes(event.format)&&['load_result','shown','impression','reward_callback'].includes(event.phase)&&['loaded','failed','timeout','earned','none'].includes(event.outcome)&&typeof event.operation==='string'&&event.operation.length>0&&event.operation.length<=160)listener({format:event.format,phase:event.phase,operation:event.operation,outcome:event.outcome});
+    });return ()=>handle.remove();},
     reconcileReward:reconcile,
     pendingRewards:async()=> (await bridge.pendingRewards()).receipts,
     acknowledge:(id,outcome)=>bridge.acknowledge({id,...(outcome?{outcome}:{})}),

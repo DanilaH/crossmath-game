@@ -1,0 +1,61 @@
+{
+  "package": 41,
+  "version": "0.5.38",
+  "versionCode": 43,
+  "head": "4164e61250e670794f0503c61e9dc61ba0752bd2",
+  "tree": "107fe57255d35b1e8c62e166772343e5bc29a10f",
+  "merge": "c6b608613a26bcbfcc99993c29566323906181d6",
+  "mergeTreeEqualsHead": true,
+  "run": 46388538311,
+  "job": 141744891743,
+  "status": "completed",
+  "conclusion": "success",
+  "evidence": [
+    "Test Files  79 passed | 4 skipped (83)",
+    "Tests  586 passed | 36 skipped (622)",
+    "Test Files  4 passed | 1 skipped (5)",
+    "Tests  47 passed | 2 skipped (49)",
+    "Test Files  1 passed (1)",
+    "Tests  13 passed (13)",
+    "Test Files  5 passed | 1 skipped (6)",
+    "Tests  51 passed | 2 skipped (53)",
+    "Test Files  4 passed (4)",
+    "Tests  25 passed (25)",
+    "Test Files  2 passed (2)",
+    "Tests  11 passed (11)",
+    "PT34 browser PASS · 48 touch/cancel/fault/layout scenarios",
+    "P1-02 browser PASS · 102 states/receipts/interruptions, arrival counters, rank remainder, sticky footer and no duplicate grant",
+    "PT38 PASS · 21 actual-input scenarios",
+    "PT39 privacy PASS · 12 states; SDK runtime remains separate",
+    "PT40 PASS · 7 packaged fault/outcome scenarios; actual input, Next, receipts, listener retirement",
+    "PT41 PASS · 17 staged/refresh/reduced/cold/skip/legacy cases; actual visibility, monotonic scores, paid goal progress, node ownership",
+    "RC-01 PASS · 57 historical League/D4/Daily/quest/quarantine/reward upgrades",
+    "RC-02 480 en dark: 90 fields PASS",
+    "RC-02 480 ru light: 90 fields PASS",
+    "RC-02 480 ru dark: 90 fields PASS",
+    "RC-02 480 en light: 90 fields PASS",
+    "RC-02 568 ru light: 90 fields PASS",
+    "RC-02 568 en dark: 90 fields PASS",
+    "RC-02 568 en light: 90 fields PASS",
+    "RC-02 568 ru dark: 90 fields PASS",
+    "RC-02 delayed layout acknowledgement: 4 cases PASS",
+    "Demo dependency graph PASS; debug unconfigured; no extra network/billing SDK",
+    "BUILD SUCCESSFUL in 2m 42s"
+  ],
+  "artifacts": [
+    {
+      "id": 15366570201,
+      "name": "crossmath-build-check-EPHEMERAL-NOT-UPDATE",
+      "size": 5074877,
+      "digest": "sha256:8cb325b1d361e9258264075b5855a1266707116626c5b0c665550da177304c4f"
+    },
+    {
+      "id": 15365419034,
+      "name": "crossmath-ui-evidence",
+      "size": 109577768,
+      "digest": "sha256:9f8cb83b91af8bab3a4ebc545d9df469d4193e577276466c509234a97475d08f"
+    }
+  ],
+  "correction": "CI602 failed the old immediate part-text assertion during the newly required unrevealed stage. QA-only correction waits existing settled boundary; assertions retained. Full CI604 then passes.",
+  "scope": "Full project CI/actual typed SDK compilation/Gradle/JVM/R8/optimized APK inspection. Actual Android SDK runtime and phone NOT RUN; ephemeral intermediate APK not delivered."
+}

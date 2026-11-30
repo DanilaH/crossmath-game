@@ -1,3 +1,5 @@
+import { disabledMeasurements } from '../analytics/events';
+import type { Measurements, MeasurementCause, EntrySource } from '../analytics/events';
 import {joinLeague,leagueEnabled,leagueUpdateDue} from '../meta/league';
 import { challengeUnlockWins } from '../content/rotation';
 import type { FreeTrack } from '../content/rotation';
@@ -99,8 +101,11 @@ export class GameSession {
       if(entry.settlement==='earned'||entry.settlement==='expired'||entry.settlement&&event.outcome!=='earned')return;
       const next=structuredClone(this.state);
       refreshDay(next,this.now());
+      const targetId=entry.request.target?.attemptId;
+      const target=(s:Save)=>[s.attempt,...Object.values(s.meta.inactive).map(slot=>slot.attempt)].find(a=>a.id===targetId);
+      const livesBefore=target(this.state)?.lives??0;
       settleReward(next,event);
-      await this.persist(next,0);
+      await this.persist(next,0,{type:'reward',id:event.id,coins:next.profile.coins-this.state.profile.coins,credits:next.profile.hintCredits-this.state.profile.hintCredits,lives:(target(next)?.lives??0)-livesBefore});
       outcome='applied';
     });
     return outcome;
@@ -123,7 +128,7 @@ export class GameSession {
       if(settleInterstitial(next,resultId,outcome))await this.persist(next,0);
     });
   }
-  constructor(public state: Save, private readonly repository: SaveRepository, private readonly id:()=>string,private readonly now:()=>string=()=>new Date().toISOString()) {}
+  constructor(public state: Save, private readonly repository: SaveRepository, private readonly id:()=>string,private readonly now:()=>string=()=>new Date().toISOString(),readonly measurements:Measurements=disabledMeasurements) {}
   async restore(): Promise<void> {
     if (endlessEnabled || this.state.meta.activeSlot !== 'endless') {
       await this.refreshDay();
@@ -149,7 +154,7 @@ export class GameSession {
 
   private get suspendedAttempt(): boolean { return !endlessEnabled && this.state.attempt.mode === 'endless'; }
 
-  private async persist(next: Save, elapsed: number): Promise<void> {
+  private async persist(next: Save, elapsed: number, cause:MeasurementCause={type:'system'}): Promise<void> {
     next.attempt.elapsedPlaying+=Math.max(0,elapsed);
     recordTime(next,this.state.attempt.mode,elapsed);
     const timestamp=this.now();refreshDay(next,timestamp);next=settleCompletion(next,timestamp);
@@ -157,7 +162,9 @@ export class GameSession {
     const revealId=medal?.presented===false?medal.id:undefined;
     if(revealId)medal!.presented=true;
     next.revision=this.state.revision+1;
+    const before=this.state;
     this.state=await this.repository.commit(this.state,next);
+    this.measurements.committed(before,this.state,cause,elapsed);
     if(revealId)this.leagueMedalRevealId=revealId;
   }
   async command(action: BoardAction, elapsed=0, metadata?: {commandId:string;expectedRevision:number}): Promise<Transition> {
@@ -168,7 +175,7 @@ export class GameSession {
       const result=applyCommand(getPuzzle(this.state.attempt.puzzleId),this.state.attempt,command);
       if (result.outcome==='applied') {const next={...structuredClone(this.state),attempt:result.state},stats=next.career.modes[next.attempt.mode];if(result.cue==='wrong')stats.mistakes++;if(action.type==='Undo')stats.undos++;
         if(next.attempt.mode==='endless'){const run=next.career.run!;run.lives=next.attempt.lives;if(run.lives===0)run.status='failed';}
-        await this.persist(next,elapsed);}
+        await this.persist(next,elapsed,{type:'command',action:action.type,wrong:result.cue==='wrong',operation:command.commandId});}
       return {...result,state:this.state.attempt};
     } finally { this.finishWrite(); }
   }
@@ -187,12 +194,13 @@ export class GameSession {
   }
   async help(kind:'explain'|'reveal', operationId:string, expectedRevision:number, plan:HintPlan|null, elapsed=0): Promise<HelpReceipt> {
     const previous=this.state.helpReceipts[operationId]; if (previous) return previous;
+    const quote=hintPayment(this.state.profile);this.measurements.helpRequested(this.state,kind,operationId,quote.costCoins,quote.costCredits,!!plan&&quote.missingCoins===0);
     const receipt=(outcome:HelpOutcome,costCoins=0,costCredits=0):HelpReceipt=>({outcome,kind,costCoins,costCredits});
-    if (this.busy || this.suspendedAttempt || this.state.attempt.userPaused||this.state.attempt.mode==='endless'&&this.state.career.run?.status!=='active') return receipt('busy');
+    if (this.busy || this.suspendedAttempt || this.state.attempt.userPaused||this.state.attempt.mode==='endless'&&this.state.career.run?.status!=='active') {this.measurements.emit(this.state,'help_outcome',operationId+':attempt:busy',{kind,outcome:'busy',stage:'attempt',coinsDebited:0,creditsDebited:0},'help');return receipt('busy');}
     this.busy=true;
     try {
       const a=this.state.attempt,p=getPuzzle(a.puzzleId);
-      const reject=async(outcome:HelpOutcome):Promise<HelpReceipt>=>{const result=receipt(outcome),next=structuredClone(this.state);next.helpReceipts[operationId]=result;await this.persist(next,elapsed);return result;};
+      const reject=async(outcome:HelpOutcome):Promise<HelpReceipt>=>{const result=receipt(outcome),next=structuredClone(this.state);next.helpReceipts[operationId]=result;await this.persist(next,elapsed,{type:'help',operation:operationId,receipt:result});return result;};
       if (a.status!=='playing') return await reject('already_solved');
       if (a.boardRevision!==expectedRevision) return await reject('stale_snapshot');
       if (!plan) return await reject('no_step');
@@ -204,20 +212,21 @@ export class GameSession {
       const next=structuredClone(this.state),result=receipt('applied',costCoins,costCredits);
       next.attempt=applyHelpLayout(p,a,layout,operationId);next.profile.coins-=costCoins;next.profile.hintCredits-=costCredits;next.helpReceipts[operationId]=result;
       next.career.modes[a.mode][kind==='explain'?'explains':'reveals']++;if(a.mode==='endless')next.career.run!.assisted=true;
-      await this.persist(next,elapsed); return result;
-    } finally { this.finishWrite(); }
+      await this.persist(next,elapsed,{type:'help',operation:operationId,receipt:result}); return result;
+    } catch(error){this.measurements.helpError(this.state,kind,operationId);throw error;} finally { this.finishWrite(); }
   }
   async next(elapsed=0):Promise<boolean> {
     if(this.state.attempt.status!=='won')return false;
-    if(this.state.attempt.mode==='daily')return this.navigate('calendar',elapsed,this.state.result?.dailyTrophyMonth);
+    if(this.state.attempt.mode==='daily')return this.navigate('calendar',elapsed,this.state.result?.dailyTrophyMonth,false,'next');
     if(this.state.attempt.mode==='free') {
       const track = this.state.attempt.freeTrack;
-      return (track ? await this.openFreeTrack(track, true, elapsed) : await this.openFree(this.state.meta.freeDifficulty,true,elapsed)) === 'opened';
+      const prior=this.state,opened=(track ? await this.openFreeTrack(track, true, elapsed,false,'next') : await this.openFree(this.state.meta.freeDifficulty,true,elapsed,'next')) === 'opened';
+      if(opened)this.measurements.resultAction(prior,'next');return opened;
     }
     if(this.state.attempt.mode==='endless')return this.nextStage();
     if (this.busy || this.state.profile.campaignCursor>=routes.campaignSequence.length) return false;
     this.busy=true;
-    try { const next=structuredClone(this.state);next.attempt=createAttempt(campaignPuzzle(next.profile.campaignCursor,next.contentVersion),this.id());next.career.modes.campaign.starts++;next.result=null;await this.persist(next,elapsed);return true; } finally {this.finishWrite();}
+    try { const prior=this.state,next=structuredClone(this.state);next.attempt=createAttempt(campaignPuzzle(next.profile.campaignCursor,next.contentVersion),this.id());next.career.modes.campaign.starts++;next.result=null;await this.persist(next,elapsed,{type:'entry',source:'next'});this.measurements.resultAction(prior,'next');return true; } finally {this.finishWrite();}
   }
   async restart():Promise<boolean> {
     if(this.state.attempt.mode==='endless')return await this.newRun(true)==='opened';
@@ -236,7 +245,7 @@ export class GameSession {
       }
       next.attempt=attempt;
       next.result=null;
-      await this.persist(next,0);
+      await this.persist(next,0,{type:'restart'});
       return true;
     } finally {this.finishWrite();}
   }
@@ -255,7 +264,7 @@ export class GameSession {
     if(this.busy||!leagueEnabled||this.state.leagueQuarantine)return false;
     const league=joinLeague(this.state.league,this.state.profile.id,this.state.profile.timeZone,this.now());
     if(!league)return false;
-    this.busy=true;try{const next=structuredClone(this.state);next.league=league;await this.persist(next,0);return true;}finally{this.finishWrite();}
+    this.busy=true;try{const next=structuredClone(this.state);next.league=league;await this.persist(next,0,{type:'league-join'});return true;}finally{this.finishWrite();}
   }
   hasDayChange():boolean{return profileDay(this.now(),this.state.profile.timeZone)>this.state.meta.effectiveDay;}
   async refreshDay():Promise<boolean>{
@@ -265,7 +274,7 @@ export class GameSession {
     if(JSON.stringify(next.meta)===JSON.stringify(this.state.meta)&&!this.hasLeagueUpdate())return false;
     this.busy=true;try{await this.persist(next,0);return true;}finally{this.finishWrite();}
   }
-  async navigate(screen:MetaScreen,elapsed=0,calendarTrophyMonth?:string,today=false):Promise<boolean>{
+  async navigate(screen:MetaScreen,elapsed=0,calendarTrophyMonth?:string,today=false,resultAction:'home'|'next'='home'):Promise<boolean>{
     if(this.busy||screen==='league'&&!leagueEnabled||screen==='play'&&this.suspendedAttempt)return false;this.busy=true;
     try{
       const next=structuredClone(this.state);next.meta.screen=screen;next.attempt.userPaused=false;
@@ -274,7 +283,7 @@ export class GameSession {
       if(screen==='album')next.meta.albumOrigin=this.state.meta.screen==='profile'?'profile':'home';
       delete next.meta.calendarTrophyMonth;
       if(screen==='calendar' && calendarTrophyMonth)next.meta.calendarTrophyMonth=calendarTrophyMonth;
-      await this.persist(next,next.attempt.status==='playing'?elapsed:0);return true;
+      await this.persist(next,next.attempt.status==='playing'?elapsed:0,{type:'navigate',screen,resultAction});return true;
     }finally{this.finishWrite();}
   }
   async selectDailyDay(day:string):Promise<boolean> {
@@ -300,19 +309,19 @@ export class GameSession {
     const id = campaignContinuation(this.state);
     return id?this.openOffer({puzzleId:id,mode:'campaign'},false,elapsed):Promise.resolve('unavailable');
   }
-  openFree(band:Difficulty,replace=false,elapsed=0):Promise<OpenOutcome>{
+  openFree(band:Difficulty,replace=false,elapsed=0,source:EntrySource='free'):Promise<OpenOutcome>{
     const saved=storedSlot(this.state,'free');
     const pool=routes.freePlayPools[band],unsolved=pool.filter(id=>!this.state.profile.solvedIds.includes(id));
     const index=saved?pool.indexOf(saved.attempt.puzzleId):-1;
     const id=saved?.attempt.status==='playing'&&getPuzzle(saved.attempt.puzzleId).difficulty===band&&!replace?saved.attempt.puzzleId:unsolved[0]??pool[(index+1)%pool.length];
-    return id?this.openOffer({puzzleId:id,mode:'free'},replace,elapsed):Promise.resolve('unavailable');
+    return id?this.openOffer({puzzleId:id,mode:'free'},replace,elapsed,false,false,source):Promise.resolve('unavailable');
   }
-  openFreeTrack(track: FreeTrack, replace = false, elapsed = 0, restartPlaying = false): Promise<OpenOutcome> {
+  openFreeTrack(track: FreeTrack, replace = false, elapsed = 0, restartPlaying = false, source:EntrySource='free'): Promise<OpenOutcome> {
     const offer = freeTrackOffer(this.state,track,restartPlaying);
-    return offer ? this.openOffer(offer,replace,elapsed,false,restartPlaying) : Promise.resolve('unavailable');
+    return offer ? this.openOffer(offer,replace,elapsed,false,restartPlaying,source) : Promise.resolve('unavailable');
   }
   openDaily(day:string,elapsed=0):Promise<OpenOutcome>{return this.openOffer({puzzleId:this.state.meta.assignments[day]?.puzzleId??calendarPuzzle(day),mode:'daily',dayKey:day},false,elapsed);}
-  async openOffer(offer:Offer,replace=false,elapsed=0,repeatCompleted=false,restartPlaying=false):Promise<OpenOutcome>{
+  async openOffer(offer:Offer,replace=false,elapsed=0,repeatCompleted=false,restartPlaying=false,source:EntrySource=offer.mode==='daily'?'daily':offer.mode==='free'?'free':'campaign'):Promise<OpenOutcome>{
     if(offer.mode==='endless')return this.openEndless(elapsed,repeatCompleted);
     if(this.busy)return 'unavailable';this.busy=true;
     try{
@@ -361,7 +370,7 @@ export class GameSession {
       }
       delete next.meta.inactive[key];next.meta.activeSlot=key;next.meta.screen='play';if(offer.mode==='free')next.meta.freeDifficulty=puzzle.difficulty;
       if (offer.mode === 'free' && !continuing) refreshQuests(next);
-      await this.persist(next,0);return 'opened';
+      await this.persist(next,0,{type:'entry',source,replacing,resumed:continuing});return 'opened';
     }finally{this.finishWrite();}
   }
   questOffer(index:number):Offer|null{
@@ -384,7 +393,7 @@ export class GameSession {
     const offer = this.questOffer(index);
     if (!offer) return Promise.resolve('unavailable');
     if (offer.mode === 'endless' && this.state.career.run?.status === 'failed') return this.newRun(false, elapsed);
-    return this.openOffer(offer, replace, elapsed, true);
+    return this.openOffer(offer, replace, elapsed, true,false,'quest');
   }
   async openEndless(elapsed=0,advanceWon=false):Promise<OpenOutcome>{
     if(!endlessEnabled||this.busy||this.state.profile.solvedIds.length<config.unlockProposal.endlessAfterNewWins)return 'unavailable';

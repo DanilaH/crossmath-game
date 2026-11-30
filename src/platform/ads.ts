@@ -4,6 +4,7 @@ import type { GameSession } from '../app/session';
 import { canRequestReward, canShowInterstitial } from './adState';
 import type { RewardEvent, RewardKind, RewardRequest } from './adState';
 
+export interface AdDiagnostic {format:'rewarded'|'interstitial'|'banner';phase:'load_result'|'shown'|'impression'|'reward_callback';operation:string;outcome:'loaded'|'failed'|'timeout'|'earned'|'none'}
 export interface AdAvailability { rewarded: boolean; interstitial: boolean; banner: boolean; rewardKinds?:RewardKind[]; protocolVersion?:number }
 export interface AdTrace { phase:'intent'|'eligibility'|'reserved'|'provider-call'|'opened'|'terminal'|'receipt'|'committed'|'acknowledged'|'error'; format:'rewarded'|'interstitial'|'banner'; outcome?:string }
 export type FullscreenResult = InterstitialRequestOutcome;
@@ -19,6 +20,7 @@ export interface FullscreenContext {
 }
 
 export interface AdsProvider {
+  watchDiagnostics?(listener:(event:AdDiagnostic)=>void):Promise<Unsubscribe>;
   availability(): Promise<AdAvailability>;
   watchAvailability(listener: (state:AdAvailability) => void): Promise<Unsubscribe>;
   watchRewards(listener: (event:RewardEvent) => void): Promise<Unsubscribe>;
@@ -39,6 +41,9 @@ export interface AdsProvider {
 const unavailable:AdAvailability = {rewarded:false,interstitial:false,banner:false};
 
 export class AdsController {
+  private diagnosticEpoch:string|undefined;
+  private diagnosticOperation=0;
+  private diagnosticKey='';
   private availability = unavailable;
   private disposed = false;
   private started = false;
@@ -52,6 +57,7 @@ export class AdsController {
   private pendingRefresh:Promise<void>|undefined;
   private statusVersion = 0;
   private bannerDesired = false;
+  private bannerRequested=false;
   // A new provider starts hidden. A failed command leaves its state unconfirmed.
   private bannerConfirmed: boolean|undefined = false;
   private bannerInFlight = false;
@@ -84,9 +90,21 @@ export class AdsController {
     });
   }
 
-  private report(phase:AdTrace['phase'],format:AdTrace['format'],outcome?:string):void {
+  private report(phase:AdTrace['phase'],format:AdTrace['format'],outcome?:string,key=this.diagnosticKey):void {
     // Diagnostics are optional and carry no profile/request/configuration identifiers.
     try{this.trace({phase,format,...(outcome?{outcome}:{})});}catch{ /* not gameplay authority */ }
+    const m=this.session.measurements;if(!m.enabled||format==='banner')return;
+    try{
+      if(phase==='intent'){this.diagnosticKey=`${this.diagnosticEpoch}:${++this.diagnosticOperation}`;m.ad(this.session.state,'ad_intent',this.diagnosticKey,{format});}
+      else if(phase==='eligibility')m.ad(this.session.state,'ad_eligibility',key,{format,eligible:outcome==='eligible',reason:outcome??'unknown'});
+      else if(phase==='opened')m.ad(this.session.state,'ad_admitted',key,{format});
+      else if(phase==='error'&&(outcome==='native-admission-unknown'||outcome==='native-presentation-unknown'))m.ad(this.session.state,'ad_terminal',key+':unknown',{format,outcome:'unknown',evidence:'none'});
+      else if(phase==='terminal'){
+        const evidence=outcome==='sdk-dismissed'||outcome==='sdk-failed-before-shown'||outcome==='sdk-failed-after-shown'?outcome:'legacy';
+        const terminal=outcome==='sdk-failed-before-shown'?'failed':outcome==='sdk-dismissed'||outcome==='sdk-failed-after-shown'?'shown':outcome==='shown'||outcome==='failed'||outcome==='unavailable'||outcome==='cancelled'?outcome:'unknown';
+        m.ad(this.session.state,'ad_terminal',key,{format,outcome:terminal,evidence});m.terminalForInput(key,format);
+      }
+    }catch{/* diagnostics never own show/receipts */}
   }
 
   private acknowledge(id:string,outcome:RewardEvent['outcome']):Promise<void> {
@@ -107,6 +125,16 @@ export class AdsController {
   start():void {
     if(this.started||this.disposed)return;
     this.started=true;
+    if(this.session.measurements.enabled){
+      this.diagnosticEpoch=crypto.randomUUID();
+      if(this.provider.watchDiagnostics)this.subscribe(Promise.resolve().then(()=>this.provider.watchDiagnostics!(event=>{
+        if(this.disposed)return;const m=this.session.measurements,key=`${this.diagnosticEpoch}:${event.operation}:${event.phase}`,format=event.format;
+        if(event.phase==='load_result'&&(event.outcome==='loaded'||event.outcome==='failed'||event.outcome==='timeout'))m.ad(this.session.state,'ad_load_result',key,{format,outcome:event.outcome});
+        else if(event.phase==='shown')m.ad(this.session.state,'ad_shown',key,{format});
+        else if(event.phase==='impression')m.ad(this.session.state,'ad_impression',key,{format});
+        else if(event.phase==='reward_callback')m.ad(this.session.state,'ad_reward_callback',key,{outcome:'earned',evidence:'sdk'});
+      })));
+    }
     this.subscribe(Promise.resolve().then(()=>this.provider.watchAvailability(status=>{
       if(this.disposed)return;
       this.statusVersion++;
@@ -170,6 +198,7 @@ export class AdsController {
     const key=JSON.stringify([event.id,event.outcome]);
     if(this.receiving.has(key))return;
     this.report('receipt','rewarded',event.outcome);
+    this.session.measurements.ad(this.session.state,'ad_reward_callback',`${event.id}:${event.outcome}:receipt`,{outcome:event.outcome,evidence:'durable-receipt'});
     const delivery=this.delivery.deliver({id:key,event});
     this.receiving.set(key,delivery);
     void delivery.catch(()=>this.report('error','rewarded','receipt-handoff')).finally(()=>{
@@ -247,6 +276,7 @@ export class AdsController {
     format:'rewarded'|'interstitial'='rewarded',
     request?:RewardRequest,
   ):Promise<FullscreenResult> {
+    const diagnosticKey=this.diagnosticKey;
     const startWindow=1500;
     let timer:ReturnType<typeof setTimeout>|undefined;
     let waiting=true;
@@ -257,7 +287,7 @@ export class AdsController {
     const context:FullscreenContext={
       presentationId:`crossmath-ad-${Date.now()}-${++this.presentationCount}`,
       startBefore:Date.now()+startWindow,
-      opened:()=>{if(!operationDone&&!this.disposed){opened=true;clearTimeout(timer);if(!this.fullscreen){this.fullscreen=true;this.block(true);}this.report('opened',format);}},
+      opened:()=>{if(!operationDone&&!this.disposed){opened=true;clearTimeout(timer);if(!this.fullscreen){this.fullscreen=true;this.block(true);}this.report('opened',format,undefined,diagnosticKey);}},
       terminal:evidence=>{if(!operationDone&&!this.disposed)terminalEvidence=evidence;},
     };
     this.fullscreen=true;
@@ -273,9 +303,9 @@ export class AdsController {
               operationDone=true;
               if(this.fullscreenWork===work)this.fullscreenWork=undefined;
               resolve('unavailable');
-            }
+            }else this.report('error',format,'native-admission-unknown',diagnosticKey);
           }).catch(()=>{
-            this.report('error',format,'native-admission-unknown');
+            this.report('error',format,'native-admission-unknown',diagnosticKey);
             // Retry a rejected durable proof, never expire unknown/shown work. Hung calls stay single-flight.
             if(!operationDone&&!this.disposed&&!opened&&waiting)timer=setTimeout(recover,500);
           });
@@ -284,13 +314,13 @@ export class AdsController {
           // main-thread lease decides before the JS input/audio blocker is released.
           void cancelUnopened(context.presentationId).then(state=>{
             if(state==='opened')context.opened();else resolve('unavailable');
-          }).catch(()=>this.report('error',format,'native-presentation-unknown'));
+          }).catch(()=>this.report('error',format,'native-presentation-unknown',diagnosticKey));
         }else resolve('unavailable');
       };
       timer=setTimeout(recover,startWindow);
     });
     const work=Promise.resolve().then(()=>{this.report('provider-call',format);return operation(context);}).catch(()=>'failed' as const).then(async result=>{
-      this.report('terminal',format,terminalEvidence??result);
+      this.report('terminal',format,terminalEvidence??result,diagnosticKey);
       // Admission keeps input held; only explicit SDK failure before any shown evidence
       // overrides its protective cooldown. Legacy/generic failures stay conservative.
       await onResult?.(opened&&terminalEvidence!=='sdk-failed-before-shown'?'shown':result);
@@ -304,7 +334,7 @@ export class AdsController {
       this.fullscreenWork=undefined;
       if(!this.disposed){if(!waiting&&this.fullscreen){this.fullscreen=false;this.block(false);}this.changed();}
     });
-    try{return await Promise.race([work,deadline]);}
+    try{const result=await Promise.race([work,deadline]);if(!operationDone)this.report('terminal',format,terminalEvidence??result,diagnosticKey);return result;}
     finally{
       waiting=false;
       clearTimeout(timer);
@@ -314,6 +344,12 @@ export class AdsController {
   }
 
   updateBanner(visible:boolean):void {
+    if(visible!==this.bannerRequested){this.bannerRequested=visible;
+      if(visible&&this.session.measurements.enabled){const key=`${this.diagnosticEpoch}:banner:${++this.diagnosticOperation}`,eligible=!this.disposed&&!this.fullscreenWork&&this.availability.banner;
+        this.session.measurements.ad(this.session.state,'ad_intent',key,{format:'banner'});
+        this.session.measurements.ad(this.session.state,'ad_eligibility',key,{format:'banner',eligible,reason:eligible?'eligible':this.disposed?'disposed':this.fullscreenWork?'fullscreen-in-flight':'provider-unavailable'});
+      }
+    }
     const desired=visible&&!this.disposed&&!this.fullscreenWork&&this.availability.banner;
     if(this.bannerDesired===desired)return;
     this.bannerDesired=desired;

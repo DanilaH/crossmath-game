@@ -9,6 +9,8 @@ public interface CrossmathAdProvider {
     interface Fullscreen {
         // MUST claim immediately before the synchronous SDK show call. False forbids showing.
         boolean willOpen();
+        default void shown(){}
+        default void impression(){}
         void earned(); // only the SDK reward callback; never load/impression/close
         void closed();
         void failed();
@@ -17,6 +19,8 @@ public interface CrossmathAdProvider {
     interface Events {
         void availabilityChanged();
         void recovered(String requestId,String outcome);
+        default boolean diagnosticsEnabled(){return false;}
+        default void diagnostic(AdDiagnostic.Format format,AdDiagnostic.Phase phase,String operation,AdDiagnostic.Outcome outcome){}
     }
     String name();
     boolean configured(); // includes approved configuration/consent; false prohibits SDK requests

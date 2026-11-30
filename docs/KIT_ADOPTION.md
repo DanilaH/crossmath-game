@@ -8,7 +8,7 @@ Runtime is pinned to `b1bf2026eda7dd68a5ccbc883946191e03d235af` for the intersti
 | JsonStorageRepository / StorageAdapter | REUSE | Crossmath codec, one root snapshot, backup, revision/readback/quarantine are local policy |
 | GameplayActivityCoordinator | REUSE | Additive external blockers; user/modal reasons separate. Only user pause persists |
 | OwnedDomMotion | REUSE | Cancel-safe return presentation; board owns hit geometry and command acceptance |
-| OneShotPlayer | REUSE | Original synthesized buffers, one priority cue, bounded voices, no stale playback queue |
+| OneShotPlayer | REUSE | Own sampled OGG/WAV cues from #38; decoded sample buffers, one priority cue, bounded voices, no stale playback queue |
 | StartupTimeline / density / destroyRenderer | REUSE | Actual first Phaser frame, semantic DOM board, quiet canvas underlay, dirty painting |
 | DurablePendingTransactionSession | NOT APPLICABLE | No random staged resolution: attempt, debit, progress and receipt are one deterministic atomic root replacement |
 | RevisionSnapshotQueue | NOT APPLICABLE to commands | Never coalesce accepted commands/help/rewards. Periodic time checkpoints are separate |
@@ -17,6 +17,7 @@ Runtime is pinned to `b1bf2026eda7dd68a5ccbc883946191e03d235af` for the intersti
 | Calendar day / tier progress | REUSE | `calendarDayIndex`, `isCalendarDay`, `getTierProgress`; own IANA/effective-day policy, dated receipts and immutable puzzle assignment |
 | Hint budget | LOCAL POLICY | Explicit 60 coins/credits, no generic free-hint budget |
 | Yandex web SDK | NOT APPLICABLE | Android is not the web SDK. Later web port requires another adapter |
+| App-owned typed product measurements | CANDIDATE | #42 schema/receipt and callback seams; shipped custom telemetry is no-op, only QA passes a collecting sink. No kit extraction or donor transport parity |
 | Gameplay, proof, content, economy | LOCAL POLICY | Specific Crossmath rules; no common extraction justified |
 
 Routes: new repository/architecture and approved UI/input/feel. Read pinned API, setup, UX & Art System and UI Motion. Reference is the owner's own HTML v0.10 and field-12 images, not an unobserved claim about competitor APK runtime.

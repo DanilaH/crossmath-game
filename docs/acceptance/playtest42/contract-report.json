@@ -1,0 +1,66 @@
+{
+  "status": "PASS",
+  "version": "0.5.39",
+  "scope": "SYNTHETIC QA ONLY. No player metrics, retention estimate, external upload or live SDK delivery.",
+  "defaultCustomTelemetry": "DISABLED",
+  "sourceProof": {
+    "main": "7dd61bc573ec80fc544d1f698853c02d9e9a4bf1e4a84bbbb96089d826ead6ec",
+    "session": "88938f3c647963e99eef7297a8cd58f6aa7601e71782a5024b0cfc759ac10d73",
+    "events": "3e8385d5dbbb5cc4b26c2924e10b297dfb7e9221f61c8b43c6aec763e2b1aa40",
+    "nativeApiMapping": "45c17e1ebd488a9db29399895f6a25b91fe47a862ab485f7b5ad19b8562ea88a",
+    "nativeBuildPolicy": "c1af974921bae4a219c9c605a52af2d75ea5aaf6b52fd7c33bdfd905c7c57a1d"
+  },
+  "actualApi": {
+    "dependency": "io.appmetrica.analytics:analytics:8.6.0",
+    "mapping": "AppMetrica.reportEvent(String,Map<String,Object>)",
+    "execution": "compile-only; reporter private, disabled sink returned, no invocation or activation"
+  },
+  "syntheticEventCounts": {
+    "ad_intent": 11,
+    "ad_eligibility": 11,
+    "first_playable_open": 2,
+    "puzzle_started_by_player": 3,
+    "puzzle_first_action": 2,
+    "puzzle_completed": 2,
+    "puzzle_summary": 5,
+    "achievement_earned": 3,
+    "result_action": 1,
+    "puzzle_left": 2,
+    "puzzle_resumed_by_player": 2,
+    "puzzle_restarted": 1,
+    "help_requested": 1,
+    "help_outcome": 1,
+    "ad_admitted": 1,
+    "ad_shown": 1,
+    "ad_impression": 1,
+    "ad_reward_callback": 2,
+    "ad_terminal": 1,
+    "reward_settled": 1,
+    "ad_reward_settled": 1,
+    "ad_return_to_input": 1,
+    "daily_offered": 2,
+    "daily_started": 1,
+    "daily_completed": 1
+  },
+  "syntheticDefinitionTests": {
+    "D1": {
+      "denominator": 2,
+      "numerator": 1
+    },
+    "D7": {
+      "denominator": 2,
+      "numerator": 1
+    },
+    "D30": {
+      "denominator": 2,
+      "numerator": 1
+    }
+  },
+  "coverageLimits": [
+    "One exact packaged default-off browser case; four separate source-harness UI cases.",
+    "SDK callback values are scripted. Actual SDK/device/network behavior NOT RUN.",
+    "Only actual shown callback is ad_shown; admission and banner visibility cannot be impressions.",
+    "No callback-only fill-rate denominator, server delivery, revenue or retention claim.",
+    "Default app does not subscribe to custom diagnostics or instantiate a collecting sink."
+  ]
+}

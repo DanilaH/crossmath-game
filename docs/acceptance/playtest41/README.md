@@ -49,3 +49,7 @@ KIT IMPACT: REUSE OwnedDomMotion/value-transfer/receipt projection; CANDIDATE st
 ## Full-CI timing correction
 
 CI602 reached the existing meta smoke and failed its immediate `innerText` assertion for the third-win part while the result was still revealing. The new stage assertions cover concealment until the award beat; the old smoke checks settled content and geometry. Its solve helper now waits for the existing `data-stage=settled` boundary before those same assertions (none removed). No product change or fixed sleep. Full CI is rerun on this correction.
+
+## Full project acceptance
+
+**PASS** on correction HEAD `4164e61250e670794f0503c61e9dc61ba0752bd2`, tree `107fe57255d35b1e8c62e166772343e5bc29a10f`; PR merge `c6b608613a26bcbfcc99993c29566323906181d6` has that exact tree. [CI604 /46388538311](https://github.com/DanilaH/crossmath-game/actions/runs/46388538311), including all17 new PT41 cases, prior30–40, actual native SDK compile/Gradle/JVM/R8 and optimized APK checks, completed successfully. Exact counts, artifact IDs/digests and the602→604 correction are in [ci.json](ci.json). The intermediate ephemeral CI APK is not delivered; the owner receives one stable-signed combined candidate after42/43. Android/SDK runtime/physical feel remain NOT RUN.

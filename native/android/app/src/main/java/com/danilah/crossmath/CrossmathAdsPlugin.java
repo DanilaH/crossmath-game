@@ -59,6 +59,10 @@ public class CrossmathAdsPlugin extends Plugin {
         try{provider.start(getActivity(),new CrossmathAdProvider.Events(){
             public void availabilityChanged(){main.post(()->{if(!disposed){statusChanged();reconcileBanner();}});}
             public void recovered(String id,String outcome){persistReceipt(id,outcome);}
+            public boolean diagnosticsEnabled(){return !disposed&&hasListeners("adDiagnostic");}
+            public void diagnostic(AdDiagnostic.Format format,AdDiagnostic.Phase phase,String operation,AdDiagnostic.Outcome outcome){
+                try{if(!disposed&&hasListeners("adDiagnostic")){JSObject e=new JSObject();e.put("format",format.name());e.put("phase",phase.name());e.put("operation",operation);e.put("outcome",outcome.name());notifyListeners("adDiagnostic",e);}}catch(RuntimeException ignored){/* optional diagnostic */}
+            }
         });
             // Every journal read shares the same IO owner as late callbacks/AtomicFile writes.
             // In particular, Activity startup must not race another instance's receipt commit.
@@ -164,7 +168,10 @@ public class CrossmathAdsPlugin extends Plugin {
                     if(Looper.myLooper()!=Looper.getMainLooper()||current!=show||!show.lease.willOpen(SystemClock.elapsedRealtime(),active()))return false;
                     JSObject event=new JSObject();event.put("presentationId",presentation);notifyListeners("fullscreenOpened",event);reconcileBanner();return true;
                 }
-                public void earned(){if(rewarded&&show.lease.opened())persistReceipt(id,"earned");}
+                private void diagnostic(AdDiagnostic.Phase phase){try{if(!disposed&&show.lease.opened()&&hasListeners("adDiagnostic")){JSObject e=new JSObject();e.put("format",rewarded?"rewarded":"interstitial");e.put("phase",phase.name());e.put("operation",presentation);e.put("outcome",phase==AdDiagnostic.Phase.reward_callback?"earned":"none");notifyListeners("adDiagnostic",e);}}catch(RuntimeException ignored){/* optional diagnostic */}}
+                public void shown(){if(current==show)diagnostic(AdDiagnostic.Phase.shown);}
+                public void impression(){if(current==show)diagnostic(AdDiagnostic.Phase.impression);}
+                public void earned(){if(rewarded&&show.lease.opened()){diagnostic(AdDiagnostic.Phase.reward_callback);persistReceipt(id,"earned");}}
                 public void closed(){main.post(()->finish(show,show.lease.opened()?"shown":"cancelled"));}
                 public void failed(){main.post(()->finish(show,show.lease.opened()?"shown":"failed"));}
                 public void terminal(FullscreenOutcome outcome){main.post(()->finish(show,outcome.result,outcome.evidence));}
