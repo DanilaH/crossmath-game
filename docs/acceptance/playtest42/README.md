@@ -30,3 +30,7 @@ Browser reports label valid synthetic game preconditions. The source harness inj
 `browser-report.json`, `contract-report.json`, `unit-report.json`, `local-native.txt` and exact source spans are reviewable local evidence. CI uploads fresh reports at .test-output/playtest42 plus all existing evidence. No intermediate APK is delivered. #43 prepares one stable-signed final combined candidate, exact green-CI payload verification and an honest device/preflight gate report.
 
 KIT IMPACT: **REUSE** confirmed receipts / optional diagnostics / committed-analytics ownership recipe; **CANDIDATE** small typed own adapter. No kit runtime extraction/pin change or Guru transport parity.
+
+## Build-isolation correction after CI606
+
+CI606 passed616 unit tests,31 explicit RC observation tests, all5 PT42 browser cases and the prior RC regression/migration/banner suites. The next issuance-pilot build correctly failed the retained production-web exclusion guard: the internal measurement-cause literal `league-join` collided with the existing DOM/UI marker. The local unchanged build reproduced that exact error, and minified context identified `cause.type` as the occurrence. Rename only the app-internal cause to `join-league` consistently in Session/Measurements; the public event remains `league_joined`. The UI exclusion guard is unchanged. No League enablement, schema/event name, save, gameplay, balance or SDK behavior change. Rebuild pilot/its actual browser transitions and rerun the complete project CI on the correction.

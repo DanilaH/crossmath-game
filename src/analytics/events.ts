@@ -37,7 +37,7 @@ export type MeasurementCause=
  |{type:'system'}|{type:'command';action:BoardAction['type'];wrong:boolean;operation:string}
  |{type:'help';operation:string;receipt:HelpReceipt}
  |{type:'entry';source:EntrySource;replacing?:boolean;resumed?:boolean}
- |{type:'navigate';screen:string;resultAction:'home'|'next'}|{type:'restart'}|{type:'league-join'}|{type:'reward';id:string;coins:number;credits:number;lives:number};
+ |{type:'navigate';screen:string;resultAction:'home'|'next'}|{type:'restart'}|{type:'join-league'}|{type:'reward';id:string;coins:number;credits:number;lives:number};
 
 const fields:{[K in EventName]:readonly (keyof EventParams[K])[]}={
  first_playable_open:[],puzzle_started_by_player:['entry'],puzzle_resumed_by_player:[],puzzle_first_action:['activeSeconds','latencyMs'],puzzle_completed:['first','activeSeconds','assisted','coins','xp'],
@@ -167,7 +167,7 @@ export class Measurements {
     else for(let i=old.replacements.length;i<q.replacements.length;i++)this.emit(after,'quest_set_replaced',`${key}:${i}:${JSON.stringify(q.replacements[i])}`,{slot:q.replacements[i]!.slot});
    }
    for(const key of after.meta.setReceipts)if(!before.meta.setReceipts.includes(key))this.emit(after,'quest_set_completed',key,{});
-   if(after.league?.active&&after.league.active.id!==before.league?.active?.id&&cause.type==='league-join')this.emit(after,'league_joined',after.league.active.id,{});
+   if(after.league?.active&&after.league.active.id!==before.league?.active?.id&&cause.type==='join-league')this.emit(after,'league_joined',after.league.active.id,{});
    if(cause.type==='reward'){
     const {id,coins,credits,lives}=cause,entry=after.ads.requests[id];
     if(entry?.settlement==='earned'&&before.ads.requests[id]?.settlement!=='earned'&&(coins>0||credits>0||lives>0)){

@@ -5,8 +5,8 @@
   "defaultCustomTelemetry": "DISABLED",
   "sourceProof": {
     "main": "7dd61bc573ec80fc544d1f698853c02d9e9a4bf1e4a84bbbb96089d826ead6ec",
-    "session": "88938f3c647963e99eef7297a8cd58f6aa7601e71782a5024b0cfc759ac10d73",
-    "events": "3e8385d5dbbb5cc4b26c2924e10b297dfb7e9221f61c8b43c6aec763e2b1aa40",
+    "session": "297b88db89110235fe1dc945d19dac1cf80ed4b1516443829e985aa150e2a321",
+    "events": "fa2bea00113d8f09091c19b2ae5b93afbd44bc9108669c449b83b3b7d2dfee3c",
     "nativeApiMapping": "45c17e1ebd488a9db29399895f6a25b91fe47a862ab485f7b5ad19b8562ea88a",
     "nativeBuildPolicy": "c1af974921bae4a219c9c605a52af2d75ea5aaf6b52fd7c33bdfd905c7c57a1d"
   },

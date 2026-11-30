@@ -264,7 +264,7 @@ export class GameSession {
     if(this.busy||!leagueEnabled||this.state.leagueQuarantine)return false;
     const league=joinLeague(this.state.league,this.state.profile.id,this.state.profile.timeZone,this.now());
     if(!league)return false;
-    this.busy=true;try{const next=structuredClone(this.state);next.league=league;await this.persist(next,0,{type:'league-join'});return true;}finally{this.finishWrite();}
+    this.busy=true;try{const next=structuredClone(this.state);next.league=league;await this.persist(next,0,{type:'join-league'});return true;}finally{this.finishWrite();}
   }
   hasDayChange():boolean{return profileDay(this.now(),this.state.profile.timeZone)>this.state.meta.effectiveDay;}
   async refreshDay():Promise<boolean>{

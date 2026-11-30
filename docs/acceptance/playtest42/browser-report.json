@@ -37,7 +37,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "1d75e8bf290eae520664e7542bdc1cd88e5a6c1f46e1b41ff9e7b814b7abcd99",
+          "eventId": "d1a78743e3e26923606bfb7dfa9b861af019f3ae1a974e305f4071e52d9785d4",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -58,7 +58,7 @@
             "eligible": false,
             "reason": "provider-unavailable"
           },
-          "eventId": "8aa7440ef65f348e2a9bd5cd5ed25b08e62ef81828f4b2d9be2aa29d1c5db489",
+          "eventId": "2e46529799da13a20e8aaf02712e9198592d5d3e10d53960a032a5334266c29d",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -111,8 +111,8 @@
           "entrySource": "first-action",
           "name": "puzzle_first_action",
           "params": {
-            "activeSeconds": 0.2549000000003725,
-            "latencyMs": 238
+            "activeSeconds": 0.2250999999996275,
+            "latencyMs": 210
           },
           "eventId": "fb6c71ba3423a7cfdab5a0be365182a64f1dce0ed76ede17a93b59890e6082ed",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
@@ -132,7 +132,7 @@
           "name": "puzzle_completed",
           "params": {
             "first": true,
-            "activeSeconds": 0.2549000000003725,
+            "activeSeconds": 0.2250999999996275,
             "assisted": false,
             "coins": 10,
             "xp": 10
@@ -155,7 +155,7 @@
           "name": "puzzle_summary",
           "params": {
             "reason": "completed",
-            "activeSeconds": 0.2549000000003725,
+            "activeSeconds": 0.2250999999996275,
             "coverage": "complete",
             "mistakes": 0,
             "undo": 0,
@@ -207,7 +207,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "1d75e8bf290eae520664e7542bdc1cd88e5a6c1f46e1b41ff9e7b814b7abcd99",
+          "eventId": "d1a78743e3e26923606bfb7dfa9b861af019f3ae1a974e305f4071e52d9785d4",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -228,7 +228,7 @@
             "eligible": false,
             "reason": "provider-unavailable"
           },
-          "eventId": "8aa7440ef65f348e2a9bd5cd5ed25b08e62ef81828f4b2d9be2aa29d1c5db489",
+          "eventId": "2e46529799da13a20e8aaf02712e9198592d5d3e10d53960a032a5334266c29d",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -281,8 +281,8 @@
           "entrySource": "first-action",
           "name": "puzzle_first_action",
           "params": {
-            "activeSeconds": 0.2549000000003725,
-            "latencyMs": 238
+            "activeSeconds": 0.2250999999996275,
+            "latencyMs": 210
           },
           "eventId": "fb6c71ba3423a7cfdab5a0be365182a64f1dce0ed76ede17a93b59890e6082ed",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
@@ -302,7 +302,7 @@
           "name": "puzzle_completed",
           "params": {
             "first": true,
-            "activeSeconds": 0.2549000000003725,
+            "activeSeconds": 0.2250999999996275,
             "assisted": false,
             "coins": 10,
             "xp": 10
@@ -325,7 +325,7 @@
           "name": "puzzle_summary",
           "params": {
             "reason": "completed",
-            "activeSeconds": 0.2549000000003725,
+            "activeSeconds": 0.2250999999996275,
             "coverage": "complete",
             "mistakes": 0,
             "undo": 0,
@@ -370,7 +370,7 @@
           "params": {
             "format": "interstitial"
           },
-          "eventId": "01739772172cf1697e511747fdb2c47e638acef0ceb727738cfd138bd2a5bc0d",
+          "eventId": "c10cbdefeae5a59d5074f6dc2c3d9f34b12b4ae9aa01a378f7357ace02d1af5a",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": "2f80c9f5e14a9b5c52122c74834478ce5ecf15cf2149cee90dd836562ef4345d"
         },
@@ -391,7 +391,7 @@
             "eligible": false,
             "reason": "gate-or-result-protected"
           },
-          "eventId": "dbcb20c3ef0a3f2c371c527f5269b488b7fcf0c99bc258ce1645791f54b7245c",
+          "eventId": "e972d1ba1b51cb0fb823370afa86ae37e6ae349aaf08e334a97b68e3d520102c",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": "2f80c9f5e14a9b5c52122c74834478ce5ecf15cf2149cee90dd836562ef4345d"
         },
@@ -410,9 +410,9 @@
           "params": {
             "entry": "new"
           },
-          "eventId": "707041c099aea915cbe32cb0cd12978787371ad74cd76a20b04b65a77b134d6c",
+          "eventId": "bdd8e7767f6bdc4604966e0d7627eee6a68dadf0b91782d7264711665a26f2ec",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -448,7 +448,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "4448c4f64c135165423457eed2eb685f9b0547c06933b5078e221f5b3cd77e39",
+          "eventId": "b9a19b0fc6790447c258269433803b44b119cd148676c652295649317d8c8d16",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -469,7 +469,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "beae0a9dd9eba7ea18a1c73db43305a72777f5c301e3443b3e27204f36a883f6",
+          "eventId": "97e5f2fabcd517caac4182e13bd4759b4be7a5635a1186ae2e2051dd111e1d29",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -488,7 +488,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "f3a75b49f21e49a2878193caa798fbacb3f9eb790b517fd6f87a017c3785a985",
+          "eventId": "7abe3a053d69c07b03dabb5429cd5e701e81fbb1b8e64433561f3a04819df815",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -509,7 +509,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "508b9a8c9adc6bd8c04f5438789dd5f735491a78e02a748b55227a88d9b8ceab",
+          "eventId": "aa0b856f8210f1f16f92e343197d5604eb60f784281341164791f9c4ac35d2cc",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -528,9 +528,9 @@
           "params": {
             "destination": "home"
           },
-          "eventId": "f489769985fad67ed8eb4ee8c7f69fa93299964776f03df774d24b7e1427eba9",
+          "eventId": "68d4198ac0c5779553558dcc15d32c071d882e85e02286660adc793e88767bab",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -546,16 +546,16 @@
           "name": "puzzle_summary",
           "params": {
             "reason": "left",
-            "activeSeconds": 0.18770000000111758,
+            "activeSeconds": 0.19869999999925494,
             "coverage": "complete",
             "mistakes": 0,
             "undo": 0,
             "explain": 0,
             "reveal": 0
           },
-          "eventId": "11296dbebeb24ee4af73fdc4924f0d2ee5e66c77c6021866974e6881a215be60",
+          "eventId": "dfbfe4db7d2966f0f0ea01949eaa3a394b44ca1fb2c7f0e5a8f78a272c28ed7e",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -570,9 +570,9 @@
           "entrySource": "resume",
           "name": "puzzle_resumed_by_player",
           "params": {},
-          "eventId": "b79266d82501e6e247573e0b927c386e1203603819c44317b87a6ebbe877e43f",
+          "eventId": "9a84ac5e2717711286121c8eb4b5a0ed88b07b4d7b2d47d386a592a0e1fb9251",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -589,7 +589,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "d7b84f638498bf89b7793a41466651e504273af7ce488badb7ca522d63f188d4",
+          "eventId": "721382f47ab7055ad42ab653327fcb7f1591f23c2fd0d40b4363956dce86c246",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -610,7 +610,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "fe069e61d2aa350b8c8089ee2afd0f6bd92999d435b12901174a2c6f154b3b6e",
+          "eventId": "c1eab98a4ad52f5f6850a809f7f718ab2a54cc8a2fd23b53fe918e58409ec28c",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -628,16 +628,16 @@
           "name": "puzzle_summary",
           "params": {
             "reason": "restarted",
-            "activeSeconds": 0.32360000000149014,
+            "activeSeconds": 0.3301999999973923,
             "coverage": "complete",
             "mistakes": 0,
             "undo": 0,
             "explain": 0,
             "reveal": 0
           },
-          "eventId": "2e3147a872d02685098ae793b004a083e49bbf8c989c49cbb710dc5bf6777c2f",
+          "eventId": "994ce17b011bb3bc36c50165f06340c0e12dd30dc3bbf341047895f1a32bf9b5",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -652,9 +652,9 @@
           "entrySource": "replay",
           "name": "puzzle_restarted",
           "params": {},
-          "eventId": "956f6ac9660f234ff88aeaee0c6642c513719936d76ad239c2fb69cb2447ed49",
+          "eventId": "3bd5027b3b4a5c71f714e1f173665ffa0dae89fd3d2cdb6e110d7c32210772af",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -671,9 +671,9 @@
           "params": {
             "entry": "new"
           },
-          "eventId": "824694f6255c3698bda3ac63a4d495d8d3962560b5f54daa197f34f5a712020c",
+          "eventId": "74fbf88f03b145b4105aad9092cc5a0ec4c69b03571d233f946b7100c7d596de",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -690,7 +690,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "349b9e839c296fbd258e0e69f9da5e491d4e783c0b83cfeeff9175c712b029ec",
+          "eventId": "819a051dccba4f90d441e47bca91a78048cdb31ac05ca2e0f6fbd1eb81225f9e",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -711,7 +711,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "10c45082ccc2ac0d2c266558981ae2488f9d87e394132fa227cb463b7e49c7a5",
+          "eventId": "a1629c9b27cdac447b14ca820e2fe0edd46c26fa0036ed53d32f23e3a58f9791",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -735,9 +735,9 @@
             "balanceCredits": 0,
             "available": true
           },
-          "eventId": "e8a80bcdb9e1704dd7283689a6a58e023df570ab6a7285f0266173c7759e1098",
+          "eventId": "24466d06bb612fd1e50b57c8c81fdb04a2f180036edebcb710488fac1cce0933",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -752,12 +752,12 @@
           "entrySource": "replay",
           "name": "puzzle_first_action",
           "params": {
-            "activeSeconds": 0.10770000000111758,
-            "latencyMs": 324
+            "activeSeconds": 0.10780000000074505,
+            "latencyMs": 329
           },
-          "eventId": "29b638ebb1d6ad40f0c8782ce4de59afad9c89d107f6e5ef4b0daa5b44f98997",
+          "eventId": "e3d829994e43b0058d8a5288ed274969290c6fd100a6bbede047036bcc646905",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -778,9 +778,9 @@
             "coinsDebited": 60,
             "creditsDebited": 0
           },
-          "eventId": "ff18bc862a7444f784e2ca9b647c2495aea5a425285eacd02ce3f2b7045214d0",
+          "eventId": "ab896474a3ec1069ea95a9a0ac20f89dc4cf019081e08b42e90dfcb9448a3528",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -797,7 +797,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "d44cf30342dced7717305504d7198f2efa242f19a892dd3b000e31ef0ffc2cc5",
+          "eventId": "3043f38a57dca7f45accfa7f1daf4a694f32ad79669a6c565a4d9fdff40ab903",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -818,7 +818,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "910d098ad20b4b62dbfaca31e1238584cf19f821c1f8688e7afe337cd0d93bd6",
+          "eventId": "1797f1422c8c1ee038c82e0adcf530c899cb5679f0cff6e71d370899fe3bf405",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         }
@@ -843,7 +843,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "1d75e8bf290eae520664e7542bdc1cd88e5a6c1f46e1b41ff9e7b814b7abcd99",
+          "eventId": "d1a78743e3e26923606bfb7dfa9b861af019f3ae1a974e305f4071e52d9785d4",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -864,7 +864,7 @@
             "eligible": false,
             "reason": "provider-unavailable"
           },
-          "eventId": "8aa7440ef65f348e2a9bd5cd5ed25b08e62ef81828f4b2d9be2aa29d1c5db489",
+          "eventId": "2e46529799da13a20e8aaf02712e9198592d5d3e10d53960a032a5334266c29d",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -917,8 +917,8 @@
           "entrySource": "first-action",
           "name": "puzzle_first_action",
           "params": {
-            "activeSeconds": 0.2549000000003725,
-            "latencyMs": 238
+            "activeSeconds": 0.2250999999996275,
+            "latencyMs": 210
           },
           "eventId": "fb6c71ba3423a7cfdab5a0be365182a64f1dce0ed76ede17a93b59890e6082ed",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
@@ -938,7 +938,7 @@
           "name": "puzzle_completed",
           "params": {
             "first": true,
-            "activeSeconds": 0.2549000000003725,
+            "activeSeconds": 0.2250999999996275,
             "assisted": false,
             "coins": 10,
             "xp": 10
@@ -961,7 +961,7 @@
           "name": "puzzle_summary",
           "params": {
             "reason": "completed",
-            "activeSeconds": 0.2549000000003725,
+            "activeSeconds": 0.2250999999996275,
             "coverage": "complete",
             "mistakes": 0,
             "undo": 0,
@@ -1006,7 +1006,7 @@
           "params": {
             "format": "interstitial"
           },
-          "eventId": "01739772172cf1697e511747fdb2c47e638acef0ceb727738cfd138bd2a5bc0d",
+          "eventId": "c10cbdefeae5a59d5074f6dc2c3d9f34b12b4ae9aa01a378f7357ace02d1af5a",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": "2f80c9f5e14a9b5c52122c74834478ce5ecf15cf2149cee90dd836562ef4345d"
         },
@@ -1027,7 +1027,7 @@
             "eligible": false,
             "reason": "gate-or-result-protected"
           },
-          "eventId": "dbcb20c3ef0a3f2c371c527f5269b488b7fcf0c99bc258ce1645791f54b7245c",
+          "eventId": "e972d1ba1b51cb0fb823370afa86ae37e6ae349aaf08e334a97b68e3d520102c",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": "2f80c9f5e14a9b5c52122c74834478ce5ecf15cf2149cee90dd836562ef4345d"
         },
@@ -1046,9 +1046,9 @@
           "params": {
             "entry": "new"
           },
-          "eventId": "707041c099aea915cbe32cb0cd12978787371ad74cd76a20b04b65a77b134d6c",
+          "eventId": "bdd8e7767f6bdc4604966e0d7627eee6a68dadf0b91782d7264711665a26f2ec",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -1084,7 +1084,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "4448c4f64c135165423457eed2eb685f9b0547c06933b5078e221f5b3cd77e39",
+          "eventId": "b9a19b0fc6790447c258269433803b44b119cd148676c652295649317d8c8d16",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1105,7 +1105,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "beae0a9dd9eba7ea18a1c73db43305a72777f5c301e3443b3e27204f36a883f6",
+          "eventId": "97e5f2fabcd517caac4182e13bd4759b4be7a5635a1186ae2e2051dd111e1d29",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1124,7 +1124,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "f3a75b49f21e49a2878193caa798fbacb3f9eb790b517fd6f87a017c3785a985",
+          "eventId": "7abe3a053d69c07b03dabb5429cd5e701e81fbb1b8e64433561f3a04819df815",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1145,7 +1145,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "508b9a8c9adc6bd8c04f5438789dd5f735491a78e02a748b55227a88d9b8ceab",
+          "eventId": "aa0b856f8210f1f16f92e343197d5604eb60f784281341164791f9c4ac35d2cc",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1164,9 +1164,9 @@
           "params": {
             "destination": "home"
           },
-          "eventId": "f489769985fad67ed8eb4ee8c7f69fa93299964776f03df774d24b7e1427eba9",
+          "eventId": "68d4198ac0c5779553558dcc15d32c071d882e85e02286660adc793e88767bab",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -1182,16 +1182,16 @@
           "name": "puzzle_summary",
           "params": {
             "reason": "left",
-            "activeSeconds": 0.18770000000111758,
+            "activeSeconds": 0.19869999999925494,
             "coverage": "complete",
             "mistakes": 0,
             "undo": 0,
             "explain": 0,
             "reveal": 0
           },
-          "eventId": "11296dbebeb24ee4af73fdc4924f0d2ee5e66c77c6021866974e6881a215be60",
+          "eventId": "dfbfe4db7d2966f0f0ea01949eaa3a394b44ca1fb2c7f0e5a8f78a272c28ed7e",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -1206,9 +1206,9 @@
           "entrySource": "resume",
           "name": "puzzle_resumed_by_player",
           "params": {},
-          "eventId": "b79266d82501e6e247573e0b927c386e1203603819c44317b87a6ebbe877e43f",
+          "eventId": "9a84ac5e2717711286121c8eb4b5a0ed88b07b4d7b2d47d386a592a0e1fb9251",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -1225,7 +1225,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "d7b84f638498bf89b7793a41466651e504273af7ce488badb7ca522d63f188d4",
+          "eventId": "721382f47ab7055ad42ab653327fcb7f1591f23c2fd0d40b4363956dce86c246",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1246,7 +1246,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "fe069e61d2aa350b8c8089ee2afd0f6bd92999d435b12901174a2c6f154b3b6e",
+          "eventId": "c1eab98a4ad52f5f6850a809f7f718ab2a54cc8a2fd23b53fe918e58409ec28c",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1264,16 +1264,16 @@
           "name": "puzzle_summary",
           "params": {
             "reason": "restarted",
-            "activeSeconds": 0.32360000000149014,
+            "activeSeconds": 0.3301999999973923,
             "coverage": "complete",
             "mistakes": 0,
             "undo": 0,
             "explain": 0,
             "reveal": 0
           },
-          "eventId": "2e3147a872d02685098ae793b004a083e49bbf8c989c49cbb710dc5bf6777c2f",
+          "eventId": "994ce17b011bb3bc36c50165f06340c0e12dd30dc3bbf341047895f1a32bf9b5",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -1288,9 +1288,9 @@
           "entrySource": "replay",
           "name": "puzzle_restarted",
           "params": {},
-          "eventId": "956f6ac9660f234ff88aeaee0c6642c513719936d76ad239c2fb69cb2447ed49",
+          "eventId": "3bd5027b3b4a5c71f714e1f173665ffa0dae89fd3d2cdb6e110d7c32210772af",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "177f1be35a5d83f57c83de166a9d355bbed0ef38dbec0815c42d96861f11f769"
+          "attemptKey": "8efd62e1791f8d346038d5b7859c8f350c46152e80b09d0dc3b2bcdfa7870f3e"
         },
         {
           "schemaVersion": 1,
@@ -1307,9 +1307,9 @@
           "params": {
             "entry": "new"
           },
-          "eventId": "824694f6255c3698bda3ac63a4d495d8d3962560b5f54daa197f34f5a712020c",
+          "eventId": "74fbf88f03b145b4105aad9092cc5a0ec4c69b03571d233f946b7100c7d596de",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -1326,7 +1326,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "349b9e839c296fbd258e0e69f9da5e491d4e783c0b83cfeeff9175c712b029ec",
+          "eventId": "819a051dccba4f90d441e47bca91a78048cdb31ac05ca2e0f6fbd1eb81225f9e",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1347,7 +1347,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "10c45082ccc2ac0d2c266558981ae2488f9d87e394132fa227cb463b7e49c7a5",
+          "eventId": "a1629c9b27cdac447b14ca820e2fe0edd46c26fa0036ed53d32f23e3a58f9791",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1371,9 +1371,9 @@
             "balanceCredits": 0,
             "available": true
           },
-          "eventId": "e8a80bcdb9e1704dd7283689a6a58e023df570ab6a7285f0266173c7759e1098",
+          "eventId": "24466d06bb612fd1e50b57c8c81fdb04a2f180036edebcb710488fac1cce0933",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -1388,12 +1388,12 @@
           "entrySource": "replay",
           "name": "puzzle_first_action",
           "params": {
-            "activeSeconds": 0.10770000000111758,
-            "latencyMs": 324
+            "activeSeconds": 0.10780000000074505,
+            "latencyMs": 329
           },
-          "eventId": "29b638ebb1d6ad40f0c8782ce4de59afad9c89d107f6e5ef4b0daa5b44f98997",
+          "eventId": "e3d829994e43b0058d8a5288ed274969290c6fd100a6bbede047036bcc646905",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -1414,9 +1414,9 @@
             "coinsDebited": 60,
             "creditsDebited": 0
           },
-          "eventId": "ff18bc862a7444f784e2ca9b647c2495aea5a425285eacd02ce3f2b7045214d0",
+          "eventId": "ab896474a3ec1069ea95a9a0ac20f89dc4cf019081e08b42e90dfcb9448a3528",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -1433,7 +1433,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "d44cf30342dced7717305504d7198f2efa242f19a892dd3b000e31ef0ffc2cc5",
+          "eventId": "3043f38a57dca7f45accfa7f1daf4a694f32ad79669a6c565a4d9fdff40ab903",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1454,7 +1454,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "910d098ad20b4b62dbfaca31e1238584cf19f821c1f8688e7afe337cd0d93bd6",
+          "eventId": "1797f1422c8c1ee038c82e0adcf530c899cb5679f0cff6e71d370899fe3bf405",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1473,9 +1473,9 @@
           "params": {
             "format": "rewarded"
           },
-          "eventId": "8d060a8ca94305ea3072bdce22c900ab7dc82f36478d84d51d4c3a1463eb2b4e",
+          "eventId": "7faaa1e1adcf51ea1b9fda6ce222232c515083415310bf0978c99a4e7c769989",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -1494,9 +1494,9 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "2cf2ed85f6c98dbed1fd68b2b52ff755689f25e2e9f06e69b0d86a0625dd7716",
+          "eventId": "f900dca09178250fbf150fcc121501de657a0d5fe7f0f0f517f328f10531eedb",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -1513,9 +1513,9 @@
           "params": {
             "format": "rewarded"
           },
-          "eventId": "78ed9f5df24be6eb6dabb72bf001e3cacea469e385f1e095ef9f4a2580e4ffec",
+          "eventId": "0cc9a22692e2c5d20e2001bfee422cf989cb7569308e470fea439bc1cb736d39",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -1532,9 +1532,9 @@
           "params": {
             "format": "rewarded"
           },
-          "eventId": "9d65d5000aa5b3076e3e3ecaaff57f5d52698b51809aadd1834566b03052e823",
+          "eventId": "7ab6cb0e9f6d19812e9003d7fca63350831a75df71b619c3e489fcf28412cf39",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -1551,9 +1551,9 @@
           "params": {
             "format": "rewarded"
           },
-          "eventId": "23a789b395c741124314bb2de8fedb16510ed4c8677df556cdb459694465a851",
+          "eventId": "4906b906ba87ac7f921b75c258e1a12abc06d6bdc39ac8def30a85bf01351c02",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -1571,7 +1571,7 @@
             "outcome": "earned",
             "evidence": "sdk"
           },
-          "eventId": "a975baeee2e96c4af0f2cf9d7044df08f268e779e2021f758087a5ae5f51c540",
+          "eventId": "9cfea050eb715439b950c55a94391bc1f8d2599a0050cfe3ddb7d36f72989231",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1591,7 +1591,7 @@
             "outcome": "earned",
             "evidence": "durable-receipt"
           },
-          "eventId": "2afa8a687f13be9a9a3d64a712206834820df2081e8c63d3591601b06e13840b",
+          "eventId": "f89acc0e0ff8b32d0c2d49a1aed9f831f2e6d6317b7a52cff3a5296fa71d0ed6",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1612,9 +1612,9 @@
             "outcome": "shown",
             "evidence": "legacy"
           },
-          "eventId": "6282ca3a84b5aedf58a57ecc33ffecce0bd52d7b2b7d16e87188388a424bdfce",
+          "eventId": "9c15906c20fa93ee68ce25deaa8b5a730df8f06f2d407560c46b42b6442c0f31",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         },
         {
           "schemaVersion": 1,
@@ -1635,7 +1635,7 @@
             "credits": 1,
             "lives": 0
           },
-          "eventId": "d510b9d3817ea801d8600a37d8364f13f10775bb32ba0124d9a10c0edc0e46dd",
+          "eventId": "50742c9dbeca53983ccd479dff4db0dfefadcd1317406838d1984a3a0c995e00",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1658,7 +1658,7 @@
             "credits": 1,
             "lives": 0
           },
-          "eventId": "8548dd8663de97bc7e66d1675f5e33adf0342b386523f0370b1b7dbed0abf022",
+          "eventId": "87f6903e98332780de1737fbebef2f4c38f39b3b4f63da991b51723aa32505ff",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1677,7 +1677,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "9319a2602fdf4ec22548e93ed00c402e74cbc404b1ca76df0f821cc7f9712671",
+          "eventId": "9c031c6221a41a8beadf1bb05c2020353c157283326acec7a3cea990d57efdc2",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1698,7 +1698,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "7815fc15d6f5dd1598077a562e806d8fa3b4562ebfb691a2c482e1b71e339c00",
+          "eventId": "6a2e661aa2d2fa8ff75ea16a9ffc6f4ea36129ac6d7adf7b4b8cbee60dce60f0",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
           "attemptKey": null
         },
@@ -1716,11 +1716,11 @@
           "name": "ad_return_to_input",
           "params": {
             "format": "rewarded",
-            "latencyMs": 121
+            "latencyMs": 111
           },
-          "eventId": "6b4bd851ad1bb10f5ff645419304d66845f7a75224634281858d8e5ddc8b86f0",
+          "eventId": "3e3ad7fd590eeb2d4fb0f5695db3ae0c3bb79c4635d043861f12d3883b9fb022",
           "cohortKey": "881096c4a9c5a3ce189b02135b55cb981b0d75f77a8b4d88f0d84539c1382174",
-          "attemptKey": "dc6aae2230caeeb098ea0b6f86af98a60e6e6e7ca61d354620d5502e34eb1c8c"
+          "attemptKey": "6d52316da99da5beb2e1a545275d53d9af4bb76bf2ec4894071a707c3de52e75"
         }
       ]
     },
@@ -1743,7 +1743,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "dee5cc118dc26e294aa95a430efed94816665d84dd35664c6265979a112a603e",
+          "eventId": "b53732bba36463f681d76a21401aeb6ff2fc3a8fe684e0a5fb94a7e062aebe2c",
           "cohortKey": "e40d2cd154b0c56cacea175a414d1028c62b8b3d74ac87ae286c6aefd6e824b2",
           "attemptKey": null
         },
@@ -1764,7 +1764,7 @@
             "eligible": false,
             "reason": "provider-unavailable"
           },
-          "eventId": "fef211e8cf331d4e80228c2b702e22af0249c18731a88afd966077d0a5413462",
+          "eventId": "84bcbbdc9a1591f1c13519e43e6f9c8d367332ef07cf9dc568905212e3d7d50d",
           "cohortKey": "e40d2cd154b0c56cacea175a414d1028c62b8b3d74ac87ae286c6aefd6e824b2",
           "attemptKey": null
         },
@@ -1818,7 +1818,7 @@
           "name": "puzzle_summary",
           "params": {
             "reason": "left",
-            "activeSeconds": 0.1662999999988824,
+            "activeSeconds": 0.1352999999988824,
             "coverage": "unavailable",
             "mistakes": null,
             "undo": null,
@@ -1920,7 +1920,7 @@
           "params": {
             "format": "banner"
           },
-          "eventId": "9364cd43bad97f9f2238e83eedf3819f87ced1505c032371d4e0a2448d249073",
+          "eventId": "bda6fbce20034025e98f2e21f15fb3b97c8c1f6a8c1094a386171faf7319c09b",
           "cohortKey": "e40d2cd154b0c56cacea175a414d1028c62b8b3d74ac87ae286c6aefd6e824b2",
           "attemptKey": null
         },
@@ -1941,7 +1941,7 @@
             "eligible": true,
             "reason": "eligible"
           },
-          "eventId": "540b8c5c28ca96e5ca9f4338a7ed35502248120aa9f806f7ce7a1d1085213fde",
+          "eventId": "2cd5831997444ac01037ee924e7011e19349ae4bf88ed449ac4171947bc661cf",
           "cohortKey": "e40d2cd154b0c56cacea175a414d1028c62b8b3d74ac87ae286c6aefd6e824b2",
           "attemptKey": null
         },
@@ -1959,7 +1959,7 @@
           "name": "puzzle_completed",
           "params": {
             "first": true,
-            "activeSeconds": 0.4262000000011176,
+            "activeSeconds": 0.4157999999988824,
             "assisted": false,
             "coins": 55,
             "xp": 15
@@ -1982,7 +1982,7 @@
           "name": "puzzle_summary",
           "params": {
             "reason": "completed",
-            "activeSeconds": 0.4262000000011176,
+            "activeSeconds": 0.4157999999988824,
             "coverage": "unavailable",
             "mistakes": null,
             "undo": null,
