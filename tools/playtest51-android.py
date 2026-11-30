@@ -136,6 +136,20 @@ def video(kind, control):
     callbacks = {event: "rewarded."+event+" placement="+kind in trace for event in ("shown","impression","earned_callback","dismissed")}
     checks[kind] = callbacks
     checkpoint()
+    if not terminal and callbacks["earned_callback"] and visible_balance and scenario in ("store-coin","store-hint"):
+        # Simulate closing an app after the SDK earned event, with an isolated profile.
+        expected = int(visible_balance[1]) + (10 if kind == "store-coin" else 1)
+        callbacks["coldRecovery"] = {"expected": expected, "verifiedLaunches": 0}
+        checkpoint()
+        for launch_number in (1, 2):
+            shell("am", "force-stop", package)
+            shell("am", "start", "-W", "-n", package+"/com.danilah.crossmath.MainActivity")
+            click(r"Ресурсы\s*[·].*монет", 30)
+            wait(field+rf": {expected}(?!\d)", 18, False)
+            screenshot(f"{kind}-cold-paid-{launch_number}")
+            callbacks["coldRecovery"]["verifiedLaunches"] = launch_number
+            callbacks["visibleReward"] = expected-int(visible_balance[1])
+            checkpoint()
     if terminal and callbacks["earned_callback"] and visible_balance:
         expected = int(visible_balance[1]) + (10 if kind == "store-coin" else 1)
         wait(field+rf": {expected}(?!\d)", 15, False)
