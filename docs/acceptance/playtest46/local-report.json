@@ -1,0 +1,226 @@
+[
+  {
+    "key": "320x480-ru-light",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 113,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "320x480-ru-dark",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 113,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "320x480-en-light",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 113,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "320x480-en-dark",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 113,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "360x640-ru-light",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "360x640-ru-dark",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "360x640-en-light",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "360x640-en-dark",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "390x844-ru-light",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "390x844-ru-dark",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "390x844-en-light",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "390x844-en-dark",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "412x915-ru-light",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "412x915-ru-dark",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "412x915-en-light",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  },
+  {
+    "key": "412x915-en-dark",
+    "measured": {
+      "days": 42,
+      "rows": 6,
+      "documentScroll": 0,
+      "scroll": 0,
+      "playInView": true,
+      "arrows": [
+        44,
+        44
+      ]
+    }
+  }
+]

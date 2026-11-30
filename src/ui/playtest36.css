@@ -188,3 +188,75 @@ body.in-hub #shell > #root-tabs {
 html[data-host="browser"] body.in-hub {
   --hub-inline-padding:max(10px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
 }
+
+/* The Daily grid always reserves six weeks. The header and selected action stay small. */
+#hub[data-screen="calendar"] { gap:6px; }
+#hub[data-screen="calendar"] .daily-month { padding:3px 4px 5px; }
+#hub[data-screen="calendar"] .month-navigation {
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr) 44px;
+  align-items:center;
+  gap:3px;
+  margin-bottom:2px;
+}
+#hub[data-screen="calendar"] .month-navigation .month-arrow { min-height:44px; width:44px; }
+.calendar-month-label { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:2px 6px; min-height:44px; }
+#hub[data-screen="calendar"] .calendar-month-label h2 { margin:0; font-size:.95em; }
+.month-trophy-progress { display:inline-flex; align-items:center; gap:2px; font-size:.82em; white-space:nowrap; }
+.month-trophy-progress svg { width:17px; height:17px; color:var(--reward-ink); }
+#trophy-archive { min-height:32px; padding-inline:5px; color:var(--action-ink); font-size:.8em; text-decoration:underline; }
+#hub[data-screen="calendar"] .month-grid { grid-template-rows:16px repeat(6, 40px); }
+#hub[data-screen="calendar"] .month-day {
+  grid-template:1fr / 1fr;
+  place-items:center;
+  position:relative;
+  min-height:40px;
+}
+.month-day-mark { position:absolute; inset:auto 2px 2px auto; }
+.month-day-mark svg { display:block; width:11px; height:11px; }
+.goal-segments + .tool-icon, .goals-entry > .tool-icon { width:16px; height:16px; }
+#hub[data-screen="calendar"] .daily-selection {
+  position:sticky;
+  bottom:0;
+  z-index:1;
+  grid-template-columns:auto 1fr auto;
+  gap:2px 6px;
+  padding:5px 7px;
+}
+#hub[data-screen="calendar"] .daily-selection .date-ticket { margin:3px; }
+#hub[data-screen="calendar"] .daily-selection-copy { font-size:.82em; gap:0; }
+#hub[data-screen="calendar"] .daily-selection #daily-play {
+  grid-area:1 / 3;
+  min-height:48px;
+  max-width:11rem;
+  padding-inline:7px;
+  font-size:.84em;
+}
+#hub[data-screen="calendar"] .daily-selection #daily-today { grid-column:2 / -1; min-height:44px; font-size:.8em; }
+#hub[data-screen="calendar"] .goals-entry { padding-block:4px; min-height:44px; }
+.daily-archive-list { display:grid; gap:4px; }
+.daily-archive-list button {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  text-align:left;
+  min-height:48px;
+  border-bottom:1px solid var(--play-line);
+}
+.date-ticket { grid-template-rows:auto minmax(0,1fr); overflow:visible; }
+.date-ticket .tear-month { padding-block:3px; line-height:1.18; }
+.date-ticket.compact .tear-month { padding-block:2px; }
+.date-ticket::before,.date-ticket::after,.date-ticket.compact::before,.date-ticket.compact::after {
+  height:5px;
+  top:-5px;
+}
+.league-avatar { flex-shrink:0; aspect-ratio:1; overflow:hidden; }
+.league-avatar-face {
+  display:block;
+  width:100%;
+  height:100%;
+  aspect-ratio:1;
+  border-radius:50%;
+  background-repeat:no-repeat;
+  background-size:400% 400%;
+}

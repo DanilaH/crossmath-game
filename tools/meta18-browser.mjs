@@ -72,7 +72,7 @@ try{
   }
   {
    const {context,page}=await episode('archive');const before=await snapshot(page);
-   await tap(page,'#trophy-archive summary');await tap(page,'[data-trophy="2026-10"]');
+   await tap(page,'#trophy-archive');await tap(page,'[data-trophy="2026-10"]');
    assert.match(await page.locator('#calendar-month').innerText(),/Октябрь/i);assert.equal(await page.locator('#month-trophy').getAttribute('data-month'),'2026-10');
    assert.equal(await page.locator('.month-day').count(),31);await view(page,'archive-october');await page.reload();await ready(page);
    assert.equal((await snapshot(page)).meta.calendarTrophyMonth,'2026-10');await tap(page,'#daily-today');assert.equal((await snapshot(page)).meta.calendarTrophyMonth,undefined);
@@ -101,9 +101,9 @@ try{
   for(const fixture of ['partial','missed','history1100']){
    const {context,page}=await episode(fixture);const before=await snapshot(page);
    if(fixture==='history1100'){
-    assert.equal(before.meta.completedDates.length,1100);await tap(page,'#trophy-archive summary');
+    assert.equal(before.meta.completedDates.length,1100);await tap(page,'#trophy-archive');
     const first=await page.locator('[data-trophy]').first().getAttribute('data-trophy');await tap(page,'[data-trophy="'+first+'"]');
-   }else assert.equal(await page.locator('#month-trophy').getAttribute('data-status'),fixture);
+   }else assert.equal(await page.locator('#month-trophy').getAttribute('data-status'),fixture==='partial'?'available':fixture);
    await view(page,fixture);await page.reload();await ready(page);assert.deepEqual((await snapshot(page)).profile,before.profile);assert.deepEqual((await snapshot(page)).career,before.career);await context.close();
   }
   for(const language of ['ru','en']){

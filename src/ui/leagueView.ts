@@ -9,7 +9,10 @@ const el=<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',text='')=>{const n
 export function leagueAvatar(id:string,portrait=0):HTMLElement{
  const avatar=el('span','league-avatar');avatar.setAttribute('aria-hidden','true');
  if(id==='self')avatar.classList.add('is-self');
- {avatar.style.backgroundImage=`url("${portraits}")`;avatar.style.backgroundPosition=`${portrait%4*100/3}% ${Math.floor(portrait/4)*100/3}%`;}
+ const face=el('span','league-avatar-face');
+ face.style.backgroundImage=`url("${portraits}")`;
+ face.style.backgroundPosition=`${portrait%4*100/3}% ${Math.floor(portrait/4)*100/3}%`;
+ avatar.append(face);
  return avatar;
 }
 export function leagueMedal(place:number,tier:string):HTMLElement{

@@ -13,15 +13,13 @@ export function calendarPuzzle(day:string, legacy = false):string {
   const offset = calendarDayIndex(day) - calendarDayIndex(routes.dailyEpoch);
   return sequence[((offset % sequence.length) + sequence.length) % sequence.length]!;
 }
-export function dateAvailable(createdAt:string,zone:string,effectiveDay:string,selected:string):boolean {
+export function dateAvailable(effectiveDay:string,selected:string):boolean {
   if(!isCalendarDay(selected))return false;
-  return selected>=dailyArchiveStart(createdAt,zone,effectiveDay)&&selected<=effectiveDay;
+  return selected>=dailyArchiveStart(effectiveDay)&&selected<=effectiveDay;
 }
 
-export function dailyArchiveStart(createdAt:string,zone:string,effectiveDay:string):string {
-  const oldest=dayFromIndex(calendarDayIndex(effectiveDay)-config.calendar.previousDaysAccessible);
-  const created=profileDay(createdAt,zone);
-  return created>oldest?created:oldest;
+export function dailyArchiveStart(effectiveDay:string):string {
+  return dayFromIndex(calendarDayIndex(effectiveDay)-config.calendar.previousDaysAccessible);
 }
 
 export function canResumeDaily(attempt: Attempt | undefined): boolean {

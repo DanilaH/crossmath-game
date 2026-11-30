@@ -1,5 +1,5 @@
 import type { Completion, Save } from '../app/model';
-import { calendarDayIndex, canResumeDaily, dailyArchiveStart, dayFromIndex, isCalendarDay, profileDay } from './calendar';
+import { calendarDayIndex, canResumeDaily, dailyArchiveStart, dayFromIndex, isCalendarDay } from './calendar';
 
 export interface MonthlyTrophy { earnedAt: string | null }
 
@@ -58,17 +58,12 @@ export function validateMonthlyTrophies(save: Save): void {
 
 export function trophyMonthStatus(save: Save, month: string) {
   const {first,total} = monthBounds(month);
-  const {createdAt,timeZone} = save.profile;
   const {completedDates,effectiveDay,monthlyTrophies,inactive} = save.meta;
   const solved = new Set(completedDates.filter(date=>date.startsWith(month)));
   const base = {total,solved:solved.size};
   if (monthlyTrophies?.[month]) return {...base,kind:'earned'} as const;
-  const created = profileDay(createdAt,timeZone);
-  if (created.startsWith(month) && created !== `${month}-01`) {
-    return {...base,kind:'partial',nextMonth:dayFromIndex(first+total).slice(0,7)} as const;
-  }
   let playableDay: string | undefined;
-  const archiveStart=dailyArchiveStart(createdAt,timeZone,effectiveDay);
+  const archiveStart=dailyArchiveStart(effectiveDay);
   for (let index=first; index<first+total; index++) {
     const day = dayFromIndex(index);
     if (day > effectiveDay) break;
@@ -84,7 +79,7 @@ export function trophyMonthStatus(save: Save, month: string) {
 export function reachablePastTrophies(save:Save) {
   const {effectiveDay,inactive}=save.meta;
   const current=effectiveDay.slice(0,7);
-  const first=dailyArchiveStart(save.profile.createdAt,save.profile.timeZone,effectiveDay);
+  const first=dailyArchiveStart(effectiveDay);
   const months=new Set<string>();
   for(let index=calendarDayIndex(first);index<calendarDayIndex(current+'-01');index++) {
     months.add(dayFromIndex(index).slice(0,7));

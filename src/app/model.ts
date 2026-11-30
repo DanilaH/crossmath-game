@@ -232,7 +232,7 @@ export function decodeSave(input: unknown): Save {
   const archive=s.meta.archivedDailyResults;
   if (archive !== undefined) {
     if (!archive || typeof archive!=='object' || Array.isArray(archive)) return fail();
-    const first=dailyArchiveStart(p.createdAt,p.timeZone,s.meta.effectiveDay);
+    const first=dailyArchiveStart(s.meta.effectiveDay);
     const completed=new Set(s.meta.completedDates);
     const solved=new Set(p.solvedIds);
     for (const [day,receipt] of Object.entries(archive)) {

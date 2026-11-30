@@ -49,7 +49,7 @@ describe('D calendar and mode state',()=>{
  it('uses fixed IANA dates, leap days and mathematical modulo before the epoch',()=>{
   expect(profileDay('2026-11-18T20:30:00Z','Asia/Yekaterinburg')).toBe('2026-11-19');expect(profileDay('2026-11-18T20:30:00Z','America/New_York')).toBe('2026-11-18');
   expect(calendarDayIndex('2024-03-01')-calendarDayIndex('2024-02-28')).toBe(2);expect(calendarPuzzle('2025-12-31')).toBe(dailyBank.at(-1));expect(calendarPuzzle('2025-12-31',true)).toBe(routes.dailySequence.at(-1));
-  expect(dateAvailable('2026-10-01T12:00:00Z','UTC','2026-11-18','2026-10-19')).toBe(true);expect(dateAvailable('2026-10-01T12:00:00Z','UTC','2026-11-18','2026-10-18')).toBe(false);expect(dateAvailable('2026-11-18T12:00:00Z','UTC','2026-11-18','2026-11-17')).toBe(false);
+  expect(dateAvailable('2026-11-18','2026-10-19')).toBe(true);expect(dateAvailable('2026-11-18','2026-10-18')).toBe(false);expect(dateAvailable('2026-11-18','2026-11-17')).toBe(true);
  });
  it('unlocks Free after 3; preserves a separate campaign and free attempt, IDs and active time',async()=>{
   const{session,repo}=await setup();expect(await session.openFree('easy')).toBe('unavailable');await campaign(session,3);await session.next();
@@ -80,7 +80,7 @@ describe('D calendar and mode state',()=>{
  });
  it('finishes an old started Daily outside the window, preserving its bonus date and refusing a new attempt',async()=>{
   const{session,clock}=await setup();await campaign(session,5);await session.openDaily('2026-11-18');const attempt=session.state.attempt.id;await session.openCampaign();
-  clock.now='2026-12-20T12:00:00Z';await session.refreshDay();expect(dateAvailable(session.state.profile.createdAt,'UTC',session.state.meta.effectiveDay,'2026-11-18')).toBe(false);
+  clock.now='2026-12-20T12:00:00Z';await session.refreshDay();expect(dateAvailable(session.state.meta.effectiveDay,'2026-11-18')).toBe(false);
   expect(await session.openDaily('2026-11-18')).toBe('opened');expect(session.state.attempt.id).toBe(attempt);expect(await session.restart()).toBe(false);await win(session);expect(session.state.meta.completedDates).toContain('2026-11-18');expect(contribution('daily',{puzzleId:session.state.attempt.puzzleId,mode:'daily',dayKey:'2026-11-18'},session.state.meta.effectiveDay)).toBe(0);
   expect(await session.openDaily('2026-11-18')).toBe('unavailable');
  });
@@ -382,10 +382,10 @@ describe('Daily calendar trophies',()=>{
   expect(session.state.meta.monthlyTrophies).toEqual(saved.meta.monthlyTrophies);
   expect(session.state.profile.coins).toBe(wallet);
  });
- it('uses the creation day and live saved layouts to find the earliest eligible missing day',async()=>{
+ it('allows pre-install dates and uses live saved layouts to find the earliest eligible missing day',async()=>{
   const month='2026-01',first=month+'-01',second=month+'-02';
   const late=profile(month+'-20');
-  expect(trophyMonthStatus(late,month)).toEqual({kind:'partial',total:31,solved:0,nextMonth:'2026-02'});
+  expect(trophyMonthStatus(late,month)).toEqual({kind:'available',total:31,solved:0,playableDay:first});
   const {session,clock}=await setup('2026-01-05',profile(first));
   expect(await session.openDaily(first)).toBe('opened');
   const live=structuredClone(session.state.attempt);
@@ -670,7 +670,7 @@ describe('Reachable previous monthly trophies',()=>{
   expect(january?.status.playableDay).toBe(status==='playing'?day:undefined);
   expect(await session.openDaily(day)).toBe(status==='playing'?'opened':'unavailable');
  });
- it('handles a leap day and excludes a partial first month',async()=>{
+ it('handles a leap day and treats before-install days like other expired dates',async()=>{
   for(const created of ['2028-02-01','2028-02-20']){
    const seed=almostDone('2028-02',29,created);
    const {session}=await setup('2028-03-30',seed);

@@ -91,7 +91,7 @@ function eligibleTarget(save: Save, attempt: Attempt): boolean {
   if (attempt.status !== 'out-of-lives' || attempt.lives !== 0 ||
       save.ads.continued[attempt.runId ?? attempt.id]) return false;
   if (attempt.mode === 'daily' && attempt.dayKey) {
-    return dateAvailable(save.profile.createdAt, save.profile.timeZone, save.meta.effectiveDay, attempt.dayKey);
+    return dateAvailable(save.meta.effectiveDay, attempt.dayKey);
   }
   const run = save.career.run;
   return attempt.mode === 'endless' && !!run && run.id === attempt.runId && run.status === 'failed';

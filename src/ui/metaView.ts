@@ -1,4 +1,5 @@
 import {dateTicket,humanDate} from './dateTicket';
+import {toolIcon} from './toolIcon';
 import {achievementIcon} from './achievementIcon';
 import {leagueAvatar} from './leagueView';
 import {leagueEnabled} from '../meta/league';
@@ -15,7 +16,7 @@ import { goals } from '../meta/missions';
 import { activeTrackGoal, trackGoalDefinitions } from '../meta/trackGoals';
 import type { TrackGoalId } from '../meta/trackGoals';
 import { calendarDayIndex, canResumeDaily, dailyArchiveStart, dateAvailable, dayFromIndex, profileDay } from '../meta/calendar';
-import { reachablePastTrophies, trophyMonthStatus } from '../meta/monthlyTrophy';
+import { trophyMonthStatus } from '../meta/monthlyTrophy';
 import type { Completion, Save } from '../app/model';
 import { rankThreshold } from '../app/model';
 import { endlessEnabled } from '../content/modeAvailability';
@@ -566,7 +567,7 @@ export class MetaView {
       save.profile.solvedIds.length<5?this.t('После 5 разных побед','After 5 unique wins'):this.t('Продолжайте маршрут','Continue the campaign')));
     row.append(menuIcon('calendar'),copy);
     if(set){const progress=el('span','goal-segments');progress.setAttribute('aria-hidden','true');for(const slot of set.slots)progress.append(el('i',slot.paid?'paid':''));row.append(el('strong','',`${paid}/${set.slots.length}`),progress);}
-    else {const locked=save.profile.solvedIds.length<5,mark=el('span',locked?'goal-lock':'',locked?'':'—');mark.setAttribute('aria-hidden','true');row.append(mark);}
+    else {const locked=save.profile.solvedIds.length<5,mark=locked?toolIcon('lock'):el('span','','—');mark.setAttribute('aria-hidden','true');row.append(mark);}
     row.append(this.arrow());return row;
   }
   private renderGoals(save:Save):void {
@@ -630,37 +631,27 @@ export class MetaView {
   private dailyBoard(save:Save,day:string):HTMLElement {
     const current=storedSlot(save,'daily:'+day)?.attempt;
     const locked=save.profile.solvedIds.length<config.unlockProposal.dailyAfterNewWins;
+    const archived=save.meta.archivedDailyResults?.[day];
     const title=day===save.meta.effectiveDay ? this.t('Сегодня','Today') : this.t('Выбранная дата','Selected date');
     const action=current?.status==='playing' ? this.t('Продолжить','Continue')
-      : current?.status==='won' ? this.t('Открыть результат','View result')
+      : archived||current?.status==='won' ? this.t('Открыть результат','View result')
       : current?.status==='out-of-lives' ? this.t('Открыть итог','View attempt') : this.t('Играть','Play');
     const lifeCount=current?.lives ?? config.dailyLives;
     const caption=locked ? this.unlockText(config.unlockProposal.dailyAfterNewWins)
-      : current ? this.dayStatus(save,day)
+      : current||archived ? this.dayStatus(save,day)
       : this.t(`${lifeCount} жизни`,`${lifeCount} lives`);
     const hero=el('section','daily-selection');
     hero.dataset.day=day;
     const copy=el('div','daily-selection-copy');
     copy.append(el('strong','',title),el('span','',this.dateLabel(day)),el('small','',caption));
-    const play=this.button(action,()=>this.actions.daily(day),'daily-play',true);
+    const play=this.button(action,()=>archived?this.openArchivedDaily(day,archived):this.actions.daily(day),'daily-play',true);
     play.disabled=this.disabled||locked;
-    hero.append(this.dateTicket(day),copy,play);
+    hero.append(dateTicket(day,this.language,true),copy,play);
     if(day!==save.meta.effectiveDay) {
       const today=this.button(this.t('Сегодня','Today'),()=>this.actions.selectDay(save.meta.effectiveDay),'daily-today');
       hero.append(today);
     }
     return hero;
-  }
-
-  private dateButton(save:Save,day:string):HTMLButtonElement {
-    const button=this.button('',()=>this.actions.selectDay(day),`daily-${day}`);
-    button.dataset.day=day;
-    button.classList.add('date-card');
-    button.classList.toggle('completed',save.meta.completedDates.includes(day));
-    button.setAttribute('aria-pressed',String(day===selectedDailyDay(save)));
-    button.append(el('strong','',day.slice(8,10)+'.'+day.slice(5,7)),el('span','',this.dayStatus(save,day)));
-    button.setAttribute('aria-label',`${this.dateLabel(day)} · ${this.dayStatus(save,day)}`);
-    return button;
   }
 
   private monthGrid(save:Save, viewedMonth?:string):HTMLElement {
@@ -691,7 +682,7 @@ export class MetaView {
       button.className = 'month-day';
       button.dataset.day = date;
       button.dataset.state = status;
-      button.disabled = this.disabled || !available;
+      button.disabled = this.disabled || !available || save.profile.solvedIds.length<config.unlockProposal.dailyAfterNewWins;
       if (current) button.setAttribute('aria-current','date');
       button.setAttribute('aria-pressed',String(date===selected));
       if (date===selected) button.classList.add('selected-date');
@@ -700,67 +691,76 @@ export class MetaView {
       const numberLabel = el('span','',String(index-first+1));
       const mark = el('span','month-day-mark',status==='solved'?'✓':status==='started'?'•':status==='defeat'?'×':'');
       mark.setAttribute('aria-hidden','true');
+      if(status==='closed')mark.append(toolIcon('lock'));
       button.append(numberLabel,mark);
       dates.append(button);
     }
+    for(let index=offset+end-first;index<42;index++)dates.append(el('span','month-padding'));
     const navigation=el('div','month-navigation');
-    const archiveStart=dailyArchiveStart(save.profile.createdAt,save.profile.timeZone,save.meta.effectiveDay);
+    const status=trophyMonthStatus(save,month);
+    navigation.id='month-trophy';navigation.dataset.month=month;navigation.dataset.status=status.kind;navigation.tabIndex=-1;
+    const archiveStart=dailyArchiveStart(save.meta.effectiveDay);
+    const titleBlock=el('div','calendar-month-label');
+    const progress=el('span','month-trophy-progress');
+    progress.append(toolIcon('trophy'),el('span','',`${status.solved}/${status.total}`));
+    progress.setAttribute('aria-label',status.kind==='earned'?this.t('Трофей получен','Trophy earned'):
+      status.kind==='missed'?this.t('Месяц уже нельзя завершить','This month can no longer be completed'):
+      this.t(`Решено ${status.solved} из ${status.total}`,`${status.solved} of ${status.total} solved`));
+    titleBlock.append(title,progress);
     for(const [shift,label] of [[-1,this.t('Предыдущий месяц','Previous month')],[1,this.t('Следующий месяц','Next month')]] as const){
       const nextMonth=new Date(Date.UTC(year!,number!-1+shift,1)).toISOString().slice(0,7);
       const candidate=archiveStart>nextMonth+'-01'?archiveStart:nextMonth+'-01';
-      const availableDay=candidate.startsWith(nextMonth)&&candidate<=save.meta.effectiveDay?candidate:undefined;
+      const archived=Object.keys(save.meta.archivedDailyResults??{}).filter(key=>key.startsWith(nextMonth)).sort().at(-1);
+      const availableDay=candidate.startsWith(nextMonth)&&candidate<=save.meta.effectiveDay?candidate:archived;
       const earned=Boolean(save.meta.monthlyTrophies?.[nextMonth]);
       const arrow=this.button(shift<0?'‹':'›',()=>earned&&!availableDay?this.actions.trophy(nextMonth):availableDay&&this.actions.selectDay(availableDay));
       arrow.id=shift<0?'calendar-prev-month':'calendar-next-month';arrow.className='month-arrow';arrow.setAttribute('aria-label',label);arrow.disabled=this.disabled||!earned&&!availableDay;
-      if(shift<0)navigation.append(arrow,title);else navigation.append(arrow);
+      if(shift<0)navigation.append(arrow,titleBlock);else navigation.append(arrow);
     }
+    const archive=this.calendarArchiveButton(save);
+    if(archive)titleBlock.append(archive);
     grid.append(navigation,dates);
     return grid;
   }
 
-  private trophyRow(save: Save, month: string, status = trophyMonthStatus(save,month)): HTMLElement {
-    const row = el('section','monthly-trophy');
-    row.dataset.month = month;
-    row.dataset.status = status.kind;
-    const seal = this.monthSeal(month);
-    seal.setAttribute('aria-hidden','true');
-    const name = this.monthName(month);
-    const copy = el('div','month-copy');
-    copy.append(el('strong','',`${name.charAt(0).toLocaleUpperCase(this.language)}${name.slice(1)} ${month.slice(0,4)} · ${status.solved}/${status.total}`));
-    let subtitle: string;
-    if (status.kind === 'earned') subtitle = this.t('Трофей получен','Trophy earned');
-    else if (status.kind === 'partial') {
-      const next = `${this.monthName(status.nextMonth)} ${status.nextMonth.slice(0,4)}`;
-      subtitle = this.t(`Первый полный месяц для трофея — ${next}`,`Your first full trophy month is ${next}`);
-    } else if (status.kind === 'missed') subtitle = this.t('Этот месяц полностью закрыть уже нельзя','This month can no longer be completed');
-    else subtitle = status.total-status.solved === 1 ? this.t('Остался один день до трофея','One day left to earn the trophy')
-      : this.t('Решите задачи за все дни месяца','Solve every day of the month');
-    copy.append(el('span','',subtitle));
-    copy.append(this.progressMeter(status.solved,status.total,this.t('Решённые даты месяца','Solved dates this month')));
-    row.append(seal,copy);
-    if (status.kind === 'available' && status.playableDay && status.playableDay !== save.meta.effectiveDay) {
-      const day = status.playableDay;
-      const button = this.button(this.t(`Выбрать ${this.dateLabel(day)}`,`Select ${this.dateLabel(day)}`),
-        ()=>this.actions.selectDay(day));
-      button.classList.add('trophy-play-day');
-      button.dataset.day = day;
-      row.append(button);
-    }
-    return row;
+  private openArchivedDaily(day:string,receipt:Completion):void {
+    const body=document.getElementById('card-body')!;
+    document.getElementById('card-title')!.textContent=this.t('Решённая задача дня','Solved daily puzzle');
+    body.replaceChildren(dateTicket(day,this.language),el('p','',this.dateLabel(day)),
+      el('p','',this.t(`Получено: ${receipt.coins} монет · ${receipt.xp} XP`,`Earned: ${receipt.coins} coins · ${receipt.xp} XP`)));
+    document.getElementById('close-card')!.textContent=this.t('Готово','Done');
+    this.showCard('daily-play');
   }
 
-  private trophyArchive(save: Save): void {
-    const months = Object.keys(save.meta.monthlyTrophies ?? {}).sort().reverse();
-    if (!months.length) return;
-    const archive = el('details','hub-panel');
-    archive.id = 'trophy-archive';
-    archive.append(el('summary','',this.t(`Мои трофеи · ${months.length}`,`My trophies · ${months.length}`)));
-    for (const month of months) {
-      const button=this.button('',()=>this.actions.trophy(month));button.className='trophy-archive-entry';button.dataset.trophy=month;
-      button.append(this.monthSeal(month),el('strong','',`${this.monthName(month)} ${month.slice(0,4)}`),this.arrow());
-      archive.append(button);
+  private calendarArchiveButton(save:Save):HTMLButtonElement|undefined {
+    const trophies=Object.keys(save.meta.monthlyTrophies??{}).sort().reverse();
+    const old=[save.attempt,...Object.values(save.meta.inactive).map(slot=>slot.attempt)]
+      .filter(attempt=>canResumeDaily(attempt)&&!dateAvailable(save.meta.effectiveDay,attempt.dayKey!));
+    const archived=new Map<string,string>();
+    for(const day of Object.keys(save.meta.archivedDailyResults??{}).sort().reverse()){
+      const month=day.slice(0,7);if(!archived.has(month)&&!trophies.includes(month))archived.set(month,day);
     }
-    this.root.append(archive);
+    if(!trophies.length&&!old.length&&!archived.size)return;
+    const button=this.button(this.t('Архив','Archive'),()=>{
+      const body=document.getElementById('card-body')!;
+      document.getElementById('card-title')!.textContent=this.t('Архив задач дня','Daily archive');
+      document.getElementById('close-card')!.textContent=this.t('Готово','Done');
+      const list=el('div','daily-archive-list');
+      const add=(label:string,action:()=>void)=>{const item=this.button(label,()=>{this.closeCard();action();});list.append(item);return item;};
+      for(const {dayKey} of old){
+        const day=dayKey!;
+        add(this.t(`Продолжить · ${this.dateLabel(day)}`,`Continue · ${this.dateLabel(day)}`),()=>this.actions.selectDay(day)).id=`resume-${day}`;
+      }
+      for(const month of trophies){
+        const item=add(`${this.monthName(month)} ${month.slice(0,4)}`,()=>this.actions.trophy(month));
+        item.dataset.trophy=month;item.prepend(this.monthSeal(month));
+      }
+      for(const [month,day] of archived)add(`${this.monthName(month)} ${month.slice(0,4)}`,()=>this.actions.selectDay(day));
+      body.replaceChildren(list);this.showCard('trophy-archive');
+    },'trophy-archive');
+    button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-label',this.t(`Архив · трофеев ${trophies.length} · незаконченных задач ${old.length}`,`Archive · ${trophies.length} trophies · ${old.length} unfinished boards`));
+    return button;
   }
 
   private monthSeal(month:string):HTMLElement {
@@ -775,41 +775,13 @@ export class MetaView {
   }
 
   private calendar(save:Save):void {
-    this.heading(this.t('День','Daily'));
-    const today = calendarDayIndex(save.meta.effectiveDay);
-    const created = calendarDayIndex(profileDay(save.profile.createdAt,save.profile.timeZone));
     const selected=selectedDailyDay(save);
-    const currentMonth = save.meta.effectiveDay.slice(0,7);
-    const month = this.trophyRow(save,save.meta.calendarTrophyMonth ?? selected.slice(0,7));
-    month.id = 'month-trophy';
-    month.tabIndex = -1;
     const trophyMonth=save.meta.calendarTrophyMonth;
+    this.root.append(this.monthGrid(save,trophyMonth));
     if(trophyMonth){
       const back=this.button(this.t('К сегодняшней задаче','Back to today'),()=>this.actions.selectDay(save.meta.effectiveDay),'daily-today');
-      this.root.append(month,back,this.monthGrid(save,trophyMonth));
-    }else this.root.append(this.dailyBoard(save,selected),this.monthGrid(save),month);
-    for(const past of reachablePastTrophies(save)) if(past.month!==month.dataset.month) this.root.append(this.trophyRow(save,past.month,past.status));
-    if(!trophyMonth)this.root.append(this.goalsEntry(save,'calendar-goals'));
-    this.trophyArchive(save);
-    const previousMonthEnd = calendarDayIndex(currentMonth+'-01')-1;
-    if (Math.max(created,today-config.calendar.previousDaysAccessible)<=previousMonthEnd) {
-      this.root.append(el('h2', 'calendar-subtitle', this.t('Прошлые задачи','Past challenges')));
-      const past = el('div','date-grid');
-      for(let i=previousMonthEnd;i>=Math.max(created,today-config.calendar.previousDaysAccessible);i--) past.append(this.dateButton(save,dayFromIndex(i)));
-      this.root.append(past);
-    }
-    const older = [save.attempt, ...Object.values(save.meta.inactive).map(slot => slot.attempt)]
-      .filter(attempt => canResumeDaily(attempt) && !dateAvailable(save.profile.createdAt, save.profile.timeZone, save.meta.effectiveDay, attempt.dayKey!));
-    if (older.length) {
-      const old = el('section', 'hub-panel');
-      old.id = 'older-dates';
-      old.append(el('h2', '', this.t('Начатые ранее', 'Earlier unfinished boards')));
-      for (const {dayKey} of older) {
-        const day = dayKey!;
-        const resume=this.button(this.t('Партия начата','In progress'),()=>this.actions.selectDay(day),`resume-${day}`);resume.prepend(dateTicket(day,this.language,true));resume.setAttribute('aria-label',`${this.dateLabel(day)} · ${resume.textContent}`);old.append(resume);
-      }
-      this.root.append(old);
-    }
+      this.root.append(back);
+    }else this.root.append(this.dailyBoard(save,selected),this.goalsEntry(save,'calendar-goals'));
   }
   private album(save: Save): void {
     const total = save.profile.fragments;
@@ -954,7 +926,7 @@ export class MetaView {
     workshop.disabled=this.disabled||p.solvedIds.length<config.collection.fragmentWinThresholds[0]!;
     if(workshop.disabled&&!this.disabled)workshop.setAttribute('aria-label',this.t('Мастерская','Workshop')+' · '+this.unlockText(config.collection.fragmentWinThresholds[0]!));
     this.root.append(overview,workshop);
-    this.trophyArchive(save);
+    const archive=this.calendarArchiveButton(save);if(archive)this.root.append(archive);
 
     const stats = el('details','hub-panel profile-details');
     stats.id = 'profile-statistics';

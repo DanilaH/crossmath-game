@@ -83,6 +83,7 @@ jobs:
           node tools/playtest43-preflight.mjs
           node tools/playtest44-browser.mjs
           node tools/playtest45-browser.mjs
+          node tools/playtest46-browser.mjs
           node tools/ui32-browser.mjs
           node tools/ui32-interactions.mjs
           node tools/rc30-update-browser.mjs
@@ -149,6 +150,7 @@ jobs:
             .test-output/playtest43/
             .test-output/playtest44/
             .test-output/playtest45/
+            .test-output/playtest46/
             .test-output/final-audit/
       - run: npm run android:sync:rc
       - uses: actions/setup-java@v4

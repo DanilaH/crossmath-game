@@ -35,8 +35,9 @@ export function campaignContinuation(save: Save): string | undefined {
     : campaignSequence(save.contentVersion)[save.profile.campaignCursor] ?? saved?.attempt.puzzleId;
 }
 export function dailyDayAvailable(save: Save, day: string): boolean {
-  const {createdAt,timeZone}=save.profile;
-  return canResumeDaily(storedSlot(save,'daily:'+day)?.attempt) || dateAvailable(createdAt,timeZone,save.meta.effectiveDay,day);
+  return canResumeDaily(storedSlot(save,'daily:'+day)?.attempt)
+    || Boolean(save.meta.archivedDailyResults?.[day])
+    || dateAvailable(save.meta.effectiveDay,day);
 }
 
 export function selectedDailyDay(save:Save):string {
@@ -258,7 +259,7 @@ export class GameSession {
     this.busy=true;
     try {await this.persist(structuredClone(this.state),elapsed);return true;} finally {this.finishWrite();}
   }
-  canRestart(save=this.state):boolean{return (endlessEnabled||save.attempt.mode!=='endless')&&(save.attempt.mode!=='daily'||dateAvailable(save.profile.createdAt,save.profile.timeZone,save.meta.effectiveDay,save.attempt.dayKey!));}
+  canRestart(save=this.state):boolean{return (endlessEnabled||save.attempt.mode!=='endless')&&(save.attempt.mode!=='daily'||dateAvailable(save.meta.effectiveDay,save.attempt.dayKey!));}
   hasLeagueUpdate():boolean{return leagueEnabled&&(leagueUpdateDue(this.state.league,this.now())||this.state.meta.screen==='league'&&this.state.league?.history.at(-1)?.presented===false);}
   async enterLeague():Promise<boolean>{
     if(this.busy||!leagueEnabled||this.state.leagueQuarantine)return false;
@@ -342,7 +343,7 @@ export class GameSession {
         } else if (!mastered(next).includes(puzzle.difficulty) || !routes.freePlayPools[puzzle.difficulty].includes(puzzle.puzzleId)) return 'unavailable';
       }
       if (offer.mode === 'daily' && (wins < config.unlockProposal.dailyAfterNewWins || !offer.dayKey ||
-        (!canResumeDaily(saved?.attempt) && !dateAvailable(next.profile.createdAt, next.profile.timeZone, next.meta.effectiveDay, offer.dayKey)))) return 'unavailable';
+        (!canResumeDaily(saved?.attempt) && !dateAvailable(next.meta.effectiveDay, offer.dayKey)))) return 'unavailable';
       const replacing=saved?.attempt.status==='playing'&&(!sameBoard||restartPlaying);
       if(replacing&&!replace)return 'confirm_replace';
       const continuing=Boolean(sameBoard&&!replacing&&!(saved.attempt.status==='won'&&(track||repeatCompleted)));
