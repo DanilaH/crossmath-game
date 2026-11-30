@@ -85,7 +85,7 @@ export class ResourceSheet {
     // The Android view sits above the WebView. Only admit a slot whose corners
     // and centre are hit-testable on this sheet, including over nested dialogs.
     const inset=12;
-    const samplePoints=[
+    const samplePoints: [number,number][]=[
       [r.left+inset,r.top+inset],[r.right-inset,r.top+inset],
       [r.left+inset,r.bottom-inset],[r.right-inset,r.bottom-inset],
       [r.left+r.width/2,r.top+r.height/2],
