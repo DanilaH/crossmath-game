@@ -31,11 +31,27 @@ def tree():
     return ET.fromstring(adb("exec-out", "cat", "/sdcard/crossmath-p3-qa.xml"))
 def label(node):
     return (node.get("text") or "") + " " + (node.get("content-desc") or "")
+def dismiss_system_notice(nodes):
+    notices = (
+        ("android:id/immersive_cling_title", r"Viewing full screen", "android:id/ok", "immersive"),
+        ("android:id/alertTitle", r"Pixel Launcher isn't responding", "android:id/aerr_close", "launcher-anr"),
+    )
+    for title, caption, control, kind in notices:
+        if any(n.get("resource-id") == title and re.search(caption,label(n),re.I) for n in nodes):
+            button = next((n for n in nodes if n.get("resource-id") == control), None)
+            if button is not None:
+                tap(button)
+                report.setdefault("dismissedSystemNotices", []).append(kind)
+                return True
+    return False
 def wait(rx, timeout=45, enabled=True):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            node = next((n for n in tree().iter("node") if re.search(rx, label(n), re.I)
+            nodes = list(tree().iter("node"))
+            if dismiss_system_notice(nodes):
+                continue
+            node = next((n for n in nodes if re.search(rx, label(n), re.I)
                          and (not enabled or n.get("enabled") == "true")), None)
             if node is not None:
                 return node
@@ -43,28 +59,18 @@ def wait(rx, timeout=45, enabled=True):
             pass
         time.sleep(.5)
     raise TimeoutError(rx)
-def dismiss_immersive_confirmation():
-    deadline = time.monotonic() + 14
-    while time.monotonic() < deadline:
-        try:
-            nodes = list(tree().iter("node"))
-            if any("com.danilah.crossmath.releasecheck" == n.get("package") for n in nodes):
-                return
-            notice = any(n.get("resource-id") == "android:id/immersive_cling_title" for n in nodes)
-            if notice:
-                tap(next(n for n in nodes if n.get("resource-id") == "android:id/ok"))
-                report["androidImmersiveConfirmation"] = "dismissed"
-                return
-        except (StopIteration, ET.ParseError, subprocess.SubprocessError):
-            pass
-        time.sleep(.3)
 def tap(node):
     x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
     if right <= x or bottom <= y:
         raise AssertionError("Empty UI bounds")
     shell("input", "tap", str((x + right)//2), str((y + bottom)//2))
+def focused_window():
+    return next((line.strip() for line in shell("dumpsys", "window").splitlines() if "mCurrentFocus=" in line), "")
 def click(rx, timeout=45):
-    tap(wait(rx, timeout))
+    node = wait(rx, timeout)
+    if package+"/com.danilah.crossmath.MainActivity" not in focused_window():
+        raise AssertionError("Game UI no longer owns input")
+    tap(node)
 def screenshot(name):
     (out / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
 def observation(marker, timeout=18):
@@ -93,7 +99,9 @@ def dismiss(kind, limit=68):
                     (out/f"{kind}-sdk-{anchor}s.xml").write_bytes(ET.tostring(window,encoding="utf-8"))
             for node in window.iter("node"):
                 resource = node.get("resource-id", "").lower()
-                if (re.search(caption, label(node), re.I) and re.search("close|skip", resource) and
+                is_close = re.search("close|skip", resource) or node.get("class") == "android.widget.ImageButton"
+                if ((kind == "interstitial" or "rewarded.earned_callback placement="+kind in trace)
+                    and re.search(caption, label(node), re.I) and is_close and
                     node.get("package") == package and node.get("clickable") == "true" and node.get("enabled") == "true"):
                     tap(node)
                     break
@@ -105,6 +113,10 @@ def dismiss(kind, limit=68):
         time.sleep(1)
     return False
 def video(kind, control):
+    visible_balance = None
+    if kind in ("store-coin","store-hint"):
+        field = "Монеты" if kind == "store-coin" else "Подсказки"
+        visible_balance = re.search(field+r": (\d+)", label(wait(field+r": \d+", 12, False)))
     click(control, 37)
     if not observation("rewarded.shown placement="+kind):
         checks[kind] = "NO SDK SHOWN CALLBACK"
@@ -114,6 +126,11 @@ def video(kind, control):
     trace = logs()
     callbacks = {event: "rewarded."+event+" placement="+kind in trace for event in ("shown","impression","earned_callback","dismissed")}
     checks[kind] = callbacks
+    if terminal and callbacks["earned_callback"] and visible_balance:
+        expected = int(visible_balance[1]) + (10 if kind == "store-coin" else 1)
+        wait(field+rf": {expected}(?!\d)", 15, False)
+        callbacks["visibleReward"] = expected-int(visible_balance[1])
+        screenshot(kind+"-paid")
     return terminal and callbacks["earned_callback"]
 def read_product(path):
     return json.loads(Path(path).read_text())
@@ -206,7 +223,6 @@ try:
     if "Error" in start:
         raise AssertionError(start)
     screenshot("after-launch")
-    dismiss_immersive_confirmation()
     wait(r"Ресурсы.*монет|Реклама и данные|Число 5", 45, False)
     screenshot("first-field")
     click(r"Ресурсы\s*[·].*монет")
