@@ -74,22 +74,34 @@ def observation(marker, timeout=18):
             return True
         time.sleep(1)
     return False
-def dismiss(kind, limit=57):
+def dismiss(kind, limit=68):
     started = time.monotonic()
-    taken = False
+    caption = r"^\s*(Close|Skip|Закрыть|Пропустить)( ad| рекламу)?\s*$"
+    back_sent = False
+    snapshots = set()
     while time.monotonic() - started < limit:
         trace = logs()
         if "rewarded.dismissed placement="+kind in trace or kind == "interstitial" and "interstitial.dismissed" in trace:
             return True
-        # Only the explicitly labelled SDK close control. No coordinate-guessed creative taps.
         try:
-            node = wait(r"^\s*(Close|Skip|Закрыть|Пропустить)( ad| рекламу)?\s*$", 2)
-            if "android.webkit.WebView" != node.get("class") and ("rewarded.shown placement="+kind in trace or kind=="interstitial" and "interstitial.shown" in trace):
-                tap(node);taken = True
-        except (TimeoutError, subprocess.SubprocessError):
+            window = tree()
+            elapsed = time.monotonic() - started
+            for anchor in (12,24,40,55):
+                if elapsed >= anchor and anchor not in snapshots:
+                    snapshots.add(anchor)
+                    screenshot(f"{kind}-sdk-{anchor}s")
+                    (out/f"{kind}-sdk-{anchor}s.xml").write_bytes(ET.tostring(window,encoding="utf-8"))
+            for node in window.iter("node"):
+                resource = node.get("resource-id", "").lower()
+                if (re.search(caption, label(node), re.I) and re.search("close|skip", resource) and
+                    node.get("package") == package and node.get("clickable") == "true" and node.get("enabled") == "true"):
+                    tap(node)
+                    break
+        except (ET.ParseError, subprocess.SubprocessError):
             pass
-        if not taken and time.monotonic() - started > 45:
-            shell("input", "keyevent", "4");taken = True
+        if not back_sent and time.monotonic() - started > 49:
+            shell("input", "keyevent", "4")
+            back_sent = True
         time.sleep(1)
     return False
 def video(kind, control):
@@ -211,16 +223,14 @@ try:
     click(r"Ресурсы\s*[·].*монет")
     checks["inline"] = {"impression":observation("store-inline.impression", 35), "loaded":"store-inline.loaded" in logs(), "measured":"store-inline.view_visible" in logs()}
     screenshot("inline")
-    click(r"^\s*Закрыть\s*$", 15)
-    attempt("interstitial",campaign)
-    attempt("continue",daily)
-    click(r"Ресурсы\s*[·].*монет",15)
     attempt("store-coin", lambda: video("store-coin",r"10 монет за видео"))
-    # A fullscreen with no real terminal can block subsequent offers. Report that state verbatim.
     attempt("store-hint", lambda: video("store-hint",r"1 подсказка за видео"))
     click(r"^\s*Закрыть\s*$", 15)
     click(r"^\s*Помощь\s*$")
     attempt("hint", lambda: video("hint",r"Кредит подсказки за видео"))
+    click(r"^\s*(Закрыть|К полю)\s*$", 12)
+    attempt("interstitial",campaign)
+    attempt("continue",daily)
 except (TimeoutError, AssertionError, subprocess.SubprocessError) as error:
     report["interruption"] = str(error)[:300]
     try:
