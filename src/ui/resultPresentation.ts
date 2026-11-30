@@ -15,6 +15,7 @@ import {resultPlan,resultProjection,xpProjection} from './resultPlan';
 import type {ResultCue,ResultProjection,ResultStage} from './resultPlan';
 
 const $=(id:string)=>document.getElementById(id)!;
+const easeOut='cubic-bezier(.16,1,.3,1)';
 const node=(tag:string,cls:string,text='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;};
 type Plan=ReturnType<typeof resultPlan>;
 interface Flight {element:HTMLElement;index:number;start:number;end:number;from:{x:number;y:number};to:{x:number;y:number};arrived:boolean}
@@ -125,9 +126,11 @@ export class ResultPresentation {
     const text=r.rankUps?(language==='ru'?`Новый ранг ${rank} · +${coins} монет (учтено выше)`:`New rank ${rank} · +${coins} coins (included above)`):'';
     if($('result-rank').textContent!==text)$('result-rank').textContent=text;
   }
-  private conceal(e:HTMLElement,hide:boolean):void {
+  private conceal(e:HTMLElement,hide:boolean,delay?:number):void {
     if(hide){if(!this.masked.has(e))this.masked.set(e,{inert:e.inert,aria:e.getAttribute('aria-hidden')});e.classList.add('result-unrevealed');e.inert=true;e.setAttribute('aria-hidden','true');}
-    else{const old=this.masked.get(e);if(!old)return;e.classList.remove('result-unrevealed');e.inert=old.inert;if(old.aria===null)e.removeAttribute('aria-hidden');else e.setAttribute('aria-hidden',old.aria);this.masked.delete(e);}
+    else{const old=this.masked.get(e);if(!old)return;
+      if(delay!==undefined&&!e.hidden)this.motion.animate(e,[{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:e.id==='result-rank'?260:210,delay,fill:'backwards',easing:easeOut});
+      e.classList.remove('result-unrevealed');e.inert=old.inert;if(old.aria===null)e.removeAttribute('aria-hidden');else e.setAttribute('aria-hidden',old.aria);this.masked.delete(e);}
   }
   private revealFinal():void {for(const e of [...this.masked.keys()])this.conceal(e,false);}
   private reserveRows():void {
@@ -139,15 +142,19 @@ export class ResultPresentation {
   private staged(a:Active,t:number):void {
     const xp=a.plan.stages.find(s=>s.name==='xp'),award=a.plan.stages.find(s=>s.name==='award');
     const value=xp?xpProjection(a.projection,Math.max(0,(t-xp.start)/(xp.end-xp.start))):a.projection.after;
-    this.conceal($('result-rank'),!!xp&&value.rank<=a.projection.before.rank);
+    this.conceal($('result-rank'),!!xp&&value.rank<=a.projection.before.rank,xp&&t<xp.end?0:undefined);
     this.rankText(value.rank,a.projection.receipt,a.language);
     // Ordinary workshop progress can have no rare-award beat. Retain the original
     // plan duration/cues and reveal that known progress at settlement, never early.
     const rareAt=award?.start??a.plan.duration;
-    for(const e of [...$('result-rare').children] as HTMLElement[])if(e.id!=='result-rank')this.conceal(e,t<rareAt);
+    let visibleIndex=0;
+    for(const e of [...$('result-rare').children] as HTMLElement[])if(e.id!=='result-rank'&&!e.hidden&&e.textContent?.trim()){
+      const delay=award&&t<award.start+90?(e.matches('button')||e.querySelector('button')?0:Math.min(visibleIndex,2)*60):undefined;
+      this.conceal(e,t<rareAt,delay);visibleIndex++;
+    }
     for(const e of $('reward-breakdown').querySelectorAll<HTMLElement>('[data-reward-stage]')){
       const stage=a.plan.stages.find(s=>s.name===e.dataset.rewardStage);
-      this.conceal(e,t<(stage?.start??(e.dataset.rewardStage==='award'?a.plan.duration:0)));
+      this.conceal(e,t<(stage?.start??(e.dataset.rewardStage==='award'?a.plan.duration:0)),stage&&t<stage.start+90?0:undefined);
     }
     const league=a.plan.stages.find(s=>s.name==='league'),r=a.projection.receipt.league;
     if(!league||!r||r.fromPoints===undefined||r.toPoints===undefined)return;
@@ -180,7 +187,7 @@ export class ResultPresentation {
       if(!targets||p.receipt.rankUps>0&&!p.xpSegments.length){writeHudVisual(s.profile,language);this.finish();this.focus(p.id);return;}
       const a:Active={projection:p,language,plan:resultPlan(p),began:performance.now(),stage:undefined,events:new Set(),flights:[],coinsStarted:false,coins:p.coinOrigin??p.after.coins,rank:p.before.rank,targets,focused:false,bodyScroll:0};
       this.active=a;this.reserveRows();$('result-rewards').dataset.counting='true';$('result').style.visibility='hidden';
-      this.motion.animate($('board'),[{filter:'brightness(1)'},{filter:'brightness(1.12)',offset:.45},{filter:'brightness(1)'}],{duration:280,easing:'ease-out'});
+      this.motion.animate($('board'),[{filter:'brightness(1)'},{filter:'brightness(1.065)',offset:.42},{filter:'brightness(1)'}],{duration:220,easing:easeOut});
       this.step(a.began,++this.generation);return;
     }
     $('result').dataset.stage='settled';$('result').style.visibility='';
@@ -198,19 +205,26 @@ export class ResultPresentation {
       if(!a.focused){a.focused=true;this.focus(a.projection.id);}
     }
     if(stage==='entrance'){
-      this.motion.animate($('result-surface'),[{transform:'scale(.94)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
-      this.motion.animate($('result-body'),[{translate:'0 8px',opacity:0},{translate:'0 0',opacity:1}],{duration:240,easing:'ease-out'});
-      // Footer geometry never scales or translates: it is usable at admission.
-      this.motion.animate($('result-actions'),[{opacity:0},{opacity:1}],{duration:120});
+      this.motion.animate($('result-dim'),[{opacity:0},{opacity:1}],{duration:250,easing:easeOut});
+      for(const id of ['result-surface','result-body']){
+        this.motion.animate($(id),[{scale:'.96',translate:'0 8px',opacity:0},{scale:'1',translate:'0 0',opacity:1}],{duration:280,easing:easeOut});
+      }
+      // The footer fades without moving its hit targets.
+      this.motion.animate($('result-actions'),[{opacity:0},{opacity:1}],{duration:200,easing:easeOut});
+      for(const [index,id] of ['result-coins-tile','result-xp-tile'].entries()){
+        const tile=$(id);
+        if(!tile.hidden)this.motion.animate(tile,[{opacity:0},{opacity:1}],{duration:210,delay:60*index,fill:'backwards',easing:easeOut});
+      }
     }else if(stage==='xp')this.emit(a,'xp-fill');
     else if(stage==='league'){
       const place=$('result-league-place');
-      if(place.classList.contains('is-rise')){this.emit(a,'league-rise');this.motion.animate(place,[{translate:'0 6px',opacity:.4},{translate:'0 0',opacity:1}],{duration:420,easing:'ease-out'});}
-    }else if(stage==='award'){
-      this.emit(a,'award');const rows=[...$('result-rare').children].filter(e=>!(e as HTMLElement).hidden&&e.textContent?.trim());
-      rows.forEach((e,i)=>this.motion.animate(e,[{opacity:.55,filter:'brightness(1.12)'},{opacity:1,filter:'none'}],{delay:Math.min(i,3)*80,duration:180,easing:'ease-out'}));
-    }
+      if(place.classList.contains('is-rise')){
+        this.emit(a,'league-rise');
+        this.motion.animate(place,[{translate:'0 6px',opacity:0},{translate:'0 0',opacity:1}],{duration:260,easing:easeOut});
+      }
+    }else if(stage==='award')this.emit(a,'award');
   }
+
   private coinFrame(a:Active,t:number):void {
     const stage=a.plan.stages.find(s=>s.name==='coins'),plan=a.plan.coins;
     if(!stage||!plan)return;
@@ -230,9 +244,9 @@ export class ResultPresentation {
       if(f.arrived||t<f.start)continue;
       if(t>=f.end){
         f.arrived=true;f.element.remove();a.coins=a.projection.coinOrigin!+valueAfterVisualArrival(plan,f.index);this.emit(a,'coin-arrival');
-        this.motion.animate($('wallet-icon'),[{scale:'1'},{scale:'1.16',offset:.45},{scale:'1'}],{duration:130,easing:'ease-out'},{fromCurrent:'replace'});
+        this.motion.animate($('wallet-icon'),[{scale:'1'},{scale:'1.08',offset:.45},{scale:'1'}],{duration:130,easing:'ease-out'},{fromCurrent:'replace'});
       }else{
-        const q=(t-f.start)/(f.end-f.start),x=f.from.x+(f.to.x-f.from.x)*q,y=f.from.y+(f.to.y-f.from.y)*q-45*Math.sin(q*Math.PI);
+        const elapsed=(t-f.start)/(f.end-f.start),q=elapsed*elapsed*(3-2*elapsed),x=f.from.x+(f.to.x-f.from.x)*q,y=f.from.y+(f.to.y-f.from.y)*q-45*Math.sin(q*Math.PI);
         f.element.style.transform=`translate(${x-7}px,${y-7}px) scale(${1-.25*q})`;f.element.style.opacity=String(Math.min(1,q*8));
       }
     }
@@ -249,9 +263,9 @@ export class ResultPresentation {
     const stage=a.plan.stages.find(s=>t>=s.start&&t<s.end)!;this.staged(a,t);this.enter(a,stage.name);this.coinFrame(a,t);
     if(this.active!==a)return;
     const xp=a.plan.stages.find(s=>s.name==='xp');
-    const value=xp?xpProjection(a.projection,Math.max(0,(t-xp.start)/(xp.end-xp.start))):a.projection.after;
+    const value=xp?xpProjection(a.projection,Math.max(0,(t-xp.start)/(xp.end-xp.start)),true):a.projection.after;
     if(xp&&t>=xp.start&&value.rank>a.rank){a.rank=value.rank;this.emit(a,'rank-up');this.motion.animate($('rank-icon'),[{scale:'1',filter:'brightness(1)'},{scale:'1.3',filter:'brightness(1.2)',offset:.35},{scale:'1',filter:'brightness(1)'}],{duration:550,easing:'ease-out'},{fromCurrent:'replace'});}
-    writeHudVisual({coins:a.coins,rank:value.rank,xp:value.xp},a.language);
+    writeHudVisual({coins:a.coins,rank:value.rank,xp:Math.floor(value.xp)},a.language,value.xp);
     this.frame=requestAnimationFrame(at=>this.step(at,generation));
   };
   finish(natural=false):void {

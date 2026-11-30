@@ -2,8 +2,9 @@
 .result-overlay {
  position:fixed;inset:var(--result-top,76px) 0 0;z-index:13;
  display:flex;align-items:center;justify-content:center;padding:8px 12px 12px;
- background:color-mix(in srgb,var(--play-ink) 28%,transparent);overscroll-behavior:contain;
+ isolation:isolate;overscroll-behavior:contain;
 }
+#result-dim {position:absolute;inset:0;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--play-ink) 28%,transparent);}
 .result-card {position:relative;display:flex;flex-direction:column;min-height:0;width:min(100%,420px);max-height:100%;isolation:isolate;color:var(--play-ink);font-family:Rubik,system-ui,sans-serif;font-size:14px;line-height:1.35;}
 #result-surface {position:absolute;inset:0;z-index:-1;border:1px solid var(--reward-edge);border-radius:18px;background:var(--play-panel);box-shadow:0 4px 0 var(--panel-rim),0 12px 32px var(--panel-shadow);pointer-events:none;}
 #result-body {min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 14px 8px;scroll-padding:10px;border-radius:18px 18px 0 0;}

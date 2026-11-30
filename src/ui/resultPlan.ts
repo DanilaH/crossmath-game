@@ -61,23 +61,24 @@ export function resultProjection(before:Save,after:Save,quests:readonly GoalProg
   return Object.freeze({id:r.id,attemptId:r.attemptId,receipt:freezeSnapshot(structuredClone(r)),profileKey:JSON.stringify(after.profile),before:profile(before),after:profile(after),coinOrigin,xpSegments:Object.freeze(segments.map(s=>Object.freeze(s))),quests:Object.freeze(quests.map(q=>Object.freeze({...q}))),goalDetails:Object.freeze(goalDetails),trackChanged,league,rare});
 }
 
-export function xpProjection(projection:ResultProjection,ratio:number):Pick<HudProfile,'rank'|'xp'> {
+export function xpProjection(projection:ResultProjection,ratio:number,continuous=false):Pick<HudProfile,'rank'|'xp'> {
   const segments=projection.xpSegments;
   if(ratio>=1||!segments.length)return {rank:projection.after.rank,xp:projection.after.xp};
   const position=Math.max(0,ratio)*segments.length,index=Math.min(segments.length-1,Math.floor(position)),part=segments[index]!;
   // Retain a visible full prior bar before swapping ranks; the final remainder is exact.
   const local=position-index,fill=index<segments.length-1?Math.min(1,local/.72):local;
-  return {rank:part.rank,xp:Math.min(part.to,Math.floor(part.from+(part.to-part.from)*fill))};
+  const xp=Math.min(part.to,part.from+(part.to-part.from)*fill);
+  return {rank:part.rank,xp:continuous?xp:Math.floor(xp)};
 }
 
 export function resultPlan(p:ResultProjection) {
-  const stages:{name:ResultStage;start:number;end:number}[]=[{name:'board-win',start:0,end:280},{name:'entrance',start:280,end:520}];
-  let cursor=520;
+  const stages:{name:ResultStage;start:number;end:number}[]=[{name:'board-win',start:0,end:220},{name:'entrance',start:220,end:500}];
+  let cursor=500;
   const add=(name:ResultStage,duration:number)=>{stages.push({name,start:cursor,end:cursor+duration});cursor+=duration;};
   const coins=p.receipt.coins>0&&p.coinOrigin!==undefined?createValueTransferPlan(p.receipt.coins,{minDurationMs:480,maxDurationMs:480,maxVisualTokens:10,maxAudioEvents:1,flightBaseMs:240,maxFlightDurationMs:240,flightPerVisualTokenMs:0}):undefined;
   if(coins)add('coins',480);
   if(p.xpSegments.length)add('xp',p.after.rank>p.before.rank?1100:480);
-  if(p.league&&(p.receipt.league?.points??0)>0)add('league',420);
-  if(p.rare)add('award',420);
+  if(p.league&&(p.receipt.league?.points??0)>0)add('league',360);
+  if(p.rare)add('award',400);
   return {stages,coins,duration:cursor};
 }

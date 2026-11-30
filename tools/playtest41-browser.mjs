@@ -39,7 +39,9 @@ async function trace(p){await p.evaluate(()=>{
     t.identities.push({stage,stable:refs.every((e,i)=>e===document.getElementById(ids[i])&&e?.textContent===texts[i]),sameStage:root.dataset.stage===before});t.refreshes.push(stage);
    }
    const rank=document.getElementById('result-rank'),rare=[...document.getElementById('result-rare').children].filter(e=>e.id!=='result-rank'&&e.textContent.trim()&&visible(e)).map(e=>e.id);
-   t.frames.push({stage,at:performance.now(),score:document.getElementById('result-league-score')?.textContent,place:document.getElementById('result-league-place')?.textContent,rankVisible:visible(rank),rank:rank.textContent,hudRank:document.getElementById('rank-label').textContent,rare,wallet:document.getElementById('wallet-value').textContent,hiddenInteractive:[...root.querySelectorAll('.result-unrevealed')].filter(e=>!e.inert||e.getAttribute('aria-hidden')!=='true').map(e=>e.id)});
+   const opacity=id=>Number(getComputedStyle(document.getElementById(id)).opacity);
+   const next=document.getElementById('next').getBoundingClientRect();
+   t.frames.push({stage,at:performance.now(),dim:opacity('result-dim'),surface:opacity('result-surface'),footer:[next.y,next.height],score:document.getElementById('result-league-score')?.textContent,place:document.getElementById('result-league-place')?.textContent,rankVisible:visible(rank),rank:rank.textContent,hudRank:document.getElementById('rank-label').textContent,rare,wallet:document.getElementById('wallet-value').textContent,hiddenInteractive:[...root.querySelectorAll('.result-unrevealed')].filter(e=>!e.inert||e.getAttribute('aria-hidden')!=='true').map(e=>e.id)});
    if(stage==='entrance'&&!t.actions.length)for(const id of ['next','result-main','result-replay']){const e=document.getElementById(id);if(e.hidden)continue;const r=e.getBoundingClientRect();t.actions.push({id,enabled:!e.disabled,h:r.height,y:r.y,bottom:r.bottom,hit:e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))});}
   }if(t.frames.length<500)requestAnimationFrame(frame);
  };requestAnimationFrame(frame);
@@ -56,6 +58,15 @@ try{
   const active=t.frames.filter(f=>!['settled','board-win'].includes(f.stage));assert.ok(active.length>10);assert.ok(t.identities.every(r=>r.stable&&r.sameStage),'Availability renders retain presenter-owned nodes/text/stage');
   for(const f of active){assert.deepEqual(f.hiddenInteractive,[]);if(['entrance','coins','xp','league'].includes(f.stage))assert.deepEqual(f.rare,[],'No early rare reveal');if(r.rankUps&&Number(f.hudRank.replace(/\D/g,''))<=before.profile.rank)assert.equal(f.rankVisible,false,'Future rank is not revealed before actual visual crossing');}
   if(r.league?.fromPoints!==undefined){const values=t.frames.filter(f=>f.score!==undefined).map(f=>Number(f.score));assert.ok(values.every((v,i)=>!i||v>=values[i-1]),'League never after→before→after');for(const f of active.filter(f=>['entrance','coins','xp'].includes(f.stage)))assert.equal(Number(f.score),r.league.fromPoints);assert.equal(values.at(-1),r.league.toPoints);}
+  const entrance=active.filter(f=>f.stage==='entrance');
+  assert.ok(entrance.length>=3&&entrance[0].dim<.45&&entrance[0].surface<.45,'First sampled entrance frame must fade in from near zero');
+  for(const id of ['dim','surface']){
+   assert.ok(entrance.some(f=>f[id]>.9),'Entrance reaches final opacity');
+   assert.ok(entrance.every((f,i)=>!i||f[id]>=entrance[i-1][id]-.01),'Entrance opacity does not flash or reverse');
+  }
+  assert.ok(entrance.every(f=>Math.abs(f.footer[0]-entrance[0].footer[0])<=1&&f.footer[1]===entrance[0].footer[1]),'The footer hit geometry stays fixed');
+  const elapsed=t.frames.find(f=>f.stage==='settled').at-entrance[0].at;
+  assert.ok(elapsed<=(q===ordinary?2200:3300),'Receipt settles within the motion budget');
   assert.ok(t.actions.length>=2&&t.actions.every(a=>a.enabled&&a.hit&&a.h>=48&&a.y>=0&&a.bottom<=844));assert.equal(new Set(t.cues.map(c=>c.key+':'+c.generation)).size,t.cues.length);assert.equal(new Set(t.cues.map(c=>c.generation)).size,1);assert.equal(t.ends.length,1);
   if(q===combined){assert.ok(r.fragments&&r.dailyTrophyMonth&&r.badges.length&&r.taskCoins&&r.setCoins);const text=await p.locator('#quest-progress-result').innerText();assert.match(text,/1 → 2 \/ 2/);assert.match(text,/Оплачено целей: 1/);assert.equal(await p.locator('#daily-trophy-result').isVisible(),true);}
   const data={name:q.name,receipt:r,trace:t,coinsBefore:before.profile.coins,coinsAfter:final.profile.coins};rows.push({kind:'staged',...data});completed.push({q,state:final});
