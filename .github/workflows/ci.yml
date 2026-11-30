@@ -80,6 +80,7 @@ jobs:
           npx vitest run --mode release-candidate tests/playtest42.test.ts --reporter=default --reporter=json --outputFile=.test-output/playtest42/unit.json
           node tools/playtest42-browser.mjs
           node tools/playtest42-contract.mjs
+          node tools/playtest43-preflight.mjs
           node tools/ui32-browser.mjs
           node tools/ui32-interactions.mjs
           node tools/rc30-update-browser.mjs
@@ -143,6 +144,7 @@ jobs:
             .test-output/playtest40/
             .test-output/playtest41/
             .test-output/playtest42/
+            .test-output/playtest43/
             .test-output/final-audit/
       - run: npm run android:sync:rc
       - uses: actions/setup-java@v4
@@ -157,6 +159,7 @@ jobs:
         working-directory: native/android
         env:
           ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
+      - run: node tools/playtest43-production.mjs && node tools/playtest43-preflight.mjs --after-gradle
       - run: python3 tools/verify-apk.py native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk --kind releasecheck --release-candidate --out .test-output/apk-verification
       - uses: actions/upload-artifact@v4
         with:
@@ -166,3 +169,6 @@ jobs:
             native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
             .test-output/apk-verification/
             native/android/app/build/test-results/testDebugUnitTest/
+            native/android/app/build/outputs/mapping/releaseCheck/mapping.txt
+            .test-output/playtest39/resolved-demo-dependencies.json
+            .test-output/playtest43/

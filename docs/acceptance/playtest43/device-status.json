@@ -1,0 +1,22 @@
+{
+  "status": "NOT RUN",
+  "scope": "Developer execution host; not browser/emulator/phone runtime",
+  "observedAt": "2026-11-30T10:13:42.065404+00:00",
+  "adbQueryExit": 0,
+  "readyAndroidDevices": 0,
+  "deviceRows": 0,
+  "adbTool": "/workspace/scratch/684708ecbbdc/p2-android-tools/sdk/platform-tools/adb",
+  "kvmPresent": false,
+  "availableAndroidRunnerTool": false,
+  "model": "UNKNOWN",
+  "api": "UNKNOWN",
+  "webView": "UNKNOWN",
+  "network": "UNKNOWN",
+  "installUpdateSdkAudioHaptics": "NOT RUN",
+  "notes": [
+    "No Android app was installed or launched here.",
+    "No emulator boot was attempted in this package.",
+    "Final CI additionally records its own adb/AVD/KVM inventory; inspect it before declaring that runner unavailable.",
+    "Unavailable runner does not withhold stable candidate delivery under issue43."
+  ]
+}

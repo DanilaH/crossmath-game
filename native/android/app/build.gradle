@@ -32,6 +32,8 @@ dependencies {
 apply from: 'capacitor.build.gradle'
 tasks.configureEach { task ->
  if(task.name in ['preReleaseBuild','preReleaseCheckBuild'])task.doFirst {
+  // P2-43: SDK/provider and IDs are demo-only. Signing inputs or a legacy web stamp cannot activate production.
+  if(task.name=='preReleaseBuild')throw new GradleException('P2 production activation CLOSED: approve production provider, live IDs, privacy and store identity separately')
   def stamp=file('src/main/assets/public/native-build.json')
   def web=stamp.isFile()?new groovy.json.JsonSlurper().parse(stamp):null
   if(web?.channel!='release')throw new GradleException('Run npm run android:sync:release before optimized variants')
