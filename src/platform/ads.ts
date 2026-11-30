@@ -72,7 +72,7 @@ export class AdsController {
     private readonly session:GameSession,
     private readonly provider:AdsProvider,
     private readonly block:(blocked:boolean)=>void,
-    private readonly changed:()=>void,
+    private readonly changed:(scope?:'availability'|'geometry')=>void,
     private readonly trace:(event:AdTrace)=>void=()=>{},
   ) {
     this.delivery=new DurableReceiptQueue({
@@ -138,9 +138,7 @@ export class AdsController {
     this.subscribe(Promise.resolve().then(()=>this.provider.watchAvailability(status=>{
       if(this.disposed)return;
       this.statusVersion++;
-      this.availability=status;
-      this.recoverAdmissions();
-      this.changed();
+      this.acceptAvailability(status);
     })));
     this.subscribe(Promise.resolve().then(()=>this.provider.watchRewards(event=>this.receive(event))));
     this.refresh();
@@ -161,9 +159,7 @@ export class AdsController {
       const version=this.statusVersion;
       this.statusRefresh=Promise.resolve().then(()=>this.provider.availability()).then(status=>{
         if(this.disposed||version!==this.statusVersion)return;
-        this.availability=status;
-        this.recoverAdmissions();
-        this.changed();
+        this.acceptAvailability(status);
       }).catch(()=>undefined).finally(()=>{this.statusRefresh=undefined;});
     }
     if(!this.pendingRefresh){
@@ -171,6 +167,15 @@ export class AdsController {
         if(!this.disposed){for(const event of events)this.receive(event);this.recoverAdmissions();}
       }).catch(()=>undefined).finally(()=>{this.pendingRefresh=undefined;});
     }
+  }
+
+  private acceptAvailability(status:AdAvailability):void {
+    const previous=this.availability;
+    this.availability=status;
+    this.recoverAdmissions();
+    const kinds=(value:AdAvailability)=>value.rewardKinds?.slice().sort().join(',');
+    if(previous.rewarded!==status.rewarded||previous.interstitial!==status.interstitial
+      ||previous.banner!==status.banner||kinds(previous)!==kinds(status))this.changed('availability');
   }
 
   private reconcile(request:RewardRequest):Promise<RewardReconciliation> {
@@ -373,7 +378,7 @@ export class AdsController {
     }
     // A native sibling can change the usable viewport after the initiating render.
     // Refresh layout after its acknowledgement even if resize delivery was delayed.
-    if(this.bannerConfirmed===desired&&!this.disposed)this.changed();
+    if(this.bannerConfirmed===desired&&!this.disposed)this.changed('geometry');
     // A rejected intent is retried by refresh, unless this flight was superseded or dispose needs a hide.
     if(this.bannerDesired!==desired||this.finalBannerHidePending)void this.flushBanner();
   }

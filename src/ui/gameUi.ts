@@ -1,3 +1,4 @@
+import {paintAndroidDesk} from '../platform/androidWindow';
 import {AdPrivacySettings,nativePrivacyBridge} from './adPrivacy';
 import {dateTicket,humanDate} from './dateTicket';
 import {leagueAvatar} from './leagueView';
@@ -31,6 +32,8 @@ import type { BoardAction } from '../core/types';
 import type { ExplainPreparation, HintPlan } from '../help/logic';
 import type { Save, Settings } from '../app/model';
 const $=<T extends HTMLElement=HTMLElement>(id:string):T=>document.getElementById(id) as T;
+const text=(node:Element,value:string):void=>{if(node.textContent!==value)node.textContent=value;};
+const attr=(node:Element,key:string,value:string):void=>{if(node.getAttribute(key)!==value)node.setAttribute(key,value);};
 type OpenOperation = (replace: boolean, elapsed: number) => Promise<OpenOutcome>;
 interface Replacement { operation: OpenOperation; triggerId: string; recovery: boolean; restoreModes?: ((save: Save) => void) | undefined }
 export class GameUi {
@@ -40,6 +43,7 @@ export class GameUi {
   private notice:'recovered'|'unavailable'|undefined;
   private replacement: Replacement | undefined;
   private renderedLanguage?: Language;
+  private renderedDark:boolean|undefined;
   private moveFeedback: MoveFeedback | undefined;
   private freshRewardId: string | undefined;
   private victory: VictoryFeedback | undefined;
@@ -64,7 +68,7 @@ export class GameUi {
   private helpOperation='';
   private clock:ReturnType<typeof setInterval>;private timer:ReturnType<typeof setInterval>;private retryAction:(()=>void)|null=null;
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
-    this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),()=>this.render()):undefined;
+    this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),scope=>{if(scope==='availability')this.renderAds();else if(scope==='geometry')this.board.resize();else this.render();}):undefined;
     this.feedback=new Feedback(()=>session.state.settings);
     this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
     this.adPrivacy=new AdPrivacySettings(nativePrivacyBridge(),()=>this.language,value=>this.blocker('modal',value),()=>this.buttonFeel.defer(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
@@ -181,7 +185,14 @@ export class GameUi {
     $('replace-reload').onclick = () => location.reload();
     $('retry').onclick=()=>this.retryAction?.();$('reload').onclick=()=>location.reload();
     this.clock=setInterval(()=>{this.tick();this.renderTime();},200);
-    this.timer=setInterval(()=>{this.tick();if(this.ready)this.ads?.refresh();if(!this.busy&&this.ready&&!this.saveFailed&&(session.hasDayChange()||session.hasLeagueUpdate()))this.run(async()=>({committed:await session.refreshDay()}),()=>{},undefined,false);else if(this.elapsed>=10)this.checkpoint();},2000);this.render();
+    this.timer=setInterval(()=>{
+      this.tick();
+      if(this.ready)this.ads?.refresh();
+      if(this.board.hasGesture)return;
+      if(!this.busy&&this.ready&&!this.saveFailed&&(session.hasDayChange()||session.hasLeagueUpdate())){
+        this.run(async()=>({committed:await session.refreshDay()}),undefined,undefined,false,'calendar');
+      }else if(this.elapsed>=10)this.checkpoint();
+    },2000);this.render();
   }
   private closeAvatar():boolean {
     const dialog=$<HTMLDialogElement>('avatar-dialog');if(!dialog.open)return false;
@@ -226,7 +237,7 @@ export class GameUi {
   private navigate(screen: MetaScreen, campaignHistory = false, today = false): void {
     const from=this.session.state.meta.screen;
     if (from===screen||this.busy||this.session.writing||this.saveFailed) return;
-    if(from!=='play'&&from!=='album'&&from!=='league')this.tabScroll.set(from,window.scrollY);
+    if(from!=='play'&&from!=='album'&&from!=='league')this.tabScroll.set(from,$('hub').scrollTop);
     this.run(async time=>({committed:await this.session.navigate(screen,time,undefined,today)}),()=>{
       this.leaveModal();
       requestAnimationFrame(()=>{
@@ -234,10 +245,9 @@ export class GameUi {
         else if (screen==='play') $('level').focus({preventScroll:true});
         else if (screen==='album'||screen==='league') $('deep-title').focus({preventScroll:true});
         else {
-          window.scrollTo(0,this.tabScroll.get(screen)??0);
           const back=(from==='album'||from==='league')&&(screen==='home'||screen==='profile');
           const focus=back ? $(leagueEnabled&&from==='league'?(screen==='home'?'home-league-open':'league-open'):(screen==='home'?'album-open':'profile-workshop')) : $(`tab-${screen}`);
-          focus?.focus({preventScroll:!back});
+          focus?.focus({preventScroll:true});
         }
       });
     });
@@ -246,7 +256,7 @@ export class GameUi {
     this.run(async()=>({committed:await this.session.selectDailyDay(day)}),()=>{
       requestAnimationFrame(()=> {
         const play=$<HTMLButtonElement>('daily-play');
-        (play?.disabled ? $('tab-calendar') : play)?.focus();
+        (play?.disabled ? $('tab-calendar') : play)?.focus({preventScroll:true});
       });
     });
   }
@@ -349,25 +359,35 @@ export class GameUi {
     if(remaining&&league?.active){
       const left=Math.max(0,league.active.endAt-Math.max(Date.now(),league.lastSeenAt));
       const days=Math.floor(left/86_400_000),hours=Math.floor(left%86_400_000/3_600_000);
-      remaining.textContent=this.t(`До итога: ${days} д ${hours} ч`,`Ends in ${days}d ${hours}h`);
+      text(remaining,this.t(`До итога: ${days} д ${hours} ч`,`Ends in ${days}d ${hours}h`));
     }
     const a=this.session.state.attempt,node=$('play-time');
-    node.hidden=!this.session.state.settings.timerVisible||a.mode==='daily'||a.mode==='endless';
+    const hidden=!this.session.state.settings.timerVisible||a.mode==='daily'||a.mode==='endless';
+    if(node.hidden!==hidden)node.hidden=hidden;
     if(node.hidden)return;
     // Uncommitted presentation time can never subtract a confirmed checkpoint.
     const seconds=Math.floor(Math.max(a.elapsedPlaying,a.elapsedPlaying+this.elapsed));
-    node.textContent=this.t("Время", "Time")+" "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+    text(node,this.t("Время", "Time")+" "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"));
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
   setReady():void{this.ready=true;this.feedback.prewarm();this.adPrivacy.start();this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
   feedbackReasons(reasons:readonly string[]):void{this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace'].includes(r)))this.buttonFeel.suspend();}
   activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.meta.skipWorkshopReveal();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();queueMicrotask(()=>this.checkpoint());}this.render();}
-  private checkpoint():void{if(this.busy||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;this.run(async time=>({committed:await this.session.checkpoint(time)}),()=>{},undefined,false);}
-  private run(operation:(elapsed:number)=>Promise<{committed:boolean}>,after:()=>void=()=>{},onFailure?:(error:unknown)=>void,userIntent=true):void{
-    if(this.busy||this.session.writing)return;const acknowledge=userIntent?this.buttonFeel.defer():undefined;this.finishReadouts();this.tick();const time=this.elapsed,before=this.session.state;this.busy=true;this.render();this.retryAction=()=>this.run(operation,after,onFailure,userIntent);
+  private checkpoint():void{
+    if(this.busy||this.board.hasGesture||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;
+    this.run(async time=>({committed:await this.session.checkpoint(time)}),undefined,undefined,false,'checkpoint');
+  }
+  private run(operation:(elapsed:number)=>Promise<{committed:boolean}>,after:()=>void=()=>{},onFailure?:(error:unknown)=>void,userIntent=true,background?:'checkpoint'|'calendar'):void{
+    if(this.busy||this.session.writing)return;
+    const acknowledge=userIntent?this.buttonFeel.defer():undefined;
+    const recovering=this.saveFailed;
+    if(!background)this.finishReadouts();
+    this.tick();const time=this.elapsed,before=this.session.state;
+    this.busy=true;if(!background)this.render();
+    this.retryAction=()=>this.run(operation,after,onFailure,userIntent,background);
     void operation(time).then(result=>{
       if(result.committed){
-        this.elapsed=Math.max(0,this.elapsed-time);
+        if(background!=='calendar')this.elapsed=Math.max(0,this.elapsed-time);
         const next=this.session.state;
         const attempt=next.attempt;
         if(next.meta.screen==='play'&&attempt.status==='playing'&&attempt.boardRevision===0&&attempt.id!==before.attempt.id
@@ -381,7 +401,11 @@ export class GameUi {
       for(const id of ['end-run-dialog','help-dialog','pause-dialog']){const dialog=$<HTMLDialogElement>(id);if(dialog.open)dialog.close();}
       this.blocker('modal',false);this.blocker('user',false);
       $('save-error-text').textContent=this.t("Не удалось подтвердить запись. Сохранённые данные сохранены. Повторите действие или восстановите сохранение перед продолжением.", "The save could not be confirmed. Retry the action or reload your saved game.");$('save-error').hidden=false;$('save-error').scrollIntoView({block:'nearest'});
-    }).finally(()=>{this.busy=false;this.syncNavigation();this.tick();this.render();if(!this.saveFailed&&this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused&&!$<HTMLDialogElement>('pause-dialog').open){this.showPause();}if(this.blocked&&this.elapsed>0&&!this.retryAction)this.checkpoint();});
+    }).finally(()=>{
+      this.busy=false;this.syncNavigation();this.tick();
+      if((background==='checkpoint'||background==='calendar'&&this.session.state===before)&&!recovering&&!this.saveFailed)this.renderTime();
+      else this.render();
+      if(!this.saveFailed&&this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused&&!$<HTMLDialogElement>('pause-dialog').open){this.showPause();}if(this.blocked&&this.elapsed>0&&!this.retryAction)this.checkpoint();});
   }
   private command(action:BoardAction,metadata?:{commandId:string;expectedRevision:number}):void{
     if(this.blocked||this.busy||this.session.writing||this.saveFailed)return;this.board.cancel();this.board.clearSelection();
@@ -657,28 +681,15 @@ export class GameUi {
       measurement.input(save,available);
     });
   }
-  render():void{if(this.disposed)return;this.measurePresented();
-    const s=this.session.state,a=s.attempt,p=getPuzzle(a.puzzleId),settings=s.settings;
-    if(this.renderedLanguage!==this.language){
-      this.renderedLanguage=this.language;
-      localizeDocument(this.language);
-      $('return').setAttribute('aria-label',this.t('Вернуть выбранное число в лоток','Return the selected number to the tray'));
-      this.board.clearSelection();
-    }
-    const language=$<HTMLSelectElement>('language');if(!this.busy)language.value=this.language;language.disabled=this.busy;
-    this.renderTime();
-    $('storage-note').textContent=this.notice==='recovered'
-      ?this.t('Восстановлено последнее исправное сохранение.','Restored the last good save.')
-      :this.notice==='unavailable'
-        ?this.t('Это поле сейчас недоступно. Выберите открытый режим или дату.','This board is unavailable. Choose an unlocked mode or date.')
-        :'';
+  private renderAds():void {
+    if(this.disposed)return;const s=this.session.state,a=s.attempt;
     this.ads?.updateBanner(this.ready&&!this.blocked&&!this.saveFailed&&s.meta.screen==='play'&&a.status==='playing');
     for(const [id,kind,ru,en] of [
       ['ad-hint','hint','Кредит подсказки за видео','Watch for one hint credit'],
       ['ad-continue','continue','Ещё одна жизнь за видео','Watch for one extra life'],
     ] as const){
       const button=$<HTMLButtonElement>(id);
-      button.textContent=this.t(ru,en);
+      text(button,this.t(ru,en));
       button.hidden=!this.ads?.rewardAvailable(kind);
       button.disabled=this.busy||this.session.writing||this.saveFailed;
     }
@@ -695,17 +706,36 @@ export class GameUi {
       button.disabled=this.busy||this.session.writing||this.saveFailed||this.blocked||this.winBonusAnimating();
       if(offer){const label=this.t(`+${quantity(this.language,offer.delta,'coin')} за видео`,`Watch for +${quantity(this.language,offer.delta,'coin')}`);button.querySelector('[data-bonus-caption]')!.textContent=label;button.setAttribute('aria-label',label);}
     }
+  }
+  render():void{if(this.disposed)return;this.measurePresented();
+    const s=this.session.state,a=s.attempt,p=getPuzzle(a.puzzleId),settings=s.settings;
+    if(this.renderedLanguage!==this.language){
+      this.renderedLanguage=this.language;
+      localizeDocument(this.language);
+      $('return').setAttribute('aria-label',this.t('Вернуть выбранное число в лоток','Return the selected number to the tray'));
+      this.board.clearSelection();
+    }
+    const language=$<HTMLSelectElement>('language');if(!this.busy)language.value=this.language;language.disabled=this.busy;
+    this.renderTime();
+    $('storage-note').textContent=this.notice==='recovered'
+      ?this.t('Восстановлено последнее исправное сохранение.','Restored the last good save.')
+      :this.notice==='unavailable'
+        ?this.t('Это поле сейчас недоступно. Выберите открытый режим или дату.','This board is unavailable. Choose an unlocked mode or date.')
+        :'';
+    this.renderAds();
     const workshop = settings.theme === 'dark';
-    if (document.body.classList.contains('dark') !== workshop) {
+    if (this.renderedDark !== workshop) {
+      this.renderedDark=workshop;
+      paintAndroidDesk(workshop);
       document.body.classList.toggle('dark', workshop);
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', workshop ? '#263143' : '#ffffff');
     }
     document.body.classList.toggle('calm',this.reduced());
     if(!this.resultPresentation.ownsVisuals(s,this.language))writeHudVisual(s.profile,this.language);
-    $('wallet').setAttribute('aria-label',quantity(this.language,s.profile.coins,'coin'));
-    $('rank').setAttribute('aria-label',this.t(`Ранг ${s.profile.rank}. ${s.profile.xp} из ${rankThreshold(s.profile.rank)} опыта`,`Rank ${s.profile.rank}. ${s.profile.xp} of ${rankThreshold(s.profile.rank)} XP`));
+    attr($('wallet'),'aria-label',quantity(this.language,s.profile.coins,'coin'));
+    attr($('rank'),'aria-label',this.t(`Ранг ${s.profile.rank}. ${s.profile.xp} из ${rankThreshold(s.profile.rank)} опыта`,`Rank ${s.profile.rank}. ${s.profile.xp} of ${rankThreshold(s.profile.rank)} XP`));
     const threshold=rankThreshold(s.profile.rank),xp=$('xp');
-    xp.setAttribute('aria-valuemin','0');xp.setAttribute('aria-valuemax',String(threshold));xp.setAttribute('aria-valuenow',String(s.profile.xp));xp.setAttribute('aria-valuetext',this.t(`${s.profile.xp} из ${threshold} опыта`,`${s.profile.xp} of ${threshold} XP`));
+    attr(xp,'aria-valuemin','0');attr(xp,'aria-valuemax',String(threshold));attr(xp,'aria-valuenow',String(s.profile.xp));attr(xp,'aria-valuetext',this.t(`${s.profile.xp} из ${threshold} опыта`,`${s.profile.xp} of ${threshold} XP`));
     const avatar=$('avatar-current');if(avatar.dataset.index!==String(settings.avatarIndex??0)){avatar.dataset.index=String(settings.avatarIndex??0);avatar.replaceChildren(leagueAvatar('self',settings.avatarIndex??0));}
     const playing = s.meta.screen === 'play';
     document.body.classList.toggle('in-play', playing);
@@ -713,7 +743,14 @@ export class GameUi {
     $('play-screen').hidden = !playing;
     $('play-screen').classList.toggle('is-solving', playing && (a.status === 'playing'||a.status === 'won') && !this.saveFailed);
     $('level').hidden = !playing;
+    const hub=$('hub'),previousScreen=hub.dataset.screen;
+    const previousScroll=hub.scrollTop;
     this.meta.render(s, this.busy || this.session.writing || this.saveFailed);
+    if(!playing){
+      const screen=s.meta.screen;
+      const position=previousScreen===screen?previousScroll:screen==='league'||screen==='album'?0:this.tabScroll.get(screen as RootScreen)??0;
+      if(hub.scrollTop!==position)hub.scrollTop=position;
+    }
     if(this.ready&&!this.busy&&!document.hidden&&!document.querySelector('dialog[open]')&&s.meta.screen==='league'){const medal=this.session.takeLeagueMedalReveal();if(medal)this.meta.revealLeagueMedal(medal);}
     const insideAlbum=s.meta.screen==='album',insideLeague=s.meta.screen==='league';
     const deepTitle=$('deep-title');
@@ -748,7 +785,10 @@ export class GameUi {
       if(!node.hidden&&node.dataset.day!==`${a.dayKey}:${this.language}`){node.replaceChildren(dateTicket(a.dayKey!,this.language,true));node.dataset.day=`${a.dayKey}:${this.language}`;}
     }
     const context=$('play-context');context.hidden=a.mode!=='daily'&&a.mode!=='free';
-    if(a.mode==='daily'&&a.dayKey)context.replaceChildren(dateTicket(a.dayKey,this.language,true));else context.textContent=band;
+    if(a.mode==='daily'&&a.dayKey){
+      const key=`${a.dayKey}:${this.language}`;
+      if(context.dataset.ticket!==key){context.replaceChildren(dateTicket(a.dayKey,this.language,true));context.dataset.ticket=key;}
+    }else{delete context.dataset.ticket;text(context,band);}
     const move = this.busy || this.blocked ? undefined : this.moveFeedback;
     if(move)this.moveFeedback=undefined;
     this.board.update(p, a, move);

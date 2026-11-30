@@ -57,6 +57,7 @@ export class BoardView {
     window.addEventListener('resize',this.windowResize);window.addEventListener('blur',this.cancel);document.addEventListener('visibilitychange',this.visibility);document.addEventListener('scroll',this.scroll,true);
   }
   private t(ru:string,en:string):string {return localize(this.language(),ru,en);}
+  get hasGesture():boolean{return this.gesture!==null;}
   update(puzzle: Puzzle, attempt: Attempt, move?: MoveFeedback): void {
     const before = this.attempt;
     const sorting=move?.cue==='sort'&&moveIsCurrent(move,attempt)&&this.lastFeedbackCommand!==move.commandId;
@@ -258,8 +259,17 @@ export class BoardView {
     }
     const used=new Set(Object.values(this.attempt.placements));
     let last=-1;order.forEach((id,i)=>{if(!used.has(id))last=i;});
-    for(const [i,slot] of [...this.tray.querySelectorAll<HTMLElement>('.slot')].entries())slot.hidden=i>last;
-    for(const token of this.tray.querySelectorAll<HTMLButtonElement>('button')){const id=token.dataset.token!;token.hidden=used.has(id);token.disabled=this.disabled()||this.attempt.status!=='playing';const active=this.selected?.kind==='token'&&this.selected.id===id;token.classList.toggle('selected',active);token.setAttribute('aria-pressed',String(active));token.setAttribute('aria-label',this.t(`Число ${tokenValue(this.puzzle,id)}, экземпляр ${Number(id.slice(1))+1}`,`Number ${tokenValue(this.puzzle,id)}, piece ${Number(id.slice(1))+1}`));}
+    for(const [i,slot] of [...this.tray.querySelectorAll<HTMLElement>('.slot')].entries())if(slot.hidden!==(i>last))slot.hidden=i>last;
+    for(const token of this.tray.querySelectorAll<HTMLButtonElement>('button')){
+      const id=token.dataset.token!,hidden=used.has(id),disabled=this.disabled()||this.attempt.status!=='playing';
+      if(token.hidden!==hidden)token.hidden=hidden;
+      if(token.disabled!==disabled)token.disabled=disabled;
+      const active=this.selected?.kind==='token'&&this.selected.id===id;
+      token.classList.toggle('selected',active);
+      if(token.getAttribute('aria-pressed')!==String(active))token.setAttribute('aria-pressed',String(active));
+      const label=this.t(`Число ${tokenValue(this.puzzle,id)}, экземпляр ${Number(id.slice(1))+1}`,`Number ${tokenValue(this.puzzle,id)}, piece ${Number(id.slice(1))+1}`);
+      if(token.getAttribute('aria-label')!==label)token.setAttribute('aria-label',label);
+    }
   }
   private updateTrayButtons = (): void => {
     if (this.trayNavigation.hidden) return;
@@ -304,15 +314,19 @@ export class BoardView {
       if(this.selected?.kind==='cell'&&eq.cells.includes(Number(this.selected.id))||this.supportIndices.includes(i))eq.cells.forEach(id=>linked.add(id));
       const state = conceal ? 'neutral' : states[i]!;
       const equal = this.signs[i]![1]!;
-      equal.textContent = state === 'invalid' ? '≠' : '=';
+      const sign=state === 'invalid' ? '≠' : '=';
+      if(equal.textContent!==sign)equal.textContent=sign;
       equal.classList.toggle('invalid', state === 'invalid');
       equal.classList.toggle('right', state === 'valid');
       const line = this.equationLines[i]!;
       if (line.dataset.state === 'valid' && state !== 'valid') this.motion.cancel(line);
-      line.dataset.state = state;
+      if(line.dataset.state!==state)line.dataset.state=state;
     });
     for(const cell of p.cells){const e=this.cells.get(cell.id)!,v=cellValue(p,a,cell.id);e.classList.toggle('linked',linked.has(cell.id));
-      const tint=tints.get(cell.id)!;e.dataset.rowState=tint.row??tint.column??'neutral';e.dataset.columnState=tint.column??tint.row??'neutral';
+      const tint=tints.get(cell.id)!;
+      const row=tint.row??tint.column??'neutral',column=tint.column??tint.row??'neutral';
+      if(e.dataset.rowState!==row)e.dataset.rowState=row;
+      if(e.dataset.columnState!==column)e.dataset.columnState=column;
       const relations=p.equations.map((eq,i)=>{
         if (!eq.cells.includes(cell.id)) return '';
         const relation = equationText(p,a,i);
@@ -322,14 +336,15 @@ export class BoardView {
       const position=this.t(`Строка ${cell.y+1}, столбец ${cell.x+1}`,`Row ${cell.y+1}, column ${cell.x+1}`);
       const warning=bad.has(cell.id)?this.t('. Проверьте равенство','. Check the equation'):'';
       const label=`${position}. ${type} ${v??''}. ${relations}${warning}`;
-      e.setAttribute('aria-label',label);
+      if(e.getAttribute('aria-label')!==label)e.setAttribute('aria-label',label);
       if(cell.given!==undefined)continue;
-      (e as HTMLButtonElement).disabled=this.disabled()||a.status!=='playing';
-      const tile=e.firstElementChild!;
-      tile.textContent=v===undefined?'':String(v);
+      const disabled=this.disabled()||a.status!=='playing';
+      if((e as HTMLButtonElement).disabled!==disabled)(e as HTMLButtonElement).disabled=disabled;
+      const tile=e.firstElementChild!,value=v===undefined?'':String(v);
+      if(tile.textContent!==value)tile.textContent=value;
       tile.classList.toggle('two-digit',tile.textContent.length===2);
       e.classList.toggle('placed',v!==undefined);e.classList.toggle('empty',v===undefined);
-      const active=this.selected?.kind==='cell'&&Number(this.selected.id)===cell.id;e.classList.toggle('selected',active);e.setAttribute('aria-pressed',String(active));
+      const active=this.selected?.kind==='cell'&&Number(this.selected.id)===cell.id;e.classList.toggle('selected',active);if(e.getAttribute('aria-pressed')!==String(active))e.setAttribute('aria-pressed',String(active));
     }
     this.renderTray();
     this.sizeTray();

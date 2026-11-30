@@ -157,3 +157,34 @@ body #play-screen .play-stats { padding-block:0; min-height:16px; }
 
 .league-entry > .league-avatar { width:36px; height:36px; }
 .league-medal .league-avatar.medal-avatar { position:absolute; right:-2px; top:0; width:28px; height:28px; z-index:1; }
+
+
+/* Hub content scrolls between the persistent header and tab bar. */
+html:has(body.in-hub) { overflow:hidden; }
+body.in-hub { height:100dvh; overflow:hidden; }
+html body.in-hub #shell {
+  display:grid;
+  grid-template:52px minmax(0,1fr) auto / minmax(0,1fr);
+  height:100%;
+  min-height:0;
+  padding-bottom:0;
+}
+html body.in-hub #shell > #screen-header { position:relative; top:0; grid-row:1; }
+body.in-hub #shell > #hub {
+  grid-row:2;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:none;
+  padding-bottom:8px;
+}
+body.in-hub #shell > #hub :is(button,details,summary) { scroll-margin-top:0; }
+body.in-hub #shell > #root-tabs {
+  position:relative;
+  inset:auto;
+  grid-row:3;
+  width:calc(100% + 2 * var(--hub-inline-padding, 10px));
+  margin-inline:calc(-1 * var(--hub-inline-padding, 10px));
+}
+html[data-host="browser"] body.in-hub {
+  --hub-inline-padding:max(10px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+}
