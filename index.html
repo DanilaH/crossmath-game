@@ -48,6 +48,7 @@
     <button id="sort" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h13M5 10h10M5 15h7M5 20h4"/></svg><span data-en="Sort">Сортировка</span></button>
     <button id="return" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M4 16v4h16v-4"/></svg><span data-en="Return">В лоток</span></button>
     <button id="help" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-.7.6-1 1.3-1 2H9c0-.7-.3-1.4-1-2Z"/></svg><span data-en="Help">Помощь</span></button>
+    <button id="play-goals" type="button" aria-haspopup="dialog" aria-controls="goals-dialog" hidden><span id="play-goals-progress"></span></button>
   </div>
   </div>
 <button class="primary" id="submit" type="button" hidden data-en="Check">Проверить</button>
@@ -70,6 +71,7 @@
    <section id="league-result" hidden aria-label="Лига" data-en-label="League"></section>
    <div id="result-rare">
     <p id="result-rank" hidden></p>
+    <section id="result-meta" hidden></section>
     <div id="workshop-award" hidden></div>
     <button id="instrument-reward" type="button" hidden aria-haspopup="dialog"><span class="instrument-reward-label"></span></button>
     <p id="relax-goal-result" hidden></p>

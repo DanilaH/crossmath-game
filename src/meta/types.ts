@@ -1,3 +1,4 @@
+import type {DiscoveryState} from './discovery';
 import type { FreeTrack } from '../content/rotation';
 import type { Attempt, Difficulty, Mode } from '../core/types';
 import type { Completion } from '../app/model';
@@ -28,4 +29,5 @@ export interface MetaState {
   trackGoalWins?: Partial<Record<TrackWinGoalId,true>>;
   freeIssuance?: FreeIssuance;
   freeTierIssuance?:FreeTierIssuance;
+  discovery?:DiscoveryState;
 }

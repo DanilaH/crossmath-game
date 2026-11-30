@@ -111,7 +111,11 @@ export class ResultPresentation {
       const day=receipt.weekId.match(/:(\d{4}-\d{2}-\d{2}):league-lab-[123]$/)?.[1];
       const period=node('small','result-league-period');
       if(day){const end=new Date(day+'T12:00:00Z');end.setUTCDate(end.getUTCDate()+6);period.textContent=`${humanDate(day,language)} — ${humanDate(end.toISOString().slice(0,10),language)}`;}
-      copy.append(top,scoreLine,place,period);league.replaceChildren(portrait,copy);
+      copy.append(top,scoreLine,place,period);
+      if(receipt.gap!==undefined)copy.append(node('small','result-league-delta',t(`До следующего места: ${quantity('ru',receipt.gap,'point')}`,`To the next place: ${quantity('en',receipt.gap,'point')}`)));
+      if(receipt.observedPlace!==undefined)copy.append(node('small','result-league-delta',
+        t(`Позиция изменилась до победы: ${receipt.observedPlace} → ${receipt.fromPlace}`,`Position changed before the win: ${receipt.observedPlace} → ${receipt.fromPlace}`)));
+      league.replaceChildren(portrait,copy);
     }
     const summaries=['result-rank','league-result','quest-progress-result','relax-goal-result','instrument-reward','result-badges','daily-trophy-result','result-detail'].map(id=>$(id)).filter(e=>!e.hidden&&e.textContent?.trim()).map(e=>e.textContent!.trim());
     $('result-announcement').textContent+=[...summaries].map(s=>'. '+s).join('');

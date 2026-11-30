@@ -1,3 +1,5 @@
+import {discoveryKeys} from '../meta/discovery';
+import type {DiscoveryKey} from '../meta/discovery';
 import {product} from '../product/releaseProfile';
 import {campaignLevel,campaignRoute} from '../content/campaign47';
 import {difficultyLabel} from './difficultyLabel';
@@ -81,7 +83,7 @@ export class GameUi {
       joinLeague:()=>{this.run(async()=>({committed:await session.enterLeague()}));},
       navigate:(screen,history,today)=>this.navigate(screen,history,today),campaign:()=>this.open((_,time)=>session.openCampaign(time),'campaign'),
       trophy:month=>this.run(async time=>({committed:await session.navigate('calendar',time,month)}),()=>{this.leaveModal();window.scrollTo(0,0);requestAnimationFrame(()=>$('month-trophy')?.focus({preventScroll:true}));}),
-      newGame:choice=>this.chooseNewGame(choice),selectDay:day=>this.selectDay(day),
+      newGame:choice=>this.chooseNewGame(choice),selectDay:day=>this.selectDay(day),discover:()=>this.saveVisibleDiscoveries(),
       free:track=>this.openFree(track),freeTier:tier=>this.openFreeTier(tier),resumeFree:()=>this.resumeFree(),daily:day=>this.open((_,time)=>session.openDaily(day,time),'daily'),
       endless:()=>this.open((_,time)=>session.openEndless(time),'endless'),offer:(offer,repeat)=>this.openOffer(offer,repeat),
       quest:index=>{
@@ -120,6 +122,8 @@ export class GameUi {
     $('result-home').onclick=()=>campaignResultStatus(session.state)==='finish' ? this.navigate('home') : this.navigate('modes',true);
     $('defeat-calendar').onclick = () => this.navigate('calendar');
     $('instrument-reward').onclick = () => {const wasOpen=$<HTMLDialogElement>('card-dialog').open;this.meta.openInstrumentReward(session.state);if(!wasOpen&&$<HTMLDialogElement>('card-dialog').open)session.measurements.resultAction(session.state,'detail');};
+    $('play-goals').prepend(menuIcon('calendar'));
+    $('play-goals').onclick=()=>{if(!this.busy&&!session.writing)this.meta.openGoals(session.state,'play-goals');};
     $('rank').onclick=()=>{if(!this.busy&&!this.saveFailed)this.meta.openRank(session.state);};
     for(const id of ['retry-daily','result-replay'])$(id).onclick=()=>this.run(async()=>({committed:await session.restart()}),()=>{this.board.clearSelection();window.scrollTo(0,0);});
     $('undo').onclick=()=>this.command({type:'Undo'});$('sort').onclick=()=>this.command({type:'SortTray'});$('return').onclick=()=>this.board.returnSelected();
@@ -141,9 +145,11 @@ export class GameUi {
       this.bonusObserver.observe($('result'),{subtree:true,attributes:true,attributeFilter:['data-counting','data-phase','hidden']});
     }
     $('next').onclick=()=>{
+      const discoveries=this.visibleDiscoveries();
       this.meta.skipWorkshopReveal();
       this.finishReadouts();
       this.run(async()=>{
+        await this.writeDiscoveries(discoveries);
         await this.ads?.beforeNext();
         await session.waitForWrite();
         if(this.disposed)return {committed:false};
@@ -245,7 +251,11 @@ export class GameUi {
     const from=this.session.state.meta.screen;
     if (from===screen||this.busy||this.session.writing||this.saveFailed) return;
     if(from!=='play'&&from!=='album'&&from!=='league')this.tabScroll.set(from,$('hub').scrollTop);
-    this.run(async time=>({committed:await this.session.navigate(screen,time,undefined,today)}),()=>{
+    const discoveries=this.visibleDiscoveries();
+    this.run(async time=>{
+      await this.writeDiscoveries(discoveries);
+      return {committed:await this.session.navigate(screen,time,undefined,today)};
+    },()=>{
       this.leaveModal();
       requestAnimationFrame(()=>{
         if (campaignHistory) this.meta.openCampaignHistory();
@@ -259,6 +269,23 @@ export class GameUi {
       });
     });
   }
+  private visibleDiscoveries():{id:string;keys:DiscoveryKey[]}|undefined{
+    const receipt=this.session.state.result;
+    if(!receipt||$('result').hidden||document.hidden)return;
+    const body=$('result-body').getBoundingClientRect();
+    const keys:DiscoveryKey[]=[];
+    for(const node of $('result-meta').querySelectorAll<HTMLElement>('[data-discovery]')){
+      const discovery=node.dataset.discovery as DiscoveryKey;
+      if(!discoveryKeys.includes(discovery)||node.closest('[inert]')||!node.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))continue;
+      const rect=node.getBoundingClientRect();
+      if(rect.top>=Math.max(0,body.top)&&rect.bottom<=Math.min(innerHeight,body.bottom)+1)keys.push(discovery);
+    }
+    return keys.length?{id:receipt.id,keys}:undefined;
+  }
+  private async writeDiscoveries(discoveries:ReturnType<GameUi['visibleDiscoveries']>):Promise<void>{
+    if(discoveries)await this.session.acknowledgeDiscovery(discoveries.id,discoveries.keys);
+  }
+  private saveVisibleDiscoveries():Promise<void>{return this.writeDiscoveries(this.visibleDiscoveries());}
   private selectDay(day:string):void {
     this.run(async()=>({committed:await this.session.selectDailyDay(day)}),()=>{
       requestAnimationFrame(()=> {
@@ -811,6 +838,14 @@ export class GameUi {
     const move = this.busy || this.blocked ? undefined : this.moveFeedback;
     if(move)this.moveFeedback=undefined;
     this.board.update(p, a, move);
+    const goalChip=$<HTMLButtonElement>('play-goals');
+    goalChip.hidden=!product.candidate||!playing||a.status!=='playing'||!s.meta.quests;
+    goalChip.disabled=this.busy||this.session.writing||this.blocked||this.saveFailed;
+    if(!goalChip.hidden){
+      const paid=s.meta.quests!.slots.filter(slot=>slot.paid).length;
+      text($('play-goals-progress'),this.t(`Зад. ${paid}/3`,`Goals ${paid}/3`));
+      attr(goalChip,'aria-label',this.t(`Задания дня · ${paid} из 3`,`Daily goals · ${paid} of 3`));
+    }
     $('lives').hidden = a.mode !== 'daily' && a.mode !== 'endless';
     const icons = $('life-icons');
     if (icons.dataset.lives !== String(a.lives)) {

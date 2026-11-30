@@ -43,6 +43,18 @@ try{
   for(const screen of ['calendar','modes','profile','home']){await tap(page,`#tab-${screen}`);const current=await measure(page);sameHud(initial.hud,current.hud);assert.deepEqual(current.rawDates,[]);}
   await tap(page,'#home-goals');await page.locator('#goals-dialog[open]').waitFor();assert.equal(await page.locator('#goals-body [data-quest]').count(),3);await page.evaluate(()=>window.rc30.back());await page.locator('#goals-dialog:not([open])').waitFor({state:'attached'});assert.equal(await page.evaluate(()=>document.activeElement.id),'home-goals');
   await tap(page,'#home-league-open');sameHud(initial.hud,(await measure(page)).hud);await tap(page,'#home');
+  if(width===320&&height===480){
+    const reachable=await page.locator('#album-open').evaluate(button=>{
+      const r=button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    });
+    if(!reachable){
+      const hub=await page.locator('#hub').boundingBox();
+      await page.mouse.move(hub.x+hub.width/2,hub.y+hub.height/2);
+      await page.mouse.wheel(0,Math.min(120,hub.height));
+      await page.waitForFunction(()=>document.getElementById('hub').scrollTop>0);
+    }
+  }
   await tap(page,'#album-open');sameHud(initial.hud,(await measure(page)).hud);await tap(page,'#home');
   const continueId=await page.locator('#continue-game').count()?'#continue-game':'#campaign-primary';await tap(page,continueId);sameHud(initial.hud,(await measure(page)).hud);
   await tap(page,'#pause');await tap(page,'#settings-options summary');await page.locator('#avatar-open').scrollIntoViewIfNeeded();await tap(page,'#avatar-open');assert.equal(await page.locator('#avatar-grid button').count(),16);

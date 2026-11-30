@@ -38,7 +38,6 @@ body #play-screen .play-stats #level { font-size:14px; line-height:1.15; }
 body.in-play #shell #play-screen .play-stats:has(#play-context .date-ticket) #level { font-size:14px; }
 body #play-screen .play-stats { min-height:22px; gap:4px 8px; }
 body.in-hub:has(#hub:is([data-screen="profile"],[data-screen="calendar"],[data-screen="modes"])) .hub-heading h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-body.in-hub:has(#hub[data-screen="home"]) #shell { min-height:100svh; padding-bottom:calc(var(--root-tab-bar) + var(--root-bottom) + 8px); }
 body #hub[data-screen="home"] { gap:8px; }
 #hub[data-screen="home"] .resume-card { padding:10px 12px; gap:3px; border-radius:18px; }
 #hub[data-screen="home"] .resume-card h1 { display:flex; align-items:center; justify-content:center; gap:8px; font-size:26px; margin:0; line-height:1.1; }

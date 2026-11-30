@@ -1,3 +1,4 @@
+import {discoveryKeys} from './discovery';
 import { rootScreens } from './types';
 import { config, getPuzzle } from '../content/catalog';
 import { isCalendarDay, profileDay } from './calendar';
@@ -64,6 +65,9 @@ export function validateMeta(save:Save):void {
     goalIds.some(id => typeof id !== 'string' || !save.profile.solvedIds.includes(id) || getPuzzle(id).difficulty !== 'easy'))) throw Error('Corrupt Relax goal');
   validateTrackGoalWins(save);
   if(!m.inactive||Array.isArray(m.inactive)||!m.assignments||Array.isArray(m.assignments)||m.activeSlot in m.inactive)throw Error('Duplicate active slot');
+  if(m.discovery!==undefined&&(!m.discovery||m.discovery.version!==1||!Array.isArray(m.discovery.seen)
+    ||m.discovery.seen.length>discoveryKeys.length||new Set(m.discovery.seen).size!==m.discovery.seen.length
+    ||m.discovery.seen.some(key=>!discoveryKeys.includes(key))))throw Error('Corrupt feature discovery');
   if(m.quests){const q=m.quests;if(q.dayKey!==m.effectiveDay||q.configVersion!==config.configVersion||!nonnegative(q.issueIndex)||!Array.isArray(q.slots)||q.slots.length!==3||!Array.isArray(q.witness)||q.witness.length>3||!Array.isArray(q.replacements))throw Error('Corrupt quest set');
     q.slots.forEach((s,i)=>{if(!config.goals.some(g=>g.id===s.goalId)||!nonnegative(s.target)||s.target<1||!nonnegative(s.progress)||s.progress>s.target||typeof s.paid!=='boolean'||s.paid!==m.slotReceipts.includes(`${q.dayKey}:${i}`)||s.paid&&s.progress!==s.target)throw Error('Corrupt quest slot');});
   }

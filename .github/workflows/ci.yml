@@ -88,6 +88,8 @@ jobs:
           node tools/playtest47-migration.mjs
           node tools/playtest47-browser.mjs
           node tools/playtest48-browser.mjs
+          node tools/playtest49-league.mjs
+          node tools/playtest49-browser.mjs
           node tools/ui32-browser.mjs
           node tools/ui32-interactions.mjs
           node tools/rc30-update-browser.mjs
@@ -157,6 +159,7 @@ jobs:
             .test-output/playtest46/
             .test-output/playtest47/
             .test-output/playtest48/
+            .test-output/playtest49/
             .test-output/final-audit/
       - run: npm run android:sync:rc
       - uses: actions/setup-java@v4

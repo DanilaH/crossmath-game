@@ -1,7 +1,10 @@
+import {discoveryAvailable,discoveryKeys} from '../meta/discovery';
+import type {DiscoveryKey} from '../meta/discovery';
+import {product} from '../product/releaseProfile';
 import {validateTierAttempt,validateTierJournal} from '../content/freeTiers';
 import {campaignRoute,validateCampaignPlan} from '../content/campaign47';
 import type {Campaign47Plan} from '../content/campaign47';
-import {advanceLeague,leagueEnabled,leagueRows,recordLeagueWin,validateLeague} from '../meta/league';
+import {advanceLeague,joinLeague,leagueEnabled,leagueRows,recordLeagueWin,validateLeague} from '../meta/league';
 import type {LeagueState} from '../meta/league';
 import { bucketTurn, challengeUnlockWins, isFreeTrack } from '../content/rotation';
 import type { ContentVersion } from '../content/rotation';
@@ -15,7 +18,7 @@ import type { MetaState } from '../meta/types';
 import { createMeta, refreshDay, settleDailyAndQuests, upgradeSave, validateMeta } from '../meta/progress';
 import { activeTrackGoal, settleTrackGoal, validTrackGoalReceipt } from '../meta/trackGoals';
 import type { TrackGoalReceipt } from '../meta/trackGoals';
-import { dailyArchiveStart, isCalendarDay } from '../meta/calendar';
+import { dailyArchiveStart, isCalendarDay, profileDay } from '../meta/calendar';
 import { createCareer, settleAchievements, settleStage, upgradeCareer, validateCareer } from '../meta/career';
 import type { Career } from '../meta/career';
 import type { WorkshopReceipt } from '../meta/workshopProgress';
@@ -35,7 +38,8 @@ export interface Completion {
   trackGoal?: TrackGoalReceipt;
   workshop?: WorkshopReceipt;
   interstitialRequested?: true;
-  league?: {weekId:string;points:number;fromPoints?:number;toPoints?:number;fromPlace?:number;toPlace?:number};
+  discoveryOffers?:DiscoveryKey[];
+  league?: {weekId:string;points:number;fromPoints?:number;toPoints?:number;fromPlace?:number;toPlace?:number;autoJoined?:true;gap?:number;observedPlace?:number};
 }
 export type HelpOutcome = 'applied' | 'no_step' | 'stale_snapshot' | 'busy' | 'already_solved' | 'insufficient_resource' | 'invalid_proof';
 export interface HelpReceipt { outcome: HelpOutcome; kind: 'explain' | 'reveal'; costCoins: number; costCredits: number }
@@ -78,6 +82,8 @@ const modeUnlockThresholds: ReadonlyArray<readonly [string, number]> = [
 ];
 
 export function settleCompletion(save: Save, now=new Date().toISOString()): Save {
+  const observedWeek=product.candidate&&save.attempt.status==='won'&&save.result?.attemptId!==save.attempt.id?save.league?.active:undefined;
+  const observedPlace=observedWeek&&save.league?leagueRows(observedWeek,save.league.lastSeenAt).find(row=>row.id==='self')?.place:undefined;
   if(leagueEnabled&&save.league){save=structuredClone(save);advanceLeague(save.league!,now);}
   if (save.attempt.status !== 'won' || save.result?.attemptId === save.attempt.id) return save;
   const next=structuredClone(save);refreshDay(next,now);const p=getPuzzle(next.attempt.puzzleId), profile=next.profile;
@@ -118,15 +124,31 @@ export function settleCompletion(save: Save, now=new Date().toISOString()): Save
   next.career.modes[next.attempt.mode].completions++;
   if(next.attempt.mode==='endless'){next.result.stageScore=settleStage(next);next.result.runScore=next.career.run!.score;next.result.stageKey=`${next.attempt.runId}:${next.attempt.stageId}`;}
   next.result.badges=settleAchievements(next,now,next.result.id);
+  let autoJoined=false;
+  if(product.candidate&&leagueEnabled&&!next.league?.active&&!next.leagueQuarantine
+    &&next.attempt.mode!=='endless'&&profile.solvedIds.length>=6&&Date.parse(now)>=Date.parse(profile.createdAt)
+    &&profileDay(now,profile.timeZone)>=next.meta.effectiveDay){
+    const league=joinLeague(next.league,profile.id,profile.timeZone,now);
+    if(league){next.league=league;autoJoined=true;}
+  }
   if(leagueEnabled&&next.league?.active){
     const weekId=next.league.active.id;
     const before=leagueRows(next.league.active,Date.parse(now)).find(row=>row.id==='self')!;
     const points=recordLeagueWin(next.league,{profileId:profile.id,weekId,receiptId:next.result.id,puzzleId:p.puzzleId,
       mode:next.attempt.mode,difficulty:p.difficulty,assisted:next.attempt.assisted,at:Date.parse(now)},now);
     if(points||next.league.active.contributions[p.puzzleId]){
-      const after=leagueRows(next.league.active,Date.parse(now)).find(row=>row.id==='self')!;
-      next.result.league=points?{weekId,points,fromPoints:before.points,toPoints:after.points,fromPlace:before.place,toPlace:after.place}:{weekId,points};
+      const rows=leagueRows(next.league.active,Date.parse(now)),after=rows.find(row=>row.id==='self')!;
+      const higher=rows.find(row=>row.place===after.place-1);
+      next.result.league=points?{weekId,points,fromPoints:before.points,toPoints:after.points,fromPlace:before.place,toPlace:after.place,
+        ...(autoJoined?{autoJoined:true as const}:{}),
+        ...(product.candidate&&higher?{gap:Math.max(1,higher.points-after.points)}:{}),
+        ...(product.candidate&&observedWeek?.id===weekId&&observedPlace!==undefined&&observedPlace<before.place?{observedPlace}:{})
+      }:{weekId,points};
     }
+  }
+  if(product.candidate&&next.attempt.mode!=='endless'){
+    const offers=discoveryKeys.filter(key=>discoveryAvailable(next,key)&&!next.meta.discovery?.seen.includes(key));
+    if(offers.length)next.result.discoveryOffers=offers;
   }
   return next;
 }
@@ -178,6 +200,9 @@ export function decodeSave(input: unknown): Save {
       valid=!!match&&match[1]===p.id&&nonnegative(r.points)&&(r.points===0||r.points===expected);
       const fields=[r.fromPoints,r.toPoints,r.fromPlace,r.toPlace];
       if(fields.some(v=>v!==undefined))valid=valid&&fields.every(nonnegative)&&(r.toPoints! - r.fromPoints!)===r.points&&r.fromPlace!>=1&&r.fromPlace!<=10&&r.toPlace!>=1&&r.toPlace!<=r.fromPlace!;
+      valid=valid&&(r.autoJoined===undefined||r.autoJoined===true&&r.points>0)
+        &&(r.gap===undefined||nonnegative(r.gap)&&r.gap>0&&r.toPlace!==undefined&&r.toPlace>1)
+        &&(r.observedPlace===undefined||nonnegative(r.observedPlace)&&r.observedPlace>0&&r.fromPlace!==undefined&&r.observedPlace<r.fromPlace);
       const active=s.league?.active;
       if(active&&active.id===r.weekId){const c=active.contributions[result.puzzleId];valid=valid&&!!c&&(r.points===0||c.receiptId===result.id&&c.points===r.points);}
       else valid=valid&&(!!s.leagueQuarantine||!!s.league?.history.some(week=>week.id===r.weekId));
@@ -188,6 +213,8 @@ export function decodeSave(input: unknown): Save {
   const validateReceipt=(result:Completion,location:string):void=>{
     if (![result.coins,result.xp,result.rankUps,result.fragments,result.cardCoins].every(nonnegative) || typeof result.first!=='boolean' || !Number.isFinite(result.elapsedPlaying) || result.elapsedPlaying<0) fail();
     isolateLeagueReceipt(result,location);
+    if(result.discoveryOffers!==undefined&&(!Array.isArray(result.discoveryOffers)||result.discoveryOffers.length>discoveryKeys.length
+      ||new Set(result.discoveryOffers).size!==result.discoveryOffers.length||result.discoveryOffers.some(key=>!discoveryKeys.includes(key))))fail();
     if (result.interstitialRequested !== undefined && result.interstitialRequested !== true) fail();
     if (result.workshop !== undefined) {
       const {workshop, collectionFragments: total, fragments} = result;

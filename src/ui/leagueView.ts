@@ -1,3 +1,4 @@
+import {product} from '../product/releaseProfile';
 import {quantity} from './locale';
 import type {Save} from '../app/model';
 import {leagueRows,leaguePeriod,leaguePolicy,leagueRoster,leagueDisplayRow} from '../meta/league';
@@ -71,6 +72,14 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
   if(!last||last.startDay!==current.startDay)root.append(button(last?t('В новую неделю','Join the new week'):t('Участвовать','Join the league')));
   if(last)root.append(table(last.rows,last.id));
  }
+ if(product.candidate){
+  const rules=el('details','league-info');rules.id='league-rules';
+  const summary=el('summary','',t('1–4 очка за поле · до понедельника','1–4 points per board · until Monday'));
+  summary.setAttribute('aria-label',t('О правилах Лиги','About League rules'));
+  rules.append(summary,el('p','',t('Недельная лига с виртуальными соперниками. Поле засчитывается один раз; при равных очках вы выше. Медаль сохраняется после итога недели.',
+    'A weekly league with virtual opponents. Each board counts once. Ties favour you, and the weekly medal saves automatically.')));
+  root.insertBefore(rules,root.querySelector('#league-table'));
+ }else{
  const rules=el('details','hub-panel');rules.id='league-rules';rules.append(el('summary','',t('Правила лиги','League rules')));
  rules.append(el('p','',t('Офлайн-лига с виртуальными соперниками.','Offline league with virtual opponents.')),
   el('p','',t('Легко — 1 · Обычно — 2 · Сложно — 3 · Эксперт — 4.','Easy — 1 · Normal — 2 · Hard — 3 · Expert — 4.')),
@@ -79,6 +88,7 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
   el('p','',t('При равных очках вы выше. Медаль сохраняется автоматически, без дополнительных монет или подсказок. Без очков — медаль участника. Реклама очки не умножает.','Ties favour you. Your medal saves automatically, with no extra coins or hints. Zero points earn a participation medal. Ads never multiply points.')));
  if(week&&week.policy.version!=='league-lab-3')rules.append(el('p','muted',t('Текущая неделя продолжается по прежним правилам.','Your current week continues under its original rules.')));
  root.append(rules);
+ }
  const history=state?.history;
  if(history?.length){const archive=el('details','hub-panel');archive.id='league-history';archive.append(el('summary','',t(`Ваши медали · ${history.length}`,`Your medals · ${history.length}`)));for(const result of [...history].reverse())archive.append(results(result));root.append(archive);}
  return root;

@@ -1,3 +1,5 @@
+import {discoveryAvailable} from '../meta/discovery';
+import type {DiscoveryKey} from '../meta/discovery';
 import type {Attempt} from '../core/types';
 import {freeTierOffer,issueFreeTier,tierFreePolicy} from '../content/freeTiers';
 import {product} from '../product/releaseProfile';
@@ -232,6 +234,17 @@ export class GameSession {
       next.career.modes[a.mode][kind==='explain'?'explains':'reveals']++;if(a.mode==='endless')next.career.run!.assisted=true;
       await this.persist(next,elapsed,{type:'help',operation:operationId,receipt:result}); return result;
     } catch(error){this.measurements.helpError(this.state,kind,operationId);throw error;} finally { this.finishWrite(); }
+  }
+  async acknowledgeDiscovery(resultId:string,keys:readonly DiscoveryKey[]):Promise<void>{
+    if(this.busy||this.state.result?.id!==resultId||this.state.meta.screen!=='play')return;
+    const unseen=keys.filter(key=>discoveryAvailable(this.state,key)&&!this.state.meta.discovery?.seen.includes(key));
+    if(!unseen.length)return;
+    this.busy=true;
+    try{
+      const next=structuredClone(this.state),known=next.meta.discovery??={version:1,seen:[]};
+      for(const key of unseen)if(!known.seen.includes(key))known.seen.push(key);
+      await this.persist(next,0);
+    }finally{this.finishWrite();}
   }
   async next(elapsed=0):Promise<boolean> {
     if(this.state.attempt.status!=='won')return false;

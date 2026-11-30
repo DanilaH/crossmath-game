@@ -1,3 +1,5 @@
+import {discoveryAvailable} from '../meta/discovery';
+import type {DiscoveryKey} from '../meta/discovery';
 import {freeTiers} from '../content/freeTiers';
 import {product} from '../product/releaseProfile';
 import {campaignLevel,campaignRoute} from '../content/campaign47';
@@ -98,7 +100,7 @@ export function nextFragmentText(save:Save):string {
   const remaining=workshopTarget(save.profile.solvedIds.length,save.profile.fragments)?.remaining;
   return localize(save.settings.language,`Новых полей до детали: ${remaining??0}`,`New boards until next part: ${remaining??0}`);
 }
-interface Actions { joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; blocking:(blocked:boolean)=>void }
+interface Actions { joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; discover:()=>Promise<void>; blocking:(blocked:boolean)=>void }
 const partsEN = [
   ['Frame','Rods','Left beads','Right beads'],
   ['Tray','Units','Fives','Tens'],
@@ -629,7 +631,7 @@ export class MetaView {
     document.getElementById('goals-title')!.textContent=this.t('Задания дня','Daily goals');
     if(focused)body.querySelector<HTMLElement>(`[data-quest="${focused}"]`)?.focus({preventScroll:true});
   }
-  private openGoals(save:Save,origin:string):void {
+  openGoals(save:Save,origin:string):void {
     if(this.disabled)return;this.goalsOrigin=origin;this.renderGoals(save);
     this.actions.blocking(true);this.goalsDialog.showModal();
     document.getElementById('goals-close')!.onclick=()=>this.closeGoals();
@@ -1159,15 +1161,64 @@ export class MetaView {
 
   skipWorkshopReveal(): void { this.workshopReveal.skip(); }
   hideWorkshopReveal(): void { this.resultRenderKey=undefined;this.workshopReveal.hide(); }
+  private renderResultMeta(save:Save,disabled:boolean):void{
+    const panel=document.getElementById('result-meta')!,receipt=save.result;
+    if(!product.candidate||!receipt||save.attempt.mode==='endless'){panel.hidden=true;return;}
+    const day=save.meta.effectiveDay,done=save.meta.completedDates.includes(day),quests=save.meta.quests;
+    const paid=quests?.slots.filter(slot=>slot.paid).length??0;
+    const unseen=(key:DiscoveryKey)=>receipt.discoveryOffers?.includes(key)&&!save.meta.discovery?.seen.includes(key);
+    const free=Boolean(unseen('free')&&discoveryAvailable(save,'free'));
+    const daily=discoveryAvailable(save,'daily'),league=discoveryAvailable(save,'league'),workshop=Boolean(unseen('workshop'));
+    const key=JSON.stringify([receipt.id,this.language,day,done,paid,!!quests,free,daily,league,workshop,save.meta.discovery?.seen]);
+    if(panel.dataset.key===key){
+      for(const button of panel.querySelectorAll('button'))button.disabled=disabled;
+      return;
+    }
+    panel.dataset.key=key;panel.replaceChildren();
+    const make=(id:string,label:string,feature:DiscoveryKey,action:(button:HTMLButtonElement)=>void)=>{
+      const button=this.button(label,()=>{void this.actions.discover().catch(()=>{}).then(()=>action(button));},id);
+      if(unseen(feature))button.dataset.discovery=feature;
+      button.disabled=disabled;
+      return button;
+    };
+    const discovery=el('div','result-meta-row');
+    if(free)discovery.append(make('result-free',this.t('Свободная игра открыта','Free Play unlocked'),'free',button=>this.openDifficulty(save,button)));
+    if(league&&unseen('league')){
+      const group=el('div','result-meta-league');
+      group.append(el('strong','',this.t('Лига недели','Weekly league')),
+        el('small','',this.t('Очки за поля · борьба за тройку','Earn points and aim for the top three')),
+        make('result-league-open',this.t('Таблица','Standings'),'league',()=>this.actions.navigate('league')));
+      discovery.append(group);
+    }else if(league&&receipt.league){
+      discovery.append(make('result-league-open',this.t('Лига · таблица','League standings'),'league',()=>this.actions.navigate('league')));
+    }
+    if(workshop)discovery.append(make('result-workshop-open',this.t('Собран первый прибор','First instrument built'),'workshop',()=>this.actions.navigate('album')));
+    if(discovery.childElementCount)panel.append(discovery);
+    if(daily||quests){
+      const cluster=el('div','result-meta-row');
+      if(daily){
+        const text=unseen('daily')?this.t('Задача дня открыта · 3 жизни','Daily unlocked · 3 lives')
+          :done?this.t('Задача дня решена ✓','Daily solved ✓'):this.t('Задача дня · играть','Daily · Play');
+        const button=make('result-daily-open',text,'daily',()=>done?this.actions.navigate('calendar',false,true):this.actions.daily(day));
+        button.prepend(dateTicket(day,this.language,true));cluster.append(button);
+      }
+      if(quests)cluster.append(make('result-goals',this.t(`Задания ${paid}/3`,`Goals ${paid}/3`),'goals',
+        ()=>this.openGoals(save,'result-goals')));
+      panel.append(cluster);
+    }
+    panel.hidden=panel.childElementCount===0;
+  }
+
   private resultRenderKey:string|undefined;
   renderResult(save: Save, fresh = false, disabled = false, trackChanged=false): void {
     const r = save.result;
+    this.renderResultMeta(save,disabled);
     // Availability/timer renders update action eligibility without replacing staged leaves.
     const key=r?JSON.stringify([r,this.language,trackChanged]):undefined;
     if(key&&this.resultRenderKey===key){
       this.reward.disabled=disabled;
       const action=document.querySelector<HTMLButtonElement>('#result-detail .win-unlock-action');
-      if(action)this.renderUnlockAction(save,document.getElementById('result-detail')!,disabled);
+      if(action&&!product.candidate)this.renderUnlockAction(save,document.getElementById('result-detail')!,disabled);
       return;
     }
     this.resultRenderKey=key;
@@ -1194,7 +1245,7 @@ export class MetaView {
       art:(index,parts)=>this.art(index,parts,'next'),
     },fresh && !disabled);
     const award = instrumentAward(r);
-    const announcement = unlockAnnouncement(this.language, r.unlockedModes);
+    const announcement = product.candidate?'':unlockAnnouncement(this.language, r.unlockedModes);
     document.getElementById('result')!.dataset.unlock=String(Boolean(announcement));
     let title = '';
     if (award) {
