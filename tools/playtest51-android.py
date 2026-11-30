@@ -171,9 +171,15 @@ try:
     assert report["systemBuild"] == "user", "Release test requires a USER system image"
     assert "Success" in adb("install", "-r", str(apk), timeout=50).decode()
     adb("logcat", "-c")
-    shell("am", "start", "-W", "-n", package+"/com.danilah.crossmath.MainActivity")
-    wait(r"Число 5, экземпляр 1", 40)
     checks["installed"] = "PASS"
+    shell("input", "keyevent", "KEYCODE_WAKEUP")
+    shell("wm", "dismiss-keyguard")
+    start=shell("am", "start", "-W", "-n", package+"/com.danilah.crossmath.MainActivity")
+    report["launch"]=start[:600]
+    if "Error" in start:
+        raise AssertionError(start)
+    screenshot("after-launch")
+    wait(r"Ресурсы.*монет|Реклама и данные|Число 5", 45, False)
     click(r"Ресурсы.*монет")
     wait(r"10 монет за видео", 25, False)
     screenshot("privacy-before")
@@ -200,6 +206,16 @@ try:
     attempt("hint", lambda: video("hint",r"Кредит подсказки за видео"))
 except (TimeoutError, AssertionError, subprocess.SubprocessError) as error:
     report["interruption"] = str(error)[:300]
+    try:
+        screenshot("interruption")
+        (out/"window.xml").write_bytes(ET.tostring(tree(),encoding="utf-8"))
+    except (ET.ParseError,FileNotFoundError,subprocess.SubprocessError):
+        pass
+    try:
+        report["focused"]=[line.strip() for line in shell("dumpsys","window").splitlines() if "mCurrentFocus" in line or "mFocusedApp" in line]
+        (out/"startup-logcat.txt").write_bytes(adb("logcat","-d","-s","ActivityTaskManager:I","AndroidRuntime:E","chromium:E","Capacitor/Console:E","CrossmathAdsDemo:I"))
+    except subprocess.SubprocessError:
+        pass
 finally:
     try:
         (out/"logcat.txt").write_text(logs())
