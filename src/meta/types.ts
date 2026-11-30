@@ -3,12 +3,13 @@ import type { Attempt, Difficulty, Mode } from '../core/types';
 import type { Completion } from '../app/model';
 import type { MonthlyTrophy } from './monthlyTrophy';
 import type { TrackWinGoalId } from './trackGoals';
+import type {FreeTierIssuance} from '../content/freeTiers';
 import type { FreeIssuance } from '../content/freeIssuance';
 export const rootScreens=['home','calendar','modes','profile'] as const;
 export type RootScreen=typeof rootScreens[number];
 export type MetaScreen=RootScreen|'play'|'album'|'league';
 export type NewGameChoice='campaign'|FreeTrack|'endless';
-export interface Offer { puzzleId:string; mode:Mode; dayKey?:string; campaignPosition?:number; endlessStage?:number; freeTrack?:FreeTrack; freeIndex?:number; requiresSolved?:string[] }
+export interface Offer { puzzleId:string; mode:Mode; dayKey?:string; campaignPosition?:number; endlessStage?:number; freeTrack?:FreeTrack; freeIndex?:number; freeTier?:Difficulty; requiresSolved?:string[] }
 export interface QuestSlot { goalId:string; target:number; progress:number; paid:boolean }
 export interface QuestSet { dayKey:string; configVersion:string; issueIndex:number; slots:QuestSlot[]; witness:Offer[]; replacements:{slot:number;from:string;to:string;oldProgress:number}[] }
 export interface SavedSlot { attempt:Attempt; result:Completion|null }
@@ -26,4 +27,5 @@ export interface MetaState {
   leagueOrigin?: 'home'|'profile';
   trackGoalWins?: Partial<Record<TrackWinGoalId,true>>;
   freeIssuance?: FreeIssuance;
+  freeTierIssuance?:FreeTierIssuance;
 }

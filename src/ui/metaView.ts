@@ -1,3 +1,5 @@
+import {freeTiers} from '../content/freeTiers';
+import {product} from '../product/releaseProfile';
 import {campaignLevel,campaignRoute} from '../content/campaign47';
 import {difficultyLabel} from './difficultyLabel';
 import {dateTicket,humanDate} from './dateTicket';
@@ -34,7 +36,7 @@ const artwork=import.meta.glob('../../docs/spec/product/meta_v08/art/*.svg',{eag
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,className='',text=''):HTMLElementTagNameMap[K]=>{const n=document.createElement(tag);n.className=className;n.textContent=text;return n;};
 type ArtPreview = 'earned' | 'next' | 'outline';
 const partCount = 4;
-type GameChoice = 'new' | 'unlocked';
+type GameChoice = 'new' | 'unlocked' | 'difficulty';
 type CardView = 'current' | 'future' | 'assembled' | 'receipt';
 
 function boardsLabel(count:number,language:Language):string {
@@ -96,7 +98,7 @@ export function nextFragmentText(save:Save):string {
   const remaining=workshopTarget(save.profile.solvedIds.length,save.profile.fragments)?.remaining;
   return localize(save.settings.language,`Новых полей до детали: ${remaining??0}`,`New boards until next part: ${remaining??0}`);
 }
-interface Actions { joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string)=>void; free:(track:FreeTrack)=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; blocking:(blocked:boolean)=>void }
+interface Actions { joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; blocking:(blocked:boolean)=>void }
 const partsEN = [
   ['Frame','Rods','Left beads','Right beads'],
   ['Tray','Units','Fives','Tens'],
@@ -152,6 +154,11 @@ export class MetaView {
     });document.getElementById('close-card')!.onclick=()=>this.dialog.close();
     document.getElementById('game-choice-close')!.onclick = () => this.closeChoice();
     this.choiceDialog.addEventListener('cancel',event=>{event.preventDefault();this.closeChoice();});
+    this.choiceDialog.addEventListener('click',event=>{
+      if(event.target!==this.choiceDialog||!this.choiceDialog.open)return;
+      const rect=this.choiceDialog.getBoundingClientRect();
+      if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)this.closeChoice();
+    });
     this.choiceDialog.addEventListener('close',()=>{
       if (!this.choiceDialog.open && this.choiceTriggerId) {
         const trigger=document.getElementById(this.choiceTriggerId);
@@ -201,6 +208,14 @@ export class MetaView {
     };
   }
 
+  openDifficulty(save:Save,trigger:HTMLElement|null):void {
+    if(this.choiceDialog.open){
+      this.choice='difficulty';
+      this.renderChoice(save);
+      this.choiceDialog.scrollTop=0;
+      this.choiceOptions.querySelector<HTMLButtonElement>('button:enabled')?.focus({preventScroll:true});
+    }else this.showChoice(save,'difficulty',trigger);
+  }
   private showChoice(save:Save, choice:GameChoice, trigger:HTMLElement|null): void {
     if (this.disabled || this.choiceDialog.open) return;
     this.choice=choice;
@@ -238,8 +253,8 @@ export class MetaView {
     this.previousScreen=screen;
     this.root.hidden = screen === 'play';
     this.root.dataset.screen = screen;
-    const showingChoice=this.choiceDialog.open && (screen==='home' && this.choice==='new' ||
-      screen==='play' && this.choice==='unlocked' && Boolean(save.result));
+    const showingChoice=this.choiceDialog.open && (this.choice==='difficulty'&&(screen==='home'||screen==='modes'||screen==='play'&&Boolean(save.result))
+      ||screen==='home'&&this.choice==='new'||screen==='play'&&this.choice==='unlocked'&&Boolean(save.result));
     if (!showingChoice) this.closeChoice();
     if (screen==='play') {
       if (showingChoice) this.renderChoice(save);
@@ -252,7 +267,6 @@ export class MetaView {
     this.root.replaceChildren();
     if (screen === 'home') {
       this.home(save);
-      if (showingChoice) this.renderChoice(save);
     } else if (screen === 'calendar') {
       this.calendar(save);
     }
@@ -264,6 +278,7 @@ export class MetaView {
     }
     else this.album(save);
 
+    if(showingChoice)this.renderChoice(save);
     this.fitPreviews();
     this.leagueMotion.play(this.root,this.reduced);
     for (const panel of this.root.querySelectorAll<HTMLDetailsElement>('details[id]')) panel.open=openPanels?.has(panel.id)??false;
@@ -293,7 +308,7 @@ export class MetaView {
     };
     const title = mode === 'campaign' ? this.t(`Поле ${campaignLevel(save,puzzle.puzzleId)}`, `Board ${campaignLevel(save,puzzle.puzzleId)}`)
       : mode === 'endless' ? this.t(`Этап ${(attempt.stageId ?? 0) + 1}`, `Stage ${(attempt.stageId ?? 0) + 1}`)
-      : mode === 'daily' ? this.dateLabel(attempt.dayKey!) : attempt.freeTrack
+      : mode === 'daily' ? this.dateLabel(attempt.dayKey!) : product.candidate&&mode==='free'?this.t('Свободная игра','Free Play')+' · '+difficultyLabel(puzzle.difficulty,this.language):attempt.freeTrack
         ? trackName(this.language, attempt.freeTrack) : this.t(`Поле ${campaignLevel(save,puzzle.puzzleId)}`, `Board ${campaignLevel(save,puzzle.puzzleId)}`);
 
     const stage = el('section', 'resume-card');
@@ -397,20 +412,34 @@ export class MetaView {
     const focused=document.activeElement?.id;
     const scroll=this.choiceDialog.scrollTop;
     document.getElementById('game-choice-title')!.textContent=unlocked
-      ? this.t('Новые режимы','New modes') : this.t('Новая игра','New game');
+      ? this.t('Новые режимы','New modes') : this.choice==='difficulty'?this.t('Сложность','Difficulty'):this.t('Новая игра','New game');
     const games=el('div','mode-group');
-    if (unlocked) {
+    if(this.choice==='difficulty'){
+      const previous=storedSlot(save,'free')?.attempt;
+      const current=previous?getPuzzle(previous.puzzleId).difficulty:undefined;
+      this.choiceDialog.dataset.choice='difficulty';
+      for(const tier of freeTiers){
+        const row=this.modeButton('relax',`free-tier-${tier}`,difficultyLabel(tier,this.language),
+          tier===current?this.t('Последняя игра','Last played'):'',()=>this.actions.freeTier(tier));
+        row.dataset.difficulty=tier;
+        games.append(row);
+      }
+    }else if (unlocked) {
+      delete this.choiceDialog.dataset.choice;
       games.append(this.freeModeOption(save,'challenge','choice-'));
       if (endlessEnabled) games.append(this.endlessModeOption(save,'choice-'));
     }
     else {
+      delete this.choiceDialog.dataset.choice;
       const wins=save.profile.solvedIds.length;
       if (save.profile.campaignCursor<campaignRoute(save).length) {
         const next=save.profile.campaignCursor+1;
         games.append(this.modeButton('campaign','choice-campaign',this.t('Кампания','Campaign'),
           this.t(`Поле ${next}`,`Board ${next}`),()=>this.actions.newGame('campaign')));
       }
-      for (const track of freeTracks) {
+      if(product.candidate){
+        if(wins>=config.unlockProposal.freePlayAfterNewWins)games.append(this.freeChoiceEntry(save,'choice-free'));
+      }else for (const track of freeTracks) {
         const threshold=track==='relax'?config.unlockProposal.freePlayAfterNewWins:challengeUnlockWins;
         if(wins>=threshold) {
           games.append(this.modeButton(track,`choice-${track}`,trackName(this.language,track),
@@ -430,13 +459,32 @@ export class MetaView {
     this.campaign(save);
     const games=el('div','mode-group mode-options');
     const savedFree=storedSlot(save,'free')?.attempt;
-    if (savedFree?.status==='playing'&&!savedFree.freeTrack) {
-      games.append(this.modeButton('relax','free-resume',this.t('Свободная игра','Free Play'),
-        this.t('Есть сохранение','Saved board'),()=>this.actions.offer({mode:'free',puzzleId:savedFree.puzzleId})));
+    if(product.candidate){
+      if(savedFree?.status==='playing'){
+        const tier=difficultyLabel(getPuzzle(savedFree.puzzleId).difficulty,this.language);
+        const elapsed=save.settings.timerVisible?` · ${formatDuration(savedFree.elapsedPlaying,this.language)}`:'';
+        games.append(this.modeButton('relax','free-resume',this.t('Продолжить свободную игру','Continue Free Play'),
+          `${tier} · ${this.t('Есть сохранение','Saved board')}${elapsed}`,this.actions.resumeFree));
+      }
+      games.append(this.freeChoiceEntry(save,'free-open'));
+    }else{
+      if (savedFree?.status==='playing'&&!savedFree.freeTrack) {
+        games.append(this.modeButton('relax','free-resume',this.t('Свободная игра','Free Play'),
+          this.t('Есть сохранение','Saved board'),()=>this.actions.offer({mode:'free',puzzleId:savedFree.puzzleId})));
+      }
+      for (const track of freeTracks) games.append(this.freeModeOption(save,track));
     }
-    for (const track of freeTracks) games.append(this.freeModeOption(save,track));
     if (endlessEnabled) games.append(this.endlessModeOption(save));
     this.root.append(games);
+  }
+
+  private freeChoiceEntry(save:Save,id:string):HTMLButtonElement {
+    const locked=save.profile.solvedIds.length<config.unlockProposal.freePlayAfterNewWins;
+    const button=this.modeButton('relax',id,this.t('Свободная игра','Free Play'),
+      locked?this.unlockText(config.unlockProposal.freePlayAfterNewWins):'',()=>this.openDifficulty(save,button));
+    button.disabled=this.disabled||locked;
+    button.setAttribute('aria-haspopup','dialog');
+    return button;
   }
 
   private freeModeOption(save:Save,track:FreeTrack,prefix=''):HTMLButtonElement {
@@ -1090,7 +1138,7 @@ export class MetaView {
       : daily?this.t('Открыть задачу дня','Open Daily challenge')
       : modes.includes('challenge')?this.t('Попробовать испытание','Try Challenge')
       : modes.includes('endless')?this.t('Попробовать Endless','Try Endless')
-      : this.t('Попробовать спокойную игру','Try Relax');
+      : product.candidate?this.t('Свободная игра','Free Play'):this.t('Попробовать спокойную игру','Try Relax');
     const action=detail.querySelector('button') ?? this.button('',()=>{},'result-unlock');
     action.className='win-unlock-action';
     if(action.textContent!==label)action.textContent=label;
@@ -1099,6 +1147,7 @@ export class MetaView {
       if(double) {
         this.showChoice(save,'unlocked',action);
       } else if(daily) this.actions.daily(save.meta.effectiveDay);
+      else if(product.candidate&&modes.includes('free'))this.openDifficulty(save,action);
       else if(modes.includes('challenge')) this.actions.free('challenge');
       else if(modes.includes('endless')) this.actions.endless();
       else this.actions.free('relax');

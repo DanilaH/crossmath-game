@@ -31,3 +31,10 @@ body :is(#play-context,.campaign-stops li,.replay-list button)[data-difficulty="
 }
 body #result #next[data-next-difficulty="hard"] { background:var(--campaign-hard-action); color:#fff; }
 body #result #next[data-next-difficulty="expert"] { background:var(--campaign-expert-action); color:#fff; }
+
+#game-choice[data-choice="difficulty"] [data-difficulty] {
+  min-height:52px;
+  padding-block:5px;
+}
+#game-choice[data-choice="difficulty"] [data-difficulty="hard"] .menu-icon { color:var(--campaign-hard-ink); }
+#game-choice[data-choice="difficulty"] [data-difficulty="expert"] .menu-icon { color:var(--campaign-expert-ink); }

@@ -1,3 +1,4 @@
+import {product} from '../product/releaseProfile';
 import {campaignLevel,campaignRoute} from '../content/campaign47';
 import {difficultyLabel} from './difficultyLabel';
 import {paintAndroidDesk} from '../platform/androidWindow';
@@ -29,7 +30,7 @@ import { rootScreens } from '../meta/types';
 import type { MetaScreen, NewGameChoice, Offer, RootScreen } from '../meta/types';
 import { RecoveryRequired } from '../app/saveRepository';
 import type { FreeTrack } from '../content/rotation';
-import type { Mode, Puzzle } from '../core/types';
+import type { Difficulty, Mode, Puzzle } from '../core/types';
 import type { BoardAction } from '../core/types';
 import type { ExplainPreparation, HintPlan } from '../help/logic';
 import type { Save, Settings } from '../app/model';
@@ -37,7 +38,7 @@ const $=<T extends HTMLElement=HTMLElement>(id:string):T=>document.getElementByI
 const text=(node:Element,value:string):void=>{if(node.textContent!==value)node.textContent=value;};
 const attr=(node:Element,key:string,value:string):void=>{if(node.getAttribute(key)!==value)node.setAttribute(key,value);};
 type OpenOperation = (replace: boolean, elapsed: number) => Promise<OpenOutcome>;
-interface Replacement { operation: OpenOperation; triggerId: string; recovery: boolean; restoreModes?: ((save: Save) => void) | undefined }
+interface Replacement { operation: OpenOperation; triggerId: string; recovery: boolean; restoreModes?: ((save: Save) => void) | undefined; resume?: (()=>void)|undefined }
 export class GameUi {
   private disposed=false;
   private readonly ads:AdsController|undefined;
@@ -81,7 +82,7 @@ export class GameUi {
       navigate:(screen,history,today)=>this.navigate(screen,history,today),campaign:()=>this.open((_,time)=>session.openCampaign(time),'campaign'),
       trophy:month=>this.run(async time=>({committed:await session.navigate('calendar',time,month)}),()=>{this.leaveModal();window.scrollTo(0,0);requestAnimationFrame(()=>$('month-trophy')?.focus({preventScroll:true}));}),
       newGame:choice=>this.chooseNewGame(choice),selectDay:day=>this.selectDay(day),
-      free:track=>this.openFree(track),daily:day=>this.open((_,time)=>session.openDaily(day,time),'daily'),
+      free:track=>this.openFree(track),freeTier:tier=>this.openFreeTier(tier),resumeFree:()=>this.resumeFree(),daily:day=>this.open((_,time)=>session.openDaily(day,time),'daily'),
       endless:()=>this.open((_,time)=>session.openEndless(time),'endless'),offer:(offer,repeat)=>this.openOffer(offer,repeat),
       quest:index=>{
         const offer=session.questOffer(index);
@@ -182,7 +183,11 @@ export class GameUi {
     const replaceDialog = $<HTMLDialogElement>('replace-dialog');
     replaceDialog.addEventListener('cancel', event => {event.preventDefault();this.cancelReplacement();});
     replaceDialog.addEventListener('close', () => this.finishReplacement(true));
-    $('keep-board').onclick = () => this.cancelReplacement();
+    $('keep-board').onclick = () => {
+      const resume=this.replacement?.resume;
+      if(!resume||this.replacement?.recovery||this.busy){this.cancelReplacement();return;}
+      this.finishReplacement(false);resume();
+    };
     $('replace-board').onclick = () => this.confirmReplacement();
     $('replace-reload').onclick = () => location.reload();
     $('retry').onclick=()=>this.retryAction?.();$('reload').onclick=()=>location.reload();
@@ -267,10 +272,20 @@ export class GameUi {
     const mode:Mode=choice==='campaign'||choice==='endless'?choice:'free';
     const save=this.session.state;
     const operation:OpenOperation=(replace,elapsed)=>this.session.newGame(choice,replace,elapsed);
+    if(product.candidate&&mode==='campaign'){
+      this.open(operation,mode,true,()=>this.open((_,time)=>this.session.openCampaign(time),'campaign'));
+      return;
+    }
     const replacing=mode==='endless'?save.career.run?.status==='active':storedSlot(save,mode)?.attempt.status==='playing';
     if (!replacing&&save.attempt.status==='playing'&&save.meta.activeSlot!==mode) {
       this.requestReplacement(operation,mode,document.activeElement?.id||'new-game','park');
     } else this.open(operation,mode,true);
+  }
+  private openFreeTier(tier:Difficulty):void {
+    this.open((replace,time)=>this.session.openFreeTier(tier,replace,time),'free',true,()=>this.resumeFree());
+  }
+  private resumeFree():void {
+    this.open((_,time)=>this.session.resumeFree(time),'free');
   }
   private openFree(track: FreeTrack): void {
     this.open((replace,time) => this.session.openFreeTrack(track,replace,time), 'free');
@@ -278,22 +293,22 @@ export class GameUi {
   private openOffer(offer: Offer, repeatCompleted = false): void {
     this.open((replace,time) => this.session.openOffer(offer,replace,time,repeatCompleted), offer.mode);
   }
-  private open(operation: OpenOperation, mode: Mode, newGame=false): void {
+  private open(operation: OpenOperation, mode: Mode, newGame=false,resume?:()=>void): void {
     const triggerId = document.activeElement?.id || 'tab-modes';
     let result: OpenOutcome;
     this.run(async time => {
       result = await operation(false,time);
       return {committed: result === 'opened'};
     }, () => {
-      if (result === 'confirm_replace') this.requestReplacement(operation,mode,triggerId,newGame?'new':'replace');
+      if (result === 'confirm_replace') this.requestReplacement(operation,mode,triggerId,newGame?'new':'replace',resume);
       else if (result === 'opened') { this.meta.closeChoice();this.leaveModal(); }
       else this.notice = 'unavailable';
     });
   }
-  private requestReplacement(operation: OpenOperation, mode: Mode, triggerId: string, kind:'replace'|'park'|'new'='replace'): void {
-    this.replacement = {operation, triggerId, recovery:false, restoreModes:this.meta.suspendChoice()};
+  private requestReplacement(operation: OpenOperation, mode: Mode, triggerId: string, kind:'replace'|'park'|'new'='replace',resume?:()=>void): void {
+    this.replacement = {operation, triggerId, recovery:false, restoreModes:this.meta.suspendChoice(),resume};
     const score=this.session.state.career.run?.score ?? 0;
-    const copy = kind==='park' ? [
+    const copy = resume?[this.t('Начать новую игру?','Start a new game?'),this.t('Текущая партия будет заменена.','This will replace your current board.')] : kind==='park' ? [
       this.t('Открыть другую игру?','Open another game?'),
       this.t('Текущая партия останется в сохранении.','Your current board will stay saved.'),
     ] : mode==='endless' && kind==='new' ? [
@@ -310,7 +325,8 @@ export class GameUi {
     $('replace-title').textContent = copy[0]!;
     $('replace-description').textContent = copy[1]!;
     $('replace-error').hidden = $('replace-reload').hidden = true;
-    $('replace-board').textContent = kind==='park' ? this.t('Открыть','Open')
+    $('keep-board').textContent=resume?this.t('Продолжить','Continue'):this.t('Оставить партию','Keep this board');
+    $('replace-board').textContent = resume?this.t('Новая игра','New game'):kind==='park' ? this.t('Открыть','Open')
       : mode==='endless' && kind==='new' ? this.t('Начать забег','Start run')
       : this.t('Заменить партию', 'Replace this board');
     this.blocker('replace', true);
@@ -777,7 +793,7 @@ export class GameUi {
     const planned=s.campaignPlan&&'ids' in s.campaignPlan;
     const run = s.career.run;
     $('level').textContent = a.mode === 'daily' ? dailyName(this.language)
-      : a.mode === 'free' ? a.freeTrack ? trackName(this.language, a.freeTrack) : this.t('Свободная игра', 'Free Play')
+      : a.mode === 'free' ? a.freeTrack&&!product.candidate ? trackName(this.language, a.freeTrack) : this.t('Свободная игра', 'Free Play')
       : a.mode === 'endless' ? this.t(`Этап ${(a.stageId ?? 0) + 1}`, `Stage ${(a.stageId ?? 0) + 1}`)
       : this.t(`Поле ${level}`, `Board ${level}`);
     $('level').setAttribute('aria-description', a.mode === 'daily' ? a.dayKey ?? '' : band);
@@ -840,7 +856,7 @@ export class GameUi {
         :campaignStatus==='replay'?this.t(`Поле ${level} решено повторно`,`Board ${level} solved again`)
         :endless?this.t('Этап пройден','Stage cleared')
         :a.mode==='daily'?this.t('Задача дня решена','Daily challenge solved')
-        :a.mode==='campaign'?this.t(`Поле ${level} пройдено`,`Board ${level} complete`):this.t('Поле решено','Board solved');
+        :a.mode==='campaign'?this.t(`Поле ${level} пройдено`,`Board ${level} complete`):product.candidate&&a.mode==='free'?`${this.t('Поле решено','Board solved')} · ${band}`:this.t('Поле решено','Board solved');
       const nextPosition=s.profile.campaignCursor+1;
       next.textContent = a.mode === 'daily' ? this.t('В календарь', 'Back to calendar')
         : endless ? this.t('Следующий этап', 'Next stage')

@@ -1,3 +1,6 @@
+import type {Attempt} from '../core/types';
+import {freeTierOffer,issueFreeTier,tierFreePolicy} from '../content/freeTiers';
+import {product} from '../product/releaseProfile';
 import {buildCampaignPlan,campaignRoute,plannedPuzzle} from '../content/campaign47';
 import { disabledMeasurements } from '../analytics/events';
 import type { Measurements, MeasurementCause, EntrySource } from '../analytics/events';
@@ -34,6 +37,12 @@ export function campaignContinuation(save: Save): string | undefined {
   const saved = storedSlot(save, 'campaign');
   return saved?.attempt.status === 'playing' ? saved.attempt.puzzleId
     : campaignRoute(save)[save.profile.campaignCursor] ?? saved?.attempt.puzzleId;
+}
+export function meaningfulAttempt(attempt:Attempt):boolean {
+  return attempt.status==='playing'&&(Object.keys(attempt.placements).length>0||attempt.history.length>0||attempt.hintsUsed>0);
+}
+function modeRequiresConfirmation(attempt:Attempt,offer:Offer,restart:boolean):boolean {
+  return offer.freeTier===undefined&&!restart||meaningfulAttempt(attempt);
 }
 export function dailyDayAvailable(save: Save, day: string): boolean {
   return canResumeDaily(storedSlot(save,'daily:'+day)?.attempt)
@@ -229,7 +238,11 @@ export class GameSession {
     if(this.state.attempt.mode==='daily')return this.navigate('calendar',elapsed,this.state.result?.dailyTrophyMonth,false,'next');
     if(this.state.attempt.mode==='free') {
       const track = this.state.attempt.freeTrack;
-      const prior=this.state,opened=(track ? await this.openFreeTrack(track, true, elapsed,false,'next') : await this.openFree(this.state.meta.freeDifficulty,true,elapsed,'next')) === 'opened';
+      const prior=this.state;
+      const opened=(product.candidate
+        ?await this.openFreeTier(getPuzzle(prior.attempt.puzzleId).difficulty,true,elapsed,'next')
+        :track?await this.openFreeTrack(track,true,elapsed,false,'next')
+          :await this.openFree(this.state.meta.freeDifficulty,true,elapsed,'next'))==='opened';
       if(opened)this.measurements.resultAction(prior,'next');return opened;
     }
     if(this.state.attempt.mode==='endless')return this.nextStage();
@@ -247,6 +260,7 @@ export class GameSession {
       const old=next.attempt, attempt=createAttempt(getPuzzle(old.puzzleId),this.id(),old.mode);
       const stats=next.career.modes[old.mode];stats.starts++;stats.restarts++;
       if (old.dayKey) attempt.dayKey=old.dayKey;
+      if(old.freeTierPolicy!==undefined){attempt.freeTierPolicy=old.freeTierPolicy;attempt.freeTierIndex=old.freeTierIndex!;}
       if (old.freeTrack) {
         attempt.freeTrack=old.freeTrack;
         attempt.freeIndex=old.freeIndex!;
@@ -325,6 +339,18 @@ export class GameSession {
     const id=saved?.attempt.status==='playing'&&getPuzzle(saved.attempt.puzzleId).difficulty===band&&!replace?saved.attempt.puzzleId:unsolved[0]??pool[(index+1)%pool.length];
     return id?this.openOffer({puzzleId:id,mode:'free'},replace,elapsed,false,false,source):Promise.resolve('unavailable');
   }
+  openFreeTier(tier:Difficulty,replace=false,elapsed=0,source:EntrySource='free'):Promise<OpenOutcome>{
+    const offer=freeTierOffer(this.state,tier);
+    return offer?this.openOffer(offer,replace,elapsed,false,true,source):Promise.resolve('unavailable');
+  }
+  resumeFree(elapsed=0):Promise<OpenOutcome>{
+    const attempt=storedSlot(this.state,'free')?.attempt;
+    if(attempt?.status!=='playing')return Promise.resolve('unavailable');
+    const tier=getPuzzle(attempt.puzzleId).difficulty;
+    const offer:Offer={mode:'free',puzzleId:attempt.puzzleId,
+      ...(attempt.freeTierPolicy?{freeTier:tier}:attempt.freeTrack?{freeTrack:attempt.freeTrack,freeIndex:attempt.freeIndex!}:{})};
+    return this.openOffer(offer,false,elapsed);
+  }
   openFreeTrack(track: FreeTrack, replace = false, elapsed = 0, restartPlaying = false, source:EntrySource='free'): Promise<OpenOutcome> {
     const offer = freeTrackOffer(this.state,track,restartPlaying);
     return offer ? this.openOffer(offer,replace,elapsed,false,restartPlaying,source) : Promise.resolve('unavailable');
@@ -340,25 +366,29 @@ export class GameSession {
         const index=campaignRoute(next).indexOf(puzzle.puzzleId);
         if(index<0||index>next.profile.campaignCursor)return 'unavailable';
       }
-      const track = offer.freeTrack;
+      const track = offer.freeTrack,tier=offer.freeTier;
       const sameBoard=saved?.attempt.puzzleId===offer.puzzleId&&saved.attempt.freeTrack===track&&
-        (!track||saved.attempt.freeIndex===offer.freeIndex);
+        (!track||saved.attempt.freeIndex===offer.freeIndex) && (!!saved.attempt.freeTierPolicy===(tier!==undefined));
       let assignment: FreeAssignment | undefined;
-      if (track && offer.mode !== 'free') return 'unavailable';
+      if ((track||tier)&&(offer.mode!=='free'||!!track&&!!tier))return 'unavailable';
       if (offer.mode === 'free') {
         const minimum = track === 'challenge' ? challengeUnlockWins : config.unlockProposal.freePlayAfterNewWins;
         if (wins < minimum) return 'unavailable';
-        if (track) {
+        if(tier){
+          if(puzzle.difficulty!==tier)return 'unavailable';
+          const resume=sameBoard&&!restartPlaying&&saved?.attempt.status==='playing';
+          if(!resume&&freeTierOffer(next,tier)?.puzzleId!==puzzle.puzzleId)return 'unavailable';
+        }else if (track) {
           assignment = resolveFreeAssignment(next,track,undefined,restartPlaying);
           if (!assignment || assignment.puzzleId!==puzzle.puzzleId || assignment.index!==offer.freeIndex) return 'unavailable';
-        } else if (!mastered(next).includes(puzzle.difficulty) || !routes.freePlayPools[puzzle.difficulty].includes(puzzle.puzzleId)) return 'unavailable';
+        } else if ((!sameBoard||saved?.attempt.status!=='playing')&&(!mastered(next).includes(puzzle.difficulty)||!routes.freePlayPools[puzzle.difficulty].includes(puzzle.puzzleId)))return 'unavailable';
       }
       if (offer.mode === 'daily' && (wins < config.unlockProposal.dailyAfterNewWins || !offer.dayKey ||
         (!canResumeDaily(saved?.attempt) && !dateAvailable(next.meta.effectiveDay, offer.dayKey)))) return 'unavailable';
       const replacing=saved?.attempt.status==='playing'&&(!sameBoard||restartPlaying);
-      if(replacing&&!replace)return 'confirm_replace';
-      const continuing=Boolean(sameBoard&&!replacing&&!(saved.attempt.status==='won'&&(track||repeatCompleted)));
-      if(offer.mode==='free'&&!track&&!continuing&&next.profile.solvedIds.includes(offer.puzzleId)&&routes.freePlayPools[puzzle.difficulty].some(id=>!next.profile.solvedIds.includes(id)))return 'unavailable';
+      if(replacing&&!replace&&(!product.candidate||modeRequiresConfirmation(saved.attempt,offer,restartPlaying)))return 'confirm_replace';
+      const continuing=Boolean(sameBoard&&!replacing&&!(saved.attempt.status==='won'&&(track||tier||repeatCompleted)));
+      if(offer.mode==='free'&&!track&&!tier&&!continuing&&next.profile.solvedIds.includes(offer.puzzleId)&&routes.freePlayPools[puzzle.difficulty].some(id=>!next.profile.solvedIds.includes(id)))return 'unavailable';
       if(offer.mode==='daily'){
         const assignment=next.meta.assignments[offer.dayKey!];
         if(assignment&&assignment.puzzleId!==offer.puzzleId||!assignment&&calendarPuzzle(offer.dayKey!)!==offer.puzzleId)return 'unavailable';
@@ -380,6 +410,10 @@ export class GameSession {
         next.attempt.freeAssignmentVersion = freeAssignmentVersion;
         if (keepFreePin) pinFreeAssignment(next.meta,track,assignment);
       }
+      if(tier&&!continuing){
+        next.attempt.freeTierPolicy=tierFreePolicy;
+        next.attempt.freeTierIndex=issueFreeTier(next.meta,tier,puzzle.puzzleId);
+      }
       delete next.meta.inactive[key];next.meta.activeSlot=key;next.meta.screen='play';if(offer.mode==='free')next.meta.freeDifficulty=puzzle.difficulty;
       if (offer.mode === 'free' && !continuing) refreshQuests(next);
       await this.persist(next,0,{type:'entry',source,replacing,resumed:continuing});return 'opened';
@@ -391,6 +425,7 @@ export class GameSession {
     if (!endlessEnabled && slot.goalId==='endless') return null;
     const witness = set.witness.flatMap(offer=>{
       if (offer.mode==='endless'&&!endlessEnabled) return [];
+      if(offer.freeTier)return available.some(current=>current.freeTier===offer.freeTier&&current.puzzleId===offer.puzzleId)?[offer]:[];
       if (!offer.freeTrack) return [offer];
       const current=available.find(entry=>entry.freeTrack===offer.freeTrack && entry.puzzleId===offer.puzzleId &&
         (offer.freeIndex===undefined || offer.freeIndex===entry.freeIndex));

@@ -36,23 +36,24 @@ export function boardShape(puzzle: Puzzle): string {
 }
 
 export function selectPilotPuzzle(
-  pool: readonly Puzzle[], solvedIds: readonly string[], index: number, issued: Readonly<Record<string,IssuedBoard>>,
+  pool: readonly Puzzle[], solvedIds: readonly string[], index: number, issued: Readonly<Record<string,IssuedBoard>>, exactTier = false,
 ): Puzzle | undefined {
   if (pool.length <= 1) return pool[0];
   const solved = new Set(solvedIds);
   const unsolved = pool.filter(puzzle=>!solved.has(puzzle.puzzleId));
   const eligible = unsolved.length ? unsolved : pool;
   const count = (puzzle:Puzzle)=>issued[puzzle.puzzleId]?.count ?? 0;
-  const minimum = Math.min(...eligible.map(count));
-  const tier = eligible.filter(puzzle=>count(puzzle)===minimum);
-
   const seenShapes = new Map<string,number>();
   for (const [id,entry] of Object.entries(issued)) {
     const shape=boardShape(getPuzzle(id));
     seenShapes.set(shape,Math.max(seenShapes.get(shape)??-1,entry.lastIndex));
   }
   const lastShape = (puzzle:Puzzle)=>seenShapes.get(boardShape(puzzle)) ?? -Infinity;
-  const novel = tier.filter(puzzle=>index-lastShape(puzzle)>shapeWindow);
+  const freshShapes=exactTier?eligible.filter(puzzle=>index-lastShape(puzzle)>2):[];
+  const population=freshShapes.length?freshShapes:eligible;
+  const minimum=Math.min(...population.map(count));
+  const tier=population.filter(puzzle=>count(puzzle)===minimum);
+  const novel = tier.filter(puzzle=>index-lastShape(puzzle)>(exactTier?2:shapeWindow));
   const oldest = Math.min(...tier.map(lastShape));
   const candidates = novel.length ? novel : tier.filter(puzzle=>lastShape(puzzle)===oldest);
   const frequency = new Map<string,number>();
@@ -62,7 +63,7 @@ export function selectPilotPuzzle(
   }
   const size = (puzzle:Puzzle)=>frequency.get(boardShape(puzzle))!;
   const last = (puzzle:Puzzle)=>issued[puzzle.puzzleId]?.lastIndex ?? -1;
-  return candidates.sort((a,b)=>size(b)-size(a) || last(a)-last(b) || b.campaignPosition-a.campaignPosition ||
+  return candidates.sort((a,b)=>size(b)-size(a) || last(a)-last(b) || (exactTier?0:b.campaignPosition-a.campaignPosition) ||
     (a.puzzleId < b.puzzleId ? -1 : Number(a.puzzleId > b.puzzleId)))[0];
 }
 

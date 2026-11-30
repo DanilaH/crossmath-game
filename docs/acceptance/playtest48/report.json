@@ -1,0 +1,34 @@
+[
+  {
+    "tier": "easy",
+    "width": 320,
+    "height": 480,
+    "firstId": "cm-own-02-002",
+    "nextOnSameTier": true,
+    "exactResumeAfterDecline": true
+  },
+  {
+    "tier": "standard",
+    "width": 390,
+    "height": 844,
+    "firstId": "cm-own-02-082",
+    "nextOnSameTier": false,
+    "exactResumeAfterDecline": true
+  },
+  {
+    "tier": "hard",
+    "width": 320,
+    "height": 480,
+    "firstId": "cm-own-02-122",
+    "nextOnSameTier": false,
+    "exactResumeAfterDecline": true
+  },
+  {
+    "tier": "expert",
+    "width": 390,
+    "height": 844,
+    "firstId": "cm-own-02-210",
+    "nextOnSameTier": false,
+    "exactResumeAfterDecline": true
+  }
+]

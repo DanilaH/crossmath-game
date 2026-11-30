@@ -5,7 +5,7 @@ const base=JSON.parse(await readFile('docs/acceptance/monetization27/BASELINE.js
 const sha=data=>createHash('sha256').update(data).digest('hex');
 // #34 explicitly authorizes these exact input/Sort/tint changes over 0.5.31.
 // Reverse only their frozen spans, then retain every older MON27/UI32/RC check.
-const p1Scopes=['playtest36','playtest37','playtest38','playtest39','playtest41','playtest42','playtest44','playtest45','playtest46','playtest47'];
+const p1Scopes=['playtest36','playtest37','playtest38','playtest39','playtest41','playtest42','playtest44','playtest45','playtest46','playtest47','playtest48'];
 const p1Changes=await Promise.all(p1Scopes.map(async scope=>JSON.parse(await readFile(`docs/acceptance/${scope}/authorized-source-changes.json`,'utf8'))));
 function beforeP1(path,bytes){
  for(const scope of [...p1Changes].reverse()){
@@ -64,7 +64,7 @@ for(const {path,sha256} of base.unchanged){
  assert.equal(sha(bytes),sha256,path+' immutable contract (calendar decoder / exact RC-02 layout block only)');
 }
 for(const {path,sha256,removeOnly} of base.onlyCandidateModeFlag){
- let text=await readFile(path,'utf8');
+ let text=beforeP1(path,await readFile(path)).toString();
  text=text.replace("import {productProfile} from '../product/releaseProfile';\n",'').replace("import {product} from '../product/releaseProfile';\n",'');
  text=text.replace('productProfile(import.meta.env.MODE).issuance',"['issuance-pilot','content-lab','league-lab','win-rv-lab'].includes(import.meta.env.MODE) ? pilotIssuancePolicy : 'legacy'");
  text=text.replace('export const leagueEnabled=__CROSSMATH_LEAGUE__;',"export const leagueEnabled=import.meta.env.MODE==='league-lab'||import.meta.env.MODE==='win-rv-lab';");

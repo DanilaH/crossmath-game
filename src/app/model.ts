@@ -1,3 +1,4 @@
+import {validateTierAttempt,validateTierJournal} from '../content/freeTiers';
 import {campaignRoute,validateCampaignPlan} from '../content/campaign47';
 import type {Campaign47Plan} from '../content/campaign47';
 import {advanceLeague,leagueEnabled,leagueRows,recordLeagueWin,validateLeague} from '../meta/league';
@@ -158,6 +159,7 @@ export function decodeSave(input: unknown): Save {
   if(!validateCampaignPlan(s))return fail();
   if(s.meta.freeProgress && ![s.meta.freeProgress.relax,s.meta.freeProgress.challenge].every(nonnegative)) return fail();
   validateFreeIssuance(s.meta);
+  if(!validateTierJournal(s.meta))return fail();
   validateCareer(s);
   validateAdState(s);
   if(s.leagueQuarantine!==undefined&&(!s.leagueQuarantine||s.leagueQuarantine.version!==1||!('raw' in s.leagueQuarantine)||s.league!==undefined))fail();
@@ -209,7 +211,8 @@ export function decodeSave(input: unknown): Save {
       ? freeTrackPuzzle(a.freeTrack, a.freeIndex).puzzleId === a.puzzleId
       : a.freeAssignmentVersion === freeAssignmentVersion && puzzle.bucket === bucketTurn(a.freeTrack, a.freeIndex).bucket;
     if (!matchesAssignment) return fail();
-  } else if (a.freeIndex !== undefined || a.freeAssignmentVersion !== undefined || a.mode === 'free' && puzzle.contentVersion === 2) return fail();
+  } else if (a.freeIndex !== undefined || a.freeAssignmentVersion !== undefined || a.mode === 'free' && puzzle.contentVersion === 2&&a.freeTierPolicy===undefined) return fail();
+  if(!validateTierAttempt(s.meta,a))return fail();
   if(a.mode==='endless'?typeof a.runId!=='string'||!nonnegative(a.stageId):a.runId!==undefined||a.stageId!==undefined)fail();
   if(slot!==(a.mode==='daily'?`daily:${a.dayKey}`:a.mode)||a.mode==='daily'&&(!isCalendarDay(a.dayKey)||s.meta.assignments[a.dayKey]?.puzzleId!==a.puzzleId)||a.mode!=='daily'&&a.dayKey!==undefined)fail();
   if (typeof a.id !== 'string' || !a.id || a.contentVersion!==puzzle.contentVersion || a.rulesetVersion!==puzzle.rulesetVersion || !['campaign','free','daily','endless'].includes(a.mode) || !['playing','won','out-of-lives'].includes(a.status)) return fail();
