@@ -26,6 +26,19 @@ const key='crossmath.save.v1',errors=[];
 let browser,base,url;
 const save=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
 const idle=page=>page.locator('#help:enabled').waitFor();
+function unchangedExceptCheckpoint(before,after){
+  const elapsed=after.attempt.elapsedPlaying-before.attempt.elapsedPlaying,expected=structuredClone(before);
+  assert.ok(elapsed>=0&&after.revision>=before.revision,'A play-time checkpoint is monotonic');
+  if(elapsed>0){
+    const mode=before.attempt.mode;
+    const recorded=after.career.modes[mode].seconds-before.career.modes[mode].seconds;
+    assert.ok(Math.abs(elapsed-recorded)<.001,'Only active gameplay time can be checkpointed');
+    expected.revision=after.revision;
+    expected.attempt.elapsedPlaying=after.attempt.elapsedPlaying;
+    expected.career.modes[mode].seconds=after.career.modes[mode].seconds;
+  }
+  assert.deepEqual(after,expected);
+}
 
 async function load(context,fixture,language='ru',coins=120,theme='light'){
  if(fixture)await context.addInitScript(({fixture,base,language,coins,theme,key})=>{
@@ -61,6 +74,12 @@ async function tap(page,selector){
  await page.touchscreen.tap(point.x,point.y);
 }
 
+async function helpReady(page){
+ await page.locator('#help-dialog[open]').waitFor();
+ // The Help transition flushes elapsed play time before the next accepted action.
+ await page.clock.runFor(100);
+ await page.locator('#explain:enabled').waitFor();
+}
 async function boardLayout(page){
  // Wait for the game and its fonts to finish layout without scrolling a locator into view.
  await page.evaluate(async()=>{
@@ -112,13 +131,13 @@ try{
   const page=await load(context,fixture,language,120,theme);
   const boardBefore=await boardLayout(page);
   await tap(page,'#help');
-  await page.locator('#explain:enabled').waitFor();
+  await helpReady(page);
   const before=await save(page);
-  await tap(page,'#explain');assert.equal(await page.locator('#apply-help').isEnabled(),true);
-  assert.deepEqual(await save(page),before);
+  await tap(page,'#explain');await page.locator('#apply-help:enabled').waitFor();
+  unchangedExceptCheckpoint(before,await save(page));
   await tap(page,'#close-help');await page.locator('#help-dialog').waitFor({state:'hidden'});
-  assert.deepEqual(await save(page),before);
-  await tap(page,'#help');await page.locator('#explain:enabled').waitFor();await tap(page,'#explain');
+  unchangedExceptCheckpoint(before,await save(page));
+  await tap(page,'#help');await helpReady(page);await tap(page,'#explain');
   const ready=await save(page);
   // A second click on the same control must not apply the certificate twice.
   await page.locator('#apply-help').evaluate(button=>{button.click();button.click();});
@@ -171,7 +190,7 @@ try{
  }
 
  const poor=await browser.newContext(mobile(320,480)),cost=await load(poor,fixtures[1],'ru',59);
- await tap(cost,'#help');await cost.locator('#explain:enabled').waitFor();await tap(cost,'#explain');
+ await tap(cost,'#help');await helpReady(cost);await tap(cost,'#explain');
  assert.equal(await cost.locator('#apply-help').isDisabled(),true);
  assert.equal((await save(cost)).profile.coins,59);
  assert.equal(Object.keys((await save(cost)).helpReceipts).length,0);
@@ -193,11 +212,11 @@ try{
    const context=await browser.newContext(mobile(320,480));
    const page=await load(context,{id:endlessId,contentVersion:puzzle.contentVersion,rulesetVersion:puzzle.rulesetVersion,
     trayOrder,placements:position,mode:'endless',boardRevision:trayOrder.length});
-   await tap(page,'#help');await page.locator('#explain:enabled').waitFor();
+   await tap(page,'#help');await helpReady(page);
    const before=await save(page);await tap(page,'#explain');
    endlessMessages.push(await page.locator('#help-description').innerText());
    assert.equal(await page.locator('#apply-help').isDisabled(),true);
-   assert.deepEqual(await save(page),before);
+   unchangedExceptCheckpoint(before,await save(page));
    await page.keyboard.press('Escape');await page.locator('#help-dialog').waitFor({state:'hidden'});
    assert.equal(await page.locator('#board .right').count(),0);
    assert.equal((await save(page)).career.run.assisted,false);
@@ -211,7 +230,7 @@ try{
   const size={width:320,height:480};
   const context=await browser.newContext({...mobile(size.width,size.height),recordVideo:{dir:out,size}});
   const page=await load(context,fixtures[1]);await boardLayout(page);await page.waitForTimeout(600);
-  await tap(page,'#help');await page.locator('#explain:enabled').waitFor();
+  await tap(page,'#help');await helpReady(page);
   await page.waitForTimeout(400);await tap(page,'#explain');await page.waitForTimeout(750);
   await tap(page,'#apply-help');await page.locator('#help-dialog').waitFor({state:'hidden'});
   await boardLayout(page);
