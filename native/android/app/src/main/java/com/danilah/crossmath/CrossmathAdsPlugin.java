@@ -28,6 +28,7 @@ public class CrossmathAdsPlugin extends Plugin {
     private Rect inlineBounds;
     private View inlineView;
     private int inlineBaseWidth,inlineBaseHeight;
+    private String inlineRejection;
 
     private Show current;
     private ViewTreeObserver.OnWindowFocusChangeListener focus;
@@ -226,7 +227,9 @@ public class CrossmathAdsPlugin extends Plugin {
             inlineBounds=null;hideInline();reconcileBanner();call.resolve();return;
         }
         if(!active()||current!=null||journal==null||!provider.configured()||!provider.supportsStore()){
-            hideInline();call.resolve();return;
+            if(provider.supportsStore())rejectInline("host or demo SDK is unavailable");
+            else hideInline();
+            call.resolve();return;
         }
         View web=bridge.getWebView();
         long viewportW=BridgeNumbers.counter(call.getData().opt("viewportWidth"));
@@ -234,27 +237,40 @@ public class CrossmathAdsPlugin extends Plugin {
         long x=BridgeNumbers.counter(call.getData().opt("x")),y=BridgeNumbers.counter(call.getData().opt("y"));
         long w=BridgeNumbers.counter(call.getData().opt("width")),h=BridgeNumbers.counter(call.getData().opt("height"));
         if(viewportW<200||viewportW>2000||viewportH<240||viewportH>2600||x<0||y<0||w<100||h<100||w>viewportW-x||h>viewportH-y){
-            inlineBounds=null;hideInline();reconcileBanner();call.resolve();return;
+            rejectInline("invalid CSS slot");call.resolve();return;
         }
-        double scale=web.getWidth()/(double)viewportW;
-        if(Math.abs(web.getHeight()-viewportH*scale)>3){
-            inlineBounds=null;hideInline();call.resolve();return;
+        double scaleX=web.getWidth()/(double)viewportW;
+        double scaleY=web.getHeight()/(double)viewportH;
+        // CSS viewport dimensions are rounded independently. Bound the difference by
+        // one CSS px per axis so stale keyboard/banner geometry cannot place a view.
+        double rounding=scaleX/viewportW+scaleY/viewportH;
+        if(scaleX<=0||scaleY<=0||Math.abs(scaleX-scaleY)>rounding){
+            rejectInline("viewport size changed");call.resolve();return;
         }
-        Rect bounds=new Rect((int)Math.ceil(x*scale),(int)Math.ceil(y*scale),(int)Math.floor((x+w)*scale),(int)Math.floor((y+h)*scale));
+        Rect bounds=new Rect((int)Math.ceil(x*scaleX),(int)Math.ceil(y*scaleY),
+            (int)Math.floor((x+w)*scaleX),(int)Math.floor((y+h)*scaleY));
         inlineBounds=bounds;
         inlineBaseWidth=web.getWidth();inlineBaseHeight=web.getHeight();
         reconcileBanner();
-        try{showInline(web,bounds);}catch(RuntimeException failure){hideInline();}
+        try{showInline(web,bounds);}catch(RuntimeException failure){rejectInline("SDK view could not be attached");}
         call.resolve();
     });}
+    private void rejectInline(String reason){
+        if(!reason.equals(inlineRejection)){
+            inlineRejection=reason;
+            android.util.Log.i("CrossmathAdsDemo","store-inline.unavailable "+reason);
+        }
+        inlineBounds=null;hideInline();reconcileBanner();
+    }
     private void showInline(View web,Rect bounds){
-        if(web.getWidth()!=inlineBaseWidth||web.getHeight()!=inlineBaseHeight){hideInline();return;}
+        if(web.getWidth()!=inlineBaseWidth||web.getHeight()!=inlineBaseHeight){rejectInline("viewport size changed");return;}
         View creative=provider.inlineBanner(bounds.width(),bounds.height());
-        if(creative==null){hideInline();return;}
+        if(creative==null){rejectInline("slot too small or provider unavailable");return;}
         creative.measure(View.MeasureSpec.makeMeasureSpec(bounds.width(),View.MeasureSpec.AT_MOST),
             View.MeasureSpec.makeMeasureSpec(bounds.height(),View.MeasureSpec.AT_MOST));
         int width=creative.getMeasuredWidth(),height=creative.getMeasuredHeight();
-        if(width<=0||height<=0||width>bounds.width()||height>bounds.height()){hideInline();return;}
+        if(width<=0||height<=0||width>bounds.width()||height>bounds.height()){rejectInline("SDK view exceeds slot");return;}
+        inlineRejection=null;
         ViewGroup content=getActivity().findViewById(android.R.id.content);
         int[] origin=new int[2],page=new int[2];content.getLocationInWindow(origin);web.getLocationInWindow(page);
         int left=page[0]-origin[0]-content.getPaddingLeft()+bounds.left+(bounds.width()-width)/2;

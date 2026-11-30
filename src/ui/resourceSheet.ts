@@ -70,10 +70,20 @@ export class ResourceSheet {
     if(this.dialog.open)this.timer=window.setTimeout(()=>{this.timer=undefined;this.refreshInline();},400);
   };
   private refreshInline():void{
-    if(this.inlineWork||document.hidden||!this.dialog.open||!this.dialog.matches(':modal')||
-      this.dialog!==[...document.querySelectorAll('dialog:modal')].at(-1)||this.isBlocked()||!this.ads?.storeSupported())return;
+    // Reward controls wait for the save writer. The visible slot stays anchored
+    // while a background write is in progress, with native fullscreen checks intact.
+    if(this.inlineWork||document.hidden||!this.dialog.open||!this.ads?.storeSupported())return;
     const slot=this.node('store-inline-ad'),r=slot.getBoundingClientRect(),frame=this.dialog.getBoundingClientRect();
     if(slot.hidden||r.top<Math.max(0,frame.top)||r.bottom>Math.min(innerHeight,frame.bottom)||r.left<0||r.right>innerWidth)return;
+    // The Android view sits above the WebView. Only admit a slot whose corners
+    // and centre are hit-testable on this sheet, including over nested dialogs.
+    const inset=12;
+    const samplePoints: [number,number][]=[
+      [r.left+inset,r.top+inset],[r.right-inset,r.top+inset],
+      [r.left+inset,r.bottom-inset],[r.right-inset,r.bottom-inset],
+      [r.left+r.width/2,r.top+r.height/2],
+    ];
+    if(r.width<100||r.height<100||samplePoints.some(([x,y])=>document.elementFromPoint(x,y)!==slot))return;
     const x=Math.ceil(r.left),y=Math.ceil(r.top);
     const bounds:InlineBannerBounds={x,y,width:Math.floor(r.right)-x,height:Math.floor(r.bottom)-y,viewportWidth:innerWidth,viewportHeight:innerHeight};
     this.lastInline=performance.now();this.wasInline=true;

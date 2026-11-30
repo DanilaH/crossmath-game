@@ -144,6 +144,7 @@ try {
 
  const context=await browser.newContext(contextOptions(320,568));
  const revealSeed=structuredClone(clean);
+ delete revealSeed.campaignPlan;
  revealSeed.settings.reducedMotion=true;
  revealSeed.attempt={...revealSeed.attempt,id:'reveal-playtest',puzzleId:'cm-own-01-025',
   trayOrder:Array.from({length:10},(_,i)=>`t${i}`),placements:{0:'t1',1:'t2',3:'t8'},boardRevision:2};
@@ -167,6 +168,7 @@ try {
 
  const unlocked=await browser.newContext(contextOptions(390,844));
  const threshold=oldRun('ru','light');
+ delete threshold.campaignPlan;
  threshold.profile.solvedIds.pop();threshold.profile.campaignCursor=14;
  threshold.meta={...clean.meta,screen:'play'};threshold.career=structuredClone(clean.career);
  const board15=banks[0].boards[14];

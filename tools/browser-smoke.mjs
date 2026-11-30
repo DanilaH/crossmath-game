@@ -69,8 +69,14 @@ try{
  };
  const place=async(token,cell)=>{await tap(`[data-token="${token}"]`);await tap(`[data-cell="${cell}"]`);await idle();};
  const answers={...JSON.parse(await readFile('docs/spec/product/content_v09/author_solutions.json','utf8')), ...JSON.parse(await readFile('docs/spec/product/content_v2/author_solutions.json','utf8'))};
- const boards=JSON.parse(await readFile('docs/spec/product/content_v09/boards.json','utf8')).slice(0,15).concat(JSON.parse(await readFile('docs/spec/product/content_v2/boards.json','utf8')).filter(p=>p.bucket!=='daily').sort((a,b)=>a.campaignPosition-b.campaignPosition));
- const solve=async()=>{const save=await snapshot(),p=boards.find(p=>p.puzzleId===save.attempt.puzzleId),answer=answers[p.puzzleId].answer;
+ const legacyBoards=JSON.parse(await readFile('docs/spec/product/content_v09/boards.json','utf8'));
+ const referenceBoards=JSON.parse(await readFile('docs/spec/product/content_v2/boards.json','utf8'));
+ const byPuzzleId=new Map([...legacyBoards,...referenceBoards].map(p=>[p.puzzleId,p]));
+ const stamp=JSON.parse(await readFile('dist/native-build.json','utf8'));
+ const boards=stamp.releaseCandidate
+  ? JSON.parse(await readFile('src/content/campaign47.json','utf8')).route.map(id=>byPuzzleId.get(id))
+  : legacyBoards.slice(0,15).concat(referenceBoards.filter(p=>p.bucket!=='daily').sort((a,b)=>a.campaignPosition-b.campaignPosition));
+ const solve=async()=>{const save=await snapshot(),p=byPuzzleId.get(save.attempt.puzzleId),answer=answers[p.puzzleId].answer;
   for(const cell of p.cells.filter(c=>c.given===undefined)){const current=await snapshot();if(p.tray[Number(current.attempt.placements[cell.id]?.slice(1))]===answer[cell.id])continue;const used=new Set(Object.values(current.attempt.placements)),token=p.tray.findIndex((v,i)=>v===answer[cell.id]&&!used.has('t'+i));assert.notEqual(token,-1);await place('t'+token,cell.id);}
   assert.equal((await snapshot()).attempt.status,'won');
  };
@@ -87,18 +93,18 @@ try{
  for(let position=1;position<25;position++){
   let save=await snapshot();assert.equal(save.attempt.status,'won');await tap('#next');await page.locator('#result').waitFor({state:'hidden'});await idle();
   const p=boards[position];assert.equal((await snapshot()).attempt.puzzleId,p.puzzleId);
-  if(p.campaignPosition===7){
+  if(p.puzzleId==='cm-own-01-007'){
    await place('t0',0);await place('t2',1);const exact=(await snapshot()).attempt.placements;
    await tap('[data-cell="0"]');await tap('[data-cell="1"]');await idle();assert.deepEqual((await snapshot()).attempt.placements,{'0':'t2','1':'t0'});
    await tap('#undo');await idle();assert.deepEqual((await snapshot()).attempt.placements,exact);
    await page.reload();await page.locator('html[data-state=ready]').waitFor();assert.deepEqual((await snapshot()).attempt.placements,exact);checks.push('field 7: distinct fives, atomic swap, exact undo and cold restore');
   }
-  if(p.campaignPosition===10){
+  if(p.puzzleId==='cm-own-01-010'){
    const before=await snapshot();await tap('#help');await tap('#explain');await tap('#apply-help');await idle();const helped=await snapshot();assert.equal(helped.profile.coins,before.profile.coins-60);assert.equal(helped.attempt.assisted,true);assert.equal(helped.attempt.hintsUsed,1);assert.match(await page.locator('#note').innerText(),/4, 5.*4, 6/);
    await tap('#undo');await idle();assert.equal((await snapshot()).profile.coins,helped.profile.coins);assert.equal((await snapshot()).attempt.assisted,true);checks.push('field 10: intersection explanation, one charge, undo preserves payment');
   }
-  if(p.campaignPosition===12){
-   await verifyViewport(12);
+  if(position===11)await verifyViewport(12);
+  if(p.puzzleId==='cm-own-01-012'){
    await tap('[data-token="t0"]');await page.locator('[data-token="t0"].selected').waitFor();await tap('[data-cell="0"]');await idle();
    await place('t1',1);await place('t2',3);assert.equal((await snapshot()).attempt.status,'playing');assert.match(await page.locator('#note').innerText(),/4 − 5 ≠ 2/);assert.equal(await page.locator('.op.right').count(),1);
    assert.equal(await page.locator('.op.invalid').innerText(),'≠');
