@@ -115,7 +115,7 @@ try{
   await page.setViewportSize({width,height});
   await page.evaluate(async () => {
    await document.fonts.ready;
-   window.scrollTo(0,0);
+   document.getElementById('hub').scrollTop=0;
   });
   const data=await page.evaluate(()=>{
    const rect=s=>document.querySelector(s).getBoundingClientRect();
@@ -124,14 +124,19 @@ try{
    const controls=['#campaign-primary','#new-game','#daily-primary','#album-open','#tab-modes'].map(rect);
    return {panelBottoms:panels.map(r=>r.bottom),tabTop,minTarget:Math.min(...controls.map(r=>Math.min(r.width,r.height))),
      firstViewport:panels.every(r=>r.top>=0&&r.bottom<=tabTop&&r.left>=0&&r.right<=innerWidth),
-     documentHeight:document.documentElement.scrollHeight,navHeight:rect('#root-tabs').height,scrollY};
+     documentHeight:document.documentElement.scrollHeight,navHeight:rect('#root-tabs').height,scrollY,
+     hubTop:rect('#hub').top,hubBottom:rect('#hub').bottom,hubHeight:document.getElementById('hub').scrollHeight};
   });
   if(height===480&&width===320){
    // #36 explicitly permits necessary compact scrolling; no arbitrary trailing space.
-   assert.ok(Math.abs(data.documentHeight-Math.max(...data.panelBottoms)-data.navHeight)<=10,JSON.stringify(data));
-   if(data.documentHeight>height+1){await page.mouse.move(width/2,height/2);await page.mouse.wheel(0,height);await page.waitForFunction(()=>scrollY>0);}await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   assert.ok(data.hubHeight-Math.max(...data.panelBottoms)+data.hubTop<=10,JSON.stringify(data));
+   if(Math.max(...data.panelBottoms)>data.hubBottom+1){
+    await page.mouse.move(width/2,height/2);await page.mouse.wheel(0,height);
+    await page.waitForFunction(()=>document.getElementById('hub').scrollTop>0);
+   }
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    assert.equal(await page.locator('#daily-primary').evaluate(e=>{const r=e.getBoundingClientRect(),tab=document.querySelector('#root-tabs').getBoundingClientRect();return r.top>=60&&r.bottom<=tab.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true);
-   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.evaluate(()=>{document.getElementById('hub').scrollTop=0;});
   }else{assert.ok(data.firstViewport, JSON.stringify(data));assert.equal(data.documentHeight,height);}
   assert.equal(data.scrollY,0);
   assert.ok(data.minTarget>=48);
