@@ -176,6 +176,7 @@ body.in-hub #shell > #hub {
   scrollbar-width:none;
   padding-bottom:8px;
 }
+body.in-hub #shell > #hub[data-screen=album] #workbench { flex-shrink:0; }
 body.in-hub #shell > #hub :is(button,details,summary) { scroll-margin-top:0; }
 body.in-hub #shell > #root-tabs {
   position:relative;

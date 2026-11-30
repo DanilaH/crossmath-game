@@ -115,7 +115,7 @@ try{
  // Old optional receipts, prior period, quarantine and already-counted replay.
  const completedSession=await sessionFor(exceptional.seed,exceptional.now);await completedSession.command(exceptional.last,0);const completed=structuredClone(completedSession.state);
  const oldWeek=await sessionFor(completed,'2026-11-30T12:00:00Z');await oldWeek.enterLeague();oldWeek.state.meta.screen='play';
- const missing=structuredClone(completed);for(const key of ['fromPoints','toPoints','fromPlace','toPlace'])delete missing.result.league[key];
+ const missing=structuredClone(completed);for(const key of ['fromPoints','toPoints','fromPlace','toPlace','gap','autoJoined','observedPlace'])delete missing.result.league[key];
  const quarantined=structuredClone(completed);quarantined.league.active.planHash=-1;
  await completedSession.restart();await win(completedSession);const counted=structuredClone(completedSession.state);
  for(const[name,input,now]of [['previous-week',oldWeek.state,'2026-11-30T12:00:00Z'],['old-fields',missing,exceptional.now],['quarantine',quarantined,exceptional.now],['already-counted',counted,exceptional.now]]){

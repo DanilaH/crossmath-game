@@ -220,8 +220,8 @@ jobs:
             export ANDROID_AVD_HOME="$RUNNER_TEMP/crossmath-pt51-avd"
             mkdir -p "$ANDROID_AVD_HOME"
             reason="USER emulator image setup failed"
-            if timeout 150 sdkmanager emulator 'system-images;android-35;google_apis;x86_64' > "$output/emulator-setup.log" 2>&1 &&
-              echo no | avdmanager create avd --force --name crossmath-pt51 --path "$ANDROID_AVD_HOME/crossmath-pt51.avd" --device pixel_7 --package 'system-images;android-35;google_apis;x86_64' >> "$output/emulator-setup.log" 2>&1; then
+            if timeout 150 sdkmanager emulator 'system-images;android-35;google_apis_playstore;x86_64' > "$output/emulator-setup.log" 2>&1 &&
+              echo no | avdmanager create avd --force --name crossmath-pt51 --path "$ANDROID_AVD_HOME/crossmath-pt51.avd" --device pixel_7 --package 'system-images;android-35;google_apis_playstore;x86_64' >> "$output/emulator-setup.log" 2>&1; then
               reason="USER emulator did not complete boot"
               "$ANDROID_HOME/emulator/emulator" -avd crossmath-pt51 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > "$output/emulator.log" 2>&1 &
               if timeout 125 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; then

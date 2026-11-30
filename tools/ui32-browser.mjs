@@ -45,7 +45,7 @@ async function view(p,name,capture=false){await p.evaluate(async()=>{await docum
    }
    if(b.left<-1||b.right>innerWidth+1)off.push({id,...rect(e)});
    if(!e.disabled&&b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth&&b.width>0&&b.height>0){
-    const scroll=e.closest('#result-body'),port=scroll?.getBoundingClientRect();
+    const scroll=e.closest('#result-body,#hub'),port=scroll?.getBoundingClientRect();
     const outsideScroll=port&&(b.y+b.height/2<port.top||b.y+b.height/2>port.bottom);
     const at=outsideScroll?null:document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
     if(at&&!e.contains(at)&&!at.contains(e)&&!e.closest('#board,#tray')&&(!tr||b.bottom<tr.top||tabs.contains(e)))overlap.push({id,by:title(at),...rect(e)});

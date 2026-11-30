@@ -133,7 +133,7 @@ try{
      documentHeight:document.documentElement.scrollHeight,navHeight:rect('#root-tabs').height,scrollY,
      hubTop:rect('#hub').top,hubBottom:rect('#hub').bottom,hubHeight:document.getElementById('hub').scrollHeight};
   });
-  if(width===320){
+  if(width===320&&data.hubHeight>data.hubBottom-data.hubTop+1){
    // #36 explicitly permits necessary compact scrolling; no arbitrary trailing space.
    assert.ok(data.hubHeight-Math.max(...data.panelBottoms)+data.hubTop<=10,JSON.stringify(data));
    if(Math.max(...data.panelBottoms)>data.hubBottom+1){

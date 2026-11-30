@@ -1183,13 +1183,13 @@ export class MetaView {
     };
     const discovery=el('div','result-meta-row');
     if(free)discovery.append(make('result-free',this.t('Свободная игра открыта','Free Play unlocked'),'free',button=>this.openDifficulty(save,button)));
-    if(league&&unseen('league')){
+    if(leagueEnabled&&league&&unseen('league')){
       const group=el('div','result-meta-league');
       group.append(el('strong','',this.t('Лига недели','Weekly league')),
         el('small','',this.t('Очки за поля · борьба за тройку','Earn points and aim for the top three')),
         make('result-league-open',this.t('Таблица','Standings'),'league',()=>this.actions.navigate('league')));
       discovery.append(group);
-    }else if(league&&receipt.league){
+    }else if(leagueEnabled&&league&&receipt.league){
       discovery.append(make('result-league-open',this.t('Лига · таблица','League standings'),'league',()=>this.actions.navigate('league')));
     }
     if(workshop)discovery.append(make('result-workshop-open',this.t('Собран первый прибор','First instrument built'),'workshop',()=>this.actions.navigate('album')));

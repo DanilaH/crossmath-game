@@ -35,16 +35,21 @@ try{
    await tap(page,'#tab-calendar');await page.locator('.month-day:not(:disabled)').first().tap();await page.locator('#pause:enabled').waitFor();
    const day=(await snapshot(page)).meta.calendarSelectedDay;await tap(page,'#tab-home');await tap(page,'#tab-calendar');assert.equal((await snapshot(page)).meta.calendarSelectedDay,day);
    await tap(page,'#tab-home');
-   // #36 allows necessary scrolling only in this compact/extreme viewport.
-   if(height<=480&&await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight+1)){
-    await page.mouse.move(160,height/2);await page.mouse.wheel(0,height);
-    await page.waitForFunction(()=>{const e=document.getElementById('daily-primary'),r=e.getBoundingClientRect(),tabs=document.getElementById('root-tabs').getBoundingClientRect();return r.top>=60&&r.bottom<=tabs.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
+   // The compact hub scrolls inside the fixed HUD and tabs after P3.
+   const dailyReachable=()=>page.locator('#daily-primary').evaluate(e=>{
+    const r=e.getBoundingClientRect(),tabs=document.getElementById('root-tabs').getBoundingClientRect();
+    return r.top>=60&&r.bottom<=tabs.top+1&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+   });
+   if(height<=480&&!await dailyReachable()){
+    const hub=await page.locator('#hub').boundingBox();
+    await page.mouse.move(hub.x+hub.width/2,hub.y+hub.height/2);await page.mouse.wheel(0,Math.min(160,hub.height/2));
+    await page.waitForFunction(()=>document.getElementById('hub').scrollTop>0);
    }
    await tap(page,'#daily-primary');assert.equal((await snapshot(page)).meta.calendarSelectedDay,(await snapshot(page)).meta.effectiveDay);
    await tap(page,'#tab-profile');await page.locator('#profile-statistics summary').scrollIntoViewIfNeeded();await tap(page,'#profile-statistics summary');await page.locator('#profile-statistics').scrollIntoViewIfNeeded();
-   await page.locator('#stats-filter-campaign').focus();const stable=await page.evaluate(()=>{window.ux32Hub=document.querySelector('#hub').firstElementChild;return {scroll:scrollY,focus:document.activeElement.id};});
+   await page.locator('#stats-filter-campaign').focus();const stable=await page.evaluate(()=>{window.ux32Hub=document.querySelector('#hub').firstElementChild;return {scroll:document.querySelector('#hub').scrollTop,focus:document.activeElement.id};});
    await page.waitForTimeout(4200);assert.ok(await page.evaluate(()=>window.ux32Hub===document.querySelector('#hub').firstElementChild),'Unchanged availability polls retain DOM');
-   assert.equal(await page.evaluate(()=>document.activeElement.id),stable.focus);assert.ok(Math.abs(await page.evaluate(()=>scrollY)-stable.scroll)<2,'Polling retains scroll');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),stable.focus);assert.ok(Math.abs(await page.evaluate(()=>document.querySelector('#hub').scrollTop)-stable.scroll)<2,'Polling retains scroll');
    await tap(page,'#tab-home');await tap(page,'#continue-game');await visible(page,'#return');assert.equal(await page.locator('#return').isDisabled(),true);
    for(const id of ['undo','sort','return','help']){await visible(page,'#'+id);assert.ok(await page.locator('#'+id).evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=11));}
    assert.ok(await page.locator('#tray .token-face').first().evaluate(e=>getComputedStyle(e).backgroundImage.includes('linear-gradient')&&getComputedStyle(e).pointerEvents==='none'),'Full chip artwork moves independently of its hit target');

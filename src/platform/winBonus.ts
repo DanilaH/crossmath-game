@@ -4,7 +4,7 @@ import { config, getPuzzle } from '../content/catalog';
 
 // Isolated research candidate. Never read from remote config or a player's save.
 // Numeric eligibility is a proposal, not production policy.
-export const winBonusCandidate = product.winBonusCandidate;
+export const winBonusCandidate = import.meta.env.MODE==='win-rv-lab'||import.meta.env.MODE==='release-candidate';
 export interface WinBonusTarget {
   policy:'win-rv-lab-1'|'p3-demo-1'; resultId:string; puzzleId:string; baseCoins:number; delta:number;
 }
