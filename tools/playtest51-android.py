@@ -43,6 +43,21 @@ def wait(rx, timeout=45, enabled=True):
             pass
         time.sleep(.5)
     raise TimeoutError(rx)
+def dismiss_immersive_confirmation():
+    deadline = time.monotonic() + 14
+    while time.monotonic() < deadline:
+        try:
+            nodes = list(tree().iter("node"))
+            if any("com.danilah.crossmath.releasecheck" == n.get("package") for n in nodes):
+                return
+            notice = any(n.get("resource-id") == "android:id/immersive_cling_title" for n in nodes)
+            if notice:
+                tap(next(n for n in nodes if n.get("resource-id") == "android:id/ok"))
+                report["androidImmersiveConfirmation"] = "dismissed"
+                return
+        except (StopIteration, ET.ParseError, subprocess.SubprocessError):
+            pass
+        time.sleep(.3)
 def tap(node):
     x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
     if right <= x or bottom <= y:
@@ -108,11 +123,11 @@ def campaign():
     for level, board_id in enumerate(route[:7],1):
         wait(rf"Поле {level}(?!\d)", 12)
         place(boards[board_id],answers[board_id])
-        wait("Поле решено", 15)
+        wait(rf"Поле {level} пройдено|Отлично!", 15, False)
         if level==7:
             attempt("win-bonus",lambda:video("win-bonus",r"×3 монеты за видео"))
             return
-        click("Следующее поле")
+        click(r"Следующее поле|Продолжить кампанию")
         if level==6:
             shown=observation("interstitial.shown",18)
             if shown:
@@ -179,8 +194,10 @@ try:
     if "Error" in start:
         raise AssertionError(start)
     screenshot("after-launch")
+    dismiss_immersive_confirmation()
     wait(r"Ресурсы.*монет|Реклама и данные|Число 5", 45, False)
-    click(r"Ресурсы.*монет")
+    screenshot("first-field")
+    click(r"Ресурсы\s*[·].*монет")
     wait(r"10 монет за видео", 25, False)
     screenshot("privacy-before")
     click(r"^\s*Реклама и данные\s*$")
@@ -191,13 +208,13 @@ try:
     click(r"^\s*Закрыть\s*$")
     checks["sticky"] = {"impression":observation("banner.impression", 35), "loaded":"banner.loaded" in logs()}
     screenshot("sticky")
-    click(r"Ресурсы.*монет")
+    click(r"Ресурсы\s*[·].*монет")
     checks["inline"] = {"impression":observation("store-inline.impression", 35), "loaded":"store-inline.loaded" in logs(), "measured":"store-inline.view_visible" in logs()}
     screenshot("inline")
     click(r"^\s*Закрыть\s*$", 15)
     attempt("interstitial",campaign)
     attempt("continue",daily)
-    click(r"Ресурсы.*монет",15)
+    click(r"Ресурсы\s*[·].*монет",15)
     attempt("store-coin", lambda: video("store-coin",r"10 монет за видео"))
     # A fullscreen with no real terminal can block subsequent offers. Report that state verbatim.
     attempt("store-hint", lambda: video("store-hint",r"1 подсказка за видео"))
