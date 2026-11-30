@@ -12,7 +12,7 @@ import type { Language } from './locale';
 import { campaignSequence, config, getPuzzle } from '../content/catalog';
 import { campaignContinuation, dailyDayAvailable, selectedDailyDay, storedSlot } from '../app/session';
 import { goals } from '../meta/missions';
-import { activeTrackGoal, relaxGoalTarget, trackGoalDefinitions } from '../meta/trackGoals';
+import { activeTrackGoal, trackGoalDefinitions } from '../meta/trackGoals';
 import type { TrackGoalId } from '../meta/trackGoals';
 import { calendarDayIndex, canResumeDaily, dailyArchiveStart, dateAvailable, dayFromIndex, profileDay } from '../meta/calendar';
 import { reachablePastTrophies, trophyMonthStatus } from '../meta/monthlyTrophy';
@@ -1117,7 +1117,7 @@ export class MetaView {
       : this.t('Попробовать спокойную игру','Try Relax');
     const action=detail.querySelector('button') ?? this.button('',()=>{},'result-unlock');
     action.className='win-unlock-action';
-    action.textContent=label;
+    if(action.textContent!==label)action.textContent=label;
     action.disabled=disabled;
     action.onclick=()=>{
       if(double) {
@@ -1133,9 +1133,19 @@ export class MetaView {
   }
 
   skipWorkshopReveal(): void { this.workshopReveal.skip(); }
-  hideWorkshopReveal(): void { this.workshopReveal.hide(); }
+  hideWorkshopReveal(): void { this.resultRenderKey=undefined;this.workshopReveal.hide(); }
+  private resultRenderKey:string|undefined;
   renderResult(save: Save, fresh = false, disabled = false, trackChanged=false): void {
     const r = save.result;
+    // Availability/timer renders update action eligibility without replacing staged leaves.
+    const key=r?JSON.stringify([r,this.language,trackChanged]):undefined;
+    if(key&&this.resultRenderKey===key){
+      this.reward.disabled=disabled;
+      const action=document.querySelector<HTMLButtonElement>('#result-detail .win-unlock-action');
+      if(action)this.renderUnlockAction(save,document.getElementById('result-detail')!,disabled);
+      return;
+    }
+    this.resultRenderKey=key;
     const details = document.getElementById('reward-breakdown')!;
     details.replaceChildren();
     if (!r) return;
@@ -1201,13 +1211,15 @@ export class MetaView {
     const goal = document.getElementById('relax-goal-result')!;
     const count = r.relaxGoalProgress;
     const snapshot = r.trackGoal;
-    const completedGoal = snapshot && !snapshot.id.endsWith('-position-v1') && snapshot.progress === trackGoalDefinitions[snapshot.id].target;
-    goal.hidden = !completedGoal && count !== relaxGoalTarget && !trackChanged;
-    goal.textContent = snapshot&&(completedGoal||trackChanged) ? this.trackGoalText(snapshot.id,snapshot.progress)
-      : count!==undefined&&(count===relaxGoalTarget||trackChanged) ? this.trackGoalText('relax-easy-v1',count) : '';
+    // A cold result still has its recorded final progress, even without a live before snapshot.
+    goal.hidden = !snapshot && count === undefined;
+    goal.textContent = snapshot ? this.trackGoalText(snapshot.id,snapshot.progress)
+      : count!==undefined ? this.trackGoalText('relax-easy-v1',count) : '';
     const sources:[string,number][]=[[this.t("За поле", "Board"),r.baseCoins??(r.first?config.difficultyRewards[getPuzzle(r.puzzleId).difficulty].coins:0)],[this.t("За дату", "Daily date"),r.dailyCoins??0],[this.t("За цели", "Goals"),r.taskCoins??0],[this.t("За весь план", "Full goal set"),r.setCoins??0],[this.t("За ранг", "Rank"),r.rankCoins??r.rankUps*config.rank.rewardCoins],[this.t("За прибор", "Instrument"),r.cardCoins]];
-    for(const [name,coins] of sources)if(coins)details.append(el('p','',`${name}: +${coins}`));if(r.xp)details.append(el('p','',this.t(`Опыт: +${r.xp}`, `XP: +${r.xp}`)));if(r.fragments)details.append(el('p','',this.t(`Новых деталей: ${r.fragments} · всего ${r.collectionFragments} / 48`, `New parts: ${r.fragments} · total ${r.collectionFragments} / 48`)));
-    if (announcement) details.append(el('p','',announcement));
+    const line=(text:string,stage:'coins'|'xp'|'award')=>{const row=el('p','',text);row.dataset.rewardStage=stage;details.append(row);};
+    sources.forEach(([name,coins],index)=>{if(coins)line(`${name}: +${coins}`,index===4?'xp':index===2||index===3||index===5?'award':'coins');});
+    if(r.xp)line(this.t(`Опыт: +${r.xp}`,`XP: +${r.xp}`),'xp');if(r.fragments)line(this.t(`Новых деталей: ${r.fragments} · всего ${r.collectionFragments} / 48`,`New parts: ${r.fragments} · total ${r.collectionFragments} / 48`),'award');
+    if (announcement) line(announcement,'award');
     if(r.stageScore!==undefined)details.append(el('p','',this.t(`За этап: +${r.stageScore} очков · В забеге: ${r.runScore}`, `Stage points: +${r.stageScore} · Run score: ${r.runScore}`)));const badges=document.getElementById('result-badges')!;badges.replaceChildren();badges.hidden=!r.badges?.length;
     for(const id of r.badges??[]){const badge=config.achievements.find(b=>b.id===id);if(!badge)continue;const row=el('p','result-badge');row.append(achievementIcon(id,true),el('span','',this.t(badge.titleRU,badge.titleEN)));badges.append(row);}
   }

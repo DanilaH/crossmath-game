@@ -17,6 +17,8 @@ export interface ResultProjection {
   readonly coinOrigin:number|undefined;
   readonly xpSegments:readonly XpSegment[];
   readonly quests:readonly GoalProgress[];
+  readonly goalDetails:readonly Readonly<{id:string;from:number;to:number;target:number;paid:boolean}>[];
+  readonly profileKey:string;
   readonly trackChanged:boolean;
   readonly league:boolean;
   readonly rare:boolean;
@@ -50,8 +52,13 @@ export function resultProjection(before:Save,after:Save,quests:readonly GoalProg
     ?(r.relaxGoalProgress??0)>oldGoal.progress&&oldGoal.progress<relaxGoalTarget
     :r.trackGoal?.id===oldGoal.id&&r.trackGoal.progress>oldGoal.progress);
   const league=!!r.league&&!after.leagueQuarantine&&!after.leagueReceiptQuarantine?.[r.id];
-  const rare=!!(r.fragments||r.badges?.length||r.dailyTrophyMonth||r.unlockedModes?.length||quests.length||trackChanged);
-  return Object.freeze({id:r.id,attemptId:r.attemptId,receipt:freezeSnapshot(structuredClone(r)),before:profile(before),after:profile(after),coinOrigin,xpSegments:Object.freeze(segments.map(s=>Object.freeze(s))),quests:Object.freeze(quests.map(q=>Object.freeze({...q}))),trackChanged,league,rare});
+  const a=before.meta.quests,b=after.meta.quests;
+  const goalDetails=a&&b&&a.dayKey===b.dayKey&&a.issueIndex===b.issueIndex?b.slots.flatMap((slot,i)=>{
+    const old=a.slots[i];return old?.goalId===slot.goalId&&old.target===slot.target&&slot.progress>old.progress
+      ?[Object.freeze({id:slot.goalId,from:old.progress,to:slot.progress,target:slot.target,paid:!old.paid&&slot.paid})]:[];
+  }):[];
+  const rare=!!(r.fragments||r.badges?.length||r.dailyTrophyMonth||r.unlockedModes?.length||quests.length||goalDetails.length||trackChanged);
+  return Object.freeze({id:r.id,attemptId:r.attemptId,receipt:freezeSnapshot(structuredClone(r)),profileKey:JSON.stringify(after.profile),before:profile(before),after:profile(after),coinOrigin,xpSegments:Object.freeze(segments.map(s=>Object.freeze(s))),quests:Object.freeze(quests.map(q=>Object.freeze({...q}))),goalDetails:Object.freeze(goalDetails),trackChanged,league,rare});
 }
 
 export function xpProjection(projection:ResultProjection,ratio:number):Pick<HudProfile,'rank'|'xp'> {

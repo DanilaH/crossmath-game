@@ -1,6 +1,8 @@
 import {OwnedDomMotion} from '@danilah/mini-games-kit/feel';
 import {valueAfterVisualArrival,valueTransferEmissionDelay} from '@danilah/mini-games-kit/core';
 import type {Save} from '../app/model';
+import {config} from '../content/catalog';
+import {goals} from '../meta/missions';
 import {leagueAvatar} from './leagueView';
 import {humanDate} from './dateTicket';
 import {menuIcon} from './icons';
@@ -32,6 +34,8 @@ export class ResultPresentation {
   private focused:string|undefined;
   private generation=0;
   private disposed=false;
+  private readonly masked=new Map<HTMLElement,{inert:boolean;aria:string|null}>();
+  private readonly reserved=new Map<HTMLElement,string>();
   private language:Language='ru';
   constructor(private readonly state:()=>Save,private readonly cue:(key:ResultCue,generation:number)=>void,private readonly cancelCue:(active:boolean)=>void){
     window.addEventListener('resize',this.resize);
@@ -43,7 +47,7 @@ export class ResultPresentation {
     this.finish();this.pending=p;this.recorded=p;this.language=after.settings.language;
   }
   private matches(p:ResultProjection,s:Save,language:Language):boolean {
-    return s.meta.screen==='play'&&s.result?.id===p.id&&s.attempt.id===p.attemptId&&s.profile.coins===p.after.coins&&s.profile.rank===p.after.rank&&s.profile.xp===p.after.xp&&language===this.language;
+    return s.meta.screen==='play'&&s.result?.id===p.id&&s.attempt.id===p.attemptId&&JSON.stringify(s.profile)===p.profileKey&&JSON.stringify(s.result)===JSON.stringify(p.receipt)&&language===this.language;
   }
   ownsVisuals(s:Save,language:Language):boolean {
     const p=this.active?.projection??this.pending;return !!p&&this.matches(p,s,language);
@@ -63,7 +67,8 @@ export class ResultPresentation {
   }
   private render(s:Save,language:Language):void {
     const r=s.result!;
-    const key=JSON.stringify([r,language,s.settings.avatarIndex??0,!!s.leagueQuarantine]);
+    const projection=this.recorded?.id===r.id?this.recorded:undefined;
+    const key=JSON.stringify([r,language,s.settings.avatarIndex??0,!!s.leagueQuarantine,!!s.leagueReceiptQuarantine?.[r.id],projection?.goalDetails,projection?.quests]);
     if(this.built===key)return;
     this.built=key;
     const t=(ru:string,en:string)=>language==='ru'?ru:en;
@@ -78,12 +83,24 @@ export class ResultPresentation {
     this.coins.update(key,`+${showScore?score:r.coins}`);
     this.xp.update(key,`+${r.xp}`);
     $('result-announcement').textContent=[showCoins?`+${quantity(language,r.coins,'coin')}`:'',r.xp?`+${r.xp} XP`:'',showScore?`+${quantity(language,score,'point')}`:''].filter(Boolean).join('. ')||$('result-no-reward').textContent;
+    $('result-rank').hidden=!r.rankUps;
+    this.rankText(r.rankLevel??s.profile.rank,r,language);
+    const details=projection?.goalDetails??[],progress=projection?.quests??[];
+    const paid=r.taskCoins===undefined?undefined:r.taskCoins/config.taskRewardCoins;
+    const paidText=paid!==undefined&&Number.isInteger(paid)&&paid>0?t(`Оплачено целей: ${paid}`,`Goals paid: ${paid}`):'';
+    const rows=details.length?details.map(q=>{
+      const goal=goals.get(q.id);return `${goal?t(goal.ru,goal.en):t('Цель','Goal')}: ${q.from} → ${q.to} / ${q.target}${q.paid?' ✓':''}`;
+    }):progress.map(q=>t(`Цель: ${q.from} → ${q.to} / ${q.target}`,`Goal: ${q.from} → ${q.to} / ${q.target}`));
+    if(r.setCoins)rows.push(t('План дня выполнен','Daily goals complete'));
+    if(paidText)rows.push(paidText);
+    const quests=$('quest-progress-result');quests.hidden=!rows.length;quests.textContent=rows.join('\n');quests.dataset.complete=String(!!(r.setCoins||progress.some(q=>q.to>=q.target)));
     const league=$('league-result'),receipt=r.league;
     league.hidden=!receipt||!!s.leagueQuarantine||!!s.leagueReceiptQuarantine?.[r.id];
     if(!league.hidden&&receipt){
       const portrait=leagueAvatar('self',s.settings.avatarIndex??0);
       const copy=node('div','result-league-copy');
       const top=node('strong','',receipt.points>0?t(`+${receipt.points} в Лигу`,`+${receipt.points} League points`):t('Это поле уже зачтено в Лиге','This board already counted in the League'));
+      top.id='result-league-gain';
       const scoreLine=node('span','result-league-total');
       const amount=node('b','',receipt.toPoints===undefined?'':String(receipt.toPoints));amount.id='result-league-score';
       if(receipt.toPoints!==undefined)scoreLine.append(amount,document.createTextNode(t(' очков за неделю',' weekly points')));
@@ -96,6 +113,47 @@ export class ResultPresentation {
       if(day){const end=new Date(day+'T12:00:00Z');end.setUTCDate(end.getUTCDate()+6);period.textContent=`${humanDate(day,language)} — ${humanDate(end.toISOString().slice(0,10),language)}`;}
       copy.append(top,scoreLine,place,period);league.replaceChildren(portrait,copy);
     }
+    const summaries=['result-rank','league-result','quest-progress-result','relax-goal-result','instrument-reward','result-badges','daily-trophy-result','result-detail'].map(id=>$(id)).filter(e=>!e.hidden&&e.textContent?.trim()).map(e=>e.textContent!.trim());
+    $('result-announcement').textContent+=[...summaries].map(s=>'. '+s).join('');
+  }
+  private rankText(rank:number,r:ResultProjection['receipt'],language:Language):void {
+    const coins=r.rankCoins??r.rankUps*config.rank.rewardCoins;
+    const text=r.rankUps?(language==='ru'?`Новый ранг ${rank} · +${coins} монет (учтено выше)`:`New rank ${rank} · +${coins} coins (included above)`):'';
+    if($('result-rank').textContent!==text)$('result-rank').textContent=text;
+  }
+  private conceal(e:HTMLElement,hide:boolean):void {
+    if(hide){if(!this.masked.has(e))this.masked.set(e,{inert:e.inert,aria:e.getAttribute('aria-hidden')});e.classList.add('result-unrevealed');e.inert=true;e.setAttribute('aria-hidden','true');}
+    else{const old=this.masked.get(e);if(!old)return;e.classList.remove('result-unrevealed');e.inert=old.inert;if(old.aria===null)e.removeAttribute('aria-hidden');else e.setAttribute('aria-hidden',old.aria);this.masked.delete(e);}
+  }
+  private revealFinal():void {for(const e of [...this.masked.keys()])this.conceal(e,false);}
+  private reserveRows():void {
+    for(const id of ['result-rank','result-league-gain','result-league-place']){
+      const e=document.getElementById(id);if(!e||e.hidden)continue;
+      this.reserved.set(e,e.style.minHeight);e.style.minHeight=e.getBoundingClientRect().height+'px';
+    }
+  }
+  private staged(a:Active,t:number):void {
+    const xp=a.plan.stages.find(s=>s.name==='xp'),award=a.plan.stages.find(s=>s.name==='award');
+    const value=xp?xpProjection(a.projection,Math.max(0,(t-xp.start)/(xp.end-xp.start))):a.projection.after;
+    this.conceal($('result-rank'),!!xp&&value.rank<=a.projection.before.rank);
+    this.rankText(value.rank,a.projection.receipt,a.language);
+    // Ordinary workshop progress can have no rare-award beat. Retain the original
+    // plan duration/cues and reveal that known progress at settlement, never early.
+    const rareAt=award?.start??a.plan.duration;
+    for(const e of [...$('result-rare').children] as HTMLElement[])if(e.id!=='result-rank')this.conceal(e,t<rareAt);
+    for(const e of $('reward-breakdown').querySelectorAll<HTMLElement>('[data-reward-stage]')){
+      const stage=a.plan.stages.find(s=>s.name===e.dataset.rewardStage);
+      this.conceal(e,t<(stage?.start??(e.dataset.rewardStage==='award'?a.plan.duration:0)));
+    }
+    const league=a.plan.stages.find(s=>s.name==='league'),r=a.projection.receipt.league;
+    if(!league||!r||r.fromPoints===undefined||r.toPoints===undefined)return;
+    const active=t>=league.start,ratio=active?Math.min(1,(t-league.start)/(league.end-league.start)):0;
+    $('result-league-score').textContent=String(Math.floor(r.fromPoints+(r.toPoints-r.fromPoints)*ratio));
+    $('result-league-gain').textContent=active?(a.language==='ru'?`+${r.points} в Лигу`:`+${r.points} League points`):(a.language==='ru'?'Лига':'League');
+    const rose=r.fromPlace!==undefined&&r.toPlace!==undefined&&r.toPlace<r.fromPlace,place=$('result-league-place');
+    place.classList.toggle('is-rise',active&&rose);
+    const at=active?r.toPlace:r.fromPlace;
+    place.textContent=at===undefined?'':active&&rose?`${r.fromPlace} → ${at} ${a.language==='ru'?'место':'place'}`:a.language==='ru'?`${at} место`:`Place ${at}`;
   }
   sync(s:Save,language:Language,reduced:boolean,allowed:boolean):void {
     if(this.disposed)return;
@@ -115,9 +173,9 @@ export class ResultPresentation {
         ++this.generation;this.sendCue(p.receipt.rankUps?'rank-up':p.rare?'award':'board-win');this.focus(p.id);return;
       }
       const targets=this.targetBounds();
-      if(!targets){writeHudVisual(s.profile,language);this.finish();this.focus(p.id);return;}
+      if(!targets||p.receipt.rankUps>0&&!p.xpSegments.length){writeHudVisual(s.profile,language);this.finish();this.focus(p.id);return;}
       const a:Active={projection:p,language,plan:resultPlan(p),began:performance.now(),stage:undefined,events:new Set(),flights:[],coinsStarted:false,coins:p.coinOrigin??p.after.coins,rank:p.before.rank,targets,focused:false,bodyScroll:0};
-      this.active=a;$('result-rewards').dataset.counting='true';$('result').style.visibility='hidden';
+      this.active=a;this.reserveRows();$('result-rewards').dataset.counting='true';$('result').style.visibility='hidden';
       this.motion.animate($('board'),[{filter:'brightness(1)'},{filter:'brightness(1.12)',offset:.45},{filter:'brightness(1)'}],{duration:280,easing:'ease-out'});
       this.step(a.began,++this.generation);return;
     }
@@ -142,8 +200,8 @@ export class ResultPresentation {
       this.motion.animate($('result-actions'),[{opacity:0},{opacity:1}],{duration:120});
     }else if(stage==='xp')this.emit(a,'xp-fill');
     else if(stage==='league'){
-      this.emit(a,'league-rise');const place=$('result-league-place');
-      if(place.classList.contains('is-rise'))this.motion.animate(place,[{translate:'0 6px',opacity:.4},{translate:'0 0',opacity:1}],{duration:420,easing:'ease-out'});
+      const place=$('result-league-place');
+      if(place.classList.contains('is-rise')){this.emit(a,'league-rise');this.motion.animate(place,[{translate:'0 6px',opacity:.4},{translate:'0 0',opacity:1}],{duration:420,easing:'ease-out'});}
     }else if(stage==='award'){
       this.emit(a,'award');const rows=[...$('result-rare').children].filter(e=>!(e as HTMLElement).hidden&&e.textContent?.trim());
       rows.forEach((e,i)=>this.motion.animate(e,[{opacity:.55,filter:'brightness(1.12)'},{opacity:1,filter:'none'}],{delay:Math.min(i,3)*80,duration:180,easing:'ease-out'}));
@@ -184,20 +242,19 @@ export class ResultPresentation {
     const t=Math.max(0,now-a.began);
     if(t>=a.plan.duration){this.finish(true);return;}
     if(t>=140)this.emit(a,'board-win');
-    const stage=a.plan.stages.find(s=>t>=s.start&&t<s.end)!;this.enter(a,stage.name);this.coinFrame(a,t);
+    const stage=a.plan.stages.find(s=>t>=s.start&&t<s.end)!;this.staged(a,t);this.enter(a,stage.name);this.coinFrame(a,t);
     if(this.active!==a)return;
     const xp=a.plan.stages.find(s=>s.name==='xp');
     const value=xp?xpProjection(a.projection,Math.max(0,(t-xp.start)/(xp.end-xp.start))):a.projection.after;
     if(xp&&t>=xp.start&&value.rank>a.rank){a.rank=value.rank;this.emit(a,'rank-up');this.motion.animate($('rank-icon'),[{scale:'1',filter:'brightness(1)'},{scale:'1.3',filter:'brightness(1.2)',offset:.35},{scale:'1',filter:'brightness(1)'}],{duration:550,easing:'ease-out'},{fromCurrent:'replace'});}
     writeHudVisual({coins:a.coins,rank:value.rank,xp:value.xp},a.language);
-    const league=a.plan.stages.find(s=>s.name==='league'),r=a.projection.receipt.league;
-    if(league&&r?.fromPoints!==undefined&&r.toPoints!==undefined&&t>=league.start){const ratio=Math.min(1,(t-league.start)/(league.end-league.start));$('result-league-score').textContent=String(Math.floor(r.fromPoints+(r.toPoints-r.fromPoints)*ratio));}
     this.frame=requestAnimationFrame(at=>this.step(at,generation));
   };
   finish(natural=false):void {
     const owner=this.active?.projection??this.pending,had=!!owner,endedGeneration=this.generation;
     ++this.generation;if(this.frame!==undefined)cancelAnimationFrame(this.frame);this.frame=undefined;
-    this.active=undefined;this.pending=undefined;this.motion.cancelAll();this.coins.finish();this.xp.finish();
+    this.active=undefined;this.pending=undefined;this.motion.cancelAll();this.revealFinal();this.coins.finish();this.xp.finish();
+    for(const [e,value] of this.reserved)e.style.minHeight=value;this.reserved.clear();
     $('result-flights').replaceChildren();delete $('result-rewards').dataset.counting;
     $('result').style.visibility='';$('result').dataset.stage='settled';
     if(had){const s=this.state();writeHudVisual(s.profile,s.settings.language);if(s.result){this.built=undefined;this.render(s,s.settings.language);if(s.result.id===owner.id){if(natural&&!document.hidden)this.focus(s.result.id);else this.focused=s.result.id;}}}

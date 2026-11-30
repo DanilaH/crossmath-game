@@ -29,6 +29,8 @@
 .result-league-period {font-size:14px;color:var(--play-muted);}
 .result-league-place.is-rise {color:var(--action-ink);font-weight:750;}
 #result-rare {display:grid;gap:6px;}
+#result .result-unrevealed {visibility:hidden!important;pointer-events:none!important;}
+#result #quest-progress-result {white-space:pre-line;}
 #result #result-rank {margin:0;padding:7px 9px;border:1px solid var(--reward-edge);border-radius:10px;font-size:16px;line-height:1.25;color:var(--reward-ink);font-weight:800;}
 #result :is(#relax-goal-result,#quest-progress-result,#daily-trophy-result) {margin:0;font-size:14px;line-height:1.35;}
 #result #daily-trophy-result {display:flex;align-items:center;gap:8px;}

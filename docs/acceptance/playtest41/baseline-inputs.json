@@ -1,0 +1,1640 @@
+{
+  "source": "Exact delivered536/41 web",
+  "apkSha256": "754b10b99960ff2cc22be3d351f47fa3dff4043aaa8abefd18bd098970160459",
+  "scope": "Packaged browser characterization, not physical Android",
+  "cases": [
+    {
+      "name": "rank-league-rare",
+      "seed": {
+        "schemaVersion": 4,
+        "revision": 1,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "campaign",
+          "inactive": {},
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-23",
+          "issuedDays": 0,
+          "quests": null,
+          "contributedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002"
+          ],
+          "assignments": {},
+          "completedDates": [],
+          "slotReceipts": [],
+          "setReceipts": [],
+          "monthlyTrophies": {}
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-23T09:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 1,
+              "completions": 2,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T09:00:00Z",
+              "eventId": "win:fixture-0"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": null
+        },
+        "profile": {
+          "id": "rich-win-fixture",
+          "createdAt": "2026-11-23T09:00:00Z",
+          "timeZone": "UTC",
+          "coins": 140,
+          "hintCredits": 0,
+          "rank": 1,
+          "xp": 99,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002"
+          ],
+          "campaignCursor": 2,
+          "fragments": 0,
+          "paidCardIds": []
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "fixture-2",
+          "puzzleId": "cm-own-01-003",
+          "contentVersion": 1,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "campaign",
+          "placements": {
+            "2": "t0"
+          },
+          "trayOrder": [
+            "t0",
+            "t1"
+          ],
+          "boardRevision": 0,
+          "history": [],
+          "commandIds": [],
+          "status": "playing",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0,
+          "userPaused": false,
+          "lastRejectedSignature": null
+        },
+        "result": null,
+        "helpReceipts": {},
+        "league": {
+          "version": 1,
+          "profileId": "rich-win-fixture",
+          "timeZone": "UTC",
+          "lastSeenAt": 1795425300000,
+          "active": {
+            "startDay": "2026-11-23",
+            "endDay": "2026-11-30",
+            "startAt": 1795392000000,
+            "endAt": 1795996800000,
+            "id": "rich-win-fixture:2026-11-23:league-lab-3",
+            "policy": {
+              "version": "league-lab-3",
+              "weights": {
+                "easy": 1,
+                "standard": 2,
+                "hard": 3,
+                "expert": 4
+              },
+              "assisted": "include",
+              "tie": "self-first",
+              "medals": {
+                "gold": 1,
+                "silver": 2,
+                "bronze": 3,
+                "minimumPoints": 1
+              },
+              "bands": [
+                [
+                  5,
+                  10
+                ],
+                [
+                  5,
+                  10
+                ],
+                [
+                  3,
+                  8
+                ],
+                [
+                  3,
+                  8
+                ],
+                [
+                  2,
+                  6
+                ],
+                [
+                  2,
+                  6
+                ],
+                [
+                  1,
+                  4
+                ],
+                [
+                  1,
+                  4
+                ],
+                [
+                  1,
+                  4
+                ]
+              ],
+              "planner": "guru-batches-v1",
+              "weekend": "frozen-normal-range"
+            },
+            "seed": 2093842804,
+            "joinedAt": 1795424400000,
+            "activityWindows": [
+              [
+                [
+                  1795421400000,
+                  1795431599000
+                ],
+                [
+                  1795431600000,
+                  1795449599000
+                ],
+                [
+                  1795449600000,
+                  1795460399000
+                ],
+                [
+                  1795460400000,
+                  1795474799000
+                ]
+              ],
+              [
+                [
+                  1795507800000,
+                  1795517999000
+                ],
+                [
+                  1795518000000,
+                  1795535999000
+                ],
+                [
+                  1795536000000,
+                  1795546799000
+                ],
+                [
+                  1795546800000,
+                  1795561199000
+                ]
+              ],
+              [
+                [
+                  1795594200000,
+                  1795604399000
+                ],
+                [
+                  1795604400000,
+                  1795622399000
+                ],
+                [
+                  1795622400000,
+                  1795633199000
+                ],
+                [
+                  1795633200000,
+                  1795647599000
+                ]
+              ],
+              [
+                [
+                  1795680600000,
+                  1795690799000
+                ],
+                [
+                  1795690800000,
+                  1795708799000
+                ],
+                [
+                  1795708800000,
+                  1795719599000
+                ],
+                [
+                  1795719600000,
+                  1795733999000
+                ]
+              ],
+              [
+                [
+                  1795767000000,
+                  1795777199000
+                ],
+                [
+                  1795777200000,
+                  1795795199000
+                ],
+                [
+                  1795795200000,
+                  1795805999000
+                ],
+                [
+                  1795806000000,
+                  1795820399000
+                ]
+              ],
+              [
+                [
+                  1795853400000,
+                  1795863599000
+                ],
+                [
+                  1795863600000,
+                  1795881599000
+                ],
+                [
+                  1795881600000,
+                  1795892399000
+                ],
+                [
+                  1795892400000,
+                  1795906799000
+                ]
+              ],
+              [
+                [
+                  1795939800000,
+                  1795949999000
+                ],
+                [
+                  1795950000000,
+                  1795967999000
+                ],
+                [
+                  1795968000000,
+                  1795978799000
+                ],
+                [
+                  1795978800000,
+                  1795993199000
+                ]
+              ]
+            ],
+            "bots": [
+              {
+                "id": "bot-0",
+                "name": [
+                  "GreyCat",
+                  "GreyCat"
+                ],
+                "avatar": 12,
+                "dailyTargets": [
+                  9,
+                  5,
+                  8,
+                  7,
+                  7,
+                  6,
+                  7
+                ],
+                "dailyPatterns": [
+                  7,
+                  5,
+                  7,
+                  1,
+                  2,
+                  5,
+                  0
+                ],
+                "events": [
+                  {
+                    "at": 1795422886556,
+                    "points": 4
+                  },
+                  {
+                    "at": 1795441221206,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795446390352,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795472534502,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795537382897,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795560735940,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795596914891,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795598902797,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795621770220,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795640937829,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795647197845,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795680803923,
+                    "points": 4
+                  },
+                  {
+                    "at": 1795681220970,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795711503503,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795768576982,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795775995654,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795813864179,
+                    "points": 4
+                  },
+                  {
+                    "at": 1795883830829,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795895072449,
+                    "points": 4
+                  },
+                  {
+                    "at": 1795942613041,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795944183774,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795944901087,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795965954694,
+                    "points": 1
+                  }
+                ]
+              },
+              {
+                "id": "bot-1",
+                "name": [
+                  "Raven",
+                  "Raven"
+                ],
+                "avatar": 0,
+                "dailyTargets": [
+                  7,
+                  7,
+                  8,
+                  5,
+                  6,
+                  6,
+                  6
+                ],
+                "dailyPatterns": [
+                  0,
+                  4,
+                  1,
+                  3,
+                  1,
+                  3,
+                  5
+                ],
+                "events": [
+                  {
+                    "at": 1795424079514,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795427095198,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795428991614,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795429833849,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795440826434,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795531888962,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795548251977,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795553399557,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795555332103,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795560031073,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795561171303,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795597011552,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795597381779,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795598789389,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795603604487,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795631323730,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795692777902,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795711533171,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795770624374,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795774457883,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795800101122,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795879364629,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795885213580,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795974391410,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795975982129,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795979944866,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795988432323,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795992793697,
+                    "points": 2
+                  }
+                ]
+              },
+              {
+                "id": "bot-2",
+                "name": [
+                  "June",
+                  "June"
+                ],
+                "avatar": 10,
+                "dailyTargets": [
+                  7,
+                  6,
+                  4,
+                  5,
+                  7,
+                  5,
+                  6
+                ],
+                "dailyPatterns": [
+                  3,
+                  1,
+                  7,
+                  8,
+                  2,
+                  7,
+                  6
+                ],
+                "events": [
+                  {
+                    "at": 1795432528431,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795441564669,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795451461949,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795456841375,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795510338911,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795514477657,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795544043988,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795594260777,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795594948148,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795615963600,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795636669280,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795699905860,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795712385078,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795712426295,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795726210231,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795774298857,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795808268196,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795818392065,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795855551509,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795857440139,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795867842716,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795898159612,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795943992112,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795945491613,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795953406579,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795972877025,
+                    "points": 1
+                  }
+                ]
+              },
+              {
+                "id": "bot-3",
+                "name": [
+                  "Sova",
+                  "Sova"
+                ],
+                "avatar": 5,
+                "dailyTargets": [
+                  5,
+                  4,
+                  7,
+                  7,
+                  7,
+                  5,
+                  4
+                ],
+                "dailyPatterns": [
+                  6,
+                  7,
+                  4,
+                  3,
+                  3,
+                  8,
+                  6
+                ],
+                "events": [
+                  {
+                    "at": 1795424340946,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795424810941,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795444912329,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795449899280,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795508279946,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795516338398,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795529843058,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795547930667,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795609506193,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795633582183,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795637379452,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795637415340,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795691189563,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795715058817,
+                    "points": 4
+                  },
+                  {
+                    "at": 1795777255979,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795795876864,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795801526620,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795877627200,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795884473082,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795886788974,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795893687526,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795942535126,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795950161004,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795972520687,
+                    "points": 1
+                  }
+                ]
+              },
+              {
+                "id": "bot-4",
+                "name": [
+                  "Ника",
+                  "Nika"
+                ],
+                "avatar": 8,
+                "dailyTargets": [
+                  3,
+                  4,
+                  3,
+                  4,
+                  5,
+                  4,
+                  4
+                ],
+                "dailyPatterns": [
+                  2,
+                  2,
+                  5,
+                  4,
+                  1,
+                  3,
+                  8
+                ],
+                "events": [
+                  {
+                    "at": 1795429599169,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795471926669,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795514633780,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795557854502,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795630981548,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795643320631,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795701629620,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795719810619,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795730644241,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795770202654,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795774753698,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795798909819,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795868385528,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795888423731,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795960326607,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795972690716,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795989081379,
+                    "points": 2
+                  }
+                ]
+              },
+              {
+                "id": "bot-5",
+                "name": [
+                  "Sasha",
+                  "Sasha"
+                ],
+                "avatar": 6,
+                "dailyTargets": [
+                  4,
+                  5,
+                  3,
+                  2,
+                  2,
+                  3,
+                  3
+                ],
+                "dailyPatterns": [
+                  5,
+                  2,
+                  5,
+                  1,
+                  1,
+                  7,
+                  8
+                ],
+                "events": [
+                  {
+                    "at": 1795454270658,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795471912370,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795508635827,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795549806859,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795626132415,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795634605283,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795681717506,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795776226363,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795862721446,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795878548452,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795956313312,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795970082836,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795987622314,
+                    "points": 1
+                  }
+                ]
+              },
+              {
+                "id": "bot-6",
+                "name": [
+                  "Tanya_M",
+                  "Tanya_M"
+                ],
+                "avatar": 1,
+                "dailyTargets": [
+                  1,
+                  3,
+                  1,
+                  2,
+                  2,
+                  1,
+                  3
+                ],
+                "dailyPatterns": [
+                  8,
+                  8,
+                  7,
+                  4,
+                  6,
+                  2,
+                  6
+                ],
+                "events": [
+                  {
+                    "at": 1795442545004,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795525496129,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795543748923,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795556761264,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795603777192,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795702498239,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795720033227,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795770935227,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795793883111,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795854037436,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795948272138,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795950471736,
+                    "points": 1
+                  }
+                ]
+              },
+              {
+                "id": "bot-7",
+                "name": [
+                  "Рен",
+                  "Ren"
+                ],
+                "avatar": 14,
+                "dailyTargets": [
+                  3,
+                  2,
+                  3,
+                  3,
+                  2,
+                  2,
+                  1
+                ],
+                "dailyPatterns": [
+                  0,
+                  8,
+                  2,
+                  0,
+                  5,
+                  8,
+                  4
+                ],
+                "events": [
+                  {
+                    "at": 1795425982743,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795431206758,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795533914126,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795539929590,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795602533561,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795639924492,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795685529988,
+                    "points": 3
+                  },
+                  {
+                    "at": 1795800858943,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795813754115,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795874757856,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795890610411,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795952061425,
+                    "points": 1
+                  }
+                ]
+              },
+              {
+                "id": "bot-8",
+                "name": [
+                  "Dasha",
+                  "Dasha"
+                ],
+                "avatar": 4,
+                "dailyTargets": [
+                  3,
+                  1,
+                  1,
+                  1,
+                  2,
+                  3,
+                  2
+                ],
+                "dailyPatterns": [
+                  7,
+                  6,
+                  7,
+                  8,
+                  2,
+                  5,
+                  0
+                ],
+                "events": [
+                  {
+                    "at": 1795427510710,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795429464867,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795437720344,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795511948648,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795599852259,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795705170949,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795774577851,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795810458230,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795886185565,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795898952188,
+                    "points": 2
+                  },
+                  {
+                    "at": 1795940589276,
+                    "points": 1
+                  },
+                  {
+                    "at": 1795947401594,
+                    "points": 1
+                  }
+                ]
+              }
+            ],
+            "contributions": {
+              "cm-own-01-001": {
+                "receiptId": "win:fixture-0",
+                "at": 1795424400000,
+                "points": 1,
+                "assisted": false,
+                "difficulty": "easy"
+              },
+              "cm-own-01-002": {
+                "receiptId": "win:fixture-1",
+                "at": 1795424400000,
+                "points": 1,
+                "assisted": false,
+                "difficulty": "easy"
+              }
+            },
+            "planHash": 3452958599
+          },
+          "history": []
+        }
+      },
+      "last": {
+        "type": "PlaceFromTray",
+        "tokenId": "t1",
+        "cellId": 4
+      },
+      "now": "2026-11-23T09:15:00Z"
+    },
+    {
+      "name": "monthly-trophy",
+      "seed": {
+        "schemaVersion": 4,
+        "revision": 30,
+        "contentVersion": "content-v2",
+        "balanceVersion": "crossmath-prototype-0.8",
+        "meta": {
+          "version": 1,
+          "screen": "play",
+          "activeSlot": "daily:2026-11-30",
+          "inactive": {
+            "campaign": {
+              "attempt": {
+                "id": "meta18-14",
+                "puzzleId": "cm-own-01-015",
+                "contentVersion": 1,
+                "rulesetVersion": "cm-integer-1",
+                "mode": "campaign",
+                "placements": {
+                  "0": "t4",
+                  "1": "t2",
+                  "3": "t0",
+                  "4": "t3",
+                  "8": "t1"
+                },
+                "trayOrder": [
+                  "t0",
+                  "t1",
+                  "t2",
+                  "t3",
+                  "t4"
+                ],
+                "boardRevision": 0,
+                "history": [],
+                "commandIds": [],
+                "status": "won",
+                "lives": 3,
+                "assisted": false,
+                "hintsUsed": 0,
+                "elapsedPlaying": 0,
+                "userPaused": false,
+                "lastRejectedSignature": null
+              },
+              "result": {
+                "id": "win:meta18-14",
+                "attemptId": "meta18-14",
+                "puzzleId": "cm-own-01-015",
+                "first": true,
+                "coins": 15,
+                "xp": 15,
+                "rankUps": 0,
+                "fragments": 0,
+                "cardCoins": 0,
+                "elapsedPlaying": 0,
+                "baseCoins": 15,
+                "rankCoins": 0,
+                "collectionFragments": 5,
+                "rankLevel": 2,
+                "workshop": {
+                  "from": 14,
+                  "to": 15
+                },
+                "unlockedModes": [
+                  "challenge"
+                ],
+                "dailyCoins": 0,
+                "taskCoins": 0,
+                "setCoins": 0,
+                "badges": [
+                  "bench"
+                ]
+              }
+            }
+          },
+          "freeDifficulty": "easy",
+          "effectiveDay": "2026-11-30",
+          "issuedDays": 2,
+          "quests": {
+            "dayKey": "2026-11-30",
+            "configVersion": "crossmath-prototype-0.8",
+            "issueIndex": 1,
+            "slots": [
+              {
+                "goalId": "win2",
+                "target": 2,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "free",
+                "target": 1,
+                "progress": 0,
+                "paid": false
+              },
+              {
+                "goalId": "add2",
+                "target": 2,
+                "progress": 0,
+                "paid": false
+              }
+            ],
+            "witness": [
+              {
+                "puzzleId": "cm-own-01-001",
+                "mode": "campaign",
+                "campaignPosition": 0
+              },
+              {
+                "puzzleId": "cm-own-02-040",
+                "mode": "free",
+                "freeTrack": "relax",
+                "freeIndex": 0
+              }
+            ],
+            "replacements": []
+          },
+          "contributedIds": [],
+          "assignments": {
+            "2026-11-30": {
+              "puzzleId": "cm-own-02-259",
+              "calendarVersion": "calendar-v2"
+            }
+          },
+          "completedDates": [
+            "2026-11-01",
+            "2026-11-02",
+            "2026-11-03",
+            "2026-11-04",
+            "2026-11-05",
+            "2026-11-06",
+            "2026-11-07",
+            "2026-11-08",
+            "2026-11-09",
+            "2026-11-10",
+            "2026-11-11",
+            "2026-11-12",
+            "2026-11-13",
+            "2026-11-14",
+            "2026-11-15",
+            "2026-11-16",
+            "2026-11-17",
+            "2026-11-18",
+            "2026-11-19",
+            "2026-11-20",
+            "2026-11-21",
+            "2026-11-22",
+            "2026-11-23",
+            "2026-11-24",
+            "2026-11-25",
+            "2026-11-26",
+            "2026-11-27",
+            "2026-11-28",
+            "2026-11-29"
+          ],
+          "slotReceipts": [
+            "2026-11-23:0",
+            "2026-11-23:2"
+          ],
+          "setReceipts": [],
+          "monthlyTrophies": {},
+          "calendarSelectedDay": "2026-11-30"
+        },
+        "career": {
+          "version": 1,
+          "since": "2026-11-01T12:00:00Z",
+          "partialHistory": false,
+          "modes": {
+            "campaign": {
+              "starts": 15,
+              "completions": 15,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "free": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "daily": {
+              "starts": 1,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            },
+            "endless": {
+              "starts": 0,
+              "completions": 0,
+              "seconds": 0,
+              "mistakes": 0,
+              "undos": 0,
+              "explains": 0,
+              "reveals": 0,
+              "restarts": 0
+            }
+          },
+          "achievements": {
+            "first": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:initial"
+            },
+            "firstcard": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:meta18-7"
+            },
+            "bench": {
+              "earnedAt": "2026-11-23T12:00:00Z",
+              "eventId": "win:meta18-14"
+            }
+          },
+          "run": null,
+          "bestBoardsInRun": 0,
+          "records": {
+            "cm-integer-1/content-v1/score-v1": {
+              "solo": null,
+              "assisted": null
+            }
+          }
+        },
+        "ads": {
+          "requests": {},
+          "continued": {},
+          "lastReward": null,
+          "lastInterstitial": null
+        },
+        "profile": {
+          "id": "meta18-proof",
+          "createdAt": "2026-10-01T12:00:00Z",
+          "timeZone": "UTC",
+          "coins": 395,
+          "hintCredits": 0,
+          "rank": 2,
+          "xp": 75,
+          "solvedIds": [
+            "cm-own-01-001",
+            "cm-own-01-002",
+            "cm-own-01-003",
+            "cm-own-01-004",
+            "cm-own-01-005",
+            "cm-own-01-006",
+            "cm-own-01-007",
+            "cm-own-01-008",
+            "cm-own-01-009",
+            "cm-own-01-010",
+            "cm-own-01-011",
+            "cm-own-01-012",
+            "cm-own-01-013",
+            "cm-own-01-014",
+            "cm-own-01-015"
+          ],
+          "campaignCursor": 15,
+          "fragments": 5,
+          "paidCardIds": [
+            "abacus"
+          ]
+        },
+        "settings": {
+          "theme": "light",
+          "sound": true,
+          "vibration": true,
+          "reducedMotion": false,
+          "language": "ru",
+          "timerVisible": false
+        },
+        "attempt": {
+          "id": "meta18-228",
+          "puzzleId": "cm-own-02-259",
+          "contentVersion": 2,
+          "rulesetVersion": "cm-integer-1",
+          "mode": "daily",
+          "placements": {
+            "1": "t0",
+            "3": "t2",
+            "5": "t13",
+            "6": "t6",
+            "9": "t15",
+            "10": "t8",
+            "11": "t16",
+            "13": "t9",
+            "15": "t1",
+            "16": "t3",
+            "17": "t7",
+            "19": "t11",
+            "22": "t4",
+            "23": "t5",
+            "24": "t14",
+            "25": "t12"
+          },
+          "trayOrder": [
+            "t0",
+            "t1",
+            "t2",
+            "t3",
+            "t4",
+            "t5",
+            "t6",
+            "t7",
+            "t8",
+            "t9",
+            "t10",
+            "t11",
+            "t12",
+            "t13",
+            "t14",
+            "t15",
+            "t16"
+          ],
+          "boardRevision": 0,
+          "history": [],
+          "commandIds": [],
+          "status": "playing",
+          "lives": 3,
+          "assisted": false,
+          "hintsUsed": 0,
+          "elapsedPlaying": 0,
+          "userPaused": false,
+          "lastRejectedSignature": null,
+          "dayKey": "2026-11-30"
+        },
+        "result": null,
+        "helpReceipts": {}
+      },
+      "last": {
+        "type": "PlaceFromTray",
+        "tokenId": "t10",
+        "cellId": 29
+      },
+      "now": "2026-11-30T12:00:00Z"
+    }
+  ]
+}

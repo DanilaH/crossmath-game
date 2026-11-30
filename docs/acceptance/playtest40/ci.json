@@ -1,0 +1,59 @@
+{
+  "package": 40,
+  "version": "0.5.37",
+  "versionCode": 42,
+  "head": "edc52bf0a72c01aa82010f2350713c18c029e267",
+  "tree": "aa731f8e4383a360638ef4d3aac1f8cef7892276",
+  "merge": "71dc5884ffc2a271fe053167797ae8d58f09a3ad",
+  "mergeTreeEqualsHead": true,
+  "run": 46380027884,
+  "job": 141716652197,
+  "status": "completed",
+  "conclusion": "success",
+  "evidence": [
+    "Test Files  78 passed | 4 skipped (82)",
+    "Tests  581 passed | 36 skipped (617)",
+    "Test Files  4 passed | 1 skipped (5)",
+    "Tests  47 passed | 2 skipped (49)",
+    "Test Files  1 passed (1)",
+    "Tests  13 passed (13)",
+    "Test Files  5 passed | 1 skipped (6)",
+    "Tests  51 passed | 2 skipped (53)",
+    "Test Files  4 passed (4)",
+    "Tests  25 passed (25)",
+    "Test Files  2 passed (2)",
+    "Tests  11 passed (11)",
+    "PT34 browser PASS · 48 touch/cancel/fault/layout scenarios",
+    "P1-02 browser PASS · 102 states/receipts/interruptions, arrival counters, rank remainder, sticky footer and no duplicate grant",
+    "PT38 PASS · 21 actual-input scenarios",
+    "PT39 privacy PASS · 12 states; SDK runtime remains separate",
+    "PT40 PASS · 7 packaged fault/outcome scenarios; actual input, Next, receipts, listener retirement",
+    "RC-01 PASS · 57 historical League/D4/Daily/quest/quarantine/reward upgrades",
+    "RC-02 480 en light: 90 fields PASS",
+    "RC-02 480 en dark: 90 fields PASS",
+    "RC-02 480 ru dark: 90 fields PASS",
+    "RC-02 480 ru light: 90 fields PASS",
+    "RC-02 568 ru light: 90 fields PASS",
+    "RC-02 568 ru dark: 90 fields PASS",
+    "RC-02 568 en dark: 90 fields PASS",
+    "RC-02 568 en light: 90 fields PASS",
+    "RC-02 delayed layout acknowledgement: 4 cases PASS",
+    "Demo dependency graph PASS; debug unconfigured; no extra network/billing SDK",
+    "BUILD SUCCESSFUL in 2m 35s"
+  ],
+  "artifacts": [
+    {
+      "id": 15360681272,
+      "name": "crossmath-ui-evidence",
+      "size": 111760966,
+      "digest": "sha256:08884149e8d750c75c6c1dfd3d3aeb6846e5da48b45b18dcd65fbf95f7d4cf44"
+    },
+    {
+      "id": 15359679766,
+      "name": "crossmath-build-check-EPHEMERAL-NOT-UPDATE",
+      "size": 5073695,
+      "digest": "sha256:ae04fd8cee17bfc8b553a9c34271faff9c1123525154d5153638c35b9c57308e"
+    }
+  ],
+  "scope": "Full project CI/compiled SDK/optimized APK inspection; actual Android SDK runtime and phone NOT RUN; ephemeral CI APK not delivered."
+}

@@ -5,14 +5,14 @@ const base=JSON.parse(await readFile('docs/acceptance/monetization27/BASELINE.js
 const sha=data=>createHash('sha256').update(data).digest('hex');
 // #34 explicitly authorizes these exact input/Sort/tint changes over 0.5.31.
 // Reverse only their frozen spans, then retain every older MON27/UI32/RC check.
-const p1Scopes=['playtest36','playtest37','playtest38','playtest39'];
+const p1Scopes=['playtest36','playtest37','playtest38','playtest39','playtest41'];
 const p1Changes=await Promise.all(p1Scopes.map(async scope=>JSON.parse(await readFile(`docs/acceptance/${scope}/authorized-source-changes.json`,'utf8'))));
 function beforeP1(path,bytes){
  for(const scope of [...p1Changes].reverse()){
   const edit=scope.find(e=>e.path===path);if(!edit)continue;
-  assert.equal(sha(bytes),edit.afterSha256,path+' exact authorized P1 source');
-  let text=bytes.toString();for(const {before,after} of edit.changes){assert.equal(text.split(after).length,2,path+' unique authorized P1 span');text=text.replace(after,before);}
-  assert.equal(sha(text),edit.beforeSha256,path+' exact pre-P1 source');bytes=Buffer.from(text);
+  assert.equal(sha(bytes),edit.afterSha256,path+' exact authorized source');
+  let text=bytes.toString();for(const {before,after} of edit.changes){assert.equal(text.split(after).length,2,path+' unique authorized span');text=text.replace(after,before);}
+  assert.equal(sha(text),edit.beforeSha256,path+' exact prior authorized source');bytes=Buffer.from(text);
  }
  return bytes;
 }

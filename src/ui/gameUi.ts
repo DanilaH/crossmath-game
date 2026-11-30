@@ -791,19 +791,7 @@ export class GameUi {
       replay.disabled = this.busy || !this.session.canRestart();
       replay.hidden = endless;
       if(freshReward)this.freshRewardId=undefined;
-      const victory=this.victory?.id===reward.id ? this.victory : undefined;
-      const rank=$('result-rank');
-      rank.hidden=!reward.rankUps;
-      const rankCoins=reward.rankCoins??reward.rankUps*config.rank.rewardCoins;
-      rank.textContent=reward.rankUps ? this.t(`Новый ранг ${reward.rankLevel??s.profile.rank} · +${rankCoins} монет (учтено выше)`,`New rank ${reward.rankLevel??s.profile.rank} · +${rankCoins} coins (included above)`) : '';
-      const quests=$('quest-progress-result');
-      quests.hidden=!victory?.quests.length;
-      const completed= victory?.quests.filter(goal=>goal.to>=goal.target).length??0;
-      quests.textContent=victory?.quests.length ? reward.setCoins
-        ? this.t('Задания дня выполнены','Daily goals complete')
-        : completed ? this.t(`Задания дня · выполнено: ${completed}`,`Daily goals · completed: ${completed}`)
-        : this.t('Задания дня · прогресс сохранён','Daily goals · progress saved') : '';
-      quests.dataset.complete=String(!!victory?.quests.some(goal=>goal.to>=goal.target));
+      // ResultPresentation owns rank/goal visual leaves from the captured committed receipt.
       this.meta.renderResult(s, false, this.busy || this.blocked,this.resultPresentation.trackChanged());
     }
     // Keep the native input's pending intent while persistence owns the writer.
