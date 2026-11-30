@@ -44,7 +44,7 @@ jobs:
               fi
               adb start-server
               reason="USER emulator boot or ADB authorization did not complete"
-              "$ANDROID_HOME/emulator/emulator" -avd crossmath-pt51 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > "$output/emulator.log" 2>&1 &
+              "$ANDROID_HOME/emulator/emulator" -avd crossmath-pt51 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 2 > "$output/emulator.log" 2>&1 &
               if timeout 125 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; then
                 reason="Native UI run timed out before a report"
                 adb shell svc power stayon true

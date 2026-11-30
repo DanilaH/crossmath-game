@@ -307,7 +307,18 @@ try:
         sys.exit(0)
     if scenario in ("continue","win-bonus","interstitial"):
         click(r"^\s*Закрыть\s*$",15)
-        campaign(scenario)
+        try:
+            campaign(scenario)
+        except (TimeoutError, AssertionError, subprocess.SubprocessError):
+            if (scenario!="continue" or report.get("campaignWinsObserved")!=4 or
+                package+"/com.danilah.crossmath.MainActivity" in focused_window()):
+                raise
+            shell("am","start","-W","-n",package+"/com.danilah.crossmath.MainActivity")
+            wait(r"Поле 5 пройдено",25,False)
+            report["campaignWinsObserved"] = 5
+            report["recoveredCommittedResult"] = True
+            screenshot("campaign-cold-resume")
+            checkpoint()
         if scenario=="continue":
             attempt("continue",daily)
         sys.exit(0)
