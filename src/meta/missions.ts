@@ -1,5 +1,6 @@
+import {campaignRoute} from '../content/campaign47';
 import { challengeUnlockWins, freeTracks } from '../content/rotation';
-import { campaignSequence, config, getPuzzle, routes } from '../content/catalog';
+import { config, getPuzzle, routes } from '../content/catalog';
 import { resolveFreeAssignment } from '../content/freeIssuance';
 import type { FreeTrack } from '../content/rotation';
 import { calendarPuzzle } from './calendar';
@@ -16,7 +17,7 @@ export function freeTrackOffer(save: Save, track: FreeTrack, currentOnly = false
 export function nextEndlessStage(save:Save):number {const run=save.career.run,slot=save.meta.activeSlot==='endless'?save.attempt:save.meta.inactive.endless?.attempt;return run?.status==='active'?run.stage+Number(slot?.status==='won'):0;}
 export function availableOffers(save:Save):Offer[] {
   const {profile,meta}=save,offers:Offer[]=[];
-  const campaign = campaignSequence(save.contentVersion);
+  const campaign = campaignRoute(save);
   // Three successive campaign entries have real prerequisites; replays are already reachable.
   for(let i=0;i<Math.min(profile.campaignCursor+3,campaign.length);i++)offers.push({puzzleId:campaign[i]!,mode:'campaign',campaignPosition:i});
   if(save.contentVersion==='content-v1'&&profile.solvedIds.length>=config.unlockProposal.freePlayAfterNewWins)for(const band of mastered(save)){

@@ -1,3 +1,5 @@
+import './ui/playtest47.css';
+import {product} from './product/releaseProfile';
 import './ui/playtest39.css';
 import { androidAdsProvider } from './platform/androidAds';
 import type { Language } from './ui/locale';
@@ -37,7 +39,7 @@ try{
   repository=new SaveRepository(createStorage(),()=>createSave(crypto.randomUUID(),new Date().toISOString(),Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',crypto.randomUUID()));
   const state=await repository.load();language=state.settings.language;startup.mark('storageReady');
   const session=new GameSession(state,repository,()=>crypto.randomUUID());
-  await session.restore();
+  await session.restore(product.candidate);
   let resolveFrame!:()=>void;const frame=new Promise<void>(resolve=>{resolveFrame=resolve;});
   const size=()=>{const r=root.getBoundingClientRect(),dpr=getRenderPixelRatio();return{cssWidth:Math.max(1,r.width),cssHeight:Math.max(1,r.height),dpr};};
   const initial=size();

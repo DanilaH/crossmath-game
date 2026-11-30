@@ -1,10 +1,12 @@
+import {campaignRoute,validateCampaignPlan} from '../content/campaign47';
+import type {Campaign47Plan} from '../content/campaign47';
 import {advanceLeague,leagueEnabled,leagueRows,recordLeagueWin,validateLeague} from '../meta/league';
 import type {LeagueState} from '../meta/league';
 import { bucketTurn, challengeUnlockWins, isFreeTrack } from '../content/rotation';
 import type { ContentVersion } from '../content/rotation';
 import { createAdState, validateAdState } from '../platform/adState';
 import type { AdState } from '../platform/adState';
-import { config, getPuzzle, routes, campaignPuzzle, campaignSequence, dailyVersion, freeAssignmentVersion, freeTrackPuzzle } from '../content/catalog';
+import { config, getPuzzle, routes, campaignPuzzle, dailyVersion, freeAssignmentVersion, freeTrackPuzzle } from '../content/catalog';
 import { createAttempt } from '../core/engine';
 import { assertInventory, isSolved } from '../core/types';
 import type { Attempt } from '../core/types';
@@ -38,6 +40,7 @@ export type HelpOutcome = 'applied' | 'no_step' | 'stale_snapshot' | 'busy' | 'a
 export interface HelpReceipt { outcome: HelpOutcome; kind: 'explain' | 'reveal'; costCoins: number; costCredits: number }
 export interface Save {
   schemaVersion: 4; revision: number; contentVersion: ContentVersion; balanceVersion: string;
+  campaignPlan?: Campaign47Plan;
   profile: { id: string; createdAt: string; timeZone: string; coins: number; hintCredits: number;
     rank: number; xp: number; solvedIds: string[]; campaignCursor: number; fragments: number; paidCardIds: string[] };
   settings: Settings; attempt: Attempt; result: Completion | null; helpReceipts: Record<string,HelpReceipt>;
@@ -60,7 +63,7 @@ export const rankThreshold = (rank: number): number => Math.min(config.rank.base
 export function campaignResultStatus(save:Save): 'finish'|'complete'|'replay'|null {
   const {attempt,result}=save;
   if (attempt.mode!=='campaign' || !result) return null;
-  const campaign=campaignSequence(save.contentVersion);
+  const campaign=campaignRoute(save);
   if (save.profile.campaignCursor!==campaign.length) return null;
   if (result.campaignFinished===true) return 'finish';
   if (result.campaignFinished===undefined && result.puzzleId===campaign.at(-1)) return result.first?'finish':'complete';
@@ -90,7 +93,7 @@ export function settleCompletion(save: Save, now=new Date().toISOString()): Save
     }
   }
   coins+=cardCoins; profile.coins+=coins;
-  const campaign = campaignSequence(next.contentVersion);
+  const campaign = campaignRoute(next);
   const previousCursor = profile.campaignCursor;
   if (next.attempt.mode === 'campaign' && campaign[previousCursor] === p.puzzleId) profile.campaignCursor++;
   const track = next.attempt.freeTrack;
@@ -152,6 +155,7 @@ export function decodeSave(input: unknown): Save {
   // Cosmetics alone may fall back; never discard a valid game or earned receipt.
   if(s.settings.avatarIndex!==undefined && (!Number.isInteger(s.settings.avatarIndex)||s.settings.avatarIndex<0||s.settings.avatarIndex>15))delete s.settings.avatarIndex;
   validateMeta(s);
+  if(!validateCampaignPlan(s))return fail();
   if(s.meta.freeProgress && ![s.meta.freeProgress.relax,s.meta.freeProgress.challenge].every(nonnegative)) return fail();
   validateFreeIssuance(s.meta);
   validateCareer(s);
@@ -216,7 +220,7 @@ export function decodeSave(input: unknown): Save {
   if (a.status!=='won' && result!==null) return fail();
   if (result) validateReceipt(result,slot);
   if (result?.campaignFinished !== undefined && (typeof result.campaignFinished!=='boolean' || a.mode!=='campaign' ||
-    p.campaignCursor!==campaignSequence(s.contentVersion).length || result.campaignFinished && campaignSequence(s.contentVersion).at(-1)!==a.puzzleId)) fail();
+    p.campaignCursor!==campaignRoute(s).length || result.campaignFinished && campaignRoute(s).at(-1)!==a.puzzleId)) fail();
   if (result?.dailyTrophyMonth !== undefined) {
     if (a.mode !== 'daily' || !a.dayKey) return fail();
     validateDailyTrophyReceipt(result,a.dayKey);

@@ -1,0 +1,33 @@
+/* Keep the difficulty pill in the existing stats row. */
+body #play-screen .play-stats #play-context[data-difficulty] {
+  white-space:nowrap;
+  border-radius:6px;
+  padding-inline:5px;
+  line-height:1.25;
+}
+:root {
+  --campaign-hard-paper:#f2dfc0;
+  --campaign-hard-ink:#79501d;
+  --campaign-hard-action:#89602a;
+  --campaign-expert-paper:#f1d8dc;
+  --campaign-expert-ink:#8b344c;
+  --campaign-expert-action:#963c50;
+}
+body.dark {
+  --campaign-hard-paper:#533b24;
+  --campaign-hard-ink:#ffdb9e;
+  --campaign-hard-action:#79501d;
+  --campaign-expert-paper:#512a3d;
+  --campaign-expert-ink:#ffd8e4;
+  --campaign-expert-action:#8e3b54;
+}
+body :is(#play-context,.campaign-stops li,.replay-list button)[data-difficulty="hard"] {
+  background:var(--campaign-hard-paper);
+  color:var(--campaign-hard-ink);
+}
+body :is(#play-context,.campaign-stops li,.replay-list button)[data-difficulty="expert"] {
+  background:var(--campaign-expert-paper);
+  color:var(--campaign-expert-ink);
+}
+body #result #next[data-next-difficulty="hard"] { background:var(--campaign-hard-action); color:#fff; }
+body #result #next[data-next-difficulty="expert"] { background:var(--campaign-expert-action); color:#fff; }

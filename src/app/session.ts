@@ -1,3 +1,4 @@
+import {buildCampaignPlan,campaignRoute,plannedPuzzle} from '../content/campaign47';
 import { disabledMeasurements } from '../analytics/events';
 import type { Measurements, MeasurementCause, EntrySource } from '../analytics/events';
 import {joinLeague,leagueEnabled,leagueUpdateDue} from '../meta/league';
@@ -6,7 +7,7 @@ import type { FreeTrack } from '../content/rotation';
 import { beginInterstitial, canRequestReward, createRewardRequest, settleInterstitial, settleReward } from '../platform/adState';
 import type { RewardEvent, RewardKind, RewardRequest } from '../platform/adState';
 import type { InterstitialRequestOutcome } from '@danilah/mini-games-kit/platform';
-import { campaignPuzzle, campaignSequence, config, dailyVersion, freeAssignmentVersion, getPuzzle, routes } from '../content/catalog';
+import { config, dailyVersion, freeAssignmentVersion, getPuzzle, routes } from '../content/catalog';
 import { applyCommand, applyHelpLayout, createAttempt } from '../core/engine';
 import { prepareExplanation, verifyExplanation } from '../help/logic';
 import type { ExplainPreparation } from '../help/logic';
@@ -32,7 +33,7 @@ export function storedSlot(save:Save,key:string):SavedSlot|undefined{return save
 export function campaignContinuation(save: Save): string | undefined {
   const saved = storedSlot(save, 'campaign');
   return saved?.attempt.status === 'playing' ? saved.attempt.puzzleId
-    : campaignSequence(save.contentVersion)[save.profile.campaignCursor] ?? saved?.attempt.puzzleId;
+    : campaignRoute(save)[save.profile.campaignCursor] ?? saved?.attempt.puzzleId;
 }
 export function dailyDayAvailable(save: Save, day: string): boolean {
   return canResumeDaily(storedSlot(save,'daily:'+day)?.attempt)
@@ -130,9 +131,16 @@ export class GameSession {
     });
   }
   constructor(public state: Save, private readonly repository: SaveRepository, private readonly id:()=>string,private readonly now:()=>string=()=>new Date().toISOString(),readonly measurements:Measurements=disabledMeasurements) {}
-  async restore(): Promise<void> {
+  async restore(adoptCampaign=false): Promise<void> {
+    if(adoptCampaign&&!this.state.campaignPlan){
+      const next=structuredClone(this.state);
+      next.campaignPlan=buildCampaignPlan(next);
+      this.busy=true;
+      try{await this.persist(next,0);}finally{this.finishWrite();}
+      if(endlessEnabled||this.state.meta.activeSlot!=='endless')return;
+    }
     if (endlessEnabled || this.state.meta.activeSlot !== 'endless') {
-      await this.refreshDay();
+      if(!adoptCampaign||!this.state.meta.quests||this.hasDayChange()||this.hasLeagueUpdate())await this.refreshDay();
       return;
     }
     const next = structuredClone(this.state);
@@ -144,8 +152,8 @@ export class GameSession {
       next.result = campaign.result;
       delete meta.inactive.campaign;
     } else {
-      const index = Math.min(next.profile.campaignCursor,campaignSequence(next.contentVersion).length-1);
-      next.attempt = createAttempt(campaignPuzzle(index,next.contentVersion),this.id());
+      const index = Math.min(next.profile.campaignCursor,campaignRoute(next).length-1);
+      next.attempt = createAttempt(plannedPuzzle(next,index),this.id());
       next.result = null;
     }
     meta.activeSlot = 'campaign';
@@ -225,9 +233,9 @@ export class GameSession {
       if(opened)this.measurements.resultAction(prior,'next');return opened;
     }
     if(this.state.attempt.mode==='endless')return this.nextStage();
-    if (this.busy || this.state.profile.campaignCursor>=routes.campaignSequence.length) return false;
+    if (this.busy || this.state.profile.campaignCursor>=campaignRoute(this.state).length) return false;
     this.busy=true;
-    try { const prior=this.state,next=structuredClone(this.state);next.attempt=createAttempt(campaignPuzzle(next.profile.campaignCursor,next.contentVersion),this.id());next.career.modes.campaign.starts++;next.result=null;await this.persist(next,elapsed,{type:'entry',source:'next'});this.measurements.resultAction(prior,'next');return true; } finally {this.finishWrite();}
+    try { const prior=this.state,next=structuredClone(this.state);next.attempt=createAttempt(plannedPuzzle(next,next.profile.campaignCursor),this.id());next.career.modes.campaign.starts++;next.result=null;await this.persist(next,elapsed,{type:'entry',source:'next'});this.measurements.resultAction(prior,'next');return true; } finally {this.finishWrite();}
   }
   async restart():Promise<boolean> {
     if(this.state.attempt.mode==='endless')return await this.newRun(true)==='opened';
@@ -303,7 +311,7 @@ export class GameSession {
   newGame(choice:NewGameChoice,replace=false,elapsed=0):Promise<OpenOutcome> {
     if(choice==='endless')return this.newRun(replace,elapsed);
     if(choice!=='campaign')return this.openFreeTrack(choice,replace,elapsed,true);
-    const id=campaignSequence(this.state.contentVersion)[this.state.profile.campaignCursor];
+    const id=campaignRoute(this.state)[this.state.profile.campaignCursor];
     return id?this.openOffer({puzzleId:id,mode:'campaign'},replace,elapsed,false,true):Promise.resolve('unavailable');
   }
   openCampaign(elapsed=0):Promise<OpenOutcome>{
@@ -328,7 +336,10 @@ export class GameSession {
     try{
       const next=structuredClone(this.state);refreshDay(next,this.now());const puzzle=getPuzzle(offer.puzzleId),wins=next.profile.solvedIds.length;
       const key=offer.mode==='daily'?`daily:${offer.dayKey}`:offer.mode,saved=storedSlot(next,key);
-      if(offer.mode==='campaign'&&(puzzle.campaignPosition-1>next.profile.campaignCursor||campaignSequence(next.contentVersion)[puzzle.campaignPosition-1]!==puzzle.puzzleId))return 'unavailable';
+      if(offer.mode==='campaign'){
+        const index=campaignRoute(next).indexOf(puzzle.puzzleId);
+        if(index<0||index>next.profile.campaignCursor)return 'unavailable';
+      }
       const track = offer.freeTrack;
       const sameBoard=saved?.attempt.puzzleId===offer.puzzleId&&saved.attempt.freeTrack===track&&
         (!track||saved.attempt.freeIndex===offer.freeIndex);

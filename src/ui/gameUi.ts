@@ -1,3 +1,5 @@
+import {campaignLevel,campaignRoute} from '../content/campaign47';
+import {difficultyLabel} from './difficultyLabel';
 import {paintAndroidDesk} from '../platform/androidWindow';
 import {AdPrivacySettings,nativePrivacyBridge} from './adPrivacy';
 import {dateTicket,humanDate} from './dateTicket';
@@ -770,21 +772,22 @@ export class GameUi {
     $('resume').textContent = playing ? this.t('Продолжить', 'Continue') : this.t('Готово', 'Done');
     $('pause-label').textContent = pauseLabel;
     $('pause').setAttribute('aria-label', pauseLabel);
-    const band = p.bucket === 'hell-short' ? this.t('Хардкор', 'Hell') : p.difficulty === 'easy' ? this.t('Легко', 'Easy')
-      : p.difficulty === 'standard' ? this.t('Обычно', 'Normal')
-      : p.difficulty === 'hard' ? this.t('Сложно', 'Hard') : this.t('Эксперт', 'Expert');
+    const band=difficultyLabel(p.difficulty,this.language);
+    const level=campaignLevel(s,p.puzzleId);
+    const planned=s.campaignPlan&&'ids' in s.campaignPlan;
     const run = s.career.run;
     $('level').textContent = a.mode === 'daily' ? dailyName(this.language)
       : a.mode === 'free' ? a.freeTrack ? trackName(this.language, a.freeTrack) : this.t('Свободная игра', 'Free Play')
       : a.mode === 'endless' ? this.t(`Этап ${(a.stageId ?? 0) + 1}`, `Stage ${(a.stageId ?? 0) + 1}`)
-      : this.t(`Поле ${p.campaignPosition}`, `Board ${p.campaignPosition}`);
+      : this.t(`Поле ${level}`, `Board ${level}`);
     $('level').setAttribute('aria-description', a.mode === 'daily' ? a.dayKey ?? '' : band);
     const formattedDate=a.mode==='daily'&&a.dayKey?humanDate(a.dayKey,this.language):undefined;
     for (const id of ['pause-date','result-date','help-date']) {
       const node=$(id);node.hidden=a.mode!=='daily'||!a.dayKey||!playing;
       if(!node.hidden&&node.dataset.day!==`${a.dayKey}:${this.language}`){node.replaceChildren(dateTicket(a.dayKey!,this.language,true));node.dataset.day=`${a.dayKey}:${this.language}`;}
     }
-    const context=$('play-context');context.hidden=a.mode!=='daily'&&a.mode!=='free';
+    const context=$('play-context');context.hidden=a.mode!=='daily'&&a.mode!=='free'&&!(planned&&a.mode==='campaign');
+    if(a.mode==='campaign'&&planned)context.dataset.difficulty=p.difficulty;else delete context.dataset.difficulty;
     if(a.mode==='daily'&&a.dayKey){
       const key=`${a.dayKey}:${this.language}`;
       if(context.dataset.ticket!==key){context.replaceChildren(dateTicket(a.dayKey,this.language,true));context.dataset.ticket=key;}
@@ -834,16 +837,22 @@ export class GameUi {
       const replay = $<HTMLButtonElement>('result-replay');
       $('result-title').textContent=finished?this.t('Маршрут пройден','Campaign complete'):this.t('Отлично!','Well done!');
       $('result-subtitle').textContent=campaignStatus==='complete'?this.t('Кампания завершена','Campaign completed')
-        :campaignStatus==='replay'?this.t(`Поле ${p.campaignPosition} решено повторно`,`Board ${p.campaignPosition} solved again`)
+        :campaignStatus==='replay'?this.t(`Поле ${level} решено повторно`,`Board ${level} solved again`)
         :endless?this.t('Этап пройден','Stage cleared')
         :a.mode==='daily'?this.t('Задача дня решена','Daily challenge solved')
-        :a.mode==='campaign'?this.t(`Поле ${p.campaignPosition} пройдено`,`Board ${p.campaignPosition} complete`):this.t('Поле решено','Board solved');
+        :a.mode==='campaign'?this.t(`Поле ${level} пройдено`,`Board ${level} complete`):this.t('Поле решено','Board solved');
       const nextPosition=s.profile.campaignCursor+1;
       next.textContent = a.mode === 'daily' ? this.t('В календарь', 'Back to calendar')
         : endless ? this.t('Следующий этап', 'Next stage')
-        : a.mode==='campaign' && !campaignClosed && nextPosition>p.campaignPosition+1
+        : a.mode==='campaign' && !campaignClosed && nextPosition>level+1
           ? this.t(`Продолжить кампанию · Поле ${nextPosition}`,`Continue campaign · Board ${nextPosition}`)
           : this.t('Следующее поле', 'Next board');
+      const nextId=a.mode==='campaign'&&!campaignClosed&&planned?campaignRoute(s)[nextPosition-1]:undefined;
+      if(nextId){
+        const tier=getPuzzle(nextId).difficulty;
+        next.dataset.nextDifficulty=tier;
+        text(next,`${this.t('Следующее поле','Next board')} · ${nextPosition} · ${difficultyLabel(tier,this.language)}`);
+      }else delete next.dataset.nextDifficulty;
       next.hidden = campaignClosed;
       next.disabled = this.busy || (endless && run?.status !== 'active');
       resultHome.textContent = finished ? this.t('На главную', 'Home') : this.t('Пройденные поля', 'Completed boards');

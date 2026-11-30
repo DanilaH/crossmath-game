@@ -1,3 +1,5 @@
+import {campaignLevel,campaignRoute} from '../content/campaign47';
+import {difficultyLabel} from './difficultyLabel';
 import {dateTicket,humanDate} from './dateTicket';
 import {toolIcon} from './toolIcon';
 import {achievementIcon} from './achievementIcon';
@@ -10,7 +12,7 @@ import { challengeUnlockWins, freeTracks } from '../content/rotation';
 import type { FreeTrack } from '../content/rotation';
 import { availableUnlockModes, dailyName, localize, trackName, unlockAnnouncement } from './locale';
 import type { Language } from './locale';
-import { campaignSequence, config, getPuzzle } from '../content/catalog';
+import { config, getPuzzle } from '../content/catalog';
 import { campaignContinuation, dailyDayAvailable, selectedDailyDay, storedSlot } from '../app/session';
 import { goals } from '../meta/missions';
 import { activeTrackGoal, trackGoalDefinitions } from '../meta/trackGoals';
@@ -278,7 +280,7 @@ export class MetaView {
       : attempt.mode === 'endless' ? endlessEnabled && save.career.run?.status === 'active' : attempt.status === 'playing';
     const campaignId = campaignContinuation(save);
     const campaignAttempt = storedSlot(save, 'campaign')?.attempt;
-    const campaignFinished = profile.campaignCursor === campaignSequence(save.contentVersion).length
+    const campaignFinished = profile.campaignCursor === campaignRoute(save).length
       && campaignAttempt?.status !== 'playing';
     const previewAttempt = resume ? attempt : campaignAttempt;
     const puzzle = getPuzzle(resume ? attempt.puzzleId : campaignId ?? attempt.puzzleId);
@@ -289,10 +291,10 @@ export class MetaView {
       endless: 'Endless',
       campaign: this.t('Кампания', 'Campaign'),
     };
-    const title = mode === 'campaign' ? this.t(`Поле ${puzzle.campaignPosition}`, `Board ${puzzle.campaignPosition}`)
+    const title = mode === 'campaign' ? this.t(`Поле ${campaignLevel(save,puzzle.puzzleId)}`, `Board ${campaignLevel(save,puzzle.puzzleId)}`)
       : mode === 'endless' ? this.t(`Этап ${(attempt.stageId ?? 0) + 1}`, `Stage ${(attempt.stageId ?? 0) + 1}`)
       : mode === 'daily' ? this.dateLabel(attempt.dayKey!) : attempt.freeTrack
-        ? trackName(this.language, attempt.freeTrack) : this.t(`Поле ${puzzle.campaignPosition}`, `Board ${puzzle.campaignPosition}`);
+        ? trackName(this.language, attempt.freeTrack) : this.t(`Поле ${campaignLevel(save,puzzle.puzzleId)}`, `Board ${campaignLevel(save,puzzle.puzzleId)}`);
 
     const stage = el('section', 'resume-card');
     const completed = !resume && campaignFinished;
@@ -403,7 +405,7 @@ export class MetaView {
     }
     else {
       const wins=save.profile.solvedIds.length;
-      if (save.profile.campaignCursor<campaignSequence(save.contentVersion).length) {
+      if (save.profile.campaignCursor<campaignRoute(save).length) {
         const next=save.profile.campaignCursor+1;
         games.append(this.modeButton('campaign','choice-campaign',this.t('Кампания','Campaign'),
           this.t(`Поле ${next}`,`Board ${next}`),()=>this.actions.newGame('campaign')));
@@ -492,30 +494,31 @@ export class MetaView {
 
   private campaignPosition(save: Save): string {
     const puzzle = campaignContinuation(save);
-    const size = campaignSequence(save.contentVersion).length;
+    const size = campaignRoute(save).length;
     if (!puzzle || save.profile.campaignCursor === size && storedSlot(save,'campaign')?.attempt.status !== 'playing') {
       return this.t(`Пройдено ${size}/${size}`,`Completed ${size}/${size}`);
     }
-    const position = getPuzzle(puzzle).campaignPosition;
+    const position = campaignLevel(save,puzzle);
     return this.t(`Поле ${position} из ${size}`,`Board ${position} of ${size}`);
   }
 
   private campaignTrack(save: Save): HTMLElement {
-    const sequence=campaignSequence(save.contentVersion);
+    const sequence=campaignRoute(save);
     const completed=save.profile.campaignCursor;
     const currentId=campaignContinuation(save);
-    const current=currentId ? getPuzzle(currentId).campaignPosition : sequence.length;
+    const current=currentId ? campaignLevel(save,currentId) : sequence.length;
     const from=Math.max(0,Math.min(current-3,sequence.length-5));
     const route=el('ol','campaign-stops');
     route.setAttribute('aria-label',this.t('Поля на маршруте','Boards on the route'));
     for (const puzzleId of sequence.slice(from,from+5)) {
-      const position=getPuzzle(puzzleId).campaignPosition;
+      const position=campaignLevel(save,puzzleId);
       const step=el('li','',String(position));
+      step.dataset.difficulty=getPuzzle(puzzleId).difficulty;
       const isCurrent=puzzleId===currentId&&(position>completed||storedSlot(save,'campaign')?.attempt.status==='playing');
       step.dataset.state=isCurrent?'current':position<=completed?'done':'ahead';
       if(isCurrent)step.setAttribute('aria-current','step');
       const state=isCurrent?this.t('Текущее поле','Current board'):position<=completed?this.t('Пройдено','Completed'):this.t('Впереди','Ahead');
-      step.setAttribute('aria-label',this.t(`Поле ${position} · ${state}`,`Board ${position} · ${state}`));
+      step.setAttribute('aria-label',this.t(`Поле ${position} · ${state}`,`Board ${position} · ${state}`)+` · ${difficultyLabel(getPuzzle(puzzleId).difficulty,this.language)}`);
       route.append(step);
     }
     return route;
@@ -523,21 +526,21 @@ export class MetaView {
 
   private campaign(save: Save): void {
     const id = campaignContinuation(save);
-    const position = id && getPuzzle(id).campaignPosition;
-    const completed = campaignSequence(save.contentVersion).slice(0, save.profile.campaignCursor);
+    const position = id && campaignLevel(save,id);
+    const completed = campaignRoute(save).slice(0, save.profile.campaignCursor);
     const route = el('section','campaign-overview');
     const title=el('h2','campaign-name');
     title.append(menuIcon('campaign'),document.createTextNode(this.t('Кампания','Campaign')));
     route.append(title,el('p','quick-status',this.campaignPosition(save)),this.campaignTrack(save));
     this.root.append(route);
-    if (completed.length < campaignSequence(save.contentVersion).length || storedSlot(save,'campaign')?.attempt.status === 'playing') {
+    if (completed.length < campaignRoute(save).length || storedSlot(save,'campaign')?.attempt.status === 'playing') {
       route.append(this.button(this.t(`Продолжить · Поле ${position}`, `Continue · Board ${position}`),
         this.actions.campaign, 'campaign-continue', true));
     }
 
     const result = storedSlot(save, 'campaign')?.result;
     if (result) {
-      const board = getPuzzle(result.puzzleId).campaignPosition;
+      const board = campaignLevel(save,result.puzzleId);
       route.append(this.button(this.t(`Результат поля ${board}`, `Board ${board} result`),
         () => this.actions.offer({puzzleId:result.puzzleId,mode:'campaign'}), 'last-result'));
     }
@@ -548,9 +551,10 @@ export class MetaView {
     const list = el('div', 'replay-list');
     for (const puzzleId of completed) {
       const puzzle = getPuzzle(puzzleId);
-      const item = this.button(String(puzzle.campaignPosition),
+      const item = this.button(String(campaignLevel(save,puzzleId)),
         () => this.actions.offer({puzzleId, mode:'campaign'},true), `replay-${puzzleId}`);
-      item.setAttribute('aria-label', this.t(`Открыть поле ${puzzle.campaignPosition}`, `Open board ${puzzle.campaignPosition}`));
+      item.dataset.difficulty=puzzle.difficulty;
+      item.setAttribute('aria-label', this.t(`Открыть поле ${campaignLevel(save,puzzle.puzzleId)}`, `Open board ${campaignLevel(save,puzzle.puzzleId)}`));
       list.append(item);
     }
     details.append(summary, list);
@@ -893,7 +897,7 @@ export class MetaView {
 
     const overview = el('dl','profile-overview');
     for (const [label, value] of [
-      [this.t('Кампания','Campaign'), `${p.campaignCursor}/${campaignSequence(save.contentVersion).length}`],
+      [this.t('Кампания','Campaign'), `${p.campaignCursor}/${campaignRoute(save).length}`],
       [this.t('Задачи дня','Daily'), String(save.meta.completedDates.length)],
       [this.t('Приборы','Instruments'), `${Math.floor(p.fragments/partCount)}/${config.cards.length}`],
     ] as const) {
@@ -1006,7 +1010,7 @@ export class MetaView {
       }
       box.append(choices);
       if(this.statDifficulty!=='all') {
-        const sequence=campaignSequence(save.contentVersion);
+        const sequence=campaignRoute(save);
         const matches=(id:string)=>getPuzzle(id).difficulty===this.statDifficulty;
         const completed=sequence.slice(0,save.profile.campaignCursor).filter(matches).length;
         const count=sequence.filter(matches).length;
