@@ -19,6 +19,7 @@ parser.add_argument("scenario", nargs="?", default="candidate",
 parser.add_argument("--fixture-apk", type=Path)
 parser.add_argument("--apk-sha256")
 parser.add_argument("--old-apk", type=Path)
+parser.add_argument("--interrupt-reward", action="store_true", help="Stop the app after the real earned callback while the ad is still open")
 args = parser.parse_args()
 apk, out, scenario = args.apk, args.output, args.scenario
 seeded = args.fixture_apk is not None
@@ -28,6 +29,8 @@ if scenario in {"banner","upgrade","rewarded","league"} and not seeded:
     parser.error("The acceptance scenario requires the fixture APK")
 if scenario == "upgrade" and not args.old_apk:
     parser.error("The in-place upgrade must start from the P3 APK")
+if args.interrupt_reward and (not seeded or scenario != "rewarded"):
+    parser.error("The earned-receipt interruption requires the rewarded fixture")
 apk_hash = hashlib.sha256(apk.read_bytes()).hexdigest()
 if args.apk_sha256 is not None and args.apk_sha256 != apk_hash:
     parser.error("The game APK SHA-256 does not match the requested artifact")
@@ -37,7 +40,7 @@ package="com.danilah.crossmath.releasecheck"
 activity=package+"/com.danilah.crossmath.MainActivity"
 tag="CrossmathBannerCheck"
 report={"sha256":apk_hash,"baseline":baseline,"scenario":scenario,"seeded":seeded,"scenes":{}}
-sdk_tags=["CrossmathAdsDemo:I","CrossmathBannerQA:I",tag+":I","AndroidRuntime:E"]
+sdk_tags=["CrossmathAdsDemo:I","CrossmathBannerQA:I",tag+":I","AndroidRuntime:E","ActivityManager:W","InputDispatcher:W"]
 
 class Inconclusive(RuntimeError):
     """The SDK did not provide enough evidence to accept the scenario."""
@@ -67,10 +70,10 @@ def tap(node):
     assert r>x and b>y
     shell("input","tap",str((x+r)//2),str((y+b)//2))
 
-def hierarchy():
+def hierarchy(timeout=20):
     path="/sdcard/crossmath-52.xml"
     shell("rm","-f",path)
-    shell("uiautomator","dump","--compressed",path,timeout=20)
+    shell("uiautomator","dump","--compressed",path,timeout=timeout)
     return list(ET.fromstring(adb("exec-out","cat",path)).iter("node"))
 
 def label(node):
@@ -82,6 +85,12 @@ def system_intro(nodes):
         return True
     if any("Pixel Launcher isn't responding" in label(n) for n in nodes):
         tap(next(n for n in nodes if n.get("resource-id")=="android:id/aerr_close"))
+        return True
+    if any("Crossmath" in label(n) and "isn't responding" in label(n) for n in nodes):
+        notices=report.setdefault("androidSystemDialogs", [])
+        notices.append({"type":"ANR", "image":snapshot(f"android-anr-{len(notices)+1}").name})
+        checkpoint()
+        tap(next(n for n in nodes if n.get("resource-id")=="android:id/aerr_wait"))
         return True
     return False
 
@@ -146,7 +155,8 @@ def install_fixture():
     if not serial.startswith("emulator-") or emulator != "1":
         raise AssertionError("Fixtures require a disposable Android emulator")
     fixture_package = "com.danilah.crossmath.qa"
-    if any(shell("pm", "path", app) for app in (package, fixture_package)):
+    installed = set(shell("pm", "list", "packages").splitlines())
+    if installed.intersection({f"package:{package}", f"package:{fixture_package}"}):
         raise AssertionError("Fixture mode requires a fresh emulator with neither APK installed")
     for path in (args.old_apk if scenario == "upgrade" else apk, args.fixture_apk):
         if "Success" not in adb("install", str(path), timeout=60).decode():
@@ -183,8 +193,10 @@ def place_on_second_board():
     cell=next(c for c in puzzle["cells"] if "given" not in c)
     answer=json.loads((root/"author_solutions.json").read_text())[puzzle["puzzleId"]]["answer"][cell["id"]]
     token=puzzle["tray"].index(answer)
-    click(rf"Число {answer}, экземпляр {token+1}(?!\d)")
+    token_label=rf"^Число {answer}, экземпляр {token+1}(?!\d)"
+    click(token_label)
     click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\. Пустая клетка")
+    return token_label
 
 
 def seeded_upgrade():
@@ -192,7 +204,7 @@ def seeded_upgrade():
     solve(1)
     click("Следующее поле")
     wait("^Поле 2$")
-    place_on_second_board()
+    token_label=place_on_second_board()
     capture("p3-before-upgrade", False)
     before=inspect_save()
     report["update"]={"p3":before}
@@ -207,8 +219,10 @@ def seeded_upgrade():
     launch_game()
     wait("^Поле 2$")
     click("^Отмена$")
+    wait(token_label)
     undo=inspect_save()
-    assert undo["placements"]<after["placements"] and undo["boardRevision"]>after["boardRevision"]
+    report["update"]["undo"]=undo
+    assert undo["placements"]<after["placements"] and undo["boardRevision"]>after["boardRevision"], "Undo did not commit the restored board"
     launch_game()
     wait("^Поле 2$")
     capture("p4-after-recreation-undo", False)
@@ -240,6 +254,25 @@ def seeded_rewarded():
     if not report["rewarded"]["shown"]:
         raise Inconclusive("SDK did not show a hint video")
     capture("hint-video",False)
+    if args.interrupt_reward:
+        if not observe(r"rewarded.earned_callback placement=hint", 40):
+            raise Inconclusive("SDK did not issue an earned callback before process interruption")
+        capture("earned-before-force-stop", False)
+        if game_foreground() or re.search(r"rewarded.dismissed placement=hint", logs()):
+            raise Inconclusive("SDK closed the ad before the process interruption")
+        shell("am", "force-stop", package)
+        launch_game()
+        wait("^Поле 6$")
+        creative_ready()
+        capture("earned-after-force-stop", True)
+        recovered=inspect_save()
+        launch_game()
+        wait("^Поле 6$")
+        creative_ready()
+        reopened=inspect_save()
+        report["interruptedReward"]={"before":before,"recovered":recovered,"reopened":reopened,"earnedWhileOpen":True}
+        assert recovered["credits"]==before["credits"]+1 and recovered==reopened, "Interrupted reward was lost or replayed"
+        return
     report["rewarded"]["dismissed"]=sdk_close("hint")
     report["rewarded"]["earned"]=observe(r"rewarded.earned_callback placement=hint",2)
     report["rewarded"]["impression"]=observe(r"rewarded.impression placement=hint",2)
@@ -356,6 +389,25 @@ def seeded_banner():
     click("^Главная$");wait("Новая игра");capture("home-return", True)
     click("Продолжить");wait("^Поле 6$");capture("field-6", True)
     mark("NORMAL_END")
+    shell("am", "start", "-W", "-a", "android.settings.SETTINGS", timeout=30)
+    report["externalActuallyFocused"] = any("mCurrentFocus=" in line and "com.android.settings" in line
+        for line in shell("dumpsys", "window").splitlines())
+    assert report["externalActuallyFocused"], "Android Settings did not become the foreground window"
+    capture("external-settings", False)
+    launch_game()
+    wait("^Поле 6$")
+    creative_ready()
+    capture("external-return", True)
+    assert game_foreground(), "Game window did not recover from Android Settings"
+    click("^Пауза$");wait("^Продолжить$");capture("pause", False)
+    click("Настройки");click("Т[её]мная тема");click("^Продолжить$")
+    creative_ready()
+    capture("field-dark", True)
+    for theme in ("field-6", "field-dark"):
+        with Image.open(out/(theme+".png")) as source:
+            rgb=source.convert("RGB")
+            report.setdefault("safeZonePixels", {})[theme]={"top":rgb.getpixel((3,50)), "bottom":rgb.getpixel((3,2350))}
+    assert report["safeZonePixels"]["field-6"] != report["safeZonePixels"]["field-dark"], "System insets did not update with the theme"
 
 def open_help():
     click("^Помощь$")
@@ -465,6 +517,22 @@ def game_foreground():
     focus=shell("dumpsys","window")
     return any("mCurrentFocus=" in line and activity in line for line in focus.splitlines())
 
+def sdk_skip_control(kind):
+    # The demo SDK may draw an unlabeled triangle followed by a vertical bar.
+    # Pixel 7 demo formats place it above video or between the card image and CTA.
+    with Image.open(snapshot(kind+"-control-poll")) as screenshot:
+        if screenshot.size != (1080, 2400):
+            return None
+        pixels=screenshot.convert("L")
+        for rows, background in [(range(168,238),0),(range(1200,1350),255)]:
+            for y in rows:
+                glyph=((1006,y-7),(1006,y+7),(1010,y),(1016,y),(1025,y-7),(1025,y+7))
+                spaces=((993,y),(1037,y),(1017,y-10),(1017,y+10),(1021,y))
+                if (all(abs(pixels.getpixel(point)-background)>70 for point in glyph)
+                    and all(abs(pixels.getpixel(point)-background)<65 for point in spaces)):
+                    return (1015, y)
+    return None
+
 def sdk_close(kind):
     until=time.monotonic()+70
     back_at=0
@@ -486,16 +554,26 @@ def sdk_close(kind):
             if not sdk_focused and (package not in current_focus or activity in current_focus):
                 time.sleep(1)
                 continue
-            nodes=hierarchy()
+            earned=kind=="interstitial" or "rewarded.earned_callback placement="+kind in trace
+            if earned and sdk_focused and time.monotonic()-back_at>6:
+                # Video frames can keep UIAutomator busy. Inspect the SDK control first.
+                control=sdk_skip_control(kind)
+                if control:
+                    snapshot(kind+"-skip-control")
+                    shell("input", "tap", *map(str, control))
+                    report.setdefault(kind+"Controls", []).append({"skip":control})
+                    back_at=time.monotonic()
+                    time.sleep(.6)
+                    continue
+            nodes=hierarchy(timeout=6)
             if system_intro(nodes):
                 continue
-            earned=kind=="interstitial" or "rewarded.earned_callback placement="+kind in trace
             if earned:
                 buttons=[n for n in nodes if n.get("package")==package and n.get("clickable")=="true" and
                          n.get("enabled")=="true" and re.fullmatch(close,label(n),re.I)]
                 if len(buttons)==1:
                     tap(buttons[0])
-                elif time.monotonic()+32>until and time.monotonic()-back_at>9:
+                elif sdk_focused and time.monotonic()-back_at>6 and time.monotonic()+32>until:
                     shell("input","keyevent","KEYCODE_BACK")
                     back_at=time.monotonic()
         except (ET.ParseError,subprocess.SubprocessError):
