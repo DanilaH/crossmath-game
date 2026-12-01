@@ -25,7 +25,7 @@ async function measure(p){await frame(p);return p.evaluate(()=>{
   const lines=[...range.getClientRects()];if(lines.length!==1||lines.some(b=>b.left<r.left-.7||b.right>r.right+.7||b.top<r.top-.7||b.bottom>r.bottom+.7))bad.push({text:e.textContent,slot:rect(e),lines:lines.map(r=>r.toJSON())});
  }
  const tabs=document.getElementById('root-tabs'),bottom=tabs.hidden?innerHeight:tabs.getBoundingClientRect().top;
- const actions=[...document.querySelectorAll('#hub[data-screen="home"] button')].filter(e=>!e.disabled).map(e=>{
+ const actions=[...document.querySelectorAll('#hub[data-screen="home"] button')].filter(e=>!e.disabled&&e.checkVisibility({visibilityProperty:true})).map(e=>{
   const r=e.getBoundingClientRect(),at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {id:e.id,...rect(e),hit:!!at&&(e.contains(at)||at.contains(e)),fits:r.top>=0&&r.bottom<=bottom+1};
  });
  return {hud,bad,actions,overflow:document.documentElement.scrollHeight-innerHeight,rawDates:document.body.innerText.match(/\b\d{4}-\d{2}-\d{2}\b/g)??[],viewport:[innerWidth,innerHeight]};
