@@ -6,7 +6,8 @@ import {episode,ready,save,serve} from './qa/rc30-harness.mjs';
 
 const out='.test-output/playtest52';
 await mkdir(out,{recursive:true});
-const host=await serve(process.env.PT52_BASELINE??'dist');
+const candidate=process.env.PT52_WEB??'dist';
+const host=await serve(process.env.PT52_BASELINE??candidate);
 const browser=await chromium.launch();
 const vite=await createServer({mode:'release-candidate',server:{middlewareMode:true,watch:null,hmr:false}});
 const now='2026-11-30T12:00:00Z';
@@ -33,7 +34,7 @@ try{
       await command(page,'#board [data-cell="2"]');
       await page.locator('#result:visible').waitFor();
       const before=await save(page);
-      host.use('dist');
+      host.use(candidate);
       await page.reload();await ready(page);
       const after=await save(page);
       for(const key of ['attempt','result','profile','ads','campaignPlan','helpReceipts'])assert.deepEqual(after[key],before[key],key);
