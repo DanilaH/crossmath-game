@@ -9,7 +9,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from PIL import Image, ImageStat
+from PIL import Image, ImageChops, ImageStat
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("apk", type=Path)
@@ -20,6 +20,7 @@ parser.add_argument("--fixture-apk", type=Path)
 parser.add_argument("--apk-sha256")
 parser.add_argument("--old-apk", type=Path)
 parser.add_argument("--interrupt-reward", action="store_true", help="Stop the app after the real earned callback while the ad is still open")
+parser.add_argument("--system-ui", action="store_true", help="Exercise transient system bars and the external Settings IME")
 args = parser.parse_args()
 apk, out, scenario = args.apk, args.output, args.scenario
 seeded = args.fixture_apk is not None
@@ -31,6 +32,8 @@ if scenario == "upgrade" and not args.old_apk:
     parser.error("The in-place upgrade must start from the P3 APK")
 if args.interrupt_reward and (not seeded or scenario != "rewarded"):
     parser.error("The earned-receipt interruption requires the rewarded fixture")
+if args.system_ui and (not seeded or scenario != "banner"):
+    parser.error("The system UI check requires the banner fixture")
 apk_hash = hashlib.sha256(apk.read_bytes()).hexdigest()
 if args.apk_sha256 is not None and args.apk_sha256 != apk_hash:
     parser.error("The game APK SHA-256 does not match the requested artifact")
@@ -128,10 +131,16 @@ def observe(pattern,timeout=25):
     return False
 
 def capture(scene,expected):
-    mark(scene+"_CAPTURE_START")
+    begin=scene+"_CAPTURE_START"
+    mark(begin)
     time.sleep(.18)
     path=snapshot(scene)
-    time.sleep(.18)
+    if expected and seeded and scenario in {"banner","fullscreen"}:
+        # A screencap can stall the emulator UI thread. Keep the scene fixed until
+        # an actual draw has landed in this capture interval, with a bounded wait.
+        observe(re.escape(begin)+r"\s*\n[\s\S]*CrossmathBannerQA: draw .*?visible=true .*?loaded=true",6)
+    else:
+        time.sleep(.18)
     mark(scene+"_CAPTURE_END")
     report["scenes"][scene]={"expected":expected,"image":path.name}
     checkpoint()
@@ -169,8 +178,9 @@ def install_fixture():
         raise AssertionError("Fixture installation failed: " + receipt)
     shell("am", "force-stop", package)
 
-def inspect_save():
-    shell("am", "force-stop", package)
+def inspect_save(*, stopped=False):
+    if not stopped:
+        shell("am", "force-stop", package)
     instrument = "com.danilah.crossmath.qa/.SaveFixtureInstrumentation"
     status = shell("am", "instrument", "-w", "-e", "scenario", "inspect", instrument, timeout=30)
     assert "INSTRUMENTATION_CODE: -1" in status, "Could not read the committed QA save"
@@ -226,8 +236,34 @@ def seeded_upgrade():
     launch_game()
     wait("^Поле 2$")
     capture("p4-after-recreation-undo", False)
-    report["update"]={"p3":before,"p4":after,"undo":undo,"installInPlace":True,
-                      "webViewRecreatedAfterProcessStop":True}
+    token_label=place_on_second_board()
+    # The tray no longer exposes this token only after the actual command ACK.
+    # Stop on the first observed committed UI without screenshots or dwell time.
+    deadline=time.monotonic()+15
+    while time.monotonic()<deadline:
+        nodes=hierarchy()
+        if any(n.get("package")==package and label(n)=="Поле 2" for n in nodes) and not any(
+                n.get("package")==package and re.search(token_label,label(n)) for n in nodes):
+            break
+    else:
+        raise AssertionError("No committed placement observed before process stop")
+    observed=time.monotonic()
+    old_pid=shell("pidof",package)
+    shell("am", "force-stop", package)
+    stop_ms=round((time.monotonic()-observed)*1000)
+    assert old_pid and not any(line.split()[-1]==package for line in shell("ps","-A").splitlines() if line.strip()), "App process remained alive after force-stop"
+    acknowledged=inspect_save(stopped=True)
+    assert acknowledged["placements"]==1 and acknowledged["boardRevision"]==undo["boardRevision"]+1
+    launch_game()
+    wait("^Поле 2$")
+    new_pid=shell("pidof",package)
+    assert new_pid and new_pid!=old_pid, "No new application process"
+    capture("p4-reopened-after-ack-stop", False)
+    reopened=inspect_save()
+    assert acknowledged==reopened, "The post-ACK placement changed after WebView recreation"
+    report["update"].update(installInPlace=True,webViewRecreatedAfterProcessStop=True,
+                            ackInterruption={"firstCommittedUiToStoppedMs":stop_ms,"acknowledged":acknowledged,
+                                             "reopened":reopened,"newProcess":True})
 
 
 def seeded_rewarded():
@@ -378,6 +414,61 @@ def seeded_league():
     assert original==restored,"The League roundtrip changed the committed result or ad state"
 
 
+def system_ui_roundtrip():
+    evidence=report["systemUi"]={}
+    with Image.open(snapshot("before-transient-bars")) as frame:
+        width,height=frame.size
+        top=frame.convert("RGB").crop((0,0,width,round(height*.063)))
+
+    def changed_pixels(name):
+        with Image.open(snapshot(name)) as frame:
+            delta=ImageChops.difference(top,frame.convert("RGB").crop((0,0,*top.size))).convert("L")
+            return sum(delta.histogram()[24:])
+
+    shell("input","swipe",str(width//2),"0",str(width//2),str(round(height*.056)),"260")
+    appeared=changed_pixels("transient-bars-visible")
+    evidence["transientChangedPixels"]=appeared
+    if appeared<110 or not game_foreground():
+        raise Inconclusive("The swipe did not expose a transient bar over the game")
+    until=time.monotonic()+12
+    while time.monotonic()<until:
+        if changed_pixels("transient-bars-restored")<110:
+            break
+        time.sleep(.35)
+    else:
+        raise AssertionError("Transient system bars did not clear")
+    evidence["transientRestored"]=True
+    creative_ready()
+    shell("am","start","-W","-a","android.settings.SETTINGS",timeout=30)
+    nodes=hierarchy()
+    search=next((node for node in nodes if re.search(r"\bSearch (your phone|settings)\b",label(node),re.I)
+                and len(bounds(node))==4 and bounds(node)[2]>bounds(node)[0]),None)
+    if search is None:
+        raise Inconclusive("External Settings search field was not exposed")
+    tap(search)
+    field=next((node for node in hierarchy() if node.get("class")=="android.widget.EditText"
+                and len(bounds(node))==4 and bounds(node)[2]>bounds(node)[0]),None)
+    if field is not None:
+        tap(field)
+    until=time.monotonic()+12
+    while time.monotonic()<until:
+        ime=shell("dumpsys","input_method")
+        if re.search(r"\bmInputShown=true\b",ime):
+            break
+        time.sleep(.35)
+    else:
+        raise Inconclusive("External input method visibility was not observed")
+    assert not game_foreground(), "Settings IME must be outside the game window"
+    evidence["externalImeShown"]=True
+    snapshot("external-settings-ime")
+    launch_game()
+    wait("^Поле 6$")
+    assert game_foreground() and not re.search(r"\bmInputShown=true\b",shell("dumpsys","input_method")), "IME did not clear on game return"
+    creative_ready()
+    capture("external-ime-game-return", True)
+    evidence["externalImeReturn"]=True
+
+
 def seeded_banner():
     wait("Новая игра")
     creative_ready()
@@ -389,16 +480,19 @@ def seeded_banner():
     click("^Главная$");wait("Новая игра");capture("home-return", True)
     click("Продолжить");wait("^Поле 6$");capture("field-6", True)
     mark("NORMAL_END")
-    shell("am", "start", "-W", "-a", "android.settings.SETTINGS", timeout=30)
-    report["externalActuallyFocused"] = any("mCurrentFocus=" in line and "com.android.settings" in line
-        for line in shell("dumpsys", "window").splitlines())
-    assert report["externalActuallyFocused"], "Android Settings did not become the foreground window"
-    capture("external-settings", False)
-    launch_game()
-    wait("^Поле 6$")
-    creative_ready()
-    capture("external-return", True)
-    assert game_foreground(), "Game window did not recover from Android Settings"
+    if args.system_ui:
+        system_ui_roundtrip()
+    else:
+        shell("am", "start", "-W", "-a", "android.settings.SETTINGS", timeout=30)
+        report["externalActuallyFocused"] = any("mCurrentFocus=" in line and "com.android.settings" in line
+            for line in shell("dumpsys", "window").splitlines())
+        assert report["externalActuallyFocused"], "Android Settings did not become the foreground window"
+        capture("external-settings", False)
+        launch_game()
+        wait("^Поле 6$")
+        creative_ready()
+        capture("external-return", True)
+        assert game_foreground(), "Game window did not recover from Android Settings"
     click("^Пауза$");wait("^Продолжить$");capture("pause", False)
     click("Настройки");click("Т[её]мная тема");click("^Продолжить$")
     creative_ready()

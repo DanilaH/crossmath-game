@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
 import {chromium} from '@playwright/test';
 import {createServer} from 'vite';
 import {episode,save,serve,tap} from './qa/rc30-harness.mjs';
+import {p4VisualEvidence} from './qa/p4-visual-audit.mjs';
 
 const out=process.env.PT55_OUTPUT??'.test-output/playtest55';
-const optional=async (file,key)=>file?(await import(pathToFileURL(resolve(file))))[key]:undefined;
-const audit=await optional(process.env.PT55_VISUAL_AUDIT,'inspectVisualAudit');
-const initial=await optional(process.env.PT55_INITIAL_ACTIONS,'inspectInitialActions');
+const visual=await p4VisualEvidence();
+const {audit,inspectInitialActions:initial}=visual;
+const actionAudit=[];
 await mkdir(out,{recursive:true});
 const vite=await createServer({mode:'release-candidate',server:{middlewareMode:true,hmr:false,watch:null}});
 const {createSave}=await vite.ssrLoadModule('/src/app/model.ts');
@@ -41,12 +40,13 @@ const freshNow='2026-12-01T12:00:00Z',fresh=createSave('pt55-fresh',freshNow,'UT
 fresh.league=joinLeague(undefined,fresh.profile.id,'UTC',freshNow);
 fresh.meta.screen='league';
 
-const browser=await chromium.launch(),host=await serve(),results=[],errors=[];
+const browser=await chromium.launch(),host=await serve(visual.candidate.web),results=[],errors=[];
 const choices={ageRestricted:false,consent:false};
-async function open(q,{w=390,h=844,language='ru',theme='light',motion=false,video}={}){
+async function open(q,{w=390,h=844,language='ru',theme='light',motion=false,video,baseline=false}={}){
   const seed=structuredClone(q.seed);
   Object.assign(seed.settings,{language,theme,reducedMotion:!motion});
-  const ep=await episode(browser,host.url,seed,{width:w,height:h,banner:true,protocol:4,now:q.now,realPerformance:true,
+  // Hold the comparison at the same web height even on old scenes without a native banner.
+  const ep=await episode(browser,host.url,seed,{width:w,height:baseline?h-50:h,banner:!baseline,protocol:4,now:q.now,realPerformance:true,
     config:{commerce:true,privacy:choices},...(video?{video:out}:{})});
   ep.page.on('pageerror',e=>errors.push(e.message));
   await ep.page.emulateMedia({reducedMotion:motion?'no-preference':'reduce'});
@@ -61,11 +61,11 @@ async function move(page,last){
   await tap(page,`#board [data-cell="${last.cellId}"]`);
 }
 async function rawTarget(page,selector,min=44){
-  const proof=initial?(await initial(page,[selector],{minimumCssSize:min}))[0]:undefined;
+  const [proof]=await initial(page,[selector],{minimumCssSize:min});
   // The kit tests axis-aligned corners. A rounded control uses points inside
   // the painted curve if the kit's three-pixel corner probe lands outside it.
-  assert.ok(!proof||proof.passed||proof.reason==='occluded-or-not-interactive',JSON.stringify(proof));
-  return page.locator(selector).evaluate((button,min)=>{
+  assert.ok(proof&&(proof.passed||proof.reason==='occluded-or-not-interactive'),JSON.stringify(proof));
+  const hit=await page.locator(selector).evaluate((button,min)=>{
     const r=button.getBoundingClientRect();
     const x=r.x+r.width/2,y=r.y+r.height/2,style=getComputedStyle(button);
     const radius=Math.max(...['borderTopLeftRadius','borderTopRightRadius','borderBottomLeftRadius','borderBottomRightRadius']
@@ -74,8 +74,10 @@ async function rawTarget(page,selector,min=44){
     const points=[[x,y],[r.left+inset,r.top+inset],[r.right-inset,r.top+inset],[r.left+inset,r.bottom-inset],[r.right-inset,r.bottom-inset]];
     if(button.disabled||r.width<min||r.height<min||r.left<0||r.right>innerWidth+1||r.top<0||r.bottom>innerHeight+1||
       !points.every(([x,y])=>button.contains(document.elementFromPoint(x,y))))throw Error('Target not hit: '+button.id);
-    return {x,y,width:r.width,height:r.height};
+    return {x,y,width:r.width,height:r.height,points};
   },min);
+  actionAudit.push({selector,viewport:page.viewportSize(),kit:proof,roundedHit:hit});
+  return hit;
 }
 async function rawTap(page,selector,min=44){
   const hit=await rawTarget(page,selector,min);
@@ -91,23 +93,19 @@ function sameResult(before,after,{rollover=false}={}){
 }
 
 try{
-  if(process.env.PT55_BASELINE){
-    host.use(process.env.PT55_BASELINE);
-    const ep=await open(rich);
+  {
+    host.use(visual.baseline.web);
+    const ep=await open(rich,{baseline:true});
     await move(ep.page,rich.last);await visualStage(ep.page,'settled');
     await ep.page.screenshot({path:out+'/before-result.png'});
-    await rawTap(ep.page,'#result-league-open');
-    await screen(ep.page,'league');await rawTap(ep.page,'#home',40);
-    await screen(ep.page,'profile');
-    await ep.page.screenshot({path:out+'/before-result-back.png'});
     await ep.context.close();
     const legacyLeague=structuredClone(rich.seed);legacyLeague.meta.screen='league';
-    const leagueEp=await open({seed:legacyLeague,now:rich.now},{w:320,h:480,language:'en',theme:'dark'});
+    const leagueEp=await open({seed:legacyLeague,now:rich.now},{w:320,h:480,language:'en',theme:'dark',baseline:true});
     await leagueEp.page.locator('#league-table').waitFor();
     await leagueEp.page.screenshot({path:out+'/before-active-week-320x480.png'});
     await leagueEp.context.close();
   }
-  host.use('dist');
+  host.use(visual.candidate.web);
   for(const [w,h,back] of [[320,480,'header'],[390,844,'cold-system'],[390,844,'keyboard']]){
     const ep=await open(rich,{w,h,motion:back==='header',video:back==='header'}),p=ep.page;
     await p.evaluate(()=>{window.pt55Cues=[];document.addEventListener('crossmath-result-cue',e=>window.pt55Cues.push(e.detail.key));});
@@ -171,7 +169,7 @@ try{
     await move(ep.page,rich.last);await visualStage(ep.page,'settled');
     const before=await save(ep.page);
     assert.equal(before.league.active.rosterVersion,undefined);
-    host.use('dist');
+    host.use(visual.candidate.web);
     await ep.page.reload();await visualStage(ep.page,'settled');
     const upgraded=await save(ep.page);
     sameResult(before,upgraded);
@@ -209,18 +207,20 @@ try{
 
   const sizes=[[320,480,'ru','dark'],[360,640,'en','light'],[390,844,'ru','light'],[412,915,'en','dark']];
   for(const [w,h,language,theme] of sizes){
-    for(const version of (process.env.PT55_BASELINE?['before','after']:['after'])){
-      host.use(version==='before'?process.env.PT55_BASELINE:'dist');
+    for(const version of ['before','after']){
+      host.use((version==='before'?visual.baseline:visual.candidate).web);
       const seed=structuredClone(withFree);seed.meta.screen='profile';
-      const ep=await open({seed,now:rich.now},{w,h,language,theme}),p=ep.page;
+      const ep=await open({seed,now:rich.now},{w,h,language,theme,baseline:version==='before'}),p=ep.page;
       await p.locator('#profile-rank').waitFor();
       let profileAudit=[],modesAudit=[];
       const portraits=await p.locator('#hub .league-avatar.is-self:visible').count();
       const suffix=`${w}x${h}-${language}-${theme}`;
+      const [portraitFix]=await audit(p,[{id:`one-portrait-${suffix}`,kind:'separation',
+        a:'#hub .league-avatar.is-self',b:'#profile-rank'}]);
       await p.screenshot({path:`${out}/${version}-profile-${suffix}.png`});
       if(version==='after'){
         assert.equal(portraits,1);
-        if(audit)profileAudit=await audit(p,[
+        profileAudit=await audit(p,[
           {id:'portrait and rank',kind:'separation',a:'.profile-hero > .league-avatar',b:'#profile-rank'},
           {id:'rank and League',kind:'separation',a:'.profile-hero',b:'#league-open',minGap:2},
         ]);
@@ -236,9 +236,9 @@ try{
       await p.screenshot({path:`${out}/${version}-modes-${suffix}.png`});
       if(version==='after'){
         assert.ok(Math.abs(widths.entry-widths.group)<1&&Math.abs(widths.resume-widths.group)<1);
-        if(audit&&w>=390)modesAudit=await audit(p,[
+        if(w>=390)modesAudit=await audit(p,[
           {id:'free rows',kind:'separation',a:'#free-open',b:'#free-resume',minGap:2},
-          {id:'resume difficulty',kind:'text',selector:'#free-resume .quick-status'},
+          {id:'resume difficulty',kind:'text',selector:'#free-resume .quick-status',minContrast:4.5},
         ]);
         if(w>=390){
           await rawTap(p,'#free-open');
@@ -257,12 +257,17 @@ try{
           assert.equal((await save(p)).attempt.id,seed.attempt.id);
         }
       }
-      assert.deepEqual([...profileAudit,...modesAudit].filter(r=>r.status==='fail'),[]);
-      results.push({version,w,h,language,theme,portraits,widths,profileAudit,modesAudit});
+      if(version==='after')visual.requireCandidate([...profileAudit,...modesAudit]);
+      const widthFix={id:`full-width-free-${suffix}`,kind:'width',
+        status:Math.abs(widths.entry-widths.group)<1&&Math.abs(widths.resume-widths.group)<1?'pass':'fail',
+        contract:{viewport:suffix,entry:'#free-open',resume:'#free-resume',relativeTo:'parent content width',tolerance:1},details:widths};
+      results.push({version,w,h,language,theme,portraits,widths,profileAudit,modesAudit,knownFixes:[portraitFix,widthFix]});
       await ep.context.close();
     }
   }
-  host.use('dist');
+  const fixes=version=>results.filter(row=>row.version===version).flatMap(row=>row.knownFixes??[]);
+  visual.knownFixes(fixes('before'),fixes('after'),fixes('after').map(row=>row.id));
+  host.use(visual.candidate.web);
   const ep=await open({seed:fresh,now:freshNow},{w:320,h:480,language:'en',theme:'dark'}),pFresh=ep.page;
   await pFresh.locator('#league-table').waitFor();
   const cdp=await ep.context.newCDPSession(pFresh);
@@ -285,8 +290,8 @@ try{
   assert.equal(new Set(table.map(row=>row.x+'-'+row.w)).size,1);
   const cases55=[{id:'place and alias',kind:'separation',a:'.league-row:nth-child(2) .league-place',b:'.league-row:nth-child(2) .league-name'},
     {id:'alias and points',kind:'separation',a:'.league-row:nth-child(2) .league-name',b:'.league-row:nth-child(2) .league-points'}];
-  const visualAudit=audit?await audit(pFresh,cases55):[];
-  assert.deepEqual(visualAudit.filter(row=>row.status==='fail'),[]);
+  const visualAudit=await audit(pFresh,cases55);
+  visual.requireCandidate(visualAudit);
   await pFresh.screenshot({path:out+'/after-fresh-week-320x480.png'});
   await ep.context.close();
   const allRows=await open({seed:fresh,now:freshNow},{w:412,h:915,language:'en',theme:'dark'});
@@ -298,6 +303,6 @@ try{
   await allRows.page.screenshot({path:out+'/after-fresh-week-412x915.png'});
   await allRows.context.close();
   assert.deepEqual(errors,[]);
-  await writeFile(out+'/report.json',JSON.stringify({results,table,platformFonts,visualAudit},null,2)+'\n');
+  await writeFile(out+'/report.json',JSON.stringify({provenance:visual.provenance,errors,results,table,platformFonts,visualAudit,actionAudit},null,2)+'\n');
   console.log('PT55 browser PASS · receipt return, League aliases, single portrait and full-width Free');
 }finally{await browser.close();await host.close();await vite.close();}

@@ -26,7 +26,7 @@
 ## Как повторить проверки
 
 - Собрать web через `npm run build:rc`. Подготовить тестовые состояния через `node tools/meta18-fixtures.mjs`.
-- `node tools/playtest55-browser.mjs` проверяет упакованный web в Chromium. `PT55_BASELINE` задаёт каталог web до правок. `PT55_VISUAL_AUDIT` и `PT55_INITIAL_ACTIONS` принимают пути к `tools/visual-audit-check.mjs` и `tools/critical-actions-check.mjs` из [PR №162 геймкита](https://github.com/DanilaH/mini-games-kit/pull/162).
+- `node tools/playtest55-browser.mjs` проверяет web из APK. Обязательные `P4_VISUAL_PROVENANCE` и `P4_VISUAL_KIT` передаёт `p4-web`. Отчёт включает четыре парных сравнения портрета и ширины кнопок между P3 и P4, реальные шрифты из CDP и точки попадания для скруглённых кнопок. [PR №162 геймкита](https://github.com/DanilaH/mini-games-kit/pull/162).
 - `vitest run --mode release-candidate tests/playtest55.test.ts tests/league*.test.ts` запускает сценарии Лиги и 416 недель для восьми профилей. `node tools/monetization27-invariants.mjs` сверяет прежние защищённые исходники и инвентарь 729 ID.
 - Резерв под баннер в Chromium составляет 50 CSS px. Японские и китайские символы в браузере проверяются по фактическим шрифтам отрисовки Chromium. Android-устройство и реальный баннер остаются отдельной проверкой на финальной сборке P4.
 

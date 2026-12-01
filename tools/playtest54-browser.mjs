@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
 import {chromium} from '@playwright/test';
 import {createServer} from 'vite';
 import {episode,save,serve,tap} from './qa/rc30-harness.mjs';
 import {capture38} from './qa/capture38.mjs';
+import {p4VisualEvidence} from './qa/p4-visual-audit.mjs';
 
 const out=process.env.PT54_OUTPUT??'.test-output/playtest54';
 await mkdir(out,{recursive:true});
-const audit=process.env.PT54_VISUAL_AUDIT&&
-  (await import(pathToFileURL(resolve(process.env.PT54_VISUAL_AUDIT)))).inspectVisualAudit;
+const visual=await p4VisualEvidence();
 const vite=await createServer({mode:'release-candidate',server:{middlewareMode:true,hmr:false,watch:null}});
 const {createSave,rankThreshold}=await vite.ssrLoadModule('/src/app/model.ts');
 const fixture=JSON.parse(await readFile('docs/acceptance/playtest41/baseline-inputs.json','utf8'));
@@ -54,7 +52,7 @@ const nextMoves=remaining(nextSession.state);
 for(const move of nextMoves.slice(0,-1))await nextSession.command(move);
 const eligibleOrdinary={seed:structuredClone(nextSession.state),last:nextMoves.at(-1),now:eligible.now};
 const inputs={ordinary,rich,eligible,eligibleOrdinary};
-const browser=await chromium.launch(),host=await serve(),errors=[],rows=[];
+const browser=await chromium.launch(),host=await serve(visual.candidate.web),errors=[],rows=[];
 const savedChoices={ageRestricted:false,consent:false};
 const geometry=page=>page.evaluate(()=>{
   const rect=id=>document.getElementById(id).getBoundingClientRect();
@@ -130,23 +128,23 @@ async function checkLayout(page,width,max){
   const g=await geometry(page);assertNoOverflow(g,width,max);
   assert.ok(g.hero>=44&&g.hero<=56&&g.rewards>=44&&g.rewards<=52,JSON.stringify(g));
   assert.equal(await page.locator('#result :is(#result-rank,#reward-breakdown,[data-ad-privacy])').count(),0);
-  const cases=[{id:'hero',kind:'text',selector:'#result-title'},{id:'subtitle',kind:'text',selector:'#result-subtitle'},
-    {id:'next-copy',kind:'text',selector:'#next'},
+  const cases=[{id:'hero',kind:'text',selector:'#result-title',minContrast:4.5},{id:'subtitle',kind:'text',selector:'#result-subtitle',minContrast:4.5},
+    {id:'next-copy',kind:'text',selector:'#next',minContrast:4.5},
     {id:'card-to-hud',kind:'separation',a:'.result-card',b:'#screen-header',minGap:5},
     {id:'reward-columns',kind:'separation',a:'#result-coins-tile',b:'#result-xp-tile',minGap:4},
     {id:'footer',kind:'separation',a:'#result-body',b:'#result-actions',minGap:0}];
   if(g.actions['win-rv-bonus'])cases.push({id:'video',kind:'text',selector:'#win-rv-bonus'});
   if(g.actions['result-league-open']?.hit)cases.push({id:'league',kind:'text',selector:'#result-league-open'});
-  const auditRows=audit?await audit(page,cases):[];
-  assert.deepEqual(auditRows.filter(r=>r.status==='fail'),[]);
+  const auditRows=await visual.audit(page,cases);
+  visual.requireCandidate(auditRows);
   return {g,audit:auditRows};
 }
 
 try{
   for(const [width,height,language,theme] of [[390,844,'ru','light'],[360,640,'en','dark'],[320,480,'ru','dark']]){
     const name=`${width}x${height}-${language}-${theme}`;
-    for(const version of (process.env.PT54_BASELINE?['before','after']:['after'])){
-      host.use(version==='before'?process.env.PT54_BASELINE:'dist');
+    for(const version of ['before','after']){
+      host.use((version==='before'?visual.baseline:visual.candidate).web);
       const ep=await open({width,height,language,theme});
       await move(ep);await settled(ep.page);
       const layout=version==='after'?await checkLayout(ep.page,width,width===390?350:380):{g:await geometry(ep.page)};
@@ -156,7 +154,14 @@ try{
       await ep.context.close();
     }
   }
-  host.use('dist');
+  const compact='320x480-ru-dark';
+  const compactCase=({g})=>({id:'compact-ordinary-card',kind:'viewport',status:g.clipped<=1&&g.actions.next.hit?'pass':'fail',
+    contract:{viewport:compact,bannerCssPx:50,maxVerticalOverflow:1,nextMustBeHit:true},details:{clipped:g.clipped,nextHit:g.actions.next.hit}});
+  const before=compactCase(rows.find(r=>r.name===compact&&r.version==='before'));
+  const after=compactCase(rows.find(r=>r.name===compact&&r.version==='after'));
+  visual.knownFixes([before],[after],[after.id]);
+  await writeFile(`${out}/visual-known-fixes.json`,JSON.stringify({provenance:visual.provenance,errors,before,after},null,2)+'\n');
+  host.use(visual.candidate.web);
   for(const kind of ['ordinary','rich']){
     const ep=await open({kind});
     await trace(ep.page);

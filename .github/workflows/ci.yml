@@ -6,20 +6,23 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: 'Full CI, prepare a reusable demo APK bundle, or check one Android scenario'
+        description: 'Full CI, reusable demo APK bundle, or targeted acceptance on an existing APK'
         type: choice
-        options: [full, android-bundle, android-scenario]
+        options: [full, android-bundle, android-scenario, p4-web]
         default: full
       apk_run_id:
-        description: 'Build run containing the demo APK bundle (android-scenario only)'
+        description: 'Build run containing the demo APK bundle (targeted scopes)'
         type: string
       apk_sha256:
-        description: 'Expected SHA-256 of the game APK (android-scenario only)'
+        description: 'Expected SHA-256 of the game APK (targeted scopes)'
+        type: string
+      apk_source:
+        description: 'Exact application revision recorded in the existing APK (p4-web only)'
         type: string
       android_scenario:
         description: 'Native check to run on that exact APK'
         type: choice
-        options: [fullscreen, daily, banner]
+        options: [fullscreen, daily, banner, upgrade, rewarded, rewarded-restore, league, system-ui]
         default: fullscreen
 permissions:
   contents: read
@@ -27,7 +30,7 @@ env:
   CI_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
 jobs:
   host:
-    if: inputs.scope != 'android-bundle' && inputs.scope != 'android-scenario'
+    if: inputs.scope == 'full' || inputs.scope == ''
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -127,10 +130,6 @@ jobs:
           check node tools/playtest49-browser.mjs
           check node tools/playtest51-browser.mjs
           check node tools/playtest51-cadence.mjs
-          check node tools/playtest52-browser.mjs
-          check node tools/playtest53-browser.mjs
-          check node tools/playtest54-browser.mjs
-          check node tools/playtest55-browser.mjs
           check node tools/ui32-browser.mjs
           check node tools/ui32-interactions.mjs
           check node tools/rc30-update-browser.mjs
@@ -216,14 +215,10 @@ jobs:
             .test-output/playtest48/
             .test-output/playtest49/
             .test-output/playtest51/
-            .test-output/playtest52/
-            .test-output/playtest53/
-            .test-output/playtest54/
-            .test-output/playtest55/
             .test-output/final-audit/
 
   android-build:
-    if: inputs.scope != 'android-scenario'
+    if: inputs.scope == 'full' || inputs.scope == '' || inputs.scope == 'android-bundle'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -338,15 +333,41 @@ jobs:
             .test-output/playtest52-fixture/
             .test-output/p4-upgrade/
 
+  p4-web:
+    if: inputs.scope == 'full' || inputs.scope == ''
+    needs: android-build
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/p4-audit-web.yml
+    with:
+      source: ${{ github.event.pull_request.head.sha || github.sha }}
+      artifact-run: ${{ github.run_id }}
+    secrets:
+      KIT_READ_TOKEN: ${{ secrets.KIT_READ_TOKEN }}
+
+  p4-web-reuse:
+    if: inputs.scope == 'p4-web'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/p4-audit-web.yml
+    with:
+      source: ${{ inputs.apk_source }}
+      artifact-run: ${{ inputs.apk_run_id }}
+      apk-sha256: ${{ inputs.apk_sha256 }}
+    secrets:
+      KIT_READ_TOKEN: ${{ secrets.KIT_READ_TOKEN }}
+
   native-demo:
-    if: inputs.scope != 'android-bundle' && inputs.scope != 'android-scenario'
+    if: inputs.scope == 'full' || inputs.scope == ''
     needs: android-build
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     strategy:
       fail-fast: false
       matrix:
-        scenario: [upgrade, banner, rewarded, fullscreen, daily, league]
+        scenario: [upgrade, banner, rewarded, rewarded-restore, fullscreen, daily, league]
     env:
       SCENARIO: ${{ matrix.scenario }}
       QA_OUTPUT: .test-output/p4-android
@@ -394,7 +415,9 @@ jobs:
           printf '%s  %s\n' "$sha" "$game" "$fixture_sha" "$fixture" | sha256sum -c -
           args=()
           if [ "$SCENARIO" = upgrade ]; then args+=(--old-apk "$old"); fi
-          timeout 410 python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$SCENARIO" \
+          scenario="$SCENARIO"
+          if [ "$scenario" = rewarded-restore ]; then scenario=rewarded; args+=(--interrupt-reward); fi
+          timeout 410 python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" \
             --apk-sha256 "$sha" --fixture-apk "$fixture" "${args[@]}" || test -s "$QA_OUTPUT/report.json"
       - name: Record acceptance separately from the build
         if: always()
@@ -417,7 +440,7 @@ jobs:
   native-demo-scenario:
     if: inputs.scope == 'android-scenario'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 16
     permissions:
       contents: read
       actions: read
@@ -485,8 +508,19 @@ jobs:
           timeout 125 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell svc power stayon true
           adb shell input keyevent 82
-          timeout 270 python3 -u tools/playtest52-android.py "$GAME_APK" "$QA_OUTPUT" "$SCENARIO" \
-            --apk-sha256 "$APK_SHA" --fixture-apk "$FIXTURE_APK"
+          args=()
+          scenario="$SCENARIO"
+          if [ "$scenario" = upgrade ]; then
+            old=.ci-native/.test-output/p4-upgrade/p3-same-ci-signer.apk
+            proof=.ci-native/.test-output/p4-upgrade/p3-equivalence.json
+            old_sha=$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["allEntriesMatch"]; print(p["resignedSha256"])' "$proof")
+            printf '%s  %s\n' "$old_sha" "$old" | sha256sum -c -
+            args+=(--old-apk "$old")
+          fi
+          if [ "$scenario" = rewarded-restore ]; then scenario=rewarded; args+=(--interrupt-reward); fi
+          if [ "$scenario" = system-ui ]; then scenario=banner; args+=(--system-ui); fi
+          timeout 410 python3 -u tools/playtest52-android.py "$GAME_APK" "$QA_OUTPUT" "$scenario" \
+            --apk-sha256 "$APK_SHA" --fixture-apk "$FIXTURE_APK" "${args[@]}"
       - name: Report measured outcome
         if: always()
         shell: bash

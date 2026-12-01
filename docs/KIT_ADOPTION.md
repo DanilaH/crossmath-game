@@ -1,8 +1,8 @@
 # Kit adoption matrix
 
-Runtime is pinned to `b1bf2026eda7dd68a5ccbc883946191e03d235af` for the interstitial pilot. Guidance remains pinned to `469928d03f4bae5053e23db26e82187bedbc252e`.
+Runtime is pinned to `b1bf2026eda7dd68a5ccbc883946191e03d235af`. The earlier interstitial pilot used guidance `469928d03f4bae5053e23db26e82187bedbc252e`. P4 uses the reviewed [PR 161](https://github.com/DanilaH/mini-games-kit/pull/161) and exactly [PR 162 revision 29ddd288](https://github.com/DanilaH/mini-games-kit/tree/29ddd2881b941575b163d13358757331f8cecc50) for visual and release checks, with a separate checkout for the tools.
 
-P4 applies [Android Release Acceptance](https://github.com/DanilaH/mini-games-kit/blob/a994dc7910fd50f198f892e64a8203b764a921c1/docs/ANDROID_RELEASE_ACCEPTANCE.md) at the reviewed guidance revision `a994dc7910fd50f198f892e64a8203b764a921c1`. The P4 runtime pin remains `b1bf2026eda7dd68a5ccbc883946191e03d235af`. [P4 acceptance procedure](acceptance/p4-final/README.md).
+P4 applies [Android Release Acceptance](https://github.com/DanilaH/mini-games-kit/blob/29ddd2881b941575b163d13358757331f8cecc50/docs/ANDROID_RELEASE_ACCEPTANCE.md). The current demo build uses a persistent measured native Yandex banner sibling under the root's safe-area owner. See [#52 banner and foreground](acceptance/playtest52/README.md), [#53 pointer latency](acceptance/playtest53/README.md), [#54 result and transfer](acceptance/playtest54/README.md), [#55 League return](acceptance/playtest55/README.md) and [P4 acceptance](acceptance/p4-final/README.md).
 
 P4 recorded exact APK payload parity across signers, Android USER upgrades from P3, creative visibility, demo SDK impressions and exactly-once receipt recovery after the process stops. The project's acceptance record links the evidence for each stage. [P4 evidence](acceptance/p4-final/README.md#артефакт-и-свидетельства).
 
@@ -38,4 +38,4 @@ E1 KIT IMPACT: **REUSE** existing atomic writer, additive activity/navigation bl
 
 E2 KIT IMPACT: **REUSE** DurableReceiptQueue for external reward delivery plus additive activity reasons. E2 initially used a local confirmed-display and active-time policy. The later interstitial pilot uses the shared gate with the same active-time clock. See ACCEPTANCE_E2_2026-11-19.md for the native contract and tested cases.
 
-MONETIZATION #27 / isolated #14 (0.5.26/31): **KIT IMPACT REUSE** pinned b1bf2026 ActionInterstitialGate and DurableReceiptQueue with outcome-keyed envelope; app-owned GameSession writer and native durable journal/optional provider seam. [Proof/SDK limits](acceptance/monetization27/README.md). Native banner is a measured sibling of WebView under the root's single safe-area owner; no CSS-to-native overlay mapping is needed. No runtime pin/API/dependency bump or mass consumer update. Native provider is Unconfigured; no generic SDK extraction claimed.
+Historical checkpoint MONETIZATION #27 / isolated #14 (0.5.26/31): **KIT IMPACT REUSE** pinned b1bf2026 ActionInterstitialGate and DurableReceiptQueue with outcome-keyed envelope, app-owned GameSession writer and native durable journal. The native provider was Unconfigured at this checkpoint. [Proof and SDK limits](acceptance/monetization27/README.md).

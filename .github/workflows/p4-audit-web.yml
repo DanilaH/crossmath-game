@@ -1,0 +1,116 @@
+name: P4 packaged browser acceptance
+
+on:
+  workflow_call:
+    inputs:
+      source:
+        description: Exact application revision recorded in the verified APK artifact
+        required: true
+        type: string
+      artifact-run:
+        description: Run containing the verified APK artifact
+        required: true
+        type: string
+      apk-sha256:
+        description: Optional expected APK digest when reusing an existing run
+        required: false
+        type: string
+    secrets:
+      KIT_READ_TOKEN:
+        required: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    permissions:
+      contents: read
+      actions: read
+    env:
+      P4_VISUAL_KIT: .test-output/p4-audit/kit-visual
+      P4_VISUAL_PROVENANCE: .test-output/p4-audit/web/provenance.json
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/checkout@v6
+        with:
+          repository: DanilaH/mini-games-kit
+          ref: b1bf2026eda7dd68a5ccbc883946191e03d235af
+          path: .test-output/p4-audit/kit-runtime
+          token: ${{ secrets.KIT_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: DanilaH/mini-games-kit
+          ref: 29ddd2881b941575b163d13358757331f8cecc50
+          path: .test-output/p4-audit/kit-visual
+          token: ${{ secrets.KIT_READ_TOKEN }}
+          persist-credentials: false
+      - name: Pack exact private runtime
+        working-directory: .test-output/p4-audit/kit-runtime
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npm pack --ignore-scripts --pack-destination ..
+      - name: Install Crossmath dependencies without persistent credentials
+        run: |
+          node tools/use-ci-kit.mjs .test-output/p4-audit/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
+          npm install --no-audit --no-fund
+      - name: Install Chromium and CJK fonts
+        run: |
+          npx playwright install chromium
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 install -y --no-install-recommends fonts-noto-cjk
+      - uses: actions/download-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          run-id: ${{ inputs.artifact-run }}
+          github-token: ${{ github.token }}
+          path: .test-output/p4-audit/apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          run-id: 46467716646
+          github-token: ${{ github.token }}
+          path: .test-output/p4-audit/p3
+      - name: Verify the P3 and candidate web extracted from the APK files
+        env:
+          APK_SOURCE: ${{ inputs.source }}
+          APK_SHA: ${{ inputs.apk-sha256 }}
+          APK_RUN_ID: ${{ inputs.artifact-run }}
+        run: |
+          args=()
+          if [ "$APK_RUN_ID" != "$GITHUB_RUN_ID" ]; then [[ "$APK_SHA" =~ ^[a-f0-9]{64}$ ]]; fi
+          if [ -n "$APK_SHA" ]; then args+=(--sha256 "$APK_SHA"); fi
+          python3 tools/qa/p4-visual-payload.py --candidate .test-output/p4-audit/apk --source "$APK_SOURCE" "${args[@]}" \
+            --baseline .test-output/p4-audit/p3 --out .test-output/p4-audit/web
+          mkdir -p .test-output/p4-audit/units
+          node tools/meta18-fixtures.mjs
+      - name: RC League return unit gate
+        run: npx vitest run --mode release-candidate tests/playtest55.test.ts --reporter=default --reporter=json --outputFile=.test-output/p4-audit/units/pt55.json
+      - name: P4 browser gates on the exact packaged web
+        run: |
+          status=0
+          check() { "$@" || status=1; }
+          candidate=.test-output/p4-audit/web/candidate
+          PT52_WEB="$candidate" PT52_BASELINE=.test-output/p4-audit/web/baseline check node tools/playtest52-browser.mjs
+          PT53_WEB="$candidate" PT53_COUNT=4 PT53_IDLE=0 PT53_GATE=1 PT53_FAULTS=1 check node tools/playtest53-browser.mjs
+          PT53_WEB="$candidate" PT53_LABEL=geometry PT53_GEOMETRY=1 check node tools/playtest53-browser.mjs
+          check node tools/playtest54-browser.mjs
+          check node tools/playtest55-browser.mjs
+          check node tools/monetization27-invariants.mjs
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crossmath-p4-packaged-browser-evidence
+          path: |
+            .test-output/p4-audit/web/provenance.json
+            .test-output/p4-audit/units/
+            .test-output/playtest52/
+            .test-output/playtest53/
+            .test-output/playtest54/
+            .test-output/playtest55/

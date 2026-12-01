@@ -4433,7 +4433,7 @@
     {
       "id": "guru-ui-win-popup-queue",
       "sourceFeatureId": "guru-ui-win-popup-queue",
-      "p4FinalAcceptance": "docs/acceptance/p4-final/README.md",
+      "p4FinalAcceptance": "docs/acceptance/p4-final/README.md#независимый-аудит",
       "status": "RESEARCHED",
       "comparison": "PARTIAL",
       "currentImplementation": "P4 #54 uses one compact committed result with distinct coin and XP particles, threshold-aware rank celebration, one actionable League row and one shared rare-award slot. Next remains available during motion. Packaged Chromium motion evidence. Android USER verified the exact same victory after cold League roundtrip. Physical motion and audio checks remain open.",
@@ -4511,6 +4511,7 @@
     {
       "id": "guru-ui-gameplay-banner",
       "sourceFeatureId": "guru-ui-gameplay-banner",
+      "p4FinalAcceptance": "docs/acceptance/p4-final/README.md#независимый-аудит",
       "status": "IMPLEMENTED_UNVERIFIED",
       "comparison": "PARTIAL",
       "currentImplementation": "P4 0.5.50/55 keeps a single measured compact SDK banner across gameplay and hub routes. Android USER API 35 recorded 397 stable frames, a real demo SDK impression, return from Android Settings and both safe-zone themes. See docs/acceptance/p4-final/README.md.",
@@ -13570,7 +13571,7 @@
     {
       "id": "guru-brains-roster-asset",
       "sourceFeatureId": "guru-brains-roster-asset",
-      "p4FinalAcceptance": "docs/acceptance/p4-final/README.md",
+      "p4FinalAcceptance": "docs/acceptance/p4-final/README.md#независимый-аудит",
       "status": "IMPLEMENTED_UNVERIFIED",
       "comparison": "PARTIAL",
       "originalBehavior": "Категории ботов из конфига, выбор имён из отдельного ассета | G4 NATIVE_STATIC 2026-11-27: a221e4/224a8, PP 0xee08/0xee88; a22650/a2266c plan, a2269c random name index, a22930/34 isRobot=1. Nickname asset has 1502 entries. No identities copied. Adaptive player-strength dependence UNKNOWN. | research/games/crossmath/porting/guru-brains-plan-20261127/README.md",
