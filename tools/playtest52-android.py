@@ -303,7 +303,7 @@ try:
     solve(1);capture("victory-1",not baseline)
     click("Следующее поле");wait("^Поле 2$");capture("field-2",True)
     click("^Назад$");wait("Новая игра|Продолжить");capture("home",not baseline)
-    click("^День$");wait("Пн|Задача дня|Календарь|Сегодня");capture("daily",not baseline)
+    click("^День$");wait("^Пн$|^[а-яё]+ 20[0-9]{2}$");capture("daily",not baseline)
     click("^Режимы$");wait("^Кампания$");capture("modes",not baseline)
     click("^Профиль$");wait("Статистика по режимам|Рекорды Endless");capture("profile",not baseline)
     if not baseline:
