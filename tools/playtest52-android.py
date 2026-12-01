@@ -15,7 +15,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("apk", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("scenario", nargs="?", default="candidate",
-                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "startup"))
+                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "startup", "resources", "victory"))
 parser.add_argument("--fixture-apk", type=Path)
 parser.add_argument("--apk-sha256")
 parser.add_argument("--old-apk", type=Path)
@@ -26,9 +26,9 @@ parser.add_argument("--legacy-choices", choices=("valid", "corrupt"),
 args = parser.parse_args()
 apk, out, scenario = args.apk, args.output, args.scenario
 seeded = args.fixture_apk is not None
-if seeded and (scenario not in {"fullscreen", "daily", "banner", "upgrade", "rewarded", "league"} or not args.apk_sha256):
+if seeded and (scenario not in {"fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "resources", "victory"} or not args.apk_sha256):
     parser.error("Fixture mode requires an acceptance scenario and the exact game APK SHA-256")
-if scenario in {"banner","upgrade","rewarded","league"} and not seeded:
+if scenario in {"banner","upgrade","rewarded","league","resources","victory"} and not seeded:
     parser.error("The acceptance scenario requires the fixture APK")
 if scenario == "upgrade" and not args.old_apk:
     parser.error("The in-place upgrade must start from the P3 APK")
@@ -190,8 +190,9 @@ def install_fixture():
     if scenario == "upgrade":
         return
     instrument = fixture_package + "/.SaveFixtureInstrumentation"
-    receipt = shell("am", "instrument", "-w", "-e", "scenario", scenario, instrument, timeout=30)
-    if f"INSTRUMENTATION_RESULT: fixture={scenario}" not in receipt or "INSTRUMENTATION_CODE: -1" not in receipt:
+    fixture = {"resources":"banner","victory":"fullscreen"}.get(scenario,scenario)
+    receipt = shell("am", "instrument", "-w", "-e", "scenario", fixture, instrument, timeout=30)
+    if f"INSTRUMENTATION_RESULT: fixture={fixture}" not in receipt or "INSTRUMENTATION_CODE: -1" not in receipt:
         raise AssertionError("Fixture installation failed: " + receipt)
     shell("am", "force-stop", package)
 
@@ -419,6 +420,56 @@ def seeded_daily():
     reopened=inspect_save()
     report["daily"]["processRecovery"]={"paid":after,"reopened":reopened}
     assert after==reopened,"Daily refund state changed after process recreation"
+
+def wallet_coins():
+    balance=label(wait(r"Ресурсы\s*·\s*\d+\s*монет"))
+    return int(re.search(r"Ресурсы\s*·\s*(\d+)",balance)[1])
+
+def claim_test_reward(kind,action):
+    click(action,40)
+    observed={}
+    report.setdefault("placements",{})[kind]=observed
+    observed["shown"]=observe(rf"rewarded.shown placement={kind}",25)
+    if not observed["shown"]:
+        raise Inconclusive(f"No SDK show callback for {kind}")
+    capture(kind+"-video",False)
+    observed["dismissed"]=sdk_close(kind)
+    observed["earned"]=observe(rf"rewarded.earned_callback placement={kind}",4)
+    observed["impression"]=observe(rf"rewarded.impression placement={kind}",4)
+    if not all(observed.values()):
+        raise Inconclusive(f"SDK evidence missing for {kind}")
+
+def seeded_resources():
+    before=inspect_save()
+    launch_game()
+    original=wallet_coins()
+    click(r"Ресурсы.*монет")
+    claim_test_reward("store-coin",r"\+10 монет за видео")
+    wait("10 монет сегодня получены")
+    claim_test_reward("store-hint",r"\+1 подсказка за видео")
+    click("^Закрыть$")
+    assert wallet_coins()==original+10,"The actual Resources video must grant exactly 10 coins"
+    capture("resources-paid",True)
+    after=inspect_save()
+    assert after["credits"]==before["credits"]+1
+    launch_game()
+    assert wallet_coins()==original+10
+    assert inspect_save()==after,"Cold start must preserve both Resources grants exactly once"
+
+def seeded_victory():
+    wait(r"Поле 6 пройдено|^Отлично!$")
+    original=wallet_coins()
+    offer=r"Видео\s*·\s*\+\d+\s*монет"
+    amount=int(re.search(r"\+(\d+)",label(wait(offer)))[1])
+    claim_test_reward("win-bonus",offer)
+    wait("Бонус получен")
+    assert wallet_coins()==original+amount,"The actual victory video must grant the quoted amount"
+    capture("victory-paid",True)
+    after=inspect_save()
+    launch_game()
+    wait("Бонус получен")
+    assert wallet_coins()==original+amount
+    assert inspect_save()==after,"Cold start must preserve the victory grant exactly once"
 
 def seeded_league():
     wait(r"Поле 6 пройдено|^Отлично!$")
@@ -841,7 +892,7 @@ try:
         report["status"]="PASS"
         sys.exit(0)
     if seeded:
-        execute = {"fullscreen": seeded_fullscreen, "daily": seeded_daily, "banner": seeded_banner, "rewarded": seeded_rewarded, "league": seeded_league}
+        execute = {"fullscreen": seeded_fullscreen, "daily": seeded_daily, "banner": seeded_banner, "rewarded": seeded_rewarded, "league": seeded_league, "resources":seeded_resources, "victory":seeded_victory}
         execute[scenario]()
         report["status"] = "PASS"
         sys.exit(0)
