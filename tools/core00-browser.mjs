@@ -193,6 +193,8 @@ try {
  assert.equal(award.baseCoins,config.difficultyRewards[board15.difficulty].coins);
  await thresholdPage.screenshot({path:resolve(out,'campaign-15-unlock.png')});
  if(!before&&!p3){
+  await tap(thresholdPage,'#result-awards-open');
+  await thresholdPage.locator('#result-awards[open]').waitFor();
   await tap(thresholdPage,'#result-unlock');await thresholdPage.locator('#level').filter({hasText:'Испытание'}).waitFor();
   assert.equal((await save(thresholdPage)).attempt.freeTrack,'challenge');
  }
@@ -211,7 +213,11 @@ try {
   assert.equal(freeResult.first,true);
  }else{
   assert.equal(freeResult.relaxGoalProgress,1);
-  assert.equal(await freePage.locator('#relax-goal-result').isHidden(),false,'#37 shows the actual changed track progress inline');
+  if(!before){
+   await tap(freePage,'#result-awards-open');
+   await freePage.locator('#result-awards[open]').waitFor();
+  }
+  assert.equal(await freePage.locator('#relax-goal-result').isVisible(),true,'The result shows the actual changed track progress');
  }
  await freePage.screenshot({path:resolve(out,'relax-first-win.png')});
  await free.close();
