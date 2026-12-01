@@ -1,7 +1,7 @@
-name: Crossmath 56 additional rewarded placements
+name: Crossmath 56 Android targeted retry
 on:
   push:
-    branches: [qa/p5-56-placement-checks]
+    branches: [qa/p5-56-android-retry]
 permissions:
   contents: read
 env:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [resources, victory]
+        scenario: [daily, rewarded, upgrade-corrupt]
     env:
       SCENARIO: ${{ matrix.scenario }}
       QA_OUTPUT: .test-output/p5-android
@@ -53,6 +53,7 @@ jobs:
           timeout 150 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb devices -l > "$QA_OUTPUT/adb-devices.txt"
           adb shell svc power stayon true
+          adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell input keyevent 82
           game="$(find .ci-native -name app-releaseCheck.apk -print -quit)"
           fixture="$(find .ci-native -name crossmath-save-fixtures.apk -print -quit)"

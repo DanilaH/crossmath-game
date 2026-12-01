@@ -703,6 +703,11 @@ def sdk_visual_control(kind):
             if (all(pixels.getpixel(point)<170 for point in strokes)
                     and all(pixels.getpixel(point)>210 for point in spaces)):
                 return "close", (1014,y)
+            # The same end-card SDK control also uses a light X on a dark circle.
+            ink=min(pixels.getpixel(point) for point in strokes)
+            surround=max(pixels.getpixel(point) for point in ((1006,y),(1022,y),(1014,y-8),(1014,y+8)))
+            if surround<85 and ink-surround>55:
+                return "close", (1014,y)
         for rows, background in [(range(168,238),0),(range(1200,1350),255)]:
             for y in rows:
                 glyph=((1006,y-7),(1006,y+7),(1010,y),(1016,y),(1025,y-7),(1025,y+7))
