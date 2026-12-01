@@ -13,6 +13,7 @@ const video = process.env.PT53_VIDEO === '1';
 const trace = process.env.PT53_TRACE === '1';
 const faults = process.env.PT53_FAULTS === '1';
 const geometryOnly = process.env.PT53_GEOMETRY === '1';
+const gate = process.env.PT53_GATE === '1';
 const counts = Number(process.env.PT53_COUNT ?? (video ? 3 : 16));
 const idle = Number(process.env.PT53_IDLE ?? (video ? 0 : 60000));
 const now = '2026-12-01T12:00:00Z';
@@ -28,12 +29,13 @@ const faultResults = [];
 const geometryResults = [];
 
 async function observeFrames(page, marker) {
-  await page.evaluate(marker => {
+  await page.evaluate(({marker,trace}) => {
     const p = window.pt53 = {rows: [], intervals: [], longTasks: [], reads: {down: 0, move: 0, moveFrame: 0, up: 0},
       unchangedHoverWrites: 0, saves: [], delay: 0, reject: false, loseReply: false};
     const ghost = document.querySelector('#ghost'), board = document.querySelector('#board');
     const dock = document.querySelector('#pause');
     let active, observed, previousFrame, input;
+    const mark=(phase,row=active)=>{if(trace&&row)performance.mark(`pt53:${row.sequence}:${phase}`);};
     let dot;
     if (marker) {
       dot = document.createElement('i');
@@ -64,13 +66,14 @@ async function observeFrames(page, marker) {
       if (event.pointerType !== 'touch' || !event.isPrimary) return;
       if (type === 'down') {
         if (!event.target.closest('#tray [data-token],#board [data-cell]')) return;
-        active = {down: performance.now(), moves: [], writes: []};
+        active = {sequence:p.rows.length+1,down: performance.now(), moves: [], writes: []};
         p.rows.push(active);
+        mark('down');
       }
       if (!active) return;
       input = type === 'cancel' ? undefined : type;
       if (type === 'move') active.moves.push({at: performance.now(), x: event.clientX, y: event.clientY});
-      if (type === 'up') active.up = performance.now();
+      if (type === 'up') {active.up=performance.now();mark('up');}
       if (type === 'cancel') active = undefined;
       if (dot) {
         Object.assign(dot.style, {left: event.clientX + 'px', top: event.clientY + 'px'});
@@ -81,6 +84,10 @@ async function observeFrames(page, marker) {
     new MutationObserver(mutations => {
       if (!active) return;
       const now = performance.now();
+      if(active.ack&&!active.committedDom&&ghost.hidden&&!dock.disabled&&board.querySelector('.placed')){
+        active.committedDom=now;
+        mark('dom');
+      }
       for (const change of mutations) {
         if (change.target === ghost && !ghost.hidden) {
           active.pickupDom ??= now;
@@ -113,7 +120,7 @@ async function observeFrames(page, marker) {
       const result = await transact.call(this, plugin, method, options);
       sample.storageReply = performance.now();
       if (p.loseReply) throw Error('QA transport rejection after commit');
-      if (row && result.applied) row.ack = sample.storageReply;
+      if (row && result.applied) {row.ack=sample.storageReply;mark('ack',row);}
       return result;
     };
     if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
@@ -126,6 +133,7 @@ async function observeFrames(page, marker) {
       // Pickup is published synchronously before rAF. Motion is sampled after
       // the frame's callbacks so its RAF-driven transform can be observed.
       if(active&&!ghost.hidden)active.pickupFrame??=performance.now();
+      if(active?.committedDom&&!active.rafAfterDom){active.rafAfterDom=performance.now();mark('raf');}
       if(active)setTimeout(() => {
         if(!active)return;
         const observedAt = performance.now();
@@ -140,13 +148,14 @@ async function observeFrames(page, marker) {
         }
         if (active.ack && board.querySelector('.placed') && !dock.disabled && ghost.hidden) {
           active.committedFrame ??= observedAt;
+          mark('observed');
           active = undefined;
         }
       },0);
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-  }, marker);
+  }, {marker,trace});
 }
 
 try {
@@ -166,7 +175,7 @@ try {
       const traceEvents = [];
       if (trace) {
         client.on('Tracing.dataCollected', ({value}) => traceEvents.push(...value));
-        await client.send('Tracing.start', {categories: 'devtools.timeline,disabled-by-default-devtools.timeline.frame,blink.user_timing'});
+        await client.send('Tracing.start', {categories: 'devtools.timeline,disabled-by-default-devtools.timeline.frame,disabled-by-default-devtools.timeline.stack,blink.user_timing'});
       }
       await observeFrames(page, video);
       const idleStats = rate === 1 && width === 390 && idle ? await page.evaluate(async duration => {
@@ -229,6 +238,13 @@ try {
       await touch('touchCancel');
       assert.deepEqual((await save(page)).attempt.placements, {});
       const measured = await page.evaluate(() => window.pt53);
+      if(gate){
+        const placed=measured.rows.filter(row=>row.ack);
+        assert.equal(placed.length,counts,'Every intended drop receives exactly one committed ACK');
+        assert.ok(placed.every(row=>row.committedFrame>=row.ack),'Every ACK produces a committed frame observation');
+        assert.equal(measured.reads.move+measured.reads.moveFrame,0,'Movement does not read DOM geometry');
+        assert.equal(measured.unchangedHoverWrites,0,'Stable target does not rewrite hover');
+      }
       let layoutInMove;
       if (trace) {
         const complete = new Promise(done => client.once('Tracing.tracingComplete', done));
