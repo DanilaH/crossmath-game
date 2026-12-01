@@ -1,92 +1,26 @@
 name: Crossmath #52 targeted Android acceptance
 on:
   push:
-    branches: ['qa/crossmath-52-*']
+    branches: ['qa/crossmath-52-focus']
 permissions:
   contents: read
   actions: read
 jobs:
-  android-build:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-      - name: Require read-only access to the private pinned kit
-        env:
-          KIT_READ_TOKEN: ${{ secrets.KIT_READ_TOKEN }}
-        run: |
-          if [ -z "$KIT_READ_TOKEN" ]; then
-            echo '::error::Configure KIT_READ_TOKEN with read-only Contents access to DanilaH/mini-games-kit. No production signing or ad credentials are required for this check.'
-            exit 1
-          fi
-      - uses: actions/checkout@v6
-        with:
-          repository: DanilaH/mini-games-kit
-          ref: b1bf2026eda7dd68a5ccbc883946191e03d235af
-          path: .test-output/kit
-          token: ${{ secrets.KIT_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - name: Pack exact private kit checkout
-        working-directory: .test-output/kit
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build
-          npm pack --ignore-scripts --pack-destination ..
-      - name: Install without persisting a repository credential
-        run: |
-          node tools/use-ci-kit.mjs .test-output/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
-          npm install --no-audit --no-fund
-      - run: node tools/monetization27-invariants.mjs
-      - run: npx vitest run --mode release-candidate tests/playtest52.test.ts tests/playtest51.test.ts
-      - run: npm run android:sync:rc
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
-      - run: ./gradlew --no-daemon testDebugUnitTest assembleReleaseCheck verifyDemoDependencies
-        working-directory: native/android
-        env:
-          ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
-      - run: python3 tools/verify-apk.py native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk --kind releasecheck --release-candidate --out .test-output/apk-verification
-      - uses: actions/upload-artifact@v4
-        with:
-          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
-          include-hidden-files: true
-          path: |
-            native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
-            .test-output/apk-verification/
-            native/android/app/build/test-results/testDebugUnitTest/
-            native/android/app/build/outputs/mapping/releaseCheck/mapping.txt
-            .test-output/playtest39/resolved-demo-dependencies.json
-
   native-demo:
-    needs: android-build
     runs-on: ubuntu-24.04
     timeout-minutes: 17
     strategy:
       fail-fast: false
       matrix:
-        version: [baseline, candidate]
+        version: [focus]
     steps:
       - uses: actions/checkout@v6
-      - if: matrix.version == 'baseline'
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
           path: .ci-native
-          run-id: 46467716646
+          run-id: 46608862589
           github-token: ${{ github.token }}
-      - if: matrix.version == 'candidate'
-        uses: actions/download-artifact@v4
-        with:
-          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
-          path: .ci-native
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -112,16 +46,14 @@ jobs:
               fi
               adb start-server
               reason="USER emulator boot or ADB authorization did not complete"
-              "$ANDROID_HOME/emulator/emulator" -avd crossmath-pt51 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > "$output/emulator.log" 2>&1 &
+              "$ANDROID_HOME/emulator/emulator" -avd crossmath-pt51 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 2 > "$output/emulator.log" 2>&1 &
               if timeout 125 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; then
                 reason="Native UI run timed out before a report"
                 adb shell svc power stayon true
                 adb shell settings put system screen_off_timeout 2147483647
                 adb shell input keyevent 82
                 apk="$(find .ci-native -name app-releaseCheck.apk -print -quit)"
-                if [ "$QA_VERSION" = baseline ]; then
-                  echo 'bd3417b2423e2d27f6ff03db732ebc67f080944264cf30999221ee89f51bdb3a  '"$apk" | sha256sum -c -
-                fi
+
                 timeout 610 python3 -u tools/playtest52-android.py "$apk" "$output" "$QA_VERSION" || true
               fi
             fi

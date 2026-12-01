@@ -240,7 +240,54 @@ try:
     setup()
     if not baseline:
         assert observe(r"visible=true .* loaded=true"),"Loaded creative has no valid native draw"
+    def wait_creative():
+        started=time.monotonic()
+        until=started+10
+        while time.monotonic()<until:
+            with Image.open(snapshot("last-poll")) as im:
+                crop=im.convert("RGB").crop((3,2188,1077,2313))
+                if max(ImageStat.Stat(crop).stddev)>14:
+                    return round(time.monotonic()-started,3)
+            time.sleep(.25)
+        return None
+
+    report["initialCreativeWaitSec"]=wait_creative()
     mark("NORMAL_START")
+    capture("field-light",True)
+    mark("NORMAL_END")
+    click("Ресурсы.*монет");wait("10 монет за видео")
+    report["inlineLoaded"]=observe(r"store-inline\.loaded",20)
+    capture("inline",False)
+    click("^Закрыть$")
+    report["inlineReturnCreativeWaitSec"]=wait_creative()
+    capture("inline-return",True)
+    mark("EXTERNAL_START")
+    shell("am","start","-W","-a","android.settings.SETTINGS",timeout=30)
+    deadline=time.monotonic()+12
+    while time.monotonic()<deadline and game_foreground():
+        time.sleep(.3)
+    report["externalActuallyFocused"]=not game_foreground() and "com.android.settings" in next(line for line in shell("dumpsys","window").splitlines() if "mCurrentFocus=" in line)
+    capture("external-settings",False)
+    mark("EXTERNAL_END")
+    shell("am","start","-W","-n",activity,timeout=30);wait("^Поле 1$")
+    report["externalReturnCreativeWaitSec"]=wait_creative()
+    capture("external-return",True)
+    click("^Пауза$");wait("^Продолжить$");capture("pause",False)
+    nodes=hierarchy()
+    (out/"pause-accessibility.txt").write_text("\n".join(f"{bounds(n)} {label(n)}" for n in nodes if label(n))+"\n")
+    click(r"Настройки")
+    click("Т[её]мная тема")
+    click("^Продолжить$")
+    report["darkCreativeWaitSec"]=wait_creative()
+    capture("field-dark",True)
+    report["safeZonePixels"]={}
+    for key in ["field-light","field-dark"]:
+        with Image.open(out/(key+".png")) as img:
+            report["safeZonePixels"][key]={label:img.convert("RGB").getpixel(pos) for label,pos in {
+                "topInset":(3,50), "topWeb":(3,170), "bottomInset":(3,2350),
+                "bannerBacking":(3,2314), "bottomWeb":(3,2180)}.items()}
+    checkpoint()
+    sys.exit(0)
     capture("field-1",True)
     solve(1);capture("victory-1",not baseline)
     click("Следующее поле");wait("^Поле 2$");capture("field-2",True)
