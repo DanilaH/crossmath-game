@@ -32,6 +32,7 @@ body.dark #result-dim {--result-shade:#08090b;}
 #result-xp-icon i {width:12px;height:12px;background:var(--action-ink);border-radius:3px;transform:rotate(45deg);}
 #result-no-reward {margin:0;font-size:13px;color:var(--play-muted);}
 #result-league-open,#result-awards-open {display:block;min-height:44px;width:100%;padding:4px 8px;border:1px solid var(--play-line);border-radius:10px;background:var(--action-wash);color:var(--play-ink);text-align:left;font-weight:650;line-height:1.15;}
+#result-league-open {min-height:46px;border-radius:8px;}
 #league-result {display:grid;grid-template-columns:30px minmax(0,1fr) auto 8px;align-items:center;gap:7px;}
 #league-result .league-avatar {width:28px;height:28px;flex-basis:28px;}
 #result-league-gain {font-size:13px;}

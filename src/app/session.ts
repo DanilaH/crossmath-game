@@ -1,3 +1,5 @@
+import {matchesLeagueResult} from '../meta/leagueOrigin';
+import type {LeagueResultReturn} from '../meta/leagueOrigin';
 import {discoveryAvailable} from '../meta/discovery';
 import type {DiscoveryKey} from '../meta/discovery';
 import type {Attempt} from '../core/types';
@@ -310,12 +312,28 @@ export class GameSession {
     if(JSON.stringify(next.meta)===JSON.stringify(this.state.meta)&&!this.hasLeagueUpdate())return false;
     this.busy=true;try{await this.persist(next,0);return true;}finally{this.finishWrite();}
   }
-  async navigate(screen:MetaScreen,elapsed=0,calendarTrophyMonth?:string,today=false,resultAction:'home'|'next'='home'):Promise<boolean>{
-    if(this.busy||screen==='league'&&!leagueEnabled||screen==='play'&&this.suspendedAttempt)return false;this.busy=true;
+  openLeagueFromResult(origin:LeagueResultReturn,seen:boolean):Promise<boolean>{
+    return this.navigate('league',0,undefined,false,'home',{origin,seen});
+  }
+
+  async navigate(screen:MetaScreen,elapsed=0,calendarTrophyMonth?:string,today=false,resultAction:'home'|'next'='home',leagueEntry?:{origin:LeagueResultReturn;seen:boolean}):Promise<boolean>{
+    if(this.busy||screen==='league'&&!leagueEnabled||screen==='play'&&this.suspendedAttempt)return false;
+    if(leagueEntry&&(screen!=='league'||this.state.meta.screen!=='play'||!matchesLeagueResult(this.state,leagueEntry.origin)))return false;
+    this.busy=true;
     try{
       const next=structuredClone(this.state);next.meta.screen=screen;next.attempt.userPaused=false;
       if(screen==='calendar'&&today){refreshDay(next,this.now());next.meta.calendarSelectedDay=next.meta.effectiveDay;}
-      if(screen==='league'&&this.state.meta.screen!=='league')next.meta.leagueOrigin=this.state.meta.screen==='home'?'home':'profile';
+      if(screen!=='league'||this.state.meta.screen!=='league')delete next.meta.leagueResultReturn;
+      if(screen==='league'&&this.state.meta.screen!=='league'){
+        next.meta.leagueOrigin=this.state.meta.screen==='home'?'home':'profile';
+        if(leagueEntry){
+          next.meta.leagueResultReturn=leagueEntry.origin;
+          if(leagueEntry.seen&&next.result?.discoveryOffers?.includes('league')&&discoveryAvailable(next,'league')){
+            const discovery=next.meta.discovery??={version:1,seen:[]};
+            if(!discovery.seen.includes('league'))discovery.seen.push('league');
+          }
+        }
+      }
       if(screen==='album')next.meta.albumOrigin=this.state.meta.screen==='profile'?'profile':'home';
       delete next.meta.calendarTrophyMonth;
       if(screen==='calendar' && calendarTrophyMonth)next.meta.calendarTrophyMonth=calendarTrophyMonth;

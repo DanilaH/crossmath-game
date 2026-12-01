@@ -99,7 +99,7 @@ export function nextFragmentText(save:Save):string {
   const remaining=workshopTarget(save.profile.solvedIds.length,save.profile.fragments)?.remaining;
   return localize(save.settings.language,`Новых полей до детали: ${remaining??0}`,`New boards until next part: ${remaining??0}`);
 }
-interface Actions { joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; discover:()=>Promise<void>; blocking:(blocked:boolean)=>void }
+interface Actions { openResultLeague:()=>void; joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; discover:()=>Promise<void>; blocking:(blocked:boolean)=>void }
 const partsEN = [
   ['Frame','Rods','Left beads','Right beads'],
   ['Tray','Units','Fives','Tens'],
@@ -444,6 +444,8 @@ export class MetaView {
           this.t(`Поле ${next}`,`Board ${next}`),()=>this.actions.newGame('campaign')));
       }
       if(product.candidate){
+        const savedFree=storedSlot(save,'free')?.attempt;
+        if(savedFree?.status==='playing')games.append(this.freeResumeEntry(save,savedFree,'choice-free-resume'));
         if(wins>=config.unlockProposal.freePlayAfterNewWins)games.append(this.freeChoiceEntry(save,'choice-free'));
       }else for (const track of freeTracks) {
         const threshold=track==='relax'?config.unlockProposal.freePlayAfterNewWins:challengeUnlockWins;
@@ -466,12 +468,7 @@ export class MetaView {
     const games=el('div','mode-group mode-options');
     const savedFree=storedSlot(save,'free')?.attempt;
     if(product.candidate){
-      if(savedFree?.status==='playing'){
-        const tier=difficultyLabel(getPuzzle(savedFree.puzzleId).difficulty,this.language);
-        const elapsed=save.settings.timerVisible?` · ${formatDuration(savedFree.elapsedPlaying,this.language)}`:'';
-        games.append(this.modeButton('relax','free-resume',this.t('Продолжить свободную игру','Continue Free Play'),
-          `${tier} · ${this.t('Есть сохранение','Saved board')}${elapsed}`,this.actions.resumeFree));
-      }
+      if(savedFree?.status==='playing')games.append(this.freeResumeEntry(save,savedFree,'free-resume'));
       games.append(this.freeChoiceEntry(save,'free-open'));
     }else{
       if (savedFree?.status==='playing'&&!savedFree.freeTrack) {
@@ -484,10 +481,22 @@ export class MetaView {
     this.root.append(games);
   }
 
+  private freeResumeEntry(save:Save,attempt:Save['attempt'],id:string):HTMLButtonElement {
+    const tier=difficultyLabel(getPuzzle(attempt.puzzleId).difficulty,this.language);
+    const elapsed=save.settings.timerVisible?` · ${formatDuration(attempt.elapsedPlaying,this.language)}`:'';
+    const button=this.modeButton('relax',id,this.t('Продолжить свободную игру','Continue Free Play'),
+      `${tier} · ${this.t('Есть сохранение','Saved board')}${elapsed}`,this.actions.resumeFree);
+    button.classList.add('mode-option--wide');
+    return button;
+  }
+
   private freeChoiceEntry(save:Save,id:string):HTMLButtonElement {
     const locked=save.profile.solvedIds.length<config.unlockProposal.freePlayAfterNewWins;
-    const button=this.modeButton('relax',id,this.t('Свободная игра','Free Play'),
+    const resume=storedSlot(save,'free')?.attempt.status==='playing';
+    const label=resume?this.t('Новая свободная игра','New Free Play'):this.t('Свободная игра','Free Play');
+    const button=this.modeButton('relax',id,label,
       locked?this.unlockText(config.unlockProposal.freePlayAfterNewWins):'',()=>this.openDifficulty(save,button));
+    button.classList.add('mode-option--wide');
     button.disabled=this.disabled||locked;
     button.setAttribute('aria-haspopup','dialog');
     return button;
@@ -912,7 +921,6 @@ export class MetaView {
     const p = save.profile;
     const c = save.career;
     this.heading(this.t('Профиль', 'Profile'));
-    if(leagueEnabled)this.root.append(leagueEntry(save,()=>this.actions.navigate('league'),this.disabled));
     const rank = this.button('', () => this.openRank(save, 'profile-rank'), 'profile-rank');
     rank.classList.add('mode-option');
     rank.setAttribute('aria-haspopup', 'dialog');
@@ -924,12 +932,14 @@ export class MetaView {
     rankBar.setAttribute('aria-hidden','true');
     rankBar.style.setProperty('--rank-progress',`${100*p.xp/tier}%`);
     rankCopy.append(rankBar);
-    rank.append(menuIcon('rank'),rankCopy,this.arrow());
+    rank.append(rankCopy,this.arrow());
 
     const latest = Object.entries(c.achievements).reduce<string | undefined>((id, [candidate, entry]) =>
       !id || entry.earnedAt >= c.achievements[id]!.earnedAt ? candidate : id, undefined);
     const achievement = config.achievements.find(badge => badge.id === latest);
     const header = el('section','profile-hero');
+    const identity=el('div','profile-identity');
+    identity.append(rank);
     if (achievement) {
       const recent = el('div','profile-achievement');
       const achieved = achievementIcon(achievement.id,true);
@@ -938,16 +948,16 @@ export class MetaView {
       caption.append(el('span','muted',this.t('Последний знак','Latest badge')),
         el('strong','',this.t(achievement.titleRU,achievement.titleEN)));
       recent.append(achieved,caption);
-      header.append(recent);
+      identity.append(recent);
     } else {
       const first = config.achievements.find(badge=>badge.metric==='distinctWins');
-      if (first) header.append(el('p','achievement-goal',this.t(
+      if (first) identity.append(el('p','achievement-goal',this.t(
         `${first.titleRU} · ${achievementValue(save,first.metric)}/${first.threshold}`,
         `${first.titleEN} · ${achievementValue(save,first.metric)}/${first.threshold}`)));
     }
-    header.prepend(leagueAvatar('self',save.settings.avatarIndex??0));
-    header.append(rank);
+    header.append(leagueAvatar('self',save.settings.avatarIndex??0),identity);
     this.root.append(header);
+    if(leagueEnabled)this.root.append(leagueEntry(save,()=>this.actions.navigate('league'),this.disabled,'profile'));
 
     const overview = el('dl','profile-overview');
     for (const [label, value] of [
@@ -1206,7 +1216,7 @@ export class MetaView {
     };
     league.hidden=!showLeague;
     if(unseen('league'))league.dataset.discovery='league';else delete league.dataset.discovery;
-    league.onclick=()=>{void this.actions.discover().catch(()=>{}).then(()=>this.actions.navigate('league'));};
+    league.onclick=this.actions.openResultLeague;
     panel.replaceChildren();
     if(daily||candidate&&quests){
       const cluster=el('div','result-meta-row');

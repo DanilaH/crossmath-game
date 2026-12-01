@@ -1,3 +1,4 @@
+import type {LeagueResultReturn} from './leagueOrigin';
 import type {DiscoveryState} from './discovery';
 import type { FreeTrack } from '../content/rotation';
 import type { Attempt, Difficulty, Mode } from '../core/types';
@@ -26,6 +27,7 @@ export interface MetaState {
   calendarSelectedDay?: string;
   albumOrigin?: 'home'|'profile';
   leagueOrigin?: 'home'|'profile';
+  leagueResultReturn?: LeagueResultReturn;
   trackGoalWins?: Partial<Record<TrackWinGoalId,true>>;
   freeIssuance?: FreeIssuance;
   freeTierIssuance?:FreeTierIssuance;

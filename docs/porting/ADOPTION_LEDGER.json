@@ -4444,6 +4444,10 @@
       "nextAction": "Сохранить атомарность и воспроизводить отдельные собственные overlay-события из квитанций: same result, 1× звук, skip/фон/сохранение, без повторного начисления. После нового owner review. | #41 own538 candidate: verify docs/acceptance/playtest41/README.md and exact per-commit CI, then physical phone timing/feel; original source status/parity remains unchanged. | P2 final own540/45: #40 CI600 / #41 CI604 software acceptance; #42/#43 exact CI and stable APK proof in PR4. Complete actual Android/SDK/update/physical feel from docs/acceptance/playtest43/PHONE_CHECKLIST_RU.md; no runtime/donor parity inferred. Real IDs/production/custom telemetry remain disabled and #35 PAUSED.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/6c8542981d292a8dd4621cd855cb18dab127b48b/research/games/crossmath/porting/guru-runtime-418-20261123/README.md",
       "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/9fa8ab94a7bfa21d343163d922f8395a720fb495/src/ui/metaView.ts",
+      "playtest55": {
+        "scope": "Own roundtrip from the victory League row to the committed result, including cold launch",
+        "evidence": "docs/acceptance/playtest55/README.md"
+      },
       "playtest54": {
         "scope": "Own compact result candidate, based on the observed order of the award sequence",
         "evidence": "docs/acceptance/playtest54/README.md",
@@ -13568,13 +13572,14 @@
       "status": "IMPLEMENTED_UNVERIFIED",
       "comparison": "PARTIAL",
       "originalBehavior": "Категории ботов из конфига, выбор имён из отдельного ассета | G4 NATIVE_STATIC 2026-11-27: a221e4/224a8, PP 0xee08/0xee88; a22650/a2266c plan, a2269c random name index, a22930/34 isRobot=1. Nickname asset has 1502 entries. No identities copied. Adaptive player-strength dependence UNKNOWN. | research/games/crossmath/porting/guru-brains-plan-20261127/README.md",
-      "currentImplementation": "Own 48 bilingual nicknames and 16 portraits retained; nine unique identities, adjacent-week rosters differ and remain stable within the week. No donor nicknames/assets; category and daily template are independent.",
+      "currentImplementation": "P4 #55: newly generated weeks draw from 192 own fictional aliases in four script pools. Existing rosters, avatars, plan hashes and standings retain their saved values. The 16 own portraits and the independently seeded schedules continue to apply.",
       "codePath": "src/meta/league.ts · src/meta/leagueSchedule.ts · src/app/model.ts",
       "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/5e465c9a76d951b14fb608ef42feaa9aa878752f/src/meta/league.ts",
       "stage": "LEAGUE #22 research follow-up; separate owner approval",
       "dependencies": "Versioned own policy and unchanged v1/v2 persisted plans; numeric calibration and physical Android acceptance remain open.",
       "nextAction": "Owner playtest/approval of calibrated v3 and separate weekly prize option/eligibility; permanent activation and physical Android remain open. No source live prize or RNG parity claim.",
       "evidenceRef": "https://github.com/DanilaH/mini-games-kit/blob/5cee4ac787d16afaab8edd3cd6e809bdf7d42448/research/games/crossmath/porting/guru-brains-plan-20261127/README.md",
+      "playtest55Evidence": "docs/acceptance/playtest55/README.md",
       "reviewedVersion": "0.5.24 / 29",
       "reason": "Source behavior recovered, no gameplay change or production approval in this research.",
       "league22GuruEvidence": {

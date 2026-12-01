@@ -8,7 +8,7 @@
   background:var(--mode-tile); color:var(--play-ink); gap:8px;
 }
 .mode-options .mode-option:disabled { opacity:.83; }
-.mode-options .mode-option--campaign, .mode-options .mode-option--endless { grid-column:1 / -1; }
+.mode-options :is(.mode-option--campaign,.mode-option--endless,.mode-option--wide) { grid-column:1 / -1; }
 .mode-options .mode-option--campaign { background:var(--home-green,var(--workbench-wash)); border-color:var(--home-green-edge,var(--play-line)); }
 .mode-options .mode-option--relax, .mode-options .mode-option--challenge {
   grid-template-columns:minmax(0,1fr);
@@ -17,6 +17,8 @@
 .mode-options .mode-option--relax .nav-arrow, .mode-options .mode-option--challenge .nav-arrow {
   position:absolute; top:9px; right:9px;
 }
+.mode-options .mode-option--wide { grid-template-columns:auto minmax(0,1fr) auto; align-items:center; }
+.mode-options .mode-option--wide .nav-arrow { position:static; }
 .mode-options .mode-option--challenge { background:var(--home-wood,var(--reward-wash)); }
 .mode-options .mode-option--endless { background:var(--home-date,var(--mode-tile)); }
 .mode-options .mode-option .menu-icon { width:31px; height:31px; }
@@ -79,17 +81,20 @@
 .collection-complete { display:flex; align-items:center; gap:8px; padding:10px; border:1px solid var(--reward-edge); border-radius:13px; background:var(--reward-wash); }
 
 #hub[data-screen="profile"] .profile-hero {
-  display:grid; gap:10px; padding:11px;
+  display:grid; grid-template-columns:52px minmax(0,1fr); align-items:start; gap:10px; padding:11px;
   border:1px solid var(--home-green-edge); border-radius:16px;
   background:var(--home-green); color:var(--home-ink);
 }
+#hub[data-screen="profile"] .profile-hero > .league-avatar { width:52px; height:52px; align-self:center; }
+#hub[data-screen="profile"] .profile-identity { display:grid; min-width:0; gap:6px; }
+#hub[data-screen="profile"] .league-entry > .menu-icon { width:36px; height:36px; }
 #hub[data-screen="profile"] :is(.profile-achievement,.achievement-goal) { margin:0; padding:3px; border:0; background:transparent; }
 #hub[data-screen="profile"] .profile-achievement { display:flex; gap:10px; align-items:center; }
 .achievement-stamp { display:grid; place-items:center; flex:0 0 38px; height:38px; border-radius:12px; rotate:-4deg; color:#6a481d; background:#f5d788; font-weight:850; }
 .achievement-copy { display:grid; gap:2px; }
 .achievement-copy strong { font-size:1.12em; }
 #profile-rank {
-  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px;
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px;
   padding:8px; border:1px solid var(--home-green-edge); border-radius:10px;
   background:var(--play-panel);
 }

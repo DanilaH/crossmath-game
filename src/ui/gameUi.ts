@@ -1,3 +1,4 @@
+import {leagueBackScreen,wonResultOrigin} from '../meta/leagueOrigin';
 import {navigationFocus} from './navigationFocus';
 import {ResourceSheet} from './resourceSheet';
 import {discoveryKeys} from '../meta/discovery';
@@ -111,6 +112,7 @@ export class GameUi {
     this.resultPresentation=new ResultPresentation(()=>session.state,(key,generation)=>this.feedback.resultCue(key,generation),active=>this.feedback.cancelPresentation(active));
     this.board=new BoardView($('board'),$('tray'),$('note'),this.feedback,()=>this.busy||session.writing||this.blocked||this.saveFailed||!this.ready,()=>this.reduced(),(action,metadata)=>this.command(action,metadata),()=>this.language);
     this.meta=new MetaView($('hub'),{
+      openResultLeague:()=>this.openResultLeague(),
       joinLeague:()=>{this.run(async()=>({committed:await session.enterLeague()}));},
       navigate:(screen,history,today)=>this.navigate(screen,history,today),campaign:()=>this.open((_,time)=>session.openCampaign(time),'campaign'),
       trophy:month=>this.run(async time=>({committed:await session.navigate('calendar',time,month)}),()=>{this.leaveModal();window.scrollTo(0,0);requestAnimationFrame(()=>$('month-trophy')?.focus({preventScroll:true}));}),
@@ -147,6 +149,7 @@ export class GameUi {
     const endDialog=$<HTMLDialogElement>('end-run-dialog');
     $('end-run-no').onclick=()=>this.keepPlayingEndless();
     endDialog.addEventListener('cancel',event=>{event.preventDefault();this.keepPlayingEndless();});
+    document.addEventListener('keydown',this.leagueKeyboardBack);
     $('home').onclick=()=>this.session.state.meta.screen==='album' ? this.leaveWorkshop() : this.session.state.meta.screen==='league'?this.leaveLeague():this.navigate('home');
     $('home-from-pause').onclick=()=>this.navigate('home');
     $('result-main').onclick=()=>this.navigate('home');
@@ -276,7 +279,21 @@ export class GameUi {
     this.run(async time=>({committed:await this.session.endRun(time)}),()=>this.leaveModal());
   }
   private leaveWorkshop():void { this.navigate(this.session.state.meta.albumOrigin??'home'); }
-  private leaveLeague():void { this.navigate(this.session.state.meta.leagueOrigin??'profile'); }
+  private leaveLeague():void { this.navigate(leagueBackScreen(this.session.state)); }
+  private readonly leagueKeyboardBack=(event:KeyboardEvent):void=>{
+    if(event.key!=='Escape'||event.defaultPrevented||this.session.state.meta.screen!=='league'||document.querySelector('dialog[open]'))return;
+    if(this.onBack())event.preventDefault();
+  };
+  private openResultLeague():void {
+    const save=this.session.state,origin=wonResultOrigin(save);
+    if(!origin||save.meta.screen!=='play'||this.busy||this.blocked||this.session.writing||this.saveFailed)return;
+    const seen=this.visibleDiscoveries()?.keys.includes('league')??false;
+    this.run(async()=>({committed:await this.session.openLeagueFromResult(origin,seen)}),()=>{
+      if(this.session.state.meta.screen!=='league')return;
+      this.leaveModal();
+      requestAnimationFrame(()=>navigationFocus($('deep-title')));
+    });
+  }
   private navigate(screen: MetaScreen, campaignHistory = false, today = false): void {
     const from=this.session.state.meta.screen;
     if (from===screen||this.busy||this.session.writing||this.saveFailed) return;
@@ -289,7 +306,13 @@ export class GameUi {
       this.leaveModal();
       requestAnimationFrame(()=>{
         if (campaignHistory) this.meta.openCampaignHistory();
-        else if (screen==='play') navigationFocus($('level'));
+        else if(screen==='play'){
+          if(from==='league'&&this.session.state.result){
+            $('result-body').scrollTop=0;
+            const row=$('result-league-open');
+            navigationFocus(row.hidden?$('result-title'):row);
+          }else navigationFocus($('level'));
+        }
         else if (screen==='album'||screen==='league') navigationFocus($('deep-title'));
         else {
           const back=(from==='album'||from==='league')&&(screen==='home'||screen==='profile');
@@ -1040,5 +1063,5 @@ export class GameUi {
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
   }
   onBack():boolean{if(this.adPrivacy.onBack()||this.resources?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.adPrivacy.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  dispose():void{this.disposed=true;document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.adPrivacy.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

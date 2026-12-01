@@ -156,6 +156,10 @@ export class ResultPresentation {
     const place=node('span','result-league-place');
     place.id='result-league-place';
     $('league-result').replaceChildren(portrait,gain,place);
+    const points=r.league?.points,position=r.league?.toPlace;
+    const activation=ru?'Открыть Лигу':'Open League';
+    league.setAttribute('aria-label',[activation,position===undefined?'':ru?`${position} место`:`Place ${position}`,
+      points===undefined?'':`+${quantity(language,points,'point')}`].filter(Boolean).join(' · '));
     this.leagueLabels(r.league,language,true);
   }
 

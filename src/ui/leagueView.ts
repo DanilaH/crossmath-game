@@ -1,3 +1,4 @@
+import {leagueAliasVersion} from '../meta/leagueAliases';
 import {product} from '../product/releaseProfile';
 import {quantity} from './locale';
 import type {Save} from '../app/model';
@@ -21,11 +22,11 @@ export function leagueMedal(place:number,tier:string):HTMLElement{
  medal.append(el('i','medal-ribbon left'),el('i','medal-ribbon right'),el('span','medal-disc',String(place)));
  return medal;
 }
-export function leagueEntry(save:Save,open:()=>void,disabled:boolean):HTMLButtonElement{
+export function leagueEntry(save:Save,open:()=>void,disabled:boolean,surface:'home'|'profile'='home'):HTMLButtonElement{
  const en=save.settings.language==='en',button=el('button','mode-option league-entry');button.id='league-open';button.disabled=disabled;
  const state=save.league,week=state?.active,self=week&&leagueRows(week,state.lastSeenAt).find(r=>r.id==='self');
  const copy=el('span','quick-copy');copy.append(el('strong','',en?'League':'Лига'),el('span','quick-status',save.leagueQuarantine?(en?'Temporarily unavailable':'Временно недоступна'):self?(en?`${self.place} place · ${self.points} points`:`${self.place} место · ${self.points} очк.`):(en?'Weekly standings':'Недельная таблица')));
- button.append(leagueAvatar('self',save.settings.avatarIndex??0),copy,el('span','quick-arrow','›'));button.onclick=open;return button;
+ button.append(surface==='profile'?menuIcon('rank'):leagueAvatar('self',save.settings.avatarIndex??0),copy,el('span','quick-arrow','›'));button.onclick=open;return button;
 }
 export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date().toISOString()):HTMLElement{
  const en=save.settings.language==='en',t=(ru:string,eng:string)=>en?eng:ru,root=el('section','league-page');
@@ -50,7 +51,13 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
    const row=leagueDisplayRow(source,scope),li=el('li',row.id==='self'?'league-row is-self':'league-row');li.dataset.opponent=row.id;li.dataset.points=String(row.points);li.dataset.place=String(row.place);
    if(row.place<=3)li.classList.add('leader','leader-'+row.place);
    const rank=el('span','league-place',String(row.place));rank.setAttribute('aria-label',t(`Место ${row.place}`,`Place ${row.place}`));
-   li.append(rank,leagueAvatar(row.id,row.id==='self'?(save.settings.avatarIndex??0):row.avatar),el('strong','league-name',row.name[en?1:0]),el('strong','league-points',String(row.points)));list.append(li);
+   const alias=row.name[en?1:0],name=el('strong','league-name',alias);
+   if(/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(alias))name.lang='ja';
+   else if(/\p{Script=Han}/u.test(alias))name.lang='zh-Hans';
+   else if(row.id!=='self')name.lang=/\p{Script=Cyrillic}/u.test(alias)?'ru':'en';
+   li.append(rank,leagueAvatar(row.id,row.id==='self'?(save.settings.avatarIndex??0):row.avatar),name,
+     el('strong','league-points',String(row.points)));
+   list.append(li);
   }
   return list;
  }
@@ -65,7 +72,7 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
   if(last)root.append(results(last,true));
   else{
    const invite=el('section','league-invite');invite.append(leagueMedal(1,'gold'),el('h2','',t('За место в тройке','Aim for the top three')),el('p','',t('Решайте привычные головоломки, набирайте очки и заберите медаль недели.','Solve your usual puzzles, earn points and collect your weekly medal.')));
-   const period=leaguePeriod(now,save.profile.timeZone),roster=leagueRoster(`${save.profile.id}:${period.startDay}:${leaguePolicy.version}`),faces=el('div','league-roster');
+   const period=leaguePeriod(now,save.profile.timeZone),roster=leagueRoster(`${save.profile.id}:${period.startDay}:${leaguePolicy.version}`,leagueAliasVersion),faces=el('div','league-roster');
    for(const [i,identity] of roster.entries()){const face=leagueAvatar('bot-'+i,identity.avatar);face.title=identity.name[en?1:0];faces.append(face);}invite.append(faces);root.append(invite);
   }
   const current=leaguePeriod(now,save.profile.timeZone);
