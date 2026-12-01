@@ -146,7 +146,8 @@ def install_fixture():
     if not serial.startswith("emulator-") or emulator != "1":
         raise AssertionError("Fixtures require a disposable Android emulator")
     fixture_package = "com.danilah.crossmath.qa"
-    if any(shell("pm", "path", app) for app in (package, fixture_package)):
+    installed = set(shell("pm", "list", "packages").splitlines())
+    if installed.intersection({f"package:{package}", f"package:{fixture_package}"}):
         raise AssertionError("Fixture mode requires a fresh emulator with neither APK installed")
     for path in (args.old_apk if scenario == "upgrade" else apk, args.fixture_apk):
         if "Success" not in adb("install", str(path), timeout=60).decode():
