@@ -1,7 +1,7 @@
 name: Crossmath #52 targeted Android acceptance
 on:
   push:
-    branches: ['qa/crossmath-52-sdk-final']
+    branches: ['qa/crossmath-52-sdk-retry']
 permissions:
   contents: read
   actions: read

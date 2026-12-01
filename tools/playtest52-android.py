@@ -136,8 +136,22 @@ def solve(level):
     for cell in (c for c in puzzle["cells"] if "given" not in c):
         index=next(i for i,t in enumerate(tray) if t[1]==answer[cell["id"]])
         token,value=tray.pop(index)
-        click(rf"Число {value}, экземпляр {token+1}(?!\d)")
-        click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\.")
+        token_label=rf"Число {value}, экземпляр {token+1}(?!\d)"
+        empty=rf"Строка {cell['y']+1}, столбец {cell['x']+1}\. Пустая клетка"
+        for _ in range(3):
+            try:
+                click(token_label,4)
+                try:
+                    click(empty,4)
+                except TimeoutError:
+                    pass
+                if not any(re.match(token_label,label(n)) for n in hierarchy()):
+                    break
+            except TimeoutError:
+                if not any(re.match(empty,label(n)) for n in hierarchy()):
+                    break
+        else:
+            raise AssertionError(f"Token {token+1} did not reach its cell on board {level}")
     wait(rf"Поле {level} пройдено|^Отлично!$")
 
 def campaign_wins(last):
@@ -156,10 +170,10 @@ def meta_and_daily():
     click("^Лига.*Недельная таблица");wait("Решайте поля")
     capture("league",True)
     click("^Назад$");wait("Новая игра")
-    click("^Мастерская");wait("На верстаке")
+    click("Мастерская");wait("На верстаке")
     capture("workshop",True)
     click("^Назад$");wait("Новая игра")
-    click("^День$");click("^Играть$")
+    click("^День$");click(r"^(Играть|Задача дня)")
     wait(r"Жизни\s*3 ?/ ?3")
     capture("daily-playing",True)
     mark("NORMAL_END")
@@ -189,6 +203,7 @@ def meta_and_daily():
 
 def fullscreen_scenes():
     mark("NORMAL_START")
+    capture("campaign-start",True)
     campaign_wins(6)
     capture("sixth-win",True)
     mark("NORMAL_END")
