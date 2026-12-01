@@ -280,6 +280,21 @@ jobs:
         env:
           ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
           QA_SCOPE: ${{ inputs.scope }}
+      - name: Put the built payload under an explicit disposable runner signer
+        shell: bash
+        run: |
+          install -d -m 700 "$HOME/.android"
+          key="$RUNNER_TEMP/crossmath-p4-fixture.jks"
+          keytool -genkeypair -alias androiddebugkey -keystore "$key" -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Crossmath P4 disposable CI"
+          apk=native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
+          signed="$RUNNER_TEMP/app-releaseCheck.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false --out "$signed" "$apk"
+          mkdir -p .test-output/p4-upgrade
+          python3 tools/p4-apk-parity.py "$apk" "$signed" > .test-output/p4-upgrade/p4-ci-signer-equivalence.json
+          mv "$signed" "$apk"
+          install -m 600 "$key" "$HOME/.android/debug.keystore"
       - if: inputs.scope != 'android-bundle'
         run: |
           export GITHUB_SHA="$CI_SOURCE_REVISION"
