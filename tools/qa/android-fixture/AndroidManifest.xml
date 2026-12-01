@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.danilah.crossmath.qa">
+    <application android:allowBackup="false" android:hasCode="true" />
+    <instrumentation
+        android:name="com.danilah.crossmath.qa.SaveFixtureInstrumentation"
+        android:targetPackage="com.danilah.crossmath.releasecheck" />
+</manifest>

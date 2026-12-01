@@ -4,10 +4,28 @@ on:
     branches-ignore: [feat/mode-unlocks-0.5.10]
   pull_request:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Full CI, prepare a reusable demo APK bundle, or check one Android scenario'
+        type: choice
+        options: [full, android-bundle, android-scenario]
+        default: full
+      apk_run_id:
+        description: 'Build run containing the demo APK bundle (android-scenario only)'
+        type: string
+      apk_sha256:
+        description: 'Expected SHA-256 of the game APK (android-scenario only)'
+        type: string
+      android_scenario:
+        description: 'Native check to run on that exact APK'
+        type: choice
+        options: [fullscreen, daily, banner]
+        default: fullscreen
 permissions:
   contents: read
 jobs:
   host:
+    if: inputs.scope != 'android-bundle' && inputs.scope != 'android-scenario'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -47,7 +65,7 @@ jobs:
         run: npx vitest run --mode release-candidate tests/functional-audit.test.ts tests/save-atomic.test.ts tests/reveal-additional.test.ts tests/ui32-navigation.test.ts
       - name: FINAL-SAVE-01 independent audit and exact-base recovery regressions
         run: npx vitest run --mode release-candidate tests/final-rc-audit.test.ts tests/save-recovery.test.ts
-      - run: npx vitest run --mode release-candidate tests/playtest51.test.ts
+      - run: npx vitest run --mode release-candidate tests/playtest51.test.ts tests/playtest52.test.ts
       - run: node tools/monetization27-invariants.mjs
       - run: node tools/league22-model.mjs
       - run: node tools/league22-guru-model.mjs
@@ -103,6 +121,7 @@ jobs:
           check node tools/playtest49-browser.mjs
           check node tools/playtest51-browser.mjs
           check node tools/playtest51-cadence.mjs
+          check node tools/playtest52-browser.mjs
           check node tools/ui32-browser.mjs
           check node tools/ui32-interactions.mjs
           check node tools/rc30-update-browser.mjs
@@ -191,6 +210,7 @@ jobs:
             .test-output/final-audit/
 
   android-build:
+    if: inputs.scope != 'android-scenario'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -231,12 +251,22 @@ jobs:
         with:
           packages: platform-tools
       - run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
-      - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleReleaseCheck verifyDemoDependencies
+      - name: Assemble the demo APK
+        run: |
+          if [ "$QA_SCOPE" = android-bundle ]; then
+            ./gradlew --no-daemon assembleReleaseCheck verifyDemoDependencies
+          else
+            ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleReleaseCheck verifyDemoDependencies
+          fi
         working-directory: native/android
         env:
           ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
-      - run: node tools/playtest43-production.mjs && node tools/playtest43-preflight.mjs --after-gradle
+          QA_SCOPE: ${{ inputs.scope }}
+      - if: inputs.scope != 'android-bundle'
+        run: node tools/playtest43-production.mjs && node tools/playtest43-preflight.mjs --after-gradle
       - run: python3 tools/verify-apk.py native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk --kind releasecheck --release-candidate --out .test-output/apk-verification
+      - name: Package separate same-signer Android QA fixture APK
+        run: bash tools/qa/package-playtest52-fixtures.sh native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk .test-output/playtest52-fixture
       - uses: actions/upload-artifact@v4
         with:
           name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
@@ -248,8 +278,10 @@ jobs:
             native/android/app/build/outputs/mapping/releaseCheck/mapping.txt
             .test-output/playtest39/resolved-demo-dependencies.json
             .test-output/playtest43/
+            .test-output/playtest52-fixture/
 
   native-demo:
+    if: inputs.scope != 'android-bundle' && inputs.scope != 'android-scenario'
     needs: android-build
     runs-on: ubuntu-24.04
     timeout-minutes: 16
@@ -301,3 +333,91 @@ jobs:
           name: crossmath-native-demo-evidence
           include-hidden-files: true
           path: .test-output/playtest51-native/
+
+  native-demo-scenario:
+    if: inputs.scope == 'android-scenario'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      APK_RUN_ID: ${{ inputs.apk_run_id }}
+      APK_SHA: ${{ inputs.apk_sha256 }}
+      SCENARIO: ${{ inputs.android_scenario }}
+      QA_OUTPUT: .test-output/playtest52-native-quick
+      GAME_APK: .ci-native/native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
+      FIXTURE_APK: .ci-native/.test-output/playtest52-fixture/crossmath-save-fixtures.apk
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check artifact inputs
+        shell: bash
+        run: |
+          [[ "$APK_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$APK_SHA" =~ ^[a-f0-9]{64}$ ]]
+      - uses: actions/download-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          run-id: ${{ inputs.apk_run_id }}
+          github-token: ${{ github.token }}
+          path: .ci-native
+      - name: Verify both APKs before provisioning the emulator
+        shell: bash
+        run: |
+          printf '%s  %s\n' "$APK_SHA" "$GAME_APK" | sha256sum -c -
+          fixture_sha=$(cat .ci-native/.test-output/playtest52-fixture/fixture-sha256.txt)
+          [[ "$fixture_sha" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  %s\n' "$fixture_sha" "$FIXTURE_APK" | sha256sum -c -
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = json.loads(Path(".ci-native/.test-output/apk-verification/verification.json").read_text())
+          if (report["apkSha256"] != os.environ["APK_SHA"] or report["productionSigner"]
+                  or report["stablePlaytestSigner"] or report["debuggable"]
+                  or report["package"] != "com.danilah.crossmath.releasecheck"):
+              raise SystemExit("Expected the exact non-debuggable, ephemeral demo APK")
+          PY
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: python3 -m pip install --break-system-packages Pillow
+      - name: Run only the requested native SDK scenario
+        shell: bash
+        run: |
+          mkdir -p "$QA_OUTPUT"
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/crossmath-pt52-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          image='system-images;android-35;google_apis_playstore;x86_64'
+          timeout 150 sdkmanager emulator "$image" > "$QA_OUTPUT/emulator-setup.log" 2>&1
+          avdmanager create avd --force --name crossmath-pt52 --device pixel_7 --package "$image" \
+            <<< no >> "$QA_OUTPUT/emulator-setup.log" 2>&1
+          install -d -m 700 "$HOME/.android"
+          if [ ! -s "$HOME/.android/adbkey" ]; then
+            (umask 077; adb keygen "$HOME/.android/adbkey")
+          fi
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd crossmath-pt52 -no-window -no-audio -no-snapshot -no-boot-anim \
+            -gpu swiftshader_indirect -memory 3072 -cores 2 > "$QA_OUTPUT/emulator.log" 2>&1 &
+          timeout 125 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell svc power stayon true
+          adb shell input keyevent 82
+          timeout 270 python3 -u tools/playtest52-android.py "$GAME_APK" "$QA_OUTPUT" "$SCENARIO" \
+            --apk-sha256 "$APK_SHA" --fixture-apk "$FIXTURE_APK"
+      - name: Report measured outcome
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$QA_OUTPUT"
+          if [ ! -f "$QA_OUTPUT/report.json" ]; then
+            printf '{"status":"NOT RUN","reason":"APK or emulator setup failed, or the scenario timed out before a report"}\n' > "$QA_OUTPUT/report.json"
+          fi
+          status=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status","NOT RUN"))' "$QA_OUTPUT/report.json")
+          printf 'Android %s · **%s**\n\nAPK SHA-256 `%s`\n' "$SCENARIO" "$status" "$APK_SHA" >> "$GITHUB_STEP_SUMMARY"
+          test "$status" = PASS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crossmath-native-${{ inputs.android_scenario }}-evidence
+          path: .test-output/playtest52-native-quick/

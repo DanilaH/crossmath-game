@@ -1,5 +1,6 @@
 """Exercise the actual Yandex demo APK on a disposable Android USER profile."""
 import hashlib
+import argparse
 import json
 import re
 import subprocess
@@ -10,15 +11,33 @@ from pathlib import Path
 
 from PIL import Image, ImageStat
 
-apk, out = map(Path, sys.argv[1:3])
-scenario = sys.argv[3] if len(sys.argv)>3 else "candidate"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("apk", type=Path)
+parser.add_argument("output", type=Path)
+parser.add_argument("scenario", nargs="?", default="candidate",
+                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner"))
+parser.add_argument("--fixture-apk", type=Path)
+parser.add_argument("--apk-sha256")
+args = parser.parse_args()
+apk, out, scenario = args.apk, args.output, args.scenario
+seeded = args.fixture_apk is not None
+if seeded and (scenario not in {"fullscreen", "daily", "banner"} or not args.apk_sha256):
+    parser.error("Fixture mode requires fullscreen, daily or banner and the exact game APK SHA-256")
+if scenario == "banner" and not seeded:
+    parser.error("The banner scenario requires the fixture APK")
+apk_hash = hashlib.sha256(apk.read_bytes()).hexdigest()
+if args.apk_sha256 is not None and args.apk_sha256 != apk_hash:
+    parser.error("The game APK SHA-256 does not match the requested artifact")
 baseline = scenario=="baseline"
 out.mkdir(parents=True, exist_ok=True)
 package="com.danilah.crossmath.releasecheck"
 activity=package+"/com.danilah.crossmath.MainActivity"
 tag="CrossmathBannerCheck"
-report={"sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),"baseline":baseline,"scenes":{}}
+report={"sha256":apk_hash,"baseline":baseline,"scenario":scenario,"seeded":seeded,"scenes":{}}
 sdk_tags=["CrossmathAdsDemo:I","CrossmathBannerQA:I",tag+":I","AndroidRuntime:E"]
+
+class Inconclusive(RuntimeError):
+    """The SDK did not provide enough evidence to accept the scenario."""
 
 def adb(*args, timeout=15):
     return subprocess.check_output(["adb",*args],timeout=timeout,stderr=subprocess.STDOUT)
@@ -105,7 +124,7 @@ def capture(scene,expected):
     report["scenes"][scene]={"expected":expected,"image":path.name}
     checkpoint()
 
-def setup():
+def setup(require_banner=True):
     click("Ресурсы.*монет")
     click("^Реклама и данные$")
     click("13 лет и старше")
@@ -113,7 +132,94 @@ def setup():
     click("Сохранить выбор")
     wait("Выбор сохранён")
     click("^Закрыть$")
-    assert observe(r"\bbanner.loaded\b",40),"SDK banner load not observed"
+    if require_banner and not observe(r"\bbanner.loaded\b",40):
+        if seeded:
+            raise Inconclusive("SDK banner load not observed")
+        raise AssertionError("SDK banner load not observed")
+
+def install_fixture():
+    serial = adb("get-serialno").decode().strip()
+    emulator = shell("getprop", "ro.boot.qemu") or shell("getprop", "ro.kernel.qemu")
+    if not serial.startswith("emulator-") or emulator != "1":
+        raise AssertionError("Fixtures require a disposable Android emulator")
+    fixture_package = "com.danilah.crossmath.qa"
+    if any(shell("pm", "path", app) for app in (package, fixture_package)):
+        raise AssertionError("Fixture mode requires a fresh emulator with neither APK installed")
+    for path in (apk, args.fixture_apk):
+        if "Success" not in adb("install", str(path), timeout=60).decode():
+            raise AssertionError("Could not install " + path.name)
+    instrument = fixture_package + "/.SaveFixtureInstrumentation"
+    receipt = shell("am", "instrument", "-w", "-e", "scenario", scenario, instrument, timeout=30)
+    if f"INSTRUMENTATION_RESULT: fixture={scenario}" not in receipt or "INSTRUMENTATION_CODE: -1" not in receipt:
+        raise AssertionError("Fixture installation failed: " + receipt)
+    shell("am", "force-stop", package)
+
+def creative_ready():
+    until = time.monotonic() + 10
+    while time.monotonic() < until:
+        frames = re.findall(r"visible=true .*? rect=(\d+),(\d+),(\d+),(\d+) .*? loaded=true", logs())
+        if frames:
+            x, y, w, h = map(int, frames[-1])
+            if w > 6 and h > 6:
+                with Image.open(snapshot("last-poll")) as screenshot:
+                    crop = screenshot.convert("RGB").crop((x+3, y+3, x+w-3, y+h-3))
+                    if max(ImageStat.Stat(crop).stddev) > 14:
+                        return
+        time.sleep(.25)
+    raise Inconclusive("SDK view did not paint a creative in the visible slot")
+
+def seeded_fullscreen():
+    wait(r"Поле 6 пройдено|^Отлично!$")
+    if not observe(r"\binterstitial.loaded\b", 30):
+        raise Inconclusive("SDK did not load an interstitial")
+    creative_ready()
+    mark("NORMAL_START")
+    capture("sixth-win", True)
+    mark("NORMAL_END")
+    click("Следующее поле")
+    report["interstitial"] = {"shown": observe(r"\binterstitial.shown\b", 25)}
+    if not report["interstitial"]["shown"]:
+        raise Inconclusive("SDK did not confirm an interstitial show")
+    capture("interstitial", False)
+    report["interstitial"]["dismissed"] = sdk_close("interstitial")
+    report["interstitial"]["impression"] = observe(r"\binterstitial.impression\b", 2)
+    if not report["interstitial"]["dismissed"]:
+        raise Inconclusive("Interstitial SDK dismissal was not observed")
+    wait("^Поле 7$")
+    if not game_foreground():
+        raise AssertionError("The seventh board must be in the foreground")
+    creative_ready()
+    capture("interstitial-return", True)
+
+def seeded_daily():
+    wait("Жизни закончились")
+    if not observe(r"\brewarded.loaded\b", 30):
+        raise Inconclusive("SDK did not load a rewarded video")
+    click("Ещё одна жизнь за видео")
+    report["daily"] = {"shown": observe(r"rewarded.shown placement=continue", 25)}
+    if not report["daily"]["shown"]:
+        raise Inconclusive("SDK did not confirm a Daily video show")
+    capture("daily-video", False)
+    report["daily"]["dismissed"] = sdk_close("continue")
+    report["daily"]["earned"] = observe(r"rewarded.earned_callback placement=continue", 2)
+    if not (report["daily"]["dismissed"] and report["daily"]["earned"]):
+        raise Inconclusive("Daily video SDK reward or dismissal was not observed")
+    wait(r"Жизни\s*1 ?/ ?3")
+    if not game_foreground():
+        raise AssertionError("Daily must be in the foreground after the reward")
+    capture("daily-paid", True)
+
+def seeded_banner():
+    wait("Новая игра")
+    creative_ready()
+    mark("NORMAL_START")
+    capture("home", True)
+    click("^День$");wait("^Пн$|^[а-яё]+ 20[0-9]{2}$");capture("daily", True)
+    click("^Режимы$");wait("^Кампания$");capture("modes", True)
+    click("^Профиль$");wait("Статистика по режимам|Рекорды Endless");capture("profile", True)
+    click("^Главная$");wait("Новая игра");capture("home-return", True)
+    click("Продолжить");wait("^Поле 6$");capture("field-6", True)
+    mark("NORMAL_END")
 
 def open_help():
     click("^Помощь$")
@@ -228,7 +334,8 @@ def sdk_close(kind):
     back_at=0
     observations=[]
     close=r"^(close|dismiss|skip|закрыть|пропустить)( рекламу| видео| ad| video)?[.!]?$"
-    terminal_pattern=r"(rewarded\.dismissed placement="+kind+r"|interstitial\.dismissed)"
+    terminal_pattern = (r"\binterstitial\.dismissed\b" if kind == "interstitial"
+                        else r"\brewarded\.dismissed placement=" + re.escape(kind) + r"\b")
     while time.monotonic()<until:
         trace=logs()
         if re.search(terminal_pattern,trace):
@@ -369,7 +476,10 @@ try:
     report.update(api=shell("getprop","ro.build.version.sdk"),build=shell("getprop","ro.build.type"),
                   webview=shell("dumpsys","webviewupdate").splitlines()[1])
     assert report["build"]=="user"
-    assert "Success" in adb("install",str(apk),timeout=60).decode()
+    if seeded:
+        install_fixture()
+    else:
+        assert "Success" in adb("install",str(apk),timeout=60).decode()
     shell("input","keyevent","KEYCODE_WAKEUP")
     shell("wm","dismiss-keyguard")
     adb("logcat","-c")
@@ -378,7 +488,12 @@ try:
     shell("am","start","-W","-n",activity,"--ez","crossmath_banner_qa","true",timeout=30)
     wait("Число 5|Ресурсы.*монет",60)
     capture("privacy-unset",False)
-    setup()
+    setup(require_banner=not seeded or scenario != "daily")
+    if seeded:
+        execute = {"fullscreen": seeded_fullscreen, "daily": seeded_daily, "banner": seeded_banner}
+        execute[scenario]()
+        report["status"] = "PASS"
+        sys.exit(0)
     if not baseline:
         assert observe(r"visible=true .* loaded=true"),"Loaded creative has no valid native draw"
     action={"focus":focus_scenes,"fullscreen":fullscreen_scenes,"daily":meta_and_daily}.get(scenario)
@@ -421,7 +536,11 @@ try:
                     shell("am","start","-W","-n",activity,timeout=30)
                 return_from_help();capture("rewarded-return",True)
         checkpoint()
+except Inconclusive as failure:
+    report.update(status="INCONCLUSIVE", interruption=str(failure))
 except (AssertionError,TimeoutError,subprocess.SubprocessError) as failure:
+    if seeded:
+        report["status"] = "FAIL"
     report["interruption"]=str(failure)[:240]
     try:
         snapshot("interruption")
@@ -432,10 +551,22 @@ finally:
         logger.terminate()
         logger.wait(timeout=10)
         log_file.close()
-    current=logs()
+    try:
+        current=logs()
+    except subprocess.SubprocessError:
+        current=""
     (out/"logcat.txt").write_text(current)
     if not baseline:
         trace=(out/"stream.log").read_text() if (out/"stream.log").is_file() else current
         report["continuity"]=compare_draws(trace)
+    if seeded and scenario in {"banner", "fullscreen"} and report.get("status") == "PASS":
+        frames = report["continuity"]
+        if (not frames["frames"] or frames["hidden"] or frames["movedOrReloaded"]
+                or not frames["onePixelNegativeControl"] or any(
+                    not scene.get("matchingDraw") or scene.get("slotPixelDeviation", 0) <= 14
+                    for scene in report["scenes"].values() if scene["expected"])):
+            report.update(status="FAIL", interruption="Expected SDK banner samples or creative pixels did not match")
     checkpoint()
     print(json.dumps(report,ensure_ascii=False,indent=2))
+    if seeded and report.get("status") != "PASS":
+        sys.exit(1)
