@@ -403,7 +403,7 @@ try{
    const events=await log(view.page);
    assert.equal(events.some(e=>e.type==='audio'),sound);
    assert.equal(events.some(e=>e.type==='vibration'),vibration&&!noMotor);
-   assert.equal(await view.page.locator('#result-rewards[data-counting]').count(),0);
+   assert.equal(await view.page.locator('#result').getAttribute('data-stage'),'settled');
    const won=await state(view.page);
    await view.page.reload();await current(view.page);await delay(view.page);
    assert.equal((await log(view.page)).length,0);
@@ -435,13 +435,13 @@ try{
 
   const interrupted=await pageFor(profileWith(base),'interruption-and-skip');
   await tap(interrupted.page,token('t0'));await tap(interrupted.page,cell(2));
-  assert.equal(await interrupted.page.locator('#result-rewards[data-counting]').count(),1);
+  await interrupted.page.locator('#result[data-stage]:not([data-stage="settled"])').waitFor({state:'attached'});
   const settled=await state(interrupted.page);
   await interrupted.page.evaluate(()=>{
    Object.defineProperty(document,'hidden',{configurable:true,value:true});
    document.dispatchEvent(new Event('visibilitychange'));
   });
-  assert.equal(await interrupted.page.locator('#result-rewards[data-counting]').count(),0);
+  assert.equal(await interrupted.page.locator('#result').getAttribute('data-stage'),'settled');
   const count=audioCount(await log(interrupted.page));
   await interrupted.page.evaluate(()=>{
    Object.defineProperty(document,'hidden',{configurable:true,value:false});
