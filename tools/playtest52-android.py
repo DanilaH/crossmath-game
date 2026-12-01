@@ -140,13 +140,78 @@ def solve(level):
         click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\.")
     wait(rf"Поле {level} пройдено|^Отлично!$")
 
+def campaign_wins(last):
+    for level in range(1,last+1):
+        solve(level)
+        report["campaignWins"]=level
+        checkpoint()
+        if level<last:
+            click("Следующее поле")
+            wait(rf"^Поле {level+1}$")
+
+def meta_and_daily():
+    campaign_wins(5)
+    click("^Назад$");wait("Новая игра")
+    mark("NORMAL_START")
+    click("^Лига.*Недельная таблица");wait("Решайте поля")
+    capture("league",True)
+    click("^Назад$");wait("Новая игра")
+    click("^Мастерская");wait("На верстаке")
+    capture("workshop",True)
+    click("^Назад$");wait("Новая игра")
+    click("^День$");click("^Играть$")
+    wait(r"Жизни\s*3 ?/ ?3")
+    capture("daily-playing",True)
+    mark("NORMAL_END")
+    for turn in range(18):
+        if not game_foreground():
+            raise AssertionError("Daily lost game focus")
+        nodes=hierarchy()
+        if any("Жизни закончились" in label(n) for n in nodes):
+            break
+        tray=[n for n in nodes if re.match(r"Число \d+, экземпляр",label(n)) and n.get("enabled")=="true"]
+        cells=[n for n in nodes if re.match(r"Строка \d+, столбец \d+\. Пустая клетка",label(n)) and n.get("enabled")=="true"]
+        if not tray or not cells:
+            break
+        tap(tray[-1]);tap(cells[turn%len(cells)]);time.sleep(.35)
+    wait("Жизни закончились",10)
+    capture("daily-out-of-lives",True)
+    click("Ещё одна жизнь за видео")
+    shown=observe("rewarded.shown placement=continue",25)
+    report["daily"]={"shown":shown}
+    if shown:
+        capture("daily-video",False)
+        report["daily"]["dismissed"]=sdk_close("continue")
+        report["daily"]["earned"]=observe("rewarded.earned_callback placement=continue",2)
+        if report["daily"]["dismissed"] and report["daily"]["earned"]:
+            wait(r"Жизни\s*1 ?/ ?3")
+            capture("daily-paid",True)
+
+def fullscreen_scenes():
+    mark("NORMAL_START")
+    campaign_wins(6)
+    capture("sixth-win",True)
+    mark("NORMAL_END")
+    click("Следующее поле")
+    shown=observe(r"\binterstitial.shown\b",25)
+    report["interstitial"]={"shown":shown}
+    if shown:
+        capture("interstitial",False)
+        report["interstitial"]["dismissed"]=sdk_close("interstitial")
+        report["interstitial"]["impression"]=observe(r"\binterstitial.impression\b",2)
+        if not report["interstitial"]["dismissed"]:
+            return
+    wait("^Поле 7$")
+    capture("interstitial-return",True)
+
 def game_foreground():
     focus=shell("dumpsys","window")
     return any("mCurrentFocus=" in line and activity in line for line in focus.splitlines())
 
 def sdk_close(kind):
     until=time.monotonic()+70
-    returned=False
+    back_at=0
+    observations=[]
     close=r"^(close|dismiss|skip|закрыть|пропустить)( рекламу| видео| ad| video)?[.!]?$"
     terminal_pattern=r"(rewarded\.dismissed placement="+kind+r"|interstitial\.dismissed)"
     while time.monotonic()<until:
@@ -156,7 +221,11 @@ def sdk_close(kind):
         try:
             focus=shell("dumpsys","window")
             sdk_focused=any("mCurrentFocus=" in line and "/com.yandex.mobile.ads.common.AdActivity" in line for line in focus.splitlines())
-            if not sdk_focused:
+            current_focus=next((line.strip() for line in focus.splitlines() if "mCurrentFocus=" in line),"")
+            if not observations or current_focus!=observations[-1]:
+                observations.append(current_focus)
+                report[kind+"Focus"]=observations
+            if not sdk_focused and (package not in current_focus or activity in current_focus):
                 time.sleep(1)
                 continue
             nodes=hierarchy()
@@ -168,11 +237,13 @@ def sdk_close(kind):
                          n.get("enabled")=="true" and re.fullmatch(close,label(n),re.I)]
                 if len(buttons)==1:
                     tap(buttons[0])
-                elif not returned and time.monotonic()+22>until:
-                    shell("input","keyevent","KEYCODE_BACK");returned=True
+                elif time.monotonic()+32>until and time.monotonic()-back_at>9:
+                    shell("input","keyevent","KEYCODE_BACK")
+                    back_at=time.monotonic()
         except (ET.ParseError,subprocess.SubprocessError):
             pass
         time.sleep(.6)
+    snapshot(kind+"-timeout")
     return False
 
 def compare_draws(trace):
@@ -295,8 +366,9 @@ try:
     setup()
     if not baseline:
         assert observe(r"visible=true .* loaded=true"),"Loaded creative has no valid native draw"
-    if scenario=="focus":
-        focus_scenes()
+    action={"focus":focus_scenes,"fullscreen":fullscreen_scenes,"daily":meta_and_daily}.get(scenario)
+    if action:
+        action()
         sys.exit(0)
     mark("NORMAL_START")
     capture("field-1",True)
