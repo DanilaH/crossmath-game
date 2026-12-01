@@ -88,8 +88,8 @@ export class GameUi {
       document.addEventListener('visibilitychange',this.refreshForeground);
     }
     this.feedback=new Feedback(()=>session.state.settings);
-    this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed,()=>this.renderAds());
-    this.adPrivacy=new AdPrivacySettings(nativePrivacyBridge(),()=>this.language,value=>this.blocker('privacy',value),()=>this.buttonFeel.defer(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
+    this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
+    this.adPrivacy=new AdPrivacySettings(nativePrivacyBridge(),()=>this.language,value=>this.blocker('privacy',value),()=>this.buttonFeel.defer(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed,()=>this.renderAds());
     if(product.demoCommerce){
       this.resources=new ResourceSheet(this.ads,()=>this.session.state,()=>this.language,
         ()=>this.busy||this.session.writing||this.saveFailed||document.hidden,
