@@ -11,7 +11,8 @@ from pathlib import Path
 from PIL import Image, ImageStat
 
 apk, out = map(Path, sys.argv[1:3])
-baseline = len(sys.argv)>3 and sys.argv[3]=="baseline"
+scenario = sys.argv[3] if len(sys.argv)>3 else "candidate"
+baseline = scenario=="baseline"
 out.mkdir(parents=True, exist_ok=True)
 package="com.danilah.crossmath.releasecheck"
 activity=package+"/com.danilah.crossmath.MainActivity"
@@ -139,6 +140,67 @@ def solve(level):
         click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\.")
     wait(rf"Поле {level} пройдено|^Отлично!$")
 
+def later_scenes():
+    mark("NORMAL_START")
+    capture("campaign-start",True)
+    for level in range(1,7):
+        solve(level)
+        report["campaignWins"]=level;checkpoint()
+        if level<6:
+            click("Следующее поле")
+            wait(rf"^Поле {level+1}$")
+    capture("sixth-win",True)
+    mark("NORMAL_END")
+    mark("INTERSTITIAL_INTENT")
+    click("Следующее поле")
+    if observe(r"\binterstitial.shown\b",22):
+        capture("interstitial",False)
+        closed=sdk_close("interstitial")
+        report["interstitial"]={"shown":True,"dismissed":closed,"impression":observe(r"\binterstitial.impression\b",2)}
+        if not closed:
+            return
+    else:
+        report["interstitial"]={"shown":False}
+    wait("^Поле 7$")
+    capture("interstitial-return",True)
+    click("^Назад$");wait("Новая игра|Продолжить")
+    mark("EXTERNAL_START")
+    shell("am","start","-W","-a","android.settings.SETTINGS",timeout=25)
+    if not game_foreground():capture("external-settings",False)
+    shell("am","start","-W","-n",activity,timeout=30)
+    wait("Новая игра|Продолжить");capture("external-return",True)
+    click("^Профиль$");click(r"^Лига")
+    wait(r"Решайте поля|Недельная таблица")
+    capture("league",True)
+    click("^Назад$");wait("^Профиль$")
+    capture("league-back",True)
+    click("^День$");click("^Играть$")
+    wait(r"Жизни\s*3/3")
+    capture("daily-playing",True)
+    for attempt in range(12):
+        if not game_foreground():raise AssertionError("Daily lost game focus")
+        current=hierarchy()
+        if any("Жизни закончились" in label(n) for n in current):break
+        tray=[n for n in current if re.match(r"Число \d+, экземпляр",label(n)) and n.get("enabled")=="true"]
+        cells=[n for n in current if re.match(r"Строка \d+, столбец \d+\. Пустая клетка",label(n)) and n.get("enabled")=="true"]
+        if not tray or not cells:break
+        tap(tray[-1]);tap(cells[0]);time.sleep(.35)
+    if observe(r"rewarded.shown placement=continue",1):
+        raise AssertionError("Daily video must follow the explicit CTA")
+    try:
+        wait("Жизни закончились",10)
+    except TimeoutError:
+        report["daily"]="The natural attempt did not exhaust lives within 12 UI moves";return
+    capture("daily-out-of-lives",True)
+    click("Ещё одна жизнь за видео")
+    if observe("rewarded.shown placement=continue",20):
+        capture("daily-video",False)
+        closed=sdk_close("continue")
+        report["daily"]={"shown":True,"dismissed":closed,"earned":observe("rewarded.earned_callback placement=continue",2)}
+        if closed and report["daily"]["earned"]:
+            wait(r"Жизни\s*1/3")
+            capture("daily-paid",True)
+
 def game_foreground():
     focus=shell("dumpsys","window")
     return any("mCurrentFocus=" in line and activity in line for line in focus.splitlines())
@@ -240,6 +302,9 @@ try:
     setup()
     if not baseline:
         assert observe(r"visible=true .* loaded=true"),"Loaded creative has no valid native draw"
+    if scenario=="later":
+        later_scenes()
+        sys.exit(0)
     mark("NORMAL_START")
     capture("field-1",True)
     solve(1);capture("victory-1",not baseline)
