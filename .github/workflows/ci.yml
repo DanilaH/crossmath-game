@@ -1,7 +1,7 @@
 name: Crossmath 56 Android targeted retry
 on:
   push:
-    branches: [qa/p5-56-android-retry]
+    branches: [qa/p5-56-fullscreen-retry]
 permissions:
   contents: read
 env:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [daily, rewarded, upgrade-corrupt]
+        scenario: [fullscreen]
     env:
       SCENARIO: ${{ matrix.scenario }}
       QA_OUTPUT: .test-output/p5-android
