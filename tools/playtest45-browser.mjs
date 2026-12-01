@@ -26,7 +26,7 @@ try {
   const tokenId=await token.getAttribute('data-token');
   const rect=await token.boundingBox();
   assert.ok(rect);
-  const start={x:rect.x+rect.width/2,y:rect.y+rect.height/2},geo=await pickupGeometry(page,start);
+  const start={x:rect.x+rect.width/2,y:rect.y+rect.height/2},geo=await pickupGeometry(page,start,!!baseline);
   const shot=width===390&&!banner;
   if(shot)await page.evaluate(()=>{
    const dot=document.createElement('span');

@@ -52,7 +52,7 @@ try{
  const s0=await save(page),start=await center(page,token('t0')),aim=await center(page,cell(0)),finger=await fingerForGhost(page,aim,start);
  const preview=await drag(page,token('t0'),finger,{record:true,afterUp:async()=>{
   await page.locator('#pause:enabled').waitFor();
-  const durations=await page.locator('#board').evaluate(e=>e.getAnimations({subtree:true}).filter(a=>a.effect.getKeyframes().some(f=>f.translate!==undefined)).map(a=>a.effect.getTiming().duration));assert.ok(durations.includes(130),'Accepted ghost landing is 130ms');
+  const durations=await page.locator('#board').evaluate(e=>e.getAnimations({subtree:true}).filter(a=>a.effect.getKeyframes().some(f=>f.translate!==undefined)).map(a=>a.effect.getTiming().duration));assert.ok(durations.includes(105),'Accepted pending face settles in 105ms');
   await page.locator(token('t1')).tap();assert.equal(await page.locator(token('t1')).getAttribute('aria-pressed'),'true','Next input is available during landing');
  }});assert.equal(preview.target,'0');assert.ok(Math.abs(preview.x-aim.x)<1&&Math.abs(preview.y-aim.y)<1);assert.ok(finger.y>preview.y,'Thumb stays below the dragged number');
  assert.equal((await save(page)).attempt.placements[0],'t0');assert.equal((await save(page)).attempt.boardRevision,1);

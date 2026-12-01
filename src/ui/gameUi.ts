@@ -488,7 +488,14 @@ export class GameUi {
     const recovering=this.saveFailed;
     if(!background)this.finishReadouts();
     this.tick();const time=this.elapsed,before=this.session.state;
-    this.busy=true;if(!background)this.render();
+    this.busy=true;
+    if(!background){
+      if(this.board.hasPendingDrop){
+        for(const id of ['home','pause','help','undo','sort','return','submit','play-goals']){
+          $<HTMLButtonElement>(id).disabled=true;
+        }
+      }else this.render();
+    }
     this.retryAction=()=>this.run(operation,after,onFailure,userIntent,background);
     void operation(time).then(result=>{
       if(result.committed){
@@ -513,7 +520,12 @@ export class GameUi {
       if(!this.saveFailed&&this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused&&!$<HTMLDialogElement>('pause-dialog').open){this.showPause();}if(this.blocked&&this.elapsed>0&&!this.retryAction)this.checkpoint();});
   }
   private command(action:BoardAction,metadata?:{commandId:string;expectedRevision:number}):void{
-    if(this.blocked||this.busy||this.session.writing||this.saveFailed)return;this.board.cancel();this.board.clearSelection();
+    if(this.blocked||this.busy||this.session.writing||this.saveFailed){
+      if(this.board.hasPendingDrop)this.board.suspend();
+      return;
+    }
+    this.board.cancel();
+    this.board.clearSelection(false);
     const identity = metadata ?? {commandId:crypto.randomUUID(), expectedRevision:this.session.state.attempt.boardRevision};
     let committedFeedback: MoveFeedback | undefined;
     let sortUnchanged=false;

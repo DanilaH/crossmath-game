@@ -8,20 +8,36 @@ import type { Feedback } from './feedback';
 import { moveIsCurrent } from './playFeedback';
 import type { MoveFeedback } from './playFeedback';
 import {clampDragCenter,clipRect,contains,resolveDragTarget,trayDragCenter,trayPickup} from './dragTarget';
-import type {Point,Rect,TrayPickup} from './dragTarget';
+import type {DragCell,Point,Rect,TrayPickup} from './dragTarget';
 import {equationTints} from './equationTint';
 
 type Source={kind:'token'|'cell';id:string};
 type Target=Source|{kind:'return';id:string};
-interface Gesture{pointer:number;source:Source;piece:HTMLElement;x:number;y:number;drag:boolean;revision:number;commandId:string;type:string;size:number;sourceRect:Rect;pickup?:TrayPickup;leftSource:boolean;target:number|undefined}
-interface Landing { cell: number; revision: number; from: DOMRect }
+interface DragGeometry {
+  watched: readonly {node:HTMLElement;rect:Rect}[];
+  usable:Rect; screen:Rect; board:Rect|null; tray:Rect|null;
+  size:number; lowest:number; pitch:number; hit:number;
+  cells:readonly DragCell[]; blocked:readonly Rect[];
+}
+interface Gesture {
+  pointer:number; source:Source; piece:HTMLElement; start:Point; point:Point;
+  drag:boolean; revision:number; commandId:string; type:string; size:number;
+  sourceRect:Rect; geometry:DragGeometry; pickup:TrayPickup|null; leftSource:boolean;
+  target:number|undefined; center?:Point; frame:number|undefined;
+}
+interface PendingDrop {
+  cell:number; revision:number; commandId:string; piece:HTMLElement;
+  center:Point; size:number;
+}
 export const equationText=(p:Puzzle,a:Attempt,index:number):string=>{const eq=p.equations[index]!;const [left,right,result]=eq.cells.map(id=>cellValue(p,a,id)??'□');return `${left} ${operatorGlyph[eq.op]} ${right} = ${result}`;};
 export class BoardView {
   private puzzle!:Puzzle;private attempt!:Attempt;private selected:Source|null=null;private gesture:Gesture|null=null;
   private readonly sortMotion=new OwnedDomMotion();
   private readonly motion=new OwnedDomMotion();private readonly cells=new Map<number,HTMLElement>();private signs:HTMLElement[][]=[];
+  private readonly cellEquations=new Map<number,number[]>();
   private equationLines: HTMLElement[] = [];
-  private landing: Landing | undefined;
+  private pending: PendingDrop | undefined;
+  private hovered: HTMLElement|null=null;
   private lastFeedbackCommand: string | undefined;
   private consumedPointerClick = false;
   private freshErrors: number[] = [];
@@ -46,7 +62,7 @@ export class BoardView {
     this.tools = this.playArea.querySelector<HTMLElement>('.tools')!;
     this.disposeToolTouch=installTouchActivation(this.tools,{resolveButton:target=>target instanceof Element?target.closest<HTMLButtonElement>('button'):null});
     this.boardSize = new ResizeObserver(this.resize);
-    for (const element of [this.playArea, this.note, this.trayViewport, this.tools]) {
+    for (const element of [this.playArea, this.boardScroll, this.board, this.note, this.trayViewport, this.tools]) {
       this.boardSize.observe(element);
     }
     this.tray.addEventListener('scroll', this.updateTrayButtons);
@@ -54,10 +70,11 @@ export class BoardView {
     this.trayNext.onclick = () => this.pageTray(1);
     document.addEventListener('pointerdown',this.down);document.addEventListener('pointermove',this.move);document.addEventListener('pointerup',this.up);
     document.addEventListener('pointercancel',this.pointerCancel);document.addEventListener('lostpointercapture',this.pointerCancel);document.addEventListener('click',this.click,true);
-    window.addEventListener('resize',this.windowResize);window.addEventListener('blur',this.cancel);document.addEventListener('visibilitychange',this.visibility);document.addEventListener('scroll',this.scroll,true);
+    window.addEventListener('resize',this.windowResize);window.addEventListener('blur',this.blur);document.addEventListener('visibilitychange',this.visibility);document.addEventListener('scroll',this.scroll,true);
   }
   private t(ru:string,en:string):string {return localize(this.language(),ru,en);}
   get hasGesture():boolean{return this.gesture!==null;}
+  get hasPendingDrop():boolean{return this.pending!==undefined;}
   update(puzzle: Puzzle, attempt: Attempt, move?: MoveFeedback): void {
     const before = this.attempt;
     const sorting=move?.cue==='sort'&&moveIsCurrent(move,attempt)&&this.lastFeedbackCommand!==move.commandId;
@@ -67,7 +84,7 @@ export class BoardView {
     this.puzzle = puzzle;
     this.attempt = attempt;
     if (changed) {
-      this.landing = undefined;
+      this.clearPending();
       this.lastFeedbackCommand = undefined;
       this.cancel();
       this.selected = null;
@@ -92,9 +109,9 @@ export class BoardView {
         if(!this.reduced())this.sortMotion.animate(token.firstElementChild,[{opacity:.5,translate:'0 -5px'},{opacity:1,translate:'0 0'}],{duration:140,easing:'ease-out'});}
     }
     this.updateTrayButtons();
-    const landing = this.landing;
     if (this.disabled()) return;
-    this.landing = undefined;
+    const landing = this.pending;
+    this.clearPending();
     if (changed || !move || !moveIsCurrent(move, attempt) || this.lastFeedbackCommand === move.commandId) return;
     this.lastFeedbackCommand = move.commandId;
     this.motion.cancelAll();
@@ -141,19 +158,22 @@ export class BoardView {
         ], {duration: 230, easing: 'ease-out'});
       }
     };
+    const confirmedDrop=landing?.commandId===move.commandId&&landing.revision===move.before.boardRevision?landing:undefined;
+    if(confirmedDrop)atContact();
     let animatingContact = false;
     if (!this.reduced()) for (const cell of placements) {
       const face = this.cells.get(cell.id)!.firstElementChild as HTMLElement;
       this.motion.cancel(face);
-      const released = landing?.cell === cell.id && landing.revision === move.before.boardRevision ? landing.from : undefined;
+      const released = confirmedDrop?.cell === cell.id ? confirmedDrop : undefined;
       const target = face.getBoundingClientRect();
+      if(!target.width)continue;
       const start: Keyframe = released ? {
-        translate: `${released.left + (released.width - target.width) / 2 - target.left}px ${released.top + (released.height - target.height) / 2 - target.top}px`,
-        scale: String(released.width / target.width),
+        translate: `${released.center.x - target.left - target.width/2}px ${released.center.y - target.top - target.height/2}px`,
+        scale: String(released.size / target.width),
       } : {translate: '0 -5px', scale: '1.045'};
       const main = cell.id === move.cell;
       const arrival = this.motion.animate(face, [start, {translate: '0 0', scale: '1'}],
-        {duration: released ? 130 : 42, easing: released ? 'cubic-bezier(.24,.35,.68,1)' : 'linear', fill: 'backwards'}, {
+        {duration: released ? 105 : 42, easing: released ? 'cubic-bezier(.24,.35,.68,1)' : 'linear', fill: 'backwards'}, {
           onFinish: () => {
             if (!moveIsCurrent(move,this.attempt)) return;
             if (main) atContact();
@@ -176,6 +196,7 @@ export class BoardView {
     this.boardScroll.scrollTo(0, 0);
     this.tray.scrollTop = 0;
     this.cells.clear();
+    this.cellEquations.clear();
     this.signs = [];
     this.equationLines = [];
 
@@ -201,7 +222,12 @@ export class BoardView {
       this.board.append(node);
     }
 
-    for (const eq of this.puzzle.equations) {
+    for (const [index,eq] of this.puzzle.equations.entries()) {
+      for(const id of eq.cells){
+        let links=this.cellEquations.get(id);
+        if(!links){links=[];this.cellEquations.set(id,links);}
+        links.push(index);
+      }
       const nodes = eq.cells.map(id => this.puzzle.cells.find(cell => cell.id === id)!);
       const [first, , last] = nodes;
       const line = document.createElement('span');
@@ -308,6 +334,8 @@ export class BoardView {
   render():void{
     const p=this.puzzle,a=this.attempt;if(!p)return;
     const states=evaluate(p,a),conceal=a.mode==='endless'&&a.status!=='won',tints=equationTints(p,a);
+    const equations=p.equations.map((_,i)=>equationText(p,a,i));
+    const descriptions=equations.map((relation,i)=>!conceal&&states[i]==='invalid'?relation.replace(' = ',' ≠ '):relation);
     const bad=new Set<number>(),linked=new Set<number>();
     p.equations.forEach((eq,i)=>{
       if(!conceal&&states[i]==='invalid')eq.cells.forEach(id=>bad.add(id));
@@ -327,11 +355,7 @@ export class BoardView {
       const row=tint.row??tint.column??'neutral',column=tint.column??tint.row??'neutral';
       if(e.dataset.rowState!==row)e.dataset.rowState=row;
       if(e.dataset.columnState!==column)e.dataset.columnState=column;
-      const relations=p.equations.map((eq,i)=>{
-        if (!eq.cells.includes(cell.id)) return '';
-        const relation = equationText(p,a,i);
-        return !conceal && states[i]==='invalid' ? relation.replace(' = ',' ≠ ') : relation;
-      }).filter(Boolean).join('; ');
+      const relations=this.cellEquations.get(cell.id)?.map(i=>descriptions[i]).join('; ')??'';
       const type=cell.given!==undefined?this.t('Дано','Given'):v===undefined?this.t('Пустая клетка','Empty cell'):this.t('Число','Number');
       const position=this.t(`Строка ${cell.y+1}, столбец ${cell.x+1}`,`Row ${cell.y+1}, column ${cell.x+1}`);
       const warning=bad.has(cell.id)?this.t('. Проверьте равенство','. Check the equation'):'';
@@ -360,8 +384,8 @@ export class BoardView {
     this.tray.classList.toggle('first-move', showGuide);
     this.note.classList.toggle('problem', wrong >= 0 && !this.explanation);
     let note = this.explanation
-      || (wrong >= 0 ? conflictText(this.language(), this.equationLines[wrong]!.dataset.axis === 'row', equationText(p, a, wrong))
-        : this.selected?.kind === 'cell' ? p.equations.map((eq, i) => eq.cells.includes(Number(this.selected!.id)) ? equationText(p, a, i) : '').filter(Boolean).join(' · ')
+      || (wrong >= 0 ? conflictText(this.language(), this.equationLines[wrong]!.dataset.axis === 'row', equations[wrong]!)
+        : focused !== undefined ? (this.cellEquations.get(focused)?.map(i=>equations[i]).join(' · ')??'')
         : this.selected?.kind === 'token' ? (this.boardScroll.scrollWidth > this.boardScroll.clientWidth + 1
           || this.boardScroll.scrollHeight > this.boardScroll.clientHeight + 1
           ? this.t('Можно сдвинуть поле и коснуться клетки', 'Pan the board, then tap a cell')
@@ -397,9 +421,10 @@ export class BoardView {
     this.tutorialTimer=null;if(this.disabled()||this.gesture||this.attempt.boardRevision!==0||this.reduced())return;this.tutorialShown=true;
     const token=this.tray.querySelector<HTMLElement>('[data-token]'),target=this.cells.get(2);if(!token||!target)return;
     const source=token.getBoundingClientRect(),to=target.getBoundingClientRect(),ghost=token.cloneNode(true) as HTMLElement;
-    const bounds=this.boardBounds(),size=this.numberSize();
-    if(!bounds||!size||bounds.bottom-bounds.top<size||bounds.right-bounds.left<size)return;
-    const from=trayPickup({x:source.x+source.width/2,y:source.y+source.height/2},size,bounds).origin;
+    const geometry=this.measureDrag();
+    const pickup=geometry&&this.pickup({x:source.x+source.width/2,y:source.y+source.height/2},geometry);
+    if(!pickup)return;
+    const {origin:from,size}=pickup;
     const dx=to.x+to.width/2-from.x,dy=to.y+to.height/2-from.y;
     ghost.removeAttribute('data-token');ghost.removeAttribute('aria-pressed');ghost.className='token tutorial-ghost';ghost.setAttribute('aria-hidden','true');ghost.setAttribute('tabindex','-1');
     Object.assign(ghost.style,{position:'fixed',left:from.x-size/2+'px',top:from.y-size/2+'px',width:size+'px',height:size+'px',minHeight:'0',pointerEvents:'none',zIndex:'9'});document.body.append(ghost);
@@ -409,36 +434,61 @@ export class BoardView {
   explain(text:string,indices:number[]):void{this.explanation=text;this.supportIndices=indices;this.render();}
   selectedCell():number|undefined{return this.selected?.kind==='cell'?Number(this.selected.id):undefined;}
   returnSelected():void{if(this.selected?.kind==='cell')this.dispatch({type:'ReturnToTray',cellId:Number(this.selected.id)});}
-  clearSelection():void{this.selected=null;this.explanation='';this.supportIndices=[];this.render();}
+  clearSelection(render=true):void{this.selected=null;this.explanation='';this.supportIndices=[];if(render)this.render();}
   private source(el:Element|null):Source|null{const e=el?.closest<HTMLElement>('[data-cell],[data-token]');if(!e||e.hidden||(e as HTMLButtonElement).disabled)return null;return e.dataset.cell!==undefined?{kind:'cell',id:e.dataset.cell}:{kind:'token',id:e.dataset.token!};}
   private visibleBounds():Rect{return {left:0,top:0,right:innerWidth,bottom:innerHeight};}
-  private boardBounds():Rect|null{
-    const scroll=clipRect(this.boardScroll.getBoundingClientRect(),this.visibleBounds());
-    return scroll&&clipRect(this.board.getBoundingClientRect(),scroll);
+  private measureDrag():DragGeometry|null{
+    const screen=this.playArea.closest<HTMLElement>('#play-screen')!;
+    const watched=[this.playArea,screen,this.boardScroll,this.board,this.trayViewport].map(node=>({node,rect:node.getBoundingClientRect()}));
+    const [area,view,scroll,grid,tray]=watched.map(entry=>entry.rect as Rect) as [Rect,Rect,Rect,Rect,Rect];
+    const viewport=this.visibleBounds(),usable=clipRect(area,viewport),screenClip=clipRect(view,viewport);
+    if(!usable||!screenClip)return null;
+    const clippedScroll=clipRect(scroll,usable),board=clippedScroll&&clipRect(grid,clippedScroll);
+    const cells:DragCell[]=[],blocked:Rect[]=[];
+    let size=0,lowest=-Infinity;
+    if(board){
+      for(const [id,node] of this.cells){
+        if(getComputedStyle(node).visibility==='hidden')continue;
+        const fixed=node.dataset.cell===undefined;
+        const rect=node.getBoundingClientRect();
+        const clipped=clipRect(rect,board);
+        if(!clipped)continue;
+        if(fixed)blocked.push(clipped);
+        else cells.push({id,rect:clipped,enabled:!(node as HTMLButtonElement).disabled});
+        const face=fixed?rect:node.firstElementChild!.getBoundingClientRect();
+        const visibleFace=clipRect(face,board);
+        if(visibleFace){
+          size=Math.max(size,face.width);
+          lowest=Math.max(lowest,Math.min(board.bottom,Math.max(board.top,face.top+face.height/2)));
+        }
+      }
+      for(const signs of this.signs)for(const sign of signs){
+        if(getComputedStyle(sign).visibility==='hidden')continue;
+        const rect=clipRect(sign.getBoundingClientRect(),board);
+        if(rect)blocked.push(rect);
+      }
+    }
+    return {watched,usable,screen:screenClip,board,tray:clipRect(tray,viewport),lowest,size,cells,blocked,
+      pitch:parseFloat(this.board.style.getPropertyValue('--step')),hit:parseFloat(this.board.style.getPropertyValue('--hit'))};
   }
-  private numberSize():number {
-    return this.board.querySelector('.tile,.given')?.getBoundingClientRect().width??0;
+  private pickup(start:Point,geometry:DragGeometry):TrayPickup|null{
+    const {board,usable,tray,size,lowest,pitch}=geometry;
+    if(!board||!tray||!size||!Number.isFinite(lowest))return null;
+    return trayPickup(start,Math.min(size,board.right-board.left,board.bottom-board.top),board,usable,tray.top,lowest,pitch);
   }
-  private dragDrop(g:Gesture,x:number,y:number):Target|null{
-    const pointer={x,y},bounds=clipRect(this.playArea.getBoundingClientRect(),this.visibleBounds());if(!bounds)return null;
+  private dragDrop(g:Gesture,pointer:Point):Target|null{
+    const {usable,board,tray,cells,blocked,pitch}=g.geometry;
     let intended:Point=pointer;
     if(g.type==='touch'&&g.source.kind==='cell'){
-      intended={x:(g.sourceRect.left+g.sourceRect.right)/2+x-g.x,
-        y:(g.sourceRect.top+g.sourceRect.bottom)/2+y-g.y};
+      intended={x:(g.sourceRect.left+g.sourceRect.right)/2+pointer.x-g.start.x,
+        y:(g.sourceRect.top+g.sourceRect.bottom)/2+pointer.y-g.start.y};
     }
-    const center=g.pickup?trayDragCenter(pointer,g.pickup):clampDragCenter(intended,g.size,bounds);
-    this.ghost.style.left=center.x+'px';this.ghost.style.top=center.y+'px';
-    this.ghost.style.width=this.ghost.style.height=g.size+'px';
-    this.ghost.style.fontSize=Math.max(12,Math.min(24,g.size*.5))+'px';
+    const center=g.pickup?trayDragCenter(pointer,g.pickup):clampDragCenter(intended,g.size,usable);
+    this.placeGhost(g,center);
     if(!contains(g.sourceRect,pointer))g.leftSource=true;
     const held=g.type==='touch'&&g.source.kind==='cell'&&!g.leftSource?Number(g.source.id):undefined;
-    const tray=clipRect(this.trayViewport.getBoundingClientRect(),this.visibleBounds());
     if(g.source.kind==='cell'&&tray&&contains(tray,pointer)){g.target=undefined;return {kind:'return',id:''};}
-    const clip=clipRect(this.boardScroll.getBoundingClientRect(),bounds);
-    const visible=(e:HTMLElement)=>!!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
-    const cells=[...this.cells].flatMap(([id,e])=>{const rect=clip&&visible(e)?clipRect(e.getBoundingClientRect(),clip):null;return rect&&e.dataset.cell!==undefined?[{id,rect,enabled:!(e as HTMLButtonElement).disabled}]:[];});
-    const blocked=[...this.board.querySelectorAll<HTMLElement>('.given,.op')].flatMap(e=>{const rect=clip&&visible(e)?clipRect(e.getBoundingClientRect(),clip):null;return rect?[rect]:[];});
-    g.target=clip&&(held!==undefined||contains(clip,center))?resolveDragTarget(center,cells,blocked,parseFloat(this.board.style.getPropertyValue('--step')),g.target,held):undefined;
+    g.target=board&&(held!==undefined||contains(board,center))?resolveDragTarget(center,cells,blocked,pitch,g.target,held):undefined;
     return g.target===undefined?null:{kind:'cell',id:String(g.target)};
   }
   private dispatch(action:BoardAction,metadata?:{commandId:string;expectedRevision:number}):void{this.selected=null;this.explanation='';this.supportIndices=[];this.action(action,metadata??{commandId:crypto.randomUUID(),expectedRevision:this.attempt.boardRevision});}
@@ -469,74 +519,120 @@ export class BoardView {
     this.ghost.textContent=String(g.source.kind==='token'
       ?tokenValue(this.puzzle,g.source.id)
       :cellValue(this.puzzle,this.attempt,Number(g.source.id)));
+    this.ghost.style.width=this.ghost.style.height=g.size+'px';
+    this.ghost.style.fontSize=Math.max(12,Math.min(24,g.size*.5))+'px';
     this.ghost.hidden=false;
   }
-  private previewDrop(g:Gesture,x:number,y:number):void {
-    this.clearHover();
-    const target=this.dragDrop(g,x,y);
-    this.ghost.classList.toggle('over-cell',target?.kind==='cell');
-    if(target?.kind==='cell')this.cells.get(Number(target.id))?.classList.add('hover');
-    else if(target?.kind==='return'&&g.source.kind==='cell')this.tray.parentElement!.classList.add('hover');
+  private placeGhost(g:Gesture,center:Point):void {
+    if(g.center?.x===center.x&&g.center.y===center.y)return;
+    g.center=center;
+    this.ghost.style.transform=`translate3d(${center.x-g.size/2}px,${center.y-g.size/2}px,0)`;
+  }
+  private setHover(node:HTMLElement|null):void {
+    if(this.hovered===node)return;
+    this.hovered?.classList.remove('hover');
+    this.hovered=node;
+    node?.classList.add('hover');
+  }
+  private previewDrop(g:Gesture):void {
+    const target=this.dragDrop(g,g.point);
+    this.setHover(target?.kind==='cell'?this.cells.get(Number(target.id))??null
+      :target?.kind==='return'?this.tray.parentElement:null);
+  }
+  private trackPointer(g:Gesture,x:number,y:number):void {
+    g.point={x,y};
+    if(!contains(g.sourceRect,g.point))g.leftSource=true;
+    if(g.drag||Math.hypot(x-g.start.x,y-g.start.y)<8)return;
+    g.drag=true;
+    if(!g.pickup)this.showGhost(g);
+    this.feedback.cue('pick',{grasp:true});
   }
   private down=(e:PointerEvent):void=>{
     if(e.pointerType==='touch'&&!e.isPrimary&&this.gesture){this.cancel();return;}
     if(e.isPrimary){this.consumedPointerClick=false;this.sortMotion.cancelAll();}
     const source=this.source(e.target as Element);
-    if(!source||this.disabled()||this.gesture||!e.isPrimary||e.button!==0)return;
-    this.dismissTutorial();
+    if(!source||this.disabled()||this.pending||this.gesture||!e.isPrimary||e.button!==0)return;
     const piece=(e.target as Element).closest<HTMLElement>('[data-cell],[data-token]')!;
-    if(this.movable(source))piece.classList.add('grasping');
-    const hit=parseFloat(this.board.style.getPropertyValue('--hit'));
+    const geometry=this.measureDrag();
+    if(!geometry)return;
     const start={x:e.clientX,y:e.clientY},sourceRect=piece.getBoundingClientRect();
-    const bounds=e.pointerType==='touch'&&source.kind==='token'?this.boardBounds():null;
-    const size=bounds?Math.min(this.numberSize(),bounds.right-bounds.left,bounds.bottom-bounds.top):Math.min(48,hit);
-    const pickup=bounds&&size>0?trayPickup(start,size,bounds):undefined;
-    const g:Gesture={pointer:e.pointerId,source,piece,...start,drag:false,revision:this.attempt.boardRevision,
-      commandId:crypto.randomUUID(),type:e.pointerType,size,sourceRect,leftSource:false,target:undefined,
-      ...(pickup?{pickup}:{})};
+    const pickup=e.pointerType==='touch'&&source.kind==='token'?this.pickup(start,geometry):null;
+    const size=pickup?.size??Math.min(48,geometry.hit);
+    this.dismissTutorial();
+    if(this.movable(source))piece.classList.add('grasping');
+    const g:Gesture={pointer:e.pointerId,source,piece,start,point:start,drag:false,revision:this.attempt.boardRevision,
+      commandId:crypto.randomUUID(),type:e.pointerType,size,sourceRect,leftSource:false,target:undefined,geometry,pickup,frame:undefined};
     this.gesture=g;
     document.body.setPointerCapture(e.pointerId);
     if(pickup){
       this.showGhost(g);
-      this.previewDrop(g,start.x,start.y);
+      this.previewDrop(g);
     }
   };
   private move=(e:PointerEvent):void=>{
     const g=this.gesture;
     if(!g||g.pointer!==e.pointerId||this.disabled()||!this.movable(g.source))return;
-    if(!g.drag&&Math.hypot(e.clientX-g.x,e.clientY-g.y)>=8){
-      g.drag=true;
-      if(!g.pickup)this.showGhost(g);
-      this.feedback.cue('pick',{grasp:true});
-    }
-    if(g.drag||g.pickup)this.previewDrop(g,e.clientX,e.clientY);
+    this.trackPointer(g,e.clientX,e.clientY);
+    if((g.drag||g.pickup)&&g.frame===undefined)g.frame=requestAnimationFrame(()=>{
+      g.frame=undefined;
+      if(this.gesture===g&&!this.disabled())this.previewDrop(g);
+    });
   };
   private up=(e:PointerEvent):void=>{const g=this.gesture;if(!g||g.pointer!==e.pointerId){
     // The tool dock activates on pointerup. Its modal can retarget the later
     // compatibility click outside the dock, so consume that click at document scope.
     if(e.isPrimary&&(e.pointerType==='touch'||e.pointerType==='pen')&&e.target instanceof Node&&this.tools.contains(e.target))this.consumedPointerClick=true;
     return;
-  }this.consumedPointerClick=true;let drop=g.drag?this.dragDrop(g,e.clientX,e.clientY):null;const under=this.source(document.elementFromPoint(e.clientX,e.clientY));
-    const screen=this.playArea.closest<HTMLElement>('#play-screen')!,active=clipRect(screen.getBoundingClientRect(),this.visibleBounds());
-    const completed=!!active&&contains(active,{x:e.clientX,y:e.clientY})&&g.revision===this.attempt.boardRevision&&!this.disabled();
-    if(g.drag&&completed&&g.source.kind==='cell'&&!drop)drop={kind:'return',id:''};
-    if(g.drag&&(!completed||!drop||drop.kind==='return'&&g.source.kind==='token'))this.returnGhost(g);
-    const released = g.drag && drop?.kind === 'cell' && !this.reduced()
-      ? {cell: Number(drop.id), revision: g.revision, from: this.ghost.getBoundingClientRect()} : undefined;
-    this.cancel();if(!completed)return;this.landing=released;const metadata={commandId:g.commandId,expectedRevision:g.revision};
-    if(g.drag){if(drop)this.transfer(g.source,drop,metadata);}else if(under?.kind===g.source.kind&&under.id===g.source.id)this.tap(g.source,metadata);
-  };
-  private returnGhost(g:Gesture):void{if(this.reduced())return;const source=g.source.kind==='token'?this.tray.querySelector<HTMLElement>(`[data-token="${g.source.id}"]`):this.cells.get(Number(g.source.id));if(!source)return;
-    const from=this.ghost.getBoundingClientRect(),to=source.getBoundingClientRect(),copy=this.ghost.cloneNode(true) as HTMLElement;copy.removeAttribute('id');copy.hidden=false;document.body.append(copy);
-    const animation=this.motion.animate(copy,[{translate:'0 0',opacity:.92},{translate:`${to.x+to.width/2-from.x-from.width/2}px ${to.y+to.height/2-from.y-from.height/2}px`,opacity:0}],{duration:140,easing:'ease-out'},{onFinish:()=>copy.remove()});
-    animation?.addEventListener('cancel',()=>copy.remove(),{once:true});
   }
-  private clearHover():void{for(const el of document.querySelectorAll('.hover'))el.classList.remove('hover');}
-  cancel=():void=>{this.sortMotion.cancelAll();this.stopTutorial();const g=this.gesture;this.gesture=null;g?.piece.classList.remove('lifted','grasping');if(g&&document.body.hasPointerCapture(g.pointer))document.body.releasePointerCapture(g.pointer);this.ghost.hidden=true;this.ghost.classList.remove('over-cell');this.clearHover();};
-  suspend():void {this.landing=undefined;this.cancel();this.motion.cancelAll();this.sortMotion.cancelAll();}
+    this.consumedPointerClick=true;
+    const point={x:e.clientX,y:e.clientY};
+    const completed=contains(g.geometry.screen,point)&&g.revision===this.attempt.boardRevision&&!this.disabled();
+    if(completed&&this.movable(g.source))this.trackPointer(g,point.x,point.y);
+    let drop=g.drag&&completed?this.dragDrop(g,point):null;
+    if(g.drag&&completed&&g.source.kind==='cell'&&!drop)drop={kind:'return',id:''};
+    const sameCell=drop?.kind==='cell'&&g.source.kind==='cell'&&drop.id===g.source.id;
+    if(g.drag&&(!completed||!drop||sameCell))this.returnGhost(g);
+    if(completed&&!sameCell&&drop?.kind==='cell'&&g.center){
+      this.pending={cell:Number(drop.id),revision:g.revision,commandId:g.commandId,piece:g.piece,center:g.center,size:g.size};
+      this.ghost.classList.add('pending-drop');
+    }
+    this.stopGesture();
+    if(!completed||sameCell)return;
+    const metadata={commandId:g.commandId,expectedRevision:g.revision};
+    if(g.drag){if(drop)this.transfer(g.source,drop,metadata);return;}
+    const under=this.source(document.elementFromPoint(e.clientX,e.clientY));
+    if(under?.kind===g.source.kind&&under.id===g.source.id)this.tap(g.source,metadata);
+  };
+  private returnGhost(g:Gesture):void{if(this.reduced()||!g.center)return;
+    const to=g.sourceRect,from=g.center,copy=this.ghost.cloneNode(true) as HTMLElement;copy.removeAttribute('id');copy.hidden=false;document.body.append(copy);
+    const animation=this.motion.animate(copy,[{translate:'0 0',opacity:.92},{translate:`${(to.left+to.right)/2-from.x}px ${(to.top+to.bottom)/2-from.y}px`,opacity:0}],{duration:140,easing:'ease-out'},{onFinish:()=>copy.remove()});
+    animation?.addEventListener('cancel',()=>copy.remove(),{once:true});
+    if(!animation)copy.remove();
+  }
+  private stopGesture():void {
+    const g=this.gesture;
+    this.gesture=null;
+    if(g){
+      if(g.frame!==undefined)cancelAnimationFrame(g.frame);
+      if(this.pending?.piece!==g.piece)g.piece.classList.remove('lifted','grasping');
+      if(document.body.hasPointerCapture(g.pointer))document.body.releasePointerCapture(g.pointer);
+    }
+    if(!this.pending)this.ghost.hidden=true;
+    this.setHover(null);
+  }
+  private clearPending():void {
+    if(!this.pending)return;
+    this.pending.piece.classList.remove('lifted','grasping');
+    this.pending=undefined;
+    this.ghost.hidden=true;
+    this.ghost.classList.remove('pending-drop');
+  }
+  cancel=():void=>{this.sortMotion.cancelAll();this.stopTutorial();this.stopGesture();};
+  suspend():void {this.clearPending();this.cancel();this.motion.cancelAll();}
   private pointerCancel=(e:PointerEvent):void=>{if(this.gesture?.pointer===e.pointerId)this.cancel();};
   private scroll=():void=>{if(this.gesture)this.cancel();};
-  private windowResize=():void=>{this.cancel();this.resize();};
+  private windowResize=():void=>{this.suspend();this.resize();};
+  private blur=():void=>{this.suspend();};
   private visibility=():void=>{if(document.hidden)this.suspend();};
   private click = (e: MouseEvent): void => {
     if (e.detail !== 0) {
@@ -559,6 +655,10 @@ export class BoardView {
     const width = this.playArea.clientWidth - 4;
     if (!p || width <= 0) return;
     this.sizeTray();
+    if(this.gesture?.geometry.watched.some(({node,rect})=>{
+      const next=node.getBoundingClientRect();
+      return next.left!==rect.left||next.top!==rect.top||next.right!==rect.right||next.bottom!==rect.bottom;
+    }))this.cancel();
     const roomy = p.width <= 5 && p.height <= 5 && innerHeight >= 650;
     const preferredHit = roomy ? 56 : 48;
     const widthStep = (width - preferredHit) / Math.max(1, p.width - 1);
@@ -585,5 +685,5 @@ export class BoardView {
     this.board.classList.toggle('is-packed', hit === step && hit !== preferredHit);
     for (const [key, value] of Object.entries(geometry)) this.board.style.setProperty(key, value);
   };
-  dispose():void{this.suspend();this.disposeToolTouch();this.boardSize.disconnect();this.tray.removeEventListener('scroll',this.updateTrayButtons);this.trayPrev.onclick=this.trayNext.onclick=null;document.removeEventListener('pointerdown',this.down);document.removeEventListener('pointermove',this.move);document.removeEventListener('pointerup',this.up);document.removeEventListener('pointercancel',this.pointerCancel);document.removeEventListener('lostpointercapture',this.pointerCancel);document.removeEventListener('click',this.click,true);document.removeEventListener('scroll',this.scroll,true);document.removeEventListener('visibilitychange',this.visibility);window.removeEventListener('resize',this.windowResize);window.removeEventListener('blur',this.cancel);}
+  dispose():void{this.suspend();this.disposeToolTouch();this.boardSize.disconnect();this.tray.removeEventListener('scroll',this.updateTrayButtons);this.trayPrev.onclick=this.trayNext.onclick=null;document.removeEventListener('pointerdown',this.down);document.removeEventListener('pointermove',this.move);document.removeEventListener('pointerup',this.up);document.removeEventListener('pointercancel',this.pointerCancel);document.removeEventListener('lostpointercapture',this.pointerCancel);document.removeEventListener('click',this.click,true);document.removeEventListener('scroll',this.scroll,true);document.removeEventListener('visibilitychange',this.visibility);window.removeEventListener('resize',this.windowResize);window.removeEventListener('blur',this.blur);}
 }

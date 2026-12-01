@@ -681,6 +681,8 @@ html[data-host="browser"] .win-dock.shows-unlock { bottom: auto; }
 .win-secondary { padding: 0; color: var(--action-ink); }
 
 .ghost {
+  top: 0;
+  left: 0;
   width: 48px;
   height: 48px;
   transform: translate(-50%, -50%);
@@ -689,6 +691,7 @@ html[data-host="browser"] .win-dock.shows-unlock { bottom: auto; }
 }
 
 .ghost { min-height:0; pointer-events:none; }
+.ghost.pending-drop { outline: 1px solid var(--play-socket-line); outline-offset: 2px; }
 
 /* PT09: numeric squares retain separate axes at a crossing. */
 @property --row-tint { syntax:'<color>'; inherits:true; initial-value:transparent; }

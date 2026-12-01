@@ -8,17 +8,26 @@ import type {Puzzle} from '../src/core/types';
 const bounds={left:0,top:0,right:390,bottom:844};
 const box=(x:number,y=100,size=20)=>({left:x-size/2,right:x+size/2,top:y-size/2,bottom:y+size/2});
 describe('PT01 exact rendered-centre resolver',()=>{
- it('starts on the bottom row, maps vertical travel absolutely and reverses exactly',()=>{
+ it('starts below the lowest drawn row, maps vertical travel absolutely and reverses exactly',()=>{
   const start={x:130,y:500},board={left:60,right:330,top:100,bottom:388};
-  const pickup=trayPickup(start,32,board);
-  expect(pickup.origin).toEqual({x:130,y:372});
+  const pickup=trayPickup(start,32,board,bounds,440,372,40)!;
+  expect(pickup.origin).toEqual({x:130,y:388});
   expect(pickup.gain).toBe(1.8);
   for(const delta of [0,-20,-60,-100,-60,0]){
-   expect(trayDragCenter({x:142,y:500+delta},pickup)).toEqual({x:142,y:372+1.8*delta});
+   expect(trayDragCenter({x:142,y:500+delta},pickup)).toEqual({x:142,y:388+1.8*delta});
   }
   expect(trayDragCenter({x:999,y:0},pickup)).toEqual({x:314,y:116});
-  expect(trayDragCenter({x:0,y:880},pickup)).toEqual({x:76,y:372});
-  expect(trayPickup({x:120,y:165},32,board).gain).toBe(2.8);
+  expect(trayDragCenter({x:0,y:880},pickup)).toEqual({x:76,y:388});
+  expect(trayPickup({x:120,y:165},32,board,bounds,440,372,40)?.gain).toBe(2.8);
+ });
+ it('measures the row instead of empty board padding and preserves a four-pixel tray gap',()=>{
+  const board={left:10,right:310,top:160,bottom:280};
+  const oneRow=trayPickup({x:190,y:330},40,board,bounds,310,188,40)!;
+  expect(oneRow.origin.y).toBe(204);
+  const tight=trayPickup({x:190,y:285},40,board,bounds,274,250,40)!;
+  expect(tight.origin.y).toBe(250);
+  expect(tight.bounds.bottom).toBe(270);
+  expect(trayPickup({x:190,y:205},40,board,bounds,200,188,40)).toBeNull();
  });
  it('clips for scrolling/insets/banner and preserves direct pointers inside that geometry',()=>{
   const b=clipRect(bounds,{left:8,top:64,right:382,bottom:740})!;
