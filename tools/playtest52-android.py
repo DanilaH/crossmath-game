@@ -146,7 +146,8 @@ def install_fixture():
     if not serial.startswith("emulator-") or emulator != "1":
         raise AssertionError("Fixtures require a disposable Android emulator")
     fixture_package = "com.danilah.crossmath.qa"
-    if any(shell("pm", "path", app) for app in (package, fixture_package)):
+    installed = set(shell("pm", "list", "packages").splitlines())
+    if installed.intersection({f"package:{package}", f"package:{fixture_package}"}):
         raise AssertionError("Fixture mode requires a fresh emulator with neither APK installed")
     for path in (args.old_apk if scenario == "upgrade" else apk, args.fixture_apk):
         if "Success" not in adb("install", str(path), timeout=60).decode():
@@ -183,8 +184,10 @@ def place_on_second_board():
     cell=next(c for c in puzzle["cells"] if "given" not in c)
     answer=json.loads((root/"author_solutions.json").read_text())[puzzle["puzzleId"]]["answer"][cell["id"]]
     token=puzzle["tray"].index(answer)
-    click(rf"Число {answer}, экземпляр {token+1}(?!\d)")
+    token_label=rf"^Число {answer}, экземпляр {token+1}(?!\d)"
+    click(token_label)
     click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\. Пустая клетка")
+    return token_label
 
 
 def seeded_upgrade():
@@ -192,7 +195,7 @@ def seeded_upgrade():
     solve(1)
     click("Следующее поле")
     wait("^Поле 2$")
-    place_on_second_board()
+    token_label=place_on_second_board()
     capture("p3-before-upgrade", False)
     before=inspect_save()
     report["update"]={"p3":before}
@@ -207,8 +210,10 @@ def seeded_upgrade():
     launch_game()
     wait("^Поле 2$")
     click("^Отмена$")
+    wait(token_label)
     undo=inspect_save()
-    assert undo["placements"]<after["placements"] and undo["boardRevision"]>after["boardRevision"]
+    report["update"]["undo"]=undo
+    assert undo["placements"]<after["placements"] and undo["boardRevision"]>after["boardRevision"], "Undo did not commit the restored board"
     launch_game()
     wait("^Поле 2$")
     capture("p4-after-recreation-undo", False)
@@ -356,6 +361,25 @@ def seeded_banner():
     click("^Главная$");wait("Новая игра");capture("home-return", True)
     click("Продолжить");wait("^Поле 6$");capture("field-6", True)
     mark("NORMAL_END")
+    shell("am", "start", "-W", "-a", "android.settings.SETTINGS", timeout=30)
+    report["externalActuallyFocused"] = any("mCurrentFocus=" in line and "com.android.settings" in line
+        for line in shell("dumpsys", "window").splitlines())
+    assert report["externalActuallyFocused"], "Android Settings did not become the foreground window"
+    capture("external-settings", False)
+    launch_game()
+    wait("^Поле 6$")
+    creative_ready()
+    capture("external-return", True)
+    assert game_foreground(), "Game window did not recover from Android Settings"
+    click("^Пауза$");wait("^Продолжить$");capture("pause", False)
+    click("Настройки");click("Т[её]мная тема");click("^Продолжить$")
+    creative_ready()
+    capture("field-dark", True)
+    for theme in ("field-6", "field-dark"):
+        with Image.open(out/(theme+".png")) as source:
+            rgb=source.convert("RGB")
+            report.setdefault("safeZonePixels", {})[theme]={"top":rgb.getpixel((3,50)), "bottom":rgb.getpixel((3,2350))}
+    assert report["safeZonePixels"]["field-6"] != report["safeZonePixels"]["field-dark"], "System insets did not update with the theme"
 
 def open_help():
     click("^Помощь$")
@@ -465,6 +489,21 @@ def game_foreground():
     focus=shell("dumpsys","window")
     return any("mCurrentFocus=" in line and activity in line for line in focus.splitlines())
 
+def sdk_skip_control(kind):
+    # The demo SDK may draw an unlabeled triangle followed by a vertical bar.
+    # Only inspect the fixed SDK control area above the creative and CTA.
+    with Image.open(snapshot(kind+"-control-poll")) as screenshot:
+        if screenshot.size != (1080, 2400):
+            return None
+        pixels=screenshot.convert("L")
+        for y in range(168, 238):
+            if (all(pixels.getpixel(point) >= 110 for point in (
+                    (1006,y-7),(1006,y+7),(1010,y),(1016,y),(1025,y-7),(1025,y+7)))
+                and all(pixels.getpixel(point) < 70 for point in (
+                    (993,y),(1037,y),(1017,y-10),(1017,y+10),(1021,y)))):
+                return (1015, y)
+    return None
+
 def sdk_close(kind):
     until=time.monotonic()+70
     back_at=0
@@ -495,9 +534,16 @@ def sdk_close(kind):
                          n.get("enabled")=="true" and re.fullmatch(close,label(n),re.I)]
                 if len(buttons)==1:
                     tap(buttons[0])
-                elif time.monotonic()+32>until and time.monotonic()-back_at>9:
-                    shell("input","keyevent","KEYCODE_BACK")
-                    back_at=time.monotonic()
+                elif sdk_focused and time.monotonic()-back_at>6:
+                    control=sdk_skip_control(kind)
+                    if control:
+                        snapshot(kind+"-skip-control")
+                        shell("input", "tap", *map(str, control))
+                        report.setdefault(kind+"Controls", []).append({"skip":control})
+                        back_at=time.monotonic()
+                    elif time.monotonic()+32>until:
+                        shell("input","keyevent","KEYCODE_BACK")
+                        back_at=time.monotonic()
         except (ET.ParseError,subprocess.SubprocessError):
             pass
         time.sleep(.6)
