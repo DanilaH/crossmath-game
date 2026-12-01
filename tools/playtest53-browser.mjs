@@ -165,7 +165,7 @@ try {
       seed.attempt = createAttempt(getPuzzle(puzzleId), 'pt53-board');
       const {page, context} = await episode(browser, host.url, seed, {
         width, height, banner: true, protocol: 4, now, realPerformance: true,
-        config: {commerce: true, privacy: {ageRestricted: false, consent: false}},
+        config: {commerce: true},
         ...(video ? {video: output} : {}),
       });
       await page.emulateMedia({reducedMotion: 'no-preference'});

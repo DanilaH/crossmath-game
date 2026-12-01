@@ -12,7 +12,7 @@ const browser=await chromium.launch();
 const vite=await createServer({mode:'release-candidate',server:{middlewareMode:true,watch:null,hmr:false}});
 const now='2026-11-30T12:00:00Z';
 const {createSave}=await vite.ssrLoadModule('/src/app/model.ts');
-const configured={commerce:true,privacy:{ageRestricted:false,consent:false}};
+const configured={commerce:true};
 const configurations=[[320,480,'ru','light'],[360,640,'en','dark'],[390,844,'ru','dark'],[412,915,'en','light']];
 const matrix=[];
 const command=async(page,id)=>page.locator(id).tap();

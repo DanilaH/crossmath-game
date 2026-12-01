@@ -17,11 +17,10 @@ export class ResourceSheet {
 
   constructor(private readonly ads:AdsController|undefined,private readonly state:()=>Save,
     private readonly language:()=>Language,private readonly isBlocked:()=>boolean,
-    private readonly block:(value:boolean)=>void,private readonly reward:(kind:StoreKind)=>void,
-    private readonly privacyNeeded:()=>boolean,private readonly openPrivacy:()=>void){
+    private readonly block:(value:boolean)=>void,private readonly reward:(kind:StoreKind)=>void){
     this.dialog.id='resource-sheet';
     this.dialog.setAttribute('aria-labelledby','resource-title');
-    this.dialog.innerHTML='<button id="resources-close" type="button" autofocus></button><h2 id="resource-title"></h2><p id="resource-balances" aria-live="polite"></p><div class="resource-offers"><button class="hub-button" id="store-coin" type="button"></button><button class="hub-button" id="store-hint" type="button"></button><p id="resource-status" role="status"></p><button class="hub-button" id="resources-privacy" type="button" hidden></button></div><div id="store-inline-ad" aria-hidden="true" hidden></div>';
+    this.dialog.innerHTML='<button id="resources-close" type="button" autofocus></button><h2 id="resource-title"></h2><p id="resource-balances" aria-live="polite"></p><div class="resource-offers"><button class="hub-button" id="store-coin" type="button"></button><button class="hub-button" id="store-hint" type="button"></button><p id="resource-status" role="status"></p></div><div id="store-inline-ad" aria-hidden="true" hidden></div>';
     document.body.append(this.dialog);
     for(const kind of ['store-coin','store-hint'] as const){
       const button=this.node(kind);
@@ -29,7 +28,6 @@ export class ResourceSheet {
       button.onclick=()=>this.reward(kind);
     }
     this.node('resources-close').onclick=()=>this.close();
-    this.node('resources-privacy').onclick=()=>{this.close();this.openPrivacy();};
     this.dialog.oncancel=event=>{event.preventDefault();this.close();};
     this.dialog.addEventListener('scroll',this.unstable,{passive:true});
     this.dialog.addEventListener('pointerdown',this.unstable,{passive:true});
@@ -111,9 +109,6 @@ export class ResourceSheet {
       this.balanceMotion=balances.animate([{scale:1},{scale:1.03},{scale:1}],{duration:220});
     }
     this.coins=save.profile.coins;
-    const privacy=this.privacyNeeded(),privacyButton=this.node('resources-privacy');
-    privacyButton.hidden=!privacy;
-    set(privacyButton,tr('Реклама и данные','Ads and data'));
     const claimed=storeCoinClaimed(save,save.meta.effectiveDay);
     for(const kind of ['store-coin','store-hint'] as const){
       const button=this.node(kind) as HTMLButtonElement;
@@ -123,12 +118,11 @@ export class ResourceSheet {
     }
     const statuses=['store-coin','store-hint'].map(kind=>this.ads?.rewardStatus(kind as StoreKind));
     const message=statuses.includes('pending')?tr('Проверяем результат видео.','Checking the video result.'):
-      privacy?tr('Сохраните выбор в разделе «Реклама и данные», чтобы включить тестовые видео.','Save your Ads and data choices to enable demo videos.'):
       statuses.includes('cancelled')?tr('Видео закрыто без награды.','Video closed without a reward.'):
       statuses.includes('failed')?tr('Видео недоступно. Попробуйте позже.','Video is unavailable. Try again later.'):
       this.ads?.rewardAvailable('store-coin')||this.ads?.rewardAvailable('store-hint')?'':tr('Видео загружается или временно недоступно.','Video is loading or temporarily unavailable.');
     set(this.node('resource-status'),message);
-    const slot=this.node('store-inline-ad'),hidden=!this.ads?.storeSupported()||privacy||innerHeight<480;
+    const slot=this.node('store-inline-ad'),hidden=!this.ads?.storeSupported()||innerHeight<480;
     if(slot.hidden!==hidden){slot.hidden=hidden;this.unstable();}
     if(!hidden&&performance.now()-this.lastInline>700&&!this.timer)this.refreshInline();
   }

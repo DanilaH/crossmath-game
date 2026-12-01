@@ -1,3 +1,5 @@
+> **№56.** Из [Solitaire PR #263](https://github.com/DanilaH/asoc-solitair/pull/263) переняли запуск Yandex Ads при загрузке нативного плагина. Защитные настройки выставляются до вызова SDK. Crossmath использует существующие правила загрузки, размещения баннера и доставки квитанций. Проверки обновления и SDK ведём на [одном APK](acceptance/playtest56/README.md). Runtime `b1bf2026eda7dd68a5ccbc883946191e03d235af`.
+
 # Kit adoption matrix
 
 Runtime is pinned to `b1bf2026eda7dd68a5ccbc883946191e03d235af`. The earlier interstitial pilot used guidance `469928d03f4bae5053e23db26e82187bedbc252e`. P4 uses the reviewed [PR 161](https://github.com/DanilaH/mini-games-kit/pull/161) and exactly [PR 162 revision 29ddd288](https://github.com/DanilaH/mini-games-kit/tree/29ddd2881b941575b163d13358757331f8cecc50) for visual and release checks, with a separate checkout for the tools.

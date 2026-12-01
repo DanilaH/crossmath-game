@@ -29,6 +29,7 @@ with zipfile.ZipFile(a.apk) as z:
         assert ad_sdk['mode']=='demo' and ad_sdk['sdkVersion']=='8.7.0' and ad_sdk['appMetricaVersion']=='8.6.0'
         assert ad_sdk['placements']=={'banner':'demo-banner-yandex','interstitial':'demo-interstitial-yandex','rewarded':'demo-rewarded-yandex'}
         assert ad_sdk['supportsWinBonusInP3Demo'] is True
+        assert ad_sdk['initialization']=='managed-on-native-plugin-load'
         assert 'com.yandex.mobile.ads.core.initializer.YandexAdsInitializeProvider' in manifest
         assert re.search(r'com.yandex.mobile.ads.AUTOMATIC_SDK_INITIALIZATION[^\n]*\n[^\n]*android:value[^\n]*0x0',manifest),'Automatic SDK initialization must be disabled'
         assert 'android.permission.ACCESS_FINE_LOCATION' not in badging and 'android.permission.ACCESS_COARSE_LOCATION' not in badging
@@ -67,8 +68,10 @@ with zipfile.ZipFile(a.apk) as z:
     ads_descriptor='L'+cfg['appId'].replace('.','/')+'/CrossmathAdsPlugin;'
     ads_plugin=[b for b in blocks if re.search(r"Class descriptor\s*:\s*'"+re.escape(ads_descriptor)+"'",b)]
     assert ads_plugin,'Optional ads bridge removed by R8'
-    for method in ['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner','setInlineBanner','adPrivacy','saveAdPrivacy']:
+    for method in ['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner','setInlineBanner']:
         assert any(re.search(r"name\s*:\s*'"+method+"'",b) for b in ads_plugin),method
+    for removed in ('adPrivacy','saveAdPrivacy'):
+        assert not any(re.search(r"name\s*:\s*'"+removed+"'",b) for b in ads_plugin),removed
     haptic_descriptor='L'+cfg['appId'].replace('.','/')+'/CrossmathHapticsPlugin;'
     haptic_plugin=[b for b in blocks if re.search(r"Class descriptor\s*:\s*'"+re.escape(haptic_descriptor)+"'",b)]
     assert haptic_plugin,'Native haptic bridge removed by R8'

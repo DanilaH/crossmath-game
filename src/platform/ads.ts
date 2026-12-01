@@ -225,7 +225,9 @@ export class AdsController {
     return entry?entry.settlement??'pending':Object.values(this.session.state.ads.requests).some(r=>r.settlement===undefined)?'pending':undefined;
   }
 
-  storeSupported():boolean {return !!this.availability.rewardKinds?.includes('store-coin');}
+  supportsReward(kind:RewardKind):boolean {return !!this.availability.rewardKinds?.includes(kind);}
+
+  storeSupported():boolean {return this.supportsReward('store-coin');}
   async setInlineBanner(bounds:InlineBannerBounds|undefined):Promise<void> {
     if(this.disposed||bounds&&(this.fullscreen||this.admission))return;
     try{await this.provider.setInlineBanner?.(bounds);}catch{/* optional native slot */}

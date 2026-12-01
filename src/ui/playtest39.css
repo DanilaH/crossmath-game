@@ -1,8 +1,0 @@
-.privacy-dialog{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;box-sizing:border-box}
-.privacy-dialog fieldset{margin:14px 0;padding:10px;border:1px solid var(--line,#b9aa8a);border-radius:10px;min-width:0}
-.privacy-dialog .buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.privacy-dialog button{min-height:48px;white-space:normal}
-.privacy-dialog [aria-pressed=true]{outline:3px solid var(--accent,#8a592e);outline-offset:-3px}
-.privacy-dialog a{color:inherit;text-decoration:underline}
-.ads-setup-notice { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; }
-.ads-setup-notice .control:first-child { color:var(--action-ink); }

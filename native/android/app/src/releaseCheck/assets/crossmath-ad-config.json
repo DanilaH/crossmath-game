@@ -9,6 +9,6 @@
     "interstitial": "demo-interstitial-yandex",
     "rewarded": "demo-rewarded-yandex"
   },
-  "initialization": "manual-after-first-frame-and-explicit-age-consent",
+  "initialization": "managed-on-native-plugin-load",
   "supportsWinBonusInP3Demo": true
 }

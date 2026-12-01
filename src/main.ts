@@ -1,6 +1,5 @@
 import './ui/playtest47.css';
 import {product} from './product/releaseProfile';
-import './ui/playtest39.css';
 import { androidAdsProvider } from './platform/androidAds';
 import type { Language } from './ui/locale';
 import Phaser from 'phaser';
@@ -37,6 +36,9 @@ let repository:SaveRepository|undefined;
 try{
   const platform=createPlatform(()=>ui?.onBack()??true);dispose=()=>platform.destroy();startup.mark('hostReady');
   repository=new SaveRepository(createStorage(),()=>createSave(crypto.randomUUID(),new Date().toISOString(),Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',crypto.randomUUID()));
+  if(document.documentElement.dataset.host==='android'){
+    try{localStorage.removeItem('crossmath.ads-setup-dismissed');}catch{/* Optional legacy notice cleanup. */}
+  }
   const state=await repository.load();language=state.settings.language;startup.mark('storageReady');
   const session=new GameSession(state,repository,()=>crypto.randomUUID());
   await session.restore(product.candidate);

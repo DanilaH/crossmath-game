@@ -8,7 +8,6 @@ import {campaignLevel,campaignRoute} from '../content/campaign47';
 import {difficultyLabel} from './difficultyLabel';
 import {paintAndroidDesk} from '../platform/androidWindow';
 import {ForegroundTransition} from '../platform/foregroundTransition';
-import {AdPrivacySettings,nativePrivacyBridge} from './adPrivacy';
 import {dateTicket,humanDate} from './dateTicket';
 import {leagueAvatar} from './leagueView';
 import {toolIcon} from './toolIcon';
@@ -70,7 +69,6 @@ export class GameUi {
   readonly board:BoardView;
   private readonly feedback:Feedback;
   private readonly buttonFeel:ButtonFeel;
-  private readonly adPrivacy:AdPrivacySettings;
   private readonly resources:ResourceSheet|undefined;
   private readonly meta:MetaView;private navigationBlocked=false;
   private busy=false;private ready=false;private blocked=false;private saveFailed=false;
@@ -90,24 +88,16 @@ export class GameUi {
     }
     this.feedback=new Feedback(()=>session.state.settings);
     this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
-    this.adPrivacy=new AdPrivacySettings(nativePrivacyBridge(),()=>this.language,value=>this.blocker('privacy',value),()=>this.buttonFeel.defer(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed,()=>this.renderAds());
     if(product.demoCommerce){
       this.resources=new ResourceSheet(this.ads,()=>this.session.state,()=>this.language,
         ()=>this.busy||this.session.writing||this.saveFailed||document.hidden,
-        value=>this.blocker('resources',value),kind=>{if(this.ads)this.run(time=>this.ads!.reward(kind,time));},
-        ()=>this.adPrivacy.needsChoice(),()=>this.adPrivacy.open());
+        value=>this.blocker('resources',value),kind=>{if(this.ads)this.run(time=>this.ads!.reward(kind,time));});
       const wallet=$('wallet'),settings=document.createElement('button');
       wallet.setAttribute('role','button');wallet.tabIndex=0;wallet.setAttribute('aria-haspopup','dialog');
       settings.id='settings-resources';settings.className='hub-button';settings.type='button';
       settings.setAttribute('aria-haspopup','dialog');$('settings-options').after(settings);
       for(const node of [wallet,settings])node.onclick=()=>{if(this.ready&&!this.busy&&!session.writing&&!this.saveFailed)this.resources?.open(node);};
       wallet.onkeydown=event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();wallet.click();}};
-      for(const id of ['ad-hint','ad-continue']){
-        const link=document.createElement('button');link.type='button';link.hidden=true;
-        link.className='control ad-privacy-link';link.dataset.adPrivacy=id;
-        link.onclick=()=>this.adPrivacy.open();
-        $(id).after(link);
-      }
     }
     this.resultPresentation=new ResultPresentation(()=>session.state,(key,generation)=>this.feedback.resultCue(key,generation),active=>this.feedback.cancelPresentation(active));
     this.board=new BoardView($('board'),$('tray'),$('note'),this.feedback,()=>this.busy||session.writing||this.blocked||this.saveFailed||!this.ready,()=>this.reduced(),(action,metadata)=>this.command(action,metadata),()=>this.language);
@@ -496,7 +486,7 @@ export class GameUi {
     text(node,this.t("Время", "Time")+" "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"));
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
-  setReady():void{this.ready=true;this.feedback.prewarm();this.adPrivacy.start();this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
+  setReady():void{this.ready=true;this.feedback.prewarm();this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
   feedbackReasons(reasons:readonly string[]):void{this.activityReasons=reasons;this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r)))this.buttonFeel.suspend();if(product.demoCommerce)this.refreshForeground();}
   activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();queueMicrotask(()=>this.checkpoint());}this.render();}
   private checkpoint():void{
@@ -840,12 +830,6 @@ export class GameUi {
       if(product.demoCommerce&&eligible&&!available)text(button,this.t(ru+' · недоступно сейчас',en+' · currently unavailable'));
     }
     if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
-    const privacyChoice=this.adPrivacy.needsChoice();
-    for(const node of document.querySelectorAll<HTMLButtonElement>('[data-ad-privacy]')){
-      const id=node.dataset.adPrivacy;
-      node.hidden=!privacyChoice||$(id!).hidden;
-      text(node,this.t('Реклама и данные','Ads and data'));
-    }
     const adStatus=$('ad-hint-status'),rewardStatus=this.ads?.rewardStatus('hint');
     adStatus.hidden=!rewardStatus;
     adStatus.textContent=rewardStatus==='earned'?this.t('Кредит подсказки сохранён.','Your hint credit is saved.')
@@ -856,7 +840,7 @@ export class GameUi {
       const button=$<HTMLButtonElement>('win-rv-bonus'),offer=winBonusOffer(s);
       const claimed=product.demoCommerce&&Object.values(s.ads.requests).find(entry=>entry.settlement==='earned'&&entry.request.win?.resultId===s.result?.id&&entry.request.win);
       const available=this.ads?.rewardAvailable('win-bonus')??false;
-      const showOffer=offer&&!privacyChoice&&(available||product.demoCommerce&&this.adPrivacy.hasSavedChoices());
+      const showOffer=offer&&(available||product.demoCommerce&&this.ads?.supportsReward('win-bonus'));
       button.hidden=!showOffer&&!claimed;
       button.disabled=!available||!!claimed||this.busy||this.session.writing||this.saveFailed||this.blocked||
         !this.reduced()&&this.resultPresentation.ownsVisuals(s,this.language);
@@ -907,7 +891,6 @@ export class GameUi {
     const hub=$('hub'),previousScreen=hub.dataset.screen;
     const previousScroll=hub.scrollTop;
     this.meta.render(s, this.busy || this.session.writing || this.saveFailed);
-    this.adPrivacy.syncHome(s.meta.screen==='home'?hub:undefined);
     if(!playing){
       const screen=s.meta.screen;
       const position=previousScreen===screen?previousScroll:screen==='league'||screen==='album'?0:this.tabScroll.get(screen as RootScreen)??0;
@@ -1047,12 +1030,6 @@ export class GameUi {
     for (const id of ['keep-board','replace-board']) $<HTMLButtonElement>(id).disabled = this.busy || !!this.replacement?.recovery;
     for(const choice of $('avatar-grid').querySelectorAll<HTMLButtonElement>('button'))choice.disabled=this.busy||this.session.writing;
     if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
-    const privacyChoice=this.adPrivacy.needsChoice();
-    for(const node of document.querySelectorAll<HTMLButtonElement>('[data-ad-privacy]')){
-      const id=node.dataset.adPrivacy;
-      node.hidden=!privacyChoice||$(id!).hidden;
-      text(node,this.t('Реклама и данные','Ads and data'));
-    }
     if(this.reduced())this.scoreReadout.finish();
     this.feedback.sync();this.repaint();
     if(playing)this.playNewField(a.id);
@@ -1062,6 +1039,6 @@ export class GameUi {
     if(playing)this.board.resize();
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
   }
-  onBack():boolean{if(this.adPrivacy.onBack()||this.resources?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.adPrivacy.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  onBack():boolean{if(this.resources?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
+  dispose():void{this.disposed=true;document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

@@ -37,13 +37,10 @@ async function solve(page){
 try{
   {
     const seed=createSave('playtest51-store',now,'UTC','store-1');
-    const {page,context}=await episode(browser,host.url,seed,{width:390,height:844,protocol:4,now,config:{commerce:true,privacy:{}}});
+    const {page,context}=await episode(browser,host.url,seed,{width:390,height:844,protocol:4,now,config:{commerce:true}});
     await tap(page,'#wallet');
-    await page.locator('#resources-privacy:visible').waitFor();
-    assert.equal(await page.locator('#store-coin').isDisabled(),true);
-    await tap(page,'#resources-privacy');await tap(page,'#privacy-age-adult');await tap(page,'#privacy-consent-no');
-    await tap(page,'#privacy-save');await page.waitForFunction(()=>window.rc30.config().privacy.consent===false);
-    await tap(page,'#privacy-close');await tap(page,'#wallet');await page.locator('#store-coin:enabled').waitFor();
+    assert.equal(await page.locator('#resources-privacy').count(),0);
+    await page.locator('#store-coin:enabled').waitFor();
     await page.waitForFunction(()=>window.rc30.journal().calls.some(x=>x.format==='inline'&&x.visible));
     const geometry=await page.evaluate(()=>{
       const rect=id=>document.getElementById(id).getBoundingClientRect().toJSON();
@@ -102,5 +99,5 @@ try{
     await context.close();
   }
   await writeFile(out+'/report.json',JSON.stringify({result:'PASS',scope:'Real packaged Chromium UI and save transactions with scripted native callbacks. SDK impressions are not part of this evidence.',rows},null,2)+'\n');
-  console.log('PT51 browser: sticky/inline intents, privacy, durable Help/Store/victory payouts, no extra interstitial PASS');
+  console.log('PT51 browser: sticky/inline intents, automatic availability, durable Help/Store/victory payouts, no extra interstitial PASS');
 }finally{await browser.close();host.close();await vite.close();}

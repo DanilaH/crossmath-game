@@ -73,7 +73,7 @@ final class InlineDemoBanner {
                 trace.accept("store-inline.loaded");
             });}
             public void onAdFailedToLoad(AdRequestError error){main.post(()->{
-                if(owner==generation&&load.failed(token,SystemClock.elapsedRealtime()))trace.accept("store-inline.load_failed");
+                if(owner==generation&&load.failed(token,SystemClock.elapsedRealtime()))trace.accept("store-inline.load_failed code="+error.getCode());
             });}
             public void onAdClicked(){}
             public void onImpression(ImpressionData data){main.post(()->{
@@ -92,7 +92,7 @@ final class InlineDemoBanner {
             trace.accept("store-inline.request");
         }catch(RuntimeException error){
             load.failed(token,SystemClock.elapsedRealtime());
-            trace.accept("store-inline.load_failed");
+            trace.accept("store-inline.load_exception");
         }
     }
     void clear(){

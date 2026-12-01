@@ -13,7 +13,7 @@ const host=await serve(),browser=await chromium.launch(),rows=[],errors=[];
 const harness=await createServer({mode:'release-candidate',server:{host:'127.0.0.1',port:0,watch:null},plugins:[{name:'qa42-test-only-sink',enforce:'pre',transform(code,id){
  if(!id.endsWith('/src/main.ts'))return;
  assert.ok(code.includes('new GameSession(state,repository,()=>crypto.randomUUID())'));
- return code.replace("import './ui/playtest39.css';", "import './ui/playtest39.css';\nimport {Measurements} from './analytics/events';\nwindow.qa42Events=[];\nconst qa42Measurements=new Measurements({send:event=>{window.qa42Events.push(event);}},'test');")
+ return code.replace("import {product} from './product/releaseProfile';", "import {product} from './product/releaseProfile';\nimport {Measurements} from './analytics/events';\nwindow.qa42Events=[];\nconst qa42Measurements=new Measurements({send:event=>{window.qa42Events.push(event);}},'test');")
  .replace('if(import.meta.env.DEV)','if(false)')
  .replace('new GameSession(state,repository,()=>crypto.randomUUID())','new GameSession(state,repository,()=>crypto.randomUUID(),undefined,qa42Measurements)');
 }}]});

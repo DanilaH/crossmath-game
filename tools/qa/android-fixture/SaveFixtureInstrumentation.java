@@ -27,16 +27,30 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
-            if (!"fullscreen".equals(scenario) && !"daily".equals(scenario) && !"banner".equals(scenario)
-                    && !"rewarded".equals(scenario) && !"inspect".equals(scenario) && !"league".equals(scenario)) {
-                throw new IllegalArgumentException("Unknown fixture");
-            }
             if (!"user".equals(Build.TYPE) || (!"ranchu".equals(Build.HARDWARE) && !"goldfish".equals(Build.HARDWARE))) {
                 throw new IllegalStateException("Fixture requires a disposable USER emulator");
             }
             Context target = getTargetContext();
             if (!"com.danilah.crossmath.releasecheck".equals(target.getPackageName())) {
                 throw new IllegalStateException("Fixture requires the demo APK");
+            }
+            if ("legacy-valid".equals(scenario) || "legacy-corrupt".equals(scenario) || "legacy-inspect".equals(scenario)) {
+                File record = new File(target.getNoBackupFilesDir(), "crossmath-ad-choices-v1.bin");
+                if (!"legacy-inspect".equals(scenario)) {
+                    byte[] bytes = "legacy-valid".equals(scenario) ? new byte[]{68,80,67,49,0,1} : new byte[]{67};
+                    try (FileOutputStream output = new FileOutputStream(record)) {
+                        output.write(bytes);
+                        output.getFD().sync();
+                    }
+                }
+                boolean present = record.exists() || new File(record+".bak").exists() || new File(record+".new").exists();
+                result.putString("legacyChoicePresent", Boolean.toString(present));
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (!"fullscreen".equals(scenario) && !"daily".equals(scenario) && !"banner".equals(scenario)
+                    && !"rewarded".equals(scenario) && !"inspect".equals(scenario) && !"league".equals(scenario)) {
+                throw new IllegalArgumentException("Unknown fixture");
             }
             File directory = new File(target.getNoBackupFilesDir(), "game-state-v1");
             if (!directory.isDirectory() && !directory.mkdirs()) {

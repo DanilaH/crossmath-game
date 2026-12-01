@@ -23,7 +23,7 @@ public interface CrossmathAdProvider {
         default void diagnostic(AdDiagnostic.Format format,AdDiagnostic.Phase phase,String operation,AdDiagnostic.Outcome outcome){}
     }
     String name();
-    boolean configured(); // includes approved configuration/consent; false prohibits SDK requests
+    boolean configured(); // includes approved configuration and SDK readiness; false prohibits SDK requests
     boolean rewardedReady();
     boolean interstitialReady();
     // Means format/view with known dimensions is supported, NOT loaded/painted/impression.

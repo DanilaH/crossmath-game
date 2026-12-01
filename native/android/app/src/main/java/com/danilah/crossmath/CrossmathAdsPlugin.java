@@ -51,9 +51,10 @@ public class CrossmathAdsPlugin extends Plugin {
     protected CrossmathAdProvider createProvider(){return AdProviderFactory.create(getContext(),GameStoragePlugin.IO,main);}
     @Override public void load(){
         provider=createProvider();
-        focus=hasFocus->reconcileBanner();bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);
+        focus=hasFocus->{if(hasFocus)refreshProvider();reconcileBanner();};bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);
         bridge.getWebView().getViewTreeObserver().addOnPreDrawListener(imeObserver);
         bridge.getWebView().addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot){inlineBounds=null;hideInline();reconcileBanner();}});
+        main.post(()->{if(!disposed)startProvider();});
         GameStoragePlugin.IO.execute(()->{
             try{
                 File directory=new File(getContext().getNoBackupFilesDir(),"crossmath-ads-v2");
@@ -72,7 +73,8 @@ public class CrossmathAdsPlugin extends Plugin {
                 AdReceiptJournal opened=new AdReceiptJournal(journalDisk);
                 if(!disposed)journal=opened;
             }catch(Exception error){journal=null;}
-            main.post(()->{if(disposed)return;startProvider();statusChanged();});
+            if(isDemoProvider())android.util.Log.i("CrossmathAdsDemo",journal!=null?"journal.available":"journal.unavailable");
+            main.post(()->{if(!disposed){statusChanged();reconcileBanner();}});
         });
     }
     private void startProvider(){
@@ -94,25 +96,20 @@ public class CrossmathAdsPlugin extends Plugin {
             });
         }catch(Exception error){/* unavailable, never a gameplay prerequisite */}
     }
-    @PluginMethod public void adPrivacy(PluginCall call){main.post(()->call.resolve(privacyStatus()));}
-    private JSObject privacyStatus(){
-        JSObject result=new JSObject();boolean enabled=provider instanceof DemoPrivacyControl;
-        result.put("enabled",enabled);result.put("loaded",enabled&&((DemoPrivacyControl)provider).privacyLoaded());
-        if(enabled){DemoPrivacyControl p=(DemoPrivacyControl)provider;result.put("ageRestricted",p.ageRestricted());result.put("consent",p.userConsent());}
-        return result;
+    private boolean isDemoProvider(){return provider!=null&&provider.name().startsWith("yandex-demo-");}
+    private void refreshProvider(){
+        if(disposed||!foreground||provider==null)return;
+        try{provider.refresh();}catch(RuntimeException error){
+            if(isDemoProvider())android.util.Log.i("CrossmathAdsDemo","sdk.refresh_failed");
+        }
     }
-    @PluginMethod public void saveAdPrivacy(PluginCall call){main.post(()->{
-        Boolean age=call.getBoolean("ageRestricted"),consent=call.getBoolean("consent");
-        if(disposed||!(provider instanceof DemoPrivacyControl)||age==null||consent==null){call.reject("Explicit advertising choices required");return;}
-        ((DemoPrivacyControl)provider).savePrivacy(age,consent,ok->{if(disposed){call.reject("Advertising owner disposed");return;}if(ok)call.resolve(privacyStatus());else call.reject("Advertising choices were not saved");});
-    });}
     private boolean active(){return !disposed&&foreground&&getActivity()!=null&&!getActivity().isFinishing()&&getActivity().getWindow().getDecorView().hasWindowFocus();}
     private JSObject status(){
-        JSObject state=new JSObject();boolean rewarded=false,interstitial=false,hasBanner=false,bonus=false;
-        try{boolean enabled=!disposed&&journal!=null&&provider!=null&&provider.configured();rewarded=enabled&&provider.rewardedReady();interstitial=enabled&&provider.interstitialReady();hasBanner=enabled&&provider.bannerReady();bonus=enabled&&provider.supportsWinBonus();}
-        catch(Exception error){rewarded=false;interstitial=false;hasBanner=false;bonus=false;}
+        JSObject state=new JSObject();boolean rewarded=false,interstitial=false,hasBanner=false,bonus=false,store=false;
+        try{boolean enabled=!disposed&&journal!=null&&provider!=null&&provider.configured();rewarded=enabled&&provider.rewardedReady();interstitial=enabled&&provider.interstitialReady();hasBanner=enabled&&provider.bannerReady();bonus=enabled&&provider.supportsWinBonus();store=enabled&&provider.supportsStore();}
+        catch(Exception error){rewarded=false;interstitial=false;hasBanner=false;bonus=false;store=false;}
         state.put("protocolVersion",4);state.put("rewarded",rewarded);state.put("interstitial",interstitial);state.put("banner",hasBanner);
-        JSArray kinds=new JSArray();kinds.put("hint");kinds.put("continue");if(bonus)kinds.put("win-bonus");if(provider!=null&&provider.supportsStore()){kinds.put("store-hint");kinds.put("store-coin");}state.put("rewardKinds",kinds);return state;
+        JSArray kinds=new JSArray();kinds.put("hint");kinds.put("continue");if(bonus)kinds.put("win-bonus");if(store){kinds.put("store-hint");kinds.put("store-coin");}state.put("rewardKinds",kinds);return state;
     }
     private void statusChanged(){if(!disposed)notifyListeners("availabilityChanged",status());}
     @PluginMethod public void availability(PluginCall call){GameStoragePlugin.IO.execute(this::retryReceipts);main.post(()->{try{if(!disposed)provider.refresh();call.resolve(status());}catch(Exception error){call.reject("Ad availability failed");}});}
@@ -255,17 +252,12 @@ public class CrossmathAdsPlugin extends Plugin {
         if(!active())return "window-focus";
         if(ime)return "keyboard";
         if(journal==null)return "storage-unavailable";
-        if(provider instanceof DemoPrivacyControl){
-            DemoPrivacyControl privacy=(DemoPrivacyControl)provider;
-            if(!privacy.privacyLoaded())return "privacy-reading";
-            if(privacy.ageRestricted()==null||privacy.userConsent()==null)return "privacy-choices-required";
-        }
         if(!provider.configured()||!provider.bannerReady())return "sdk-unavailable";
         if(inlineBounds!=null)return "inline-owner";
         return bannerDesired?null:"web-blocked";
     }
     private void reportBannerReason(String reason){
-        if(!(provider instanceof DemoPrivacyControl)||Objects.equals(reason,bannerReason))return;
+        if(!isDemoProvider()||Objects.equals(reason,bannerReason))return;
         bannerReason=reason;
         android.util.Log.i("CrossmathAdsDemo",reason==null?"banner.placed":"banner.suppressed reason="+reason);
     }
@@ -336,7 +328,7 @@ public class CrossmathAdsPlugin extends Plugin {
         inlineView=null;
     }
     @Override protected void handleOnPause(){foreground=false;reconcileBanner();if(current!=null&&!current.lease.opened())finish(current,"cancelled");}
-    @Override protected void handleOnResume(){foreground=true;reconcileBanner();statusChanged();}
+    @Override protected void handleOnResume(){foreground=true;refreshProvider();reconcileBanner();statusChanged();}
     @Override protected void handleOnDestroy(){
         disposed=true;foreground=false;hideInline();
         if(current!=null){Show show=current;current=null;show.lease.finish();resolve(show.call,"cancelled");}

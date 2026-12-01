@@ -41,13 +41,12 @@ fresh.league=joinLeague(undefined,fresh.profile.id,'UTC',freshNow);
 fresh.meta.screen='league';
 
 const browser=await chromium.launch(),host=await serve(visual.candidate.web),results=[],errors=[];
-const choices={ageRestricted:false,consent:false};
 async function open(q,{w=390,h=844,language='ru',theme='light',motion=false,video,baseline=false}={}){
   const seed=structuredClone(q.seed);
   Object.assign(seed.settings,{language,theme,reducedMotion:!motion});
   // Hold the comparison at the same web height even on old scenes without a native banner.
   const ep=await episode(browser,host.url,seed,{width:w,height:baseline?h-50:h,banner:!baseline,protocol:4,now:q.now,realPerformance:true,
-    config:{commerce:true,privacy:choices},...(video?{video:out}:{})});
+    config:{commerce:true},...(video?{video:out}:{})});
   ep.page.on('pageerror',e=>errors.push(e.message));
   await ep.page.emulateMedia({reducedMotion:motion?'no-preference':'reduce'});
   await ep.page.waitForFunction(bottom=>innerHeight===bottom,h-50);

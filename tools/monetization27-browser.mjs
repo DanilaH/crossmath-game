@@ -50,7 +50,7 @@ async function episode(seed,viewport,options={}){
   c.setBackground=value=>{c.background=value;emit('appStateChange',{isActive:!value});};
   c.back=()=>emit('backButton',{canGoBack:false});
   function status(){return {protocolVersion:2,rewarded:!c.offline,interstitial:!c.offline,banner:!c.offline,rewardKinds:c.capability?['hint','continue','win-bonus']:['hint','continue']};}
-  const methods=['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','setBanner','adPrivacy'];
+  const methods=['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','setBanner'];
   window.androidBridge={};window.Capacitor={
    PluginHeaders:[{name:'CrossmathAds',methods:[...methods.map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]},
     {name:'GameStorage',methods:['get','set','remove','list','compareAndSet'].map(name=>({name,rtype:'promise'}))},
@@ -66,7 +66,6 @@ async function episode(seed,viewport,options={}){
     if(method==='removeListener'){listeners.delete(options.callbackId);return;}
     if(plugin==='App'){if(method==='getState')return {isActive:!c.background};if(method==='minimizeApp')c.minimized=true;return;}
     if(method==='availability')return status();
-    if(method==='adPrivacy')return {enabled:true,loaded:true,ageRestricted:false,consent:false};
     if(method==='cancelUnopened')return {state:c.open?'opened':'closed'};
     if(method==='pendingRewards')return {receipts:Object.values(pending())};
     if(method==='acknowledge'){const p=pending();c.acks.push(options);if(p[options.id]?.outcome===options.outcome)delete p[options.id];localStorage.setItem('test.mon27.receipts',JSON.stringify(p));return;}

@@ -53,7 +53,6 @@ for(const move of nextMoves.slice(0,-1))await nextSession.command(move);
 const eligibleOrdinary={seed:structuredClone(nextSession.state),last:nextMoves.at(-1),now:eligible.now};
 const inputs={ordinary,rich,eligible,eligibleOrdinary};
 const browser=await chromium.launch(),host=await serve(visual.candidate.web),errors=[],rows=[];
-const savedChoices={ageRestricted:false,consent:false};
 const geometry=page=>page.evaluate(()=>{
   const rect=id=>document.getElementById(id).getBoundingClientRect();
   const card=document.querySelector('.result-card').getBoundingClientRect();
@@ -70,16 +69,16 @@ const geometry=page=>page.evaluate(()=>{
     hud:rect('screen-header').bottom,hero:document.querySelector('.result-hero').getBoundingClientRect().height,
     rewards:rect('result-rewards').height,viewport:innerHeight,scroll:body.scrollTop,clipped:body.scrollHeight-body.clientHeight,actions};
 });
-async function open({width=390,height=844,language='ru',theme='light',kind='first',reduced=false,privacy=savedChoices,offline=false}={}){
+async function open({width=390,height=844,language='ru',theme='light',kind='first',reduced=false,offline=false}={}){
   const input=inputs[kind],now=input?.now??ordinaryNow;
   const seed=input?structuredClone(input.seed):createSave('qa54',now,'UTC','first');
   if(kind==='rank')seed.profile.xp=rankThreshold(seed.profile.rank)-1;
   Object.assign(seed.settings,{language,theme,reducedMotion:reduced,sound:true,vibration:true});
   const ep=await episode(browser,host.url,seed,{width,height,banner:true,protocol:4,now,realPerformance:true,
-    config:{commerce:true,privacy,offline}});
+    config:{commerce:true,offline}});
   ep.page.on('pageerror',e=>errors.push(e.message));
   await ep.page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
-  if(privacy.consent!==undefined&&!offline)await ep.page.waitForFunction(height=>innerHeight===height,height-50);
+  if(!offline)await ep.page.waitForFunction(height=>innerHeight===height,height-50);
   await ep.page.evaluate(()=>document.fonts.ready);
   const last=input?.last??{tokenId:'t0',cellId:2};
   return {...ep,last};
@@ -228,9 +227,9 @@ try{
     await ep.context.close();
   }
 
-  for(const kind of ['early-next','background','resize','reduced','cold','privacy','no-fill','video']){
+  for(const kind of ['early-next','background','resize','reduced','cold','no-fill','video']){
     const ep=await open({width:320,height:480,reduced:kind==='reduced',
-      kind:['privacy','no-fill','video'].includes(kind)?'eligible':'first',privacy:kind==='privacy'?{}:savedChoices});
+      kind:['no-fill','video'].includes(kind)?'eligible':'first'});
     const p=ep.page;await trace(p);await move(ep);
     if(kind==='early-next'){
       await p.waitForFunction(()=>document.getElementById('result').dataset.stage==='entrance');
@@ -257,7 +256,6 @@ try{
     }else{
       await settled(p);
       if(kind==='reduced')assert.equal(await p.locator('#result-flights i').count(),0);
-      if(kind==='privacy')assert.equal(await p.locator('#win-rv-bonus').isHidden(),true);
       if(kind==='no-fill'){
         await p.evaluate(()=>window.rc30.nativeEvent('availabilityChanged',{protocolVersion:4,
           rewarded:false,interstitial:true,banner:true,rewardKinds:['hint','continue','win-bonus','store-hint','store-coin']}));

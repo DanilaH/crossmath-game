@@ -95,6 +95,3 @@ body.calm :is(.result-overlay,.result-card,.result-chip) {animation:none;transit
 #store-inline-ad:not([hidden]) {height:min(250px,38dvh);margin-top:10px;background:color-mix(in srgb,var(--play-ink) 5%,transparent);border-radius:9px;}
 #wallet[role=button]{cursor:pointer;}
 #pause-dialog :is(#settings-resources,#privacy-open):not([hidden]) {width:100%;min-height:44px;}
-
-.ad-privacy-link {min-height:44px;}
-#result-actions .ad-privacy-link {grid-column:1/-1;}

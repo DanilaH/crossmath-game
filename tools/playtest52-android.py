@@ -15,12 +15,14 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("apk", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("scenario", nargs="?", default="candidate",
-                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league"))
+                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "startup"))
 parser.add_argument("--fixture-apk", type=Path)
 parser.add_argument("--apk-sha256")
 parser.add_argument("--old-apk", type=Path)
 parser.add_argument("--interrupt-reward", action="store_true", help="Stop the app after the real earned callback while the ad is still open")
 parser.add_argument("--system-ui", action="store_true", help="Exercise transient system bars and the external Settings IME")
+parser.add_argument("--legacy-choices", choices=("valid", "corrupt"),
+                    help="Seed only the obsolete app-owned record before installing the update")
 args = parser.parse_args()
 apk, out, scenario = args.apk, args.output, args.scenario
 seeded = args.fixture_apk is not None
@@ -30,6 +32,8 @@ if scenario in {"banner","upgrade","rewarded","league"} and not seeded:
     parser.error("The acceptance scenario requires the fixture APK")
 if scenario == "upgrade" and not args.old_apk:
     parser.error("The in-place upgrade must start from the P3 APK")
+if args.legacy_choices and (not seeded or scenario != "upgrade"):
+    parser.error("Legacy record coverage requires the instrumented upgrade")
 if args.interrupt_reward and (not seeded or scenario != "rewarded"):
     parser.error("The earned-receipt interruption requires the rewarded fixture")
 if args.system_ui and (not seeded or scenario != "banner"):
@@ -43,7 +47,7 @@ package="com.danilah.crossmath.releasecheck"
 activity=package+"/com.danilah.crossmath.MainActivity"
 tag="CrossmathBannerCheck"
 report={"sha256":apk_hash,"baseline":baseline,"scenario":scenario,"seeded":seeded,"scenes":{}}
-sdk_tags=["CrossmathAdsDemo:I","CrossmathBannerQA:I",tag+":I","AndroidRuntime:E","ActivityManager:W","InputDispatcher:W"]
+sdk_tags=["Yandex Ads:I","[Yandex Ads]:I","CrossmathAdsDemo:I","CrossmathBannerQA:I",tag+":I","AndroidRuntime:E","ActivityManager:W","InputDispatcher:W"]
 
 class Inconclusive(RuntimeError):
     """The SDK did not provide enough evidence to accept the scenario."""
@@ -145,18 +149,31 @@ def capture(scene,expected):
     report["scenes"][scene]={"expected":expected,"image":path.name}
     checkpoint()
 
-def setup(require_banner=True):
-    click("Ресурсы.*монет")
-    click("^Реклама и данные$")
-    click("13 лет и старше")
-    click("^Не согласен$")
-    click("Сохранить выбор")
-    wait("Выбор сохранён")
-    click("^Закрыть$")
-    if require_banner and not observe(r"\bbanner.loaded\b",40):
-        if seeded:
-            raise Inconclusive("SDK banner load not observed")
-        raise AssertionError("SDK banner load not observed")
+def expect_auto_start(require_banner=True,require_creative=False):
+    formats=("rewarded","interstitial","banner") if require_banner else ("rewarded","interstitial")
+    expected=r"sdk\.initialized 8\.7\.0"
+    if not observe(expected,35):
+        raise Inconclusive("SDK initialize callback was not observed")
+    until=time.monotonic()+40
+    while time.monotonic()<until:
+        log=logs()
+        init=re.search(expected,log)
+        after_init=log[init.end():] if init else ""
+        requests={ad:bool(re.search(rf"\b{ad}\.request\b",after_init)) for ad in formats}
+        loaded=bool(re.search(r"\bbanner\.loaded\b",after_init))
+        if all(requests.values()) and (not require_banner or loaded):
+            break
+        time.sleep(.4)
+    report["automaticStartup"]={"initialized":True,"requested":requests,"bannerLoaded":loaded,
+                                "initRequests":len(re.findall(r"sdk\.initialize requested",log))}
+    assert report["automaticStartup"]["initRequests"]==1,"SDK init must be single-flight in a process"
+    if not all(requests.values()) or require_banner and not loaded:
+        raise Inconclusive("SDK startup requests or banner load missing; inspect numeric SDK status in logcat")
+    if require_creative:
+        report["automaticStartup"]["bannerImpression"]=observe(r"\bbanner\.impression\b",30)
+        if not report["automaticStartup"]["bannerImpression"]:
+            raise Inconclusive("No banner impression after automatic startup")
+        creative_ready()
 
 def install_fixture():
     serial = adb("get-serialno").decode().strip()
@@ -192,6 +209,12 @@ def inspect_save(*, stopped=False):
             **{name: int(metric(name, r"\d+")) for name in ("credits","boardRevision","placements","history")}}
 
 
+def check_legacy_choices(scenario,present):
+    instrument="com.danilah.crossmath.qa/.SaveFixtureInstrumentation"
+    receipt=shell("am","instrument","-w","-e","scenario",scenario,instrument,timeout=30)
+    assert "INSTRUMENTATION_CODE: -1" in receipt, "Legacy choice fixture did not complete"
+    assert f"INSTRUMENTATION_RESULT: legacyChoicePresent={str(present).lower()}" in receipt
+
 def launch_game():
     shell("am", "start", "-W", "-n", activity, "--ez", "crossmath_banner_qa", "true", timeout=30)
 
@@ -217,15 +240,20 @@ def seeded_upgrade():
     token_label=place_on_second_board()
     capture("p3-before-upgrade", False)
     before=inspect_save()
-    report["update"]={"p3":before}
+    report["update"]={"before":before}
+    if args.legacy_choices:
+        check_legacy_choices("legacy-"+args.legacy_choices,True)
     assert before["placements"]>0 and before["history"]>0
     assert "Success" in adb("install", "-r", str(apk), timeout=80).decode()
     launch_game()
     wait("^Поле 2$")
-    capture("p4-after-upgrade", False)
+    expect_auto_start(require_creative=bool(args.legacy_choices))
+    capture("after-upgrade", True)
     after=inspect_save()
-    report["update"]["p4"]=after
-    assert before==after, "P3 save changed across the same-package update"
+    report["update"]["after"]=after
+    assert before==after, "Save changed across the same-package update"
+    if args.legacy_choices:
+        check_legacy_choices("legacy-inspect",False)
     launch_game()
     wait("^Поле 2$")
     click("^Отмена$")
@@ -807,8 +835,11 @@ try:
         seeded_upgrade()
         report["status"] = "PASS"
         sys.exit(0)
-    capture("privacy-unset",False)
-    setup(require_banner=not seeded or scenario != "daily")
+    expect_auto_start(require_banner=not seeded or scenario!="daily",require_creative=scenario=="startup")
+    if scenario=="startup":
+        capture("startup-banner",True)
+        report["status"]="PASS"
+        sys.exit(0)
     if seeded:
         execute = {"fullscreen": seeded_fullscreen, "daily": seeded_daily, "banner": seeded_banner, "rewarded": seeded_rewarded, "league": seeded_league}
         execute[scenario]()
@@ -859,7 +890,7 @@ try:
 except Inconclusive as failure:
     report.update(status="INCONCLUSIVE", interruption=str(failure))
 except (AssertionError,TimeoutError,subprocess.SubprocessError) as failure:
-    if seeded:
+    if seeded or scenario=="startup":
         report["status"] = "FAIL"
     report["interruption"]=str(failure)[:240]
     try:
@@ -888,5 +919,5 @@ finally:
             report.update(status="FAIL", interruption="Expected SDK banner samples or creative pixels did not match")
     checkpoint()
     print(json.dumps(report,ensure_ascii=False,indent=2))
-    if seeded and report.get("status") != "PASS":
+    if (seeded or scenario=="startup") and report.get("status") != "PASS":
         sys.exit(1)
