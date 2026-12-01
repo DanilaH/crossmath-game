@@ -15,16 +15,19 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("apk", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("scenario", nargs="?", default="candidate",
-                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner"))
+                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league"))
 parser.add_argument("--fixture-apk", type=Path)
 parser.add_argument("--apk-sha256")
+parser.add_argument("--old-apk", type=Path)
 args = parser.parse_args()
 apk, out, scenario = args.apk, args.output, args.scenario
 seeded = args.fixture_apk is not None
-if seeded and (scenario not in {"fullscreen", "daily", "banner"} or not args.apk_sha256):
-    parser.error("Fixture mode requires fullscreen, daily or banner and the exact game APK SHA-256")
-if scenario == "banner" and not seeded:
-    parser.error("The banner scenario requires the fixture APK")
+if seeded and (scenario not in {"fullscreen", "daily", "banner", "upgrade", "rewarded", "league"} or not args.apk_sha256):
+    parser.error("Fixture mode requires an acceptance scenario and the exact game APK SHA-256")
+if scenario in {"banner","upgrade","rewarded","league"} and not seeded:
+    parser.error("The acceptance scenario requires the fixture APK")
+if scenario == "upgrade" and not args.old_apk:
+    parser.error("The in-place upgrade must start from the P3 APK")
 apk_hash = hashlib.sha256(apk.read_bytes()).hexdigest()
 if args.apk_sha256 is not None and args.apk_sha256 != apk_hash:
     parser.error("The game APK SHA-256 does not match the requested artifact")
@@ -145,14 +148,119 @@ def install_fixture():
     fixture_package = "com.danilah.crossmath.qa"
     if any(shell("pm", "path", app) for app in (package, fixture_package)):
         raise AssertionError("Fixture mode requires a fresh emulator with neither APK installed")
-    for path in (apk, args.fixture_apk):
+    for path in (args.old_apk if scenario == "upgrade" else apk, args.fixture_apk):
         if "Success" not in adb("install", str(path), timeout=60).decode():
             raise AssertionError("Could not install " + path.name)
+    if scenario == "upgrade":
+        return
     instrument = fixture_package + "/.SaveFixtureInstrumentation"
     receipt = shell("am", "instrument", "-w", "-e", "scenario", scenario, instrument, timeout=30)
     if f"INSTRUMENTATION_RESULT: fixture={scenario}" not in receipt or "INSTRUMENTATION_CODE: -1" not in receipt:
         raise AssertionError("Fixture installation failed: " + receipt)
     shell("am", "force-stop", package)
+
+def inspect_save():
+    shell("am", "force-stop", package)
+    instrument = "com.danilah.crossmath.qa/.SaveFixtureInstrumentation"
+    status = shell("am", "instrument", "-w", "-e", "scenario", "inspect", instrument, timeout=30)
+    assert "INSTRUMENTATION_CODE: -1" in status, "Could not read the committed QA save"
+    def metric(name, shape):
+        match = re.search(rf"INSTRUMENTATION_RESULT: {name}=({shape})", status)
+        assert match, f"Inspector did not report {name}"
+        return match.group(1)
+    return {"hash": metric("saveHash", "[0-9a-f]{64}"),
+            **{name: int(metric(name, r"\d+")) for name in ("credits","boardRevision","placements","history")}}
+
+
+def launch_game():
+    shell("am", "start", "-W", "-n", activity, "--ez", "crossmath_banner_qa", "true", timeout=30)
+
+
+def place_on_second_board():
+    route=json.loads(Path("src/content/campaign47.json").read_text())["route"]
+    root=Path("docs/spec/product/content_v09")
+    puzzle=next(p for p in json.loads((root/"boards.json").read_text()) if p["puzzleId"]==route[1])
+    cell=next(c for c in puzzle["cells"] if "given" not in c)
+    answer=json.loads((root/"author_solutions.json").read_text())[puzzle["puzzleId"]]["answer"][cell["id"]]
+    token=puzzle["tray"].index(answer)
+    click(rf"Число {answer}, экземпляр {token+1}(?!\d)")
+    click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\. Пустая клетка")
+
+
+def seeded_upgrade():
+    wait("^Поле 1$")
+    solve(1)
+    click("Следующее поле")
+    wait("^Поле 2$")
+    place_on_second_board()
+    capture("p3-before-upgrade", False)
+    before=inspect_save()
+    report["update"]={"p3":before}
+    assert before["placements"]>0 and before["history"]>0
+    assert "Success" in adb("install", "-r", str(apk), timeout=80).decode()
+    launch_game()
+    wait("^Поле 2$")
+    capture("p4-after-upgrade", False)
+    after=inspect_save()
+    report["update"]["p4"]=after
+    assert before==after, "P3 save changed across the same-package update"
+    launch_game()
+    wait("^Поле 2$")
+    click("^Отмена$")
+    undo=inspect_save()
+    assert undo["placements"]<after["placements"] and undo["boardRevision"]>after["boardRevision"]
+    launch_game()
+    wait("^Поле 2$")
+    capture("p4-after-recreation-undo", False)
+    report["update"]={"p3":before,"p4":after,"undo":undo,"installInPlace":True,
+                      "webViewRecreatedAfterProcessStop":True}
+
+
+def seeded_rewarded():
+    wait("Новая игра")
+    click("Продолжить")
+    wait("^Поле 6$")
+    before=inspect_save()
+    launch_game()
+    wait("^Поле 6$")
+    setup_already_done=observe(r"\bbanner.loaded\b",35)
+    if not setup_already_done:
+        raise Inconclusive("Banner was not loaded after the first process recreation")
+    click("Ресурсы.*монет")
+    wait("10 монет за видео")
+    report["inline"]={"loaded":observe(r"store-inline.loaded",24),
+                      "impression":observe(r"store-inline.impression",12)}
+    capture("resources-inline",False)
+    click("^Закрыть$")
+    creative_ready()
+    capture("resources-return",True)
+    open_help()
+    click("Кредит подсказки за видео")
+    report["rewarded"]={"shown":observe(r"rewarded.shown placement=hint",25)}
+    if not report["rewarded"]["shown"]:
+        raise Inconclusive("SDK did not show a hint video")
+    capture("hint-video",False)
+    report["rewarded"]["dismissed"]=sdk_close("hint")
+    report["rewarded"]["earned"]=observe(r"rewarded.earned_callback placement=hint",2)
+    report["rewarded"]["impression"]=observe(r"rewarded.impression placement=hint",2)
+    if not (report["rewarded"]["dismissed"] and report["rewarded"]["earned"]):
+        raise Inconclusive("SDK reward or dismissal was not observed")
+    return_from_help()
+    creative_ready()
+    capture("hint-return",True)
+    shell("input","keyevent","KEYCODE_HOME")
+    time.sleep(.8)
+    after=inspect_save()
+    launch_game()
+    wait("^Поле 6$")
+    creative_ready()
+    capture("hint-process-return",True)
+    reopened=inspect_save()
+    report["rewardPersistence"]={"before":before,"after":after,"reopened":reopened}
+    assert after["credits"]==before["credits"]+1 and reopened==after,"Actual SDK receipt did not survive process recreation exactly once"
+    if not report["inline"]["impression"]:
+        raise Inconclusive("The separate inline placement did not report an impression")
+
 
 def creative_ready():
     until = time.monotonic() + 10
@@ -208,6 +316,34 @@ def seeded_daily():
     if not game_foreground():
         raise AssertionError("Daily must be in the foreground after the reward")
     capture("daily-paid", True)
+    after=inspect_save()
+    launch_game()
+    wait(r"Жизни\s*1 ?/ ?3")
+    reopened=inspect_save()
+    report["daily"]["processRecovery"]={"paid":after,"reopened":reopened}
+    assert after==reopened,"Daily refund state changed after process recreation"
+
+def seeded_league():
+    wait(r"Поле 6 пройдено|^Отлично!$")
+    original=inspect_save()
+    launch_game()
+    wait(r"Поле 6 пройдено|^Отлично!$")
+    creative_ready()
+    capture("victory-before-league", True)
+    click("Открыть Лигу")
+    wait("Недельная таблица|О правилах Лиги")
+    capture("league-four-scripts", True)
+    shell("am","force-stop",package)
+    launch_game()
+    wait("Недельная таблица|О правилах Лиги")
+    click("^Назад$")
+    wait(r"Поле 6 пройдено|^Отлично!$")
+    creative_ready()
+    capture("exact-victory-after-cold-league", True)
+    restored=inspect_save()
+    report["leagueReturn"]={"before":original,"after":restored,"cold":True}
+    assert original==restored,"The League roundtrip changed the committed result or ad state"
+
 
 def seeded_banner():
     wait("Новая игра")
@@ -485,12 +621,16 @@ try:
     adb("logcat","-c")
     log_file=(out/"stream.log").open("wb")
     logger=subprocess.Popen(["adb","logcat","-v","monotonic","-s",*sdk_tags],stdout=log_file)
-    shell("am","start","-W","-n",activity,"--ez","crossmath_banner_qa","true",timeout=30)
+    launch_game()
     wait("Число 5|Ресурсы.*монет",60)
+    if scenario == "upgrade":
+        seeded_upgrade()
+        report["status"] = "PASS"
+        sys.exit(0)
     capture("privacy-unset",False)
     setup(require_banner=not seeded or scenario != "daily")
     if seeded:
-        execute = {"fullscreen": seeded_fullscreen, "daily": seeded_daily, "banner": seeded_banner}
+        execute = {"fullscreen": seeded_fullscreen, "daily": seeded_daily, "banner": seeded_banner, "rewarded": seeded_rewarded, "league": seeded_league}
         execute[scenario]()
         report["status"] = "PASS"
         sys.exit(0)

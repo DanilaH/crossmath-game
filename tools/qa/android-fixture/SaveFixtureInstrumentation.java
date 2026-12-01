@@ -8,9 +8,13 @@ import android.os.Bundle;
 import android.util.AtomicFile;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import org.json.JSONObject;
 import java.io.InputStream;
 
-/** Install one bundled fixture in a fresh test app before its Activity starts. */
+/** Install a fixture or verify a durable save on a disposable USER emulator. */
 public final class SaveFixtureInstrumentation extends Instrumentation {
     private String scenario;
 
@@ -23,7 +27,8 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
-            if (!"fullscreen".equals(scenario) && !"daily".equals(scenario) && !"banner".equals(scenario)) {
+            if (!"fullscreen".equals(scenario) && !"daily".equals(scenario) && !"banner".equals(scenario)
+                    && !"rewarded".equals(scenario) && !"inspect".equals(scenario) && !"league".equals(scenario)) {
                 throw new IllegalArgumentException("Unknown fixture");
             }
             if (!"user".equals(Build.TYPE) || (!"ranchu".equals(Build.HARDWARE) && !"goldfish".equals(Build.HARDWARE))) {
@@ -37,12 +42,18 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
             if (!directory.isDirectory() && !directory.mkdirs()) {
                 throw new IllegalStateException("Could not create game storage directory");
             }
+            AtomicFile slot = new AtomicFile(new File(directory, "crossmath.save.v1.json"));
+            if ("inspect".equals(scenario)) {
+                reportSave(slot, result);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             String[] files = directory.list();
             if (files == null || files.length != 0) {
                 throw new IllegalStateException("Fixture requires fresh game storage");
             }
-            AtomicFile slot = new AtomicFile(new File(directory, "crossmath.save.v1.json"));
-            try (InputStream input = getContext().getAssets().open(scenario + ".json")) {
+            String fixture = "rewarded".equals(scenario) ? "banner" : "league".equals(scenario) ? "fullscreen" : scenario;
+            try (InputStream input = getContext().getAssets().open(fixture + ".json")) {
                 FileOutputStream output = slot.startWrite();
                 boolean committed = false;
                 try {
@@ -63,4 +74,37 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
             finish(Activity.RESULT_CANCELED, result);
         }
     }
+    private void reportSave(AtomicFile slot, Bundle result) throws Exception {
+        byte[] raw;
+        try (InputStream input = slot.openRead(); ByteArrayOutputStream data = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            for (int count; (count = input.read(buffer)) != -1;) {
+                if (data.size() + count > 900000) throw new IllegalStateException("Expected inline QA save");
+                data.write(buffer, 0, count);
+            }
+            raw = data.toByteArray();
+        }
+        JSONObject save = new JSONObject(new String(raw, StandardCharsets.UTF_8));
+        JSONObject attempt = save.getJSONObject("attempt");
+        JSONObject profile = save.getJSONObject("profile");
+        JSONObject durable = new JSONObject();
+        // Lifecycle timestamps and observed ad availability may advance legitimately.
+        attempt.remove("elapsedPlaying");
+        attempt.remove("userPaused");
+        durable.put("attempt", attempt);
+        for (String key : new String[]{"result", "profile", "helpReceipts", "campaignPlan", "settings"}) {
+            durable.put(key, save.opt(key));
+        }
+        durable.put("slot", save.getJSONObject("meta").getString("activeSlot"));
+        durable.put("adRequests", save.getJSONObject("ads").getJSONObject("requests"));
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(durable.toString().getBytes(StandardCharsets.UTF_8));
+        StringBuilder hex = new StringBuilder(64);
+        for (byte value : digest) hex.append(String.format(java.util.Locale.ROOT, "%02x", value & 255));
+        result.putString("saveHash", hex.toString());
+        result.putInt("credits", profile.getInt("hintCredits"));
+        result.putInt("boardRevision", attempt.getInt("boardRevision"));
+        result.putInt("placements", attempt.getJSONObject("placements").length());
+        result.putInt("history", attempt.getJSONArray("history").length());
+    }
+
 }

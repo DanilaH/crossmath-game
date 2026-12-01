@@ -1247,9 +1247,12 @@ export class MetaView {
     this.reward.hidden=!award;
     if(award){
       const {index,parts}=award;
-      const label=parts===partCount?this.t(`${this.toolTitle(index)} · собран`,`${this.toolTitle(index)} · assembled`)
+      const label=parts===partCount?this.t(`${this.toolTitle(index)} · собрано 4/4`,`${this.toolTitle(index)} · assembled 4/4`)
         :`${this.partName(index,parts-1)} · ${parts}/4`;
-      this.reward.replaceChildren(this.art(index,parts),el('span','instrument-reward-label',label));
+      const art=this.art(index,parts);
+      art.querySelector(`[data-part="${parts}"]`)?.classList.add('fitted-now');
+      this.reward.dataset.complete=String(parts===partCount);
+      this.reward.replaceChildren(art,el('span','instrument-reward-label',label));
       labels.push(label);direct.push(this.reward);
     }
     const badges=document.getElementById('result-badges')!;
@@ -1303,8 +1306,8 @@ export class MetaView {
     }
     summary.onclick=()=>{
       if(single){single.click();return;}
-      this.actions.blocking(true);
       this.resultAwards.showModal();
+      this.actions.blocking(true);
     };
   }
 }

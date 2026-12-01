@@ -79,7 +79,7 @@ try{
   const withAudio=record&&process.env.PT38_RESULT_CAPTURE==='1';
   const ep=await open(first,{width,height,banner,settings:{language,theme,reducedMotion,...(withAudio?{sound:true,vibration:true}:{})},...(record?{video:out}:{}),...(withAudio?{realPerformance:true}:{})}),p=ep.page;
   if(withAudio)await p.waitForTimeout(250);const stopAudio=withAudio?await capture38(p,`${out}/audio38-normal`):undefined;
-  const beforeSave=await save(p);await trace(p);await finalMove(p,first);await p.locator('#result:visible').waitFor();if(banner)await p.waitForFunction(h=>innerHeight===h,height);const arrival=await geometry(p);validGeometry(arrival);const committed=await save(p);
+  const beforeSave=await save(p);await trace(p);await finalMove(p,first);await p.locator('#result:visible').waitFor();if(banner)await p.waitForFunction(h=>innerHeight===h,height-50);const arrival=await geometry(p);validGeometry(arrival);const committed=await save(p);
   assert.equal(committed.profile.coins,beforeSave.profile.coins+committed.result.coins);assert.equal(await p.locator('#result-details summary').count(),0);
   await settled(p);const end=await geometry(p);validGeometry(end);assert.deepEqual(end.rect['result-actions'],arrival.rect['result-actions'],'Footer stays stationary');assert.equal(await p.locator('#wallet-value').textContent(),String(committed.profile.coins));assert.equal(await p.locator('#xp').getAttribute('aria-valuenow'),String(committed.profile.xp));
   if(stopAudio)await stopAudio();

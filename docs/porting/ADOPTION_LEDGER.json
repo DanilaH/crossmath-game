@@ -4433,6 +4433,7 @@
     {
       "id": "guru-ui-win-popup-queue",
       "sourceFeatureId": "guru-ui-win-popup-queue",
+      "p4FinalAcceptance": "docs/acceptance/p4-final/README.md",
       "status": "RESEARCHED",
       "comparison": "PARTIAL",
       "currentImplementation": "P4 #54 uses one compact committed result with distinct coin and XP particles, threshold-aware rank celebration, one actionable League row and one shared rare-award slot. Next remains available during motion. Packaged Chromium evidence; native/phone check still open.",
@@ -13569,6 +13570,7 @@
     {
       "id": "guru-brains-roster-asset",
       "sourceFeatureId": "guru-brains-roster-asset",
+      "p4FinalAcceptance": "docs/acceptance/p4-final/README.md",
       "status": "IMPLEMENTED_UNVERIFIED",
       "comparison": "PARTIAL",
       "originalBehavior": "Категории ботов из конфига, выбор имён из отдельного ассета | G4 NATIVE_STATIC 2026-11-27: a221e4/224a8, PP 0xee08/0xee88; a22650/a2266c plan, a2269c random name index, a22930/34 isRobot=1. Nickname asset has 1502 entries. No identities copied. Adaptive player-strength dependence UNKNOWN. | research/games/crossmath/porting/guru-brains-plan-20261127/README.md",

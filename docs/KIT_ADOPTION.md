@@ -2,11 +2,17 @@
 
 Runtime is pinned to `b1bf2026eda7dd68a5ccbc883946191e03d235af` for the interstitial pilot. Guidance remains pinned to `469928d03f4bae5053e23db26e82187bedbc252e`.
 
+P4 applies [Android Release Acceptance](https://github.com/DanilaH/mini-games-kit/blob/a994dc7910fd50f198f892e64a8203b764a921c1/docs/ANDROID_RELEASE_ACCEPTANCE.md) at the reviewed guidance revision `a994dc7910fd50f198f892e64a8203b764a921c1`. The P4 runtime pin remains `b1bf2026eda7dd68a5ccbc883946191e03d235af`. [P4 acceptance procedure](acceptance/p4-final/README.md).
+
 | Contract | Choice | Consumer boundary |
 | --- | --- | --- |
 | Android Phaser/Capacitor bootstrap | REUSE | Portrait, own provisional package, native AtomicFile KV/Back/lifecycle/insets and release checks |
 | JsonStorageRepository / StorageAdapter | REUSE | Crossmath codec, one root snapshot, backup, revision/readback/quarantine are local policy |
 | GameplayActivityCoordinator | REUSE | Additive external blockers; user/modal reasons separate. Only user pause persists |
+| Native Banner Placement / Foreground Transition | REUSE | Persistent native sibling and safe area owner, scene transition gates, exact SDK draw and actual impression evidence in separate scenarios |
+| Performance Playbook / Pointer Session | REUSE | Frame-coalesced drag projection and actual durable acknowledgement measurement. Hit geometry and puzzle commit remain Crossmath-owned |
+| Stable Progress UI / Visual Audit / Value Transfer | REUSE | Compact victory layout, separate coins and XP, skip-safe rank transition, and one result-to-League return bound to the committed attempt |
+| Android Release Acceptance | REUSE | Compare the P3 payload in place in the isolated CI signer, test optimized P4 payload on USER Android, verify the one owner APK after signing with the pinned test certificate |
 | OwnedDomMotion | REUSE | Cancel-safe return presentation; board owns hit geometry and command acceptance |
 | OneShotPlayer | REUSE | Own sampled OGG/WAV cues from #38; decoded sample buffers, one priority cue, bounded voices, no stale playback queue |
 | StartupTimeline / density / destroyRenderer | REUSE | Actual first Phaser frame, semantic DOM board, quiet canvas underlay, dirty painting |

@@ -23,12 +23,16 @@ on:
         default: fullscreen
 permissions:
   contents: read
+env:
+  CI_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
 jobs:
   host:
     if: inputs.scope != 'android-bundle' && inputs.scope != 'android-scenario'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CI_SOURCE_REVISION }}
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
@@ -81,8 +85,10 @@ jobs:
           node docs/experiments/content03/long-expressions.mjs
       - run: node .test-output/kit/tools/bootstrap/doctor-game-guidance.mjs . --strict
       - run: npx playwright install --with-deps chromium
-      - name: Captured screen and WebAudio evidence
-        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Media and system CJK fonts for visual QA
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-cjk
       - run: npm run build
       - id: standard_smoke
         continue-on-error: true
@@ -122,6 +128,9 @@ jobs:
           check node tools/playtest51-browser.mjs
           check node tools/playtest51-cadence.mjs
           check node tools/playtest52-browser.mjs
+          check node tools/playtest53-browser.mjs
+          check node tools/playtest54-browser.mjs
+          check node tools/playtest55-browser.mjs
           check node tools/ui32-browser.mjs
           check node tools/ui32-interactions.mjs
           check node tools/rc30-update-browser.mjs
@@ -207,13 +216,22 @@ jobs:
             .test-output/playtest48/
             .test-output/playtest49/
             .test-output/playtest51/
+            .test-output/playtest52/
+            .test-output/playtest53/
+            .test-output/playtest54/
+            .test-output/playtest55/
             .test-output/final-audit/
 
   android-build:
     if: inputs.scope != 'android-scenario'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CI_SOURCE_REVISION }}
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
@@ -263,8 +281,32 @@ jobs:
           ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
           QA_SCOPE: ${{ inputs.scope }}
       - if: inputs.scope != 'android-bundle'
-        run: node tools/playtest43-production.mjs && node tools/playtest43-preflight.mjs --after-gradle
-      - run: python3 tools/verify-apk.py native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk --kind releasecheck --release-candidate --out .test-output/apk-verification
+        run: |
+          export GITHUB_SHA="$CI_SOURCE_REVISION"
+          node tools/playtest43-production.mjs && node tools/playtest43-preflight.mjs --after-gradle
+      - name: Verify the exact releaseCheck payload and source
+        run: |
+          test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
+          GITHUB_SHA="$CI_SOURCE_REVISION" python3 tools/verify-apk.py native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk --kind releasecheck --release-candidate --out .test-output/apk-verification
+          git rev-parse 'HEAD^{tree}' > .test-output/apk-verification/tree.txt
+      - name: Fetch the pinned P3 build-check artifact for the update scenario
+        if: inputs.scope != 'android-bundle'
+        uses: actions/download-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          run-id: 46467716646
+          github-token: ${{ github.token }}
+          path: .ci-p3
+      - name: Align the P3 artifact with the isolated CI signer
+        if: inputs.scope != 'android-bundle'
+        shell: bash
+        run: |
+          old="$(find .ci-p3 -name app-releaseCheck.apk -type f -print -quit)"
+          printf '%s  %s\n' bd3417b2423e2d27f6ff03db732ebc67f080944264cf30999221ee89f51bdb3a "$old" | sha256sum -c -
+          mkdir -p .test-output/p4-upgrade
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$signer" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out .test-output/p4-upgrade/p3-same-ci-signer.apk "$old"
+          python3 tools/p4-apk-parity.py "$old" .test-output/p4-upgrade/p3-same-ci-signer.apk > .test-output/p4-upgrade/p3-equivalence.json
       - name: Package separate same-signer Android QA fixture APK
         run: bash tools/qa/package-playtest52-fixtures.sh native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk .test-output/playtest52-fixture
       - uses: actions/upload-artifact@v4
@@ -279,14 +321,24 @@ jobs:
             .test-output/playtest39/resolved-demo-dependencies.json
             .test-output/playtest43/
             .test-output/playtest52-fixture/
+            .test-output/p4-upgrade/
 
   native-demo:
     if: inputs.scope != 'android-bundle' && inputs.scope != 'android-scenario'
     needs: android-build
     runs-on: ubuntu-24.04
     timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [upgrade, banner, rewarded, fullscreen, daily, league]
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      QA_OUTPUT: .test-output/p4-android
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CI_SOURCE_REVISION }}
       - uses: actions/download-artifact@v4
         with:
           name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
@@ -294,45 +346,58 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Attempt the actual demo placements on an isolated USER image
+      - run: python3 -m pip install --break-system-packages Pillow
+      - name: Test the exact APK on a disposable Android USER device
         shell: bash
         run: |
-          mkdir -p .test-output/playtest51-native
-          output=.test-output/playtest51-native
-          reason="KVM unavailable"
-          if [ -e /dev/kvm ]; then
-            sudo chmod a+rw /dev/kvm
-            export ANDROID_AVD_HOME="$RUNNER_TEMP/crossmath-pt51-avd"
-            mkdir -p "$ANDROID_AVD_HOME"
-            reason="USER emulator image setup failed"
-            if timeout 150 sdkmanager emulator 'system-images;android-35;google_apis_playstore;x86_64' > "$output/emulator-setup.log" 2>&1 &&
-              echo no | avdmanager create avd --force --name crossmath-pt51 --path "$ANDROID_AVD_HOME/crossmath-pt51.avd" --device pixel_7 --package 'system-images;android-35;google_apis_playstore;x86_64' >> "$output/emulator-setup.log" 2>&1; then
-              install -d -m 700 "$HOME/.android"
-              if [ ! -s "$HOME/.android/adbkey" ]; then
-                (umask 077; adb keygen "$HOME/.android/adbkey")
-              fi
-              adb start-server
-              reason="USER emulator boot or ADB authorization did not complete"
-              "$ANDROID_HOME/emulator/emulator" -avd crossmath-pt51 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > "$output/emulator.log" 2>&1 &
-              if timeout 125 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; then
-                reason="Native UI run timed out before a report"
-                adb shell input keyevent 82
-                apk="$(find .ci-native -name app-releaseCheck.apk -print -quit)"
-                timeout 560 python3 -u tools/playtest51-android.py "$apk" "$output" || true
-              fi
-            fi
+          mkdir -p "$QA_OUTPUT"
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/crossmath-p4-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          image='system-images;android-35;google_apis_playstore;x86_64'
+          timeout 150 sdkmanager emulator "$image" > "$QA_OUTPUT/emulator-setup.log" 2>&1
+          avdmanager create avd --force --name crossmath-p4 --device pixel_7 --package "$image" \
+            <<< no >> "$QA_OUTPUT/emulator-setup.log" 2>&1
+          install -d -m 700 "$HOME/.android"
+          if [ ! -s "$HOME/.android/adbkey" ]; then
+            (umask 077; adb keygen "$HOME/.android/adbkey")
           fi
-          if [ ! -f "$output/report.json" ]; then
-            python3 -c 'import json,sys; print(json.dumps({"status":"NOT RUN","reason":sys.argv[1]},indent=2))' "$reason" > "$output/report.json"
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd crossmath-p4 -no-window -no-audio -no-snapshot -no-boot-anim \
+            -gpu swiftshader_indirect -memory 3072 -cores 2 > "$QA_OUTPUT/emulator.log" 2>&1 &
+          timeout 150 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb devices -l > "$QA_OUTPUT/adb-devices.txt"
+          adb shell svc power stayon true
+          adb shell input keyevent 82
+          game="$(find .ci-native -name app-releaseCheck.apk -print -quit)"
+          fixture="$(find .ci-native -name crossmath-save-fixtures.apk -print -quit)"
+          old="$(find .ci-native -name p3-same-ci-signer.apk -print -quit)"
+          report="$(find .ci-native -path '*/apk-verification/verification.json' -print -quit)"
+          sha=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["apkSha256"])' "$report")
+          fixture_sha=$(cat "$(dirname "$fixture")/fixture-sha256.txt")
+          printf '%s  %s\n' "$sha" "$game" "$fixture_sha" "$fixture" | sha256sum -c -
+          args=()
+          if [ "$SCENARIO" = upgrade ]; then args+=(--old-apk "$old"); fi
+          timeout 410 python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$SCENARIO" \
+            --apk-sha256 "$sha" --fixture-apk "$fixture" "${args[@]}" || test -s "$QA_OUTPUT/report.json"
+      - name: Record acceptance separately from the build
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$QA_OUTPUT"
+          if [ ! -s "$QA_OUTPUT/report.json" ]; then
+            printf '{"status":"NOT RUN","reason":"APK verification, emulator setup or the runner failed before a report"}\n' > "$QA_OUTPUT/report.json"
           fi
-          adb devices -l > "$output/adb-devices.txt" 2>&1
-          cat "$output/report.json"
+          status=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status","NOT RUN"))' "$QA_OUTPUT/report.json")
+          printf '## Android %s · **%s**\n\nSee the scenario artifact for callbacks, persisted state and frames.\n' "$SCENARIO" "$status" >> "$GITHUB_STEP_SUMMARY"
+          test "$status" != FAIL
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: crossmath-native-demo-evidence
+          name: crossmath-p4-android-${{ matrix.scenario }}
           include-hidden-files: true
-          path: .test-output/playtest51-native/
+          path: .test-output/p4-android/
 
   native-demo-scenario:
     if: inputs.scope == 'android-scenario'
@@ -350,6 +415,8 @@ jobs:
       FIXTURE_APK: .ci-native/.test-output/playtest52-fixture/crossmath-save-fixtures.apk
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CI_SOURCE_REVISION }}
       - name: Check artifact inputs
         shell: bash
         run: |

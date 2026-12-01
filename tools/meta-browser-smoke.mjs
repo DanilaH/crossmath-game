@@ -161,7 +161,10 @@ try{
  await page.setViewportSize({width:390,height:844});checks.push('actual UI Daily v2: +105 breakdown, three lives, dated completion, cold restore pays once');
  await tap('#tab-home');await tap('#campaign-primary');await solve();await tap('#next');await solve();assert.equal((await snapshot()).profile.fragments,4);assert.equal((await snapshot()).result.cardCoins,20);assert.match(await page.locator('#instrument-reward').innerText(),/Счёты · собрано 4\/4/);
  assert.equal(await page.locator('#instrument-reward[data-complete="true"] .fitted-now[data-part="4"]').count(),1);
- await tap('#instrument-reward');await page.locator('#card-dialog[open]').waitFor();
+ await page.locator('#result[data-stage=settled]').waitFor();
+ await tap('#result-awards-open');
+ if(!await page.locator('#card-dialog').evaluate(dialog=>dialog.open))await tap('#instrument-reward');
+ await page.locator('#card-dialog[open]').waitFor();
  assert.equal(await page.locator('#card-body .earned').count(),4);
  await tap('#close-card');
  await tap('#home');await tap('#album-open');
