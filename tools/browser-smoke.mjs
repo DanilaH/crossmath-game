@@ -148,7 +148,8 @@ try{
  const start=await center('[data-token="t0"]'), aim=await center(targetSelector),target=await fingerForGhost(page,aim,start);
  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
  await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[target]});
- await page.locator('#ghost.over-cell').waitFor();
+ await page.locator(targetSelector+'.hover').waitFor();
+ await page.locator('#ghost').waitFor();
  const ghost=await page.locator('#ghost').boundingBox(), cell=await page.locator(targetSelector+' .tile').boundingBox();
  assert.ok(Math.abs(ghost.x+ghost.width/2-aim.x)<1&&Math.abs(ghost.y+ghost.height/2-aim.y)<1,'Rendered centre matches the highlighted landing target');
  assert.ok(target.y-(ghost.y+ghost.height/2)>0,'Ghost stays above the touch');

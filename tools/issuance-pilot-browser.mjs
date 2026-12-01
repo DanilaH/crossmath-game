@@ -51,6 +51,11 @@ try {
  const freshContext=await context(browser,390,844),fresh=await open(freshContext);
  const clean=await save(fresh);
  assert.equal(clean.attempt.puzzleId,'cm-own-01-001');
+ assert.equal(stamp.leagueEnabled,false);
+ assert.equal(await fresh.locator('#result-league-open').isHidden(),true);
+ await fresh.locator('#home').tap();
+ await fresh.locator('#hub[data-screen="home"]').waitFor();
+ assert.equal(await fresh.locator('#home-league-open, #league-open, #league-join').count(),0);
  await freshContext.close();
  for(const [width,height,language,theme] of [[320,568,'ru','light'],[390,844,'en','dark']]){
   const seed=structuredClone(clean);

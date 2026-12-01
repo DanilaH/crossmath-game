@@ -4,6 +4,8 @@ Runtime is pinned to `b1bf2026eda7dd68a5ccbc883946191e03d235af` for the intersti
 
 P4 applies [Android Release Acceptance](https://github.com/DanilaH/mini-games-kit/blob/a994dc7910fd50f198f892e64a8203b764a921c1/docs/ANDROID_RELEASE_ACCEPTANCE.md) at the reviewed guidance revision `a994dc7910fd50f198f892e64a8203b764a921c1`. The P4 runtime pin remains `b1bf2026eda7dd68a5ccbc883946191e03d235af`. [P4 acceptance procedure](acceptance/p4-final/README.md).
 
+P4 recorded exact APK payload parity across signers, Android USER upgrades from P3, creative visibility, demo SDK impressions and exactly-once receipt recovery after the process stops. The project's acceptance record links the evidence for each stage. [P4 evidence](acceptance/p4-final/README.md#артефакт-и-свидетельства).
+
 | Contract | Choice | Consumer boundary |
 | --- | --- | --- |
 | Android Phaser/Capacitor bootstrap | REUSE | Portrait, own provisional package, native AtomicFile KV/Back/lifecycle/insets and release checks |

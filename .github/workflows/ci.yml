@@ -406,7 +406,7 @@ jobs:
           fi
           status=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status","NOT RUN"))' "$QA_OUTPUT/report.json")
           printf '## Android %s · **%s**\n\nSee the scenario artifact for callbacks, persisted state and frames.\n' "$SCENARIO" "$status" >> "$GITHUB_STEP_SUMMARY"
-          test "$status" != FAIL
+          test "$status" = PASS
       - uses: actions/upload-artifact@v4
         if: always()
         with:

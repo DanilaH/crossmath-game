@@ -25,7 +25,7 @@ async function measure(p){await frame(p);return p.evaluate(()=>{
   const lines=[...range.getClientRects()];if(lines.length!==1||lines.some(b=>b.left<r.left-.7||b.right>r.right+.7||b.top<r.top-.7||b.bottom>r.bottom+.7))bad.push({text:e.textContent,slot:rect(e),lines:lines.map(r=>r.toJSON())});
  }
  const tabs=document.getElementById('root-tabs'),bottom=tabs.hidden?innerHeight:tabs.getBoundingClientRect().top;
- const actions=[...document.querySelectorAll('#hub[data-screen="home"] button')].filter(e=>!e.disabled).map(e=>{
+ const actions=[...document.querySelectorAll('#hub[data-screen="home"] button')].filter(e=>!e.disabled&&e.checkVisibility({visibilityProperty:true})).map(e=>{
   const r=e.getBoundingClientRect(),at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {id:e.id,...rect(e),hit:!!at&&(e.contains(at)||at.contains(e)),fits:r.top>=0&&r.bottom<=bottom+1};
  });
  return {hud,bad,actions,overflow:document.documentElement.scrollHeight-innerHeight,rawDates:document.body.innerText.match(/\b\d{4}-\d{2}-\d{2}\b/g)??[],viewport:[innerWidth,innerHeight]};
@@ -39,7 +39,23 @@ try{
   const {page,context}=await episode(browser,host.url,decodeSave(s),{width,height,banner,...(key==='390x844-ru-light-plain'?{video:out}:{})});page.on('pageerror',e=>errors.push(e.message));if(key==='390x844-ru-light-plain')await page.emulateMedia({reducedMotion:'no-preference'});
   await page.evaluate(()=>{window.pt36Header=document.getElementById('screen-header');window.pt36Wallet=document.getElementById('wallet');window.pt36Rank=document.getElementById('rank');});
   const initial=await measure(page);assert.deepEqual(initial.bad,[]);assert.deepEqual(initial.rawDates,[]);
-  if(width>=360){assert.ok(initial.overflow<=1,JSON.stringify({key,...initial}));assert.ok(initial.actions.every(r=>r.fits&&r.hit&&r.h>=44&&r.w>=44),JSON.stringify({key,actions:initial.actions}));}
+  if(width>=360){
+   assert.ok(initial.overflow<=1,JSON.stringify({key,...initial}));
+   const canScrollTo=id=>banner&&['daily-primary','album-open'].includes(id);
+   const targetable=r=>r.fits&&r.hit&&r.h>=44&&r.w>=44;
+   assert.ok(initial.actions.every(r=>canScrollTo(r.id)||targetable(r)),JSON.stringify({key,actions:initial.actions}));
+   const below=initial.actions.filter(r=>canScrollTo(r.id)&&!targetable(r));
+   if(below.length){
+    const hub=await page.locator('#hub').boundingBox();
+    await page.mouse.move(hub.x+hub.width/2,hub.y+hub.height/2);
+    await page.mouse.wheel(0,hub.height);
+    await page.waitForFunction(()=>document.getElementById('hub').scrollTop>0);
+    const scrolled=await measure(page);
+    for(const action of below)assert.ok(scrolled.actions.some(r=>r.id===action.id&&targetable(r)),JSON.stringify({key,scrolled:scrolled.actions}));
+    await page.mouse.wheel(0,-hub.height);
+    await page.waitForFunction(()=>document.getElementById('hub').scrollTop===0);
+   }
+  }
   for(const screen of ['calendar','modes','profile','home']){await tap(page,`#tab-${screen}`);const current=await measure(page);sameHud(initial.hud,current.hud);assert.deepEqual(current.rawDates,[]);}
   await tap(page,'#home-goals');await page.locator('#goals-dialog[open]').waitFor();assert.equal(await page.locator('#goals-body [data-quest]').count(),3);await page.evaluate(()=>window.rc30.back());await page.locator('#goals-dialog:not([open])').waitFor({state:'attached'});assert.equal(await page.evaluate(()=>document.activeElement.id),'home-goals');
   await tap(page,'#home-league-open');sameHud(initial.hud,(await measure(page)).hud);await tap(page,'#home');
