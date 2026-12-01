@@ -169,8 +169,9 @@ def install_fixture():
         raise AssertionError("Fixture installation failed: " + receipt)
     shell("am", "force-stop", package)
 
-def inspect_save():
-    shell("am", "force-stop", package)
+def inspect_save(*, stopped=False):
+    if not stopped:
+        shell("am", "force-stop", package)
     instrument = "com.danilah.crossmath.qa/.SaveFixtureInstrumentation"
     status = shell("am", "instrument", "-w", "-e", "scenario", "inspect", instrument, timeout=30)
     assert "INSTRUMENTATION_CODE: -1" in status, "Could not read the committed QA save"
@@ -226,8 +227,34 @@ def seeded_upgrade():
     launch_game()
     wait("^Поле 2$")
     capture("p4-after-recreation-undo", False)
-    report["update"]={"p3":before,"p4":after,"undo":undo,"installInPlace":True,
-                      "webViewRecreatedAfterProcessStop":True}
+    token_label=place_on_second_board()
+    # The tray no longer exposes this token only after the actual command ACK.
+    # Stop on the first observed committed UI without screenshots or dwell time.
+    deadline=time.monotonic()+15
+    while time.monotonic()<deadline:
+        nodes=hierarchy()
+        if any(n.get("package")==package and label(n)=="Поле 2" for n in nodes) and not any(
+                n.get("package")==package and re.search(token_label,label(n)) for n in nodes):
+            break
+    else:
+        raise AssertionError("No committed placement observed before process stop")
+    observed=time.monotonic()
+    old_pid=shell("pidof",package)
+    shell("am", "force-stop", package)
+    stop_ms=round((time.monotonic()-observed)*1000)
+    assert old_pid and not any(line.split()[-1]==package for line in shell("ps","-A").splitlines() if line.strip()), "App process remained alive after force-stop"
+    acknowledged=inspect_save(stopped=True)
+    assert acknowledged["placements"]==1 and acknowledged["boardRevision"]==undo["boardRevision"]+1
+    launch_game()
+    wait("^Поле 2$")
+    new_pid=shell("pidof",package)
+    assert new_pid and new_pid!=old_pid, "No new application process"
+    capture("p4-reopened-after-ack-stop", False)
+    reopened=inspect_save()
+    assert acknowledged==reopened, "The post-ACK placement changed after WebView recreation"
+    report["update"].update(installInPlace=True,webViewRecreatedAfterProcessStop=True,
+                            ackInterruption={"firstCommittedUiToStoppedMs":stop_ms,"acknowledged":acknowledged,
+                                             "reopened":reopened,"newProcess":True})
 
 
 def seeded_rewarded():
