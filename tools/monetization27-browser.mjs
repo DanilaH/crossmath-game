@@ -190,7 +190,7 @@ try{
   const before=await finishBoard(page);await page.locator('#win-rv-bonus:disabled').waitFor({state:'attached'});
   const p=await page.locator('#win-rv-bonus').evaluate(node=>node.getBoundingClientRect().toJSON());await page.touchscreen.tap(p.x+p.width/2,p.y+p.height/2);
   assert.equal(await page.evaluate(()=>window.adsProtocolTest.calls.filter(c=>c.format==='rewarded').length),0,'No ad may interrupt committed reward animations');
-  await page.locator('#win-rv-bonus:enabled').waitFor();assert.equal(await page.locator('#workshop-award').getAttribute('data-phase'),'done');
+  await page.locator('#win-rv-bonus:enabled').waitFor();assert.equal(await page.locator('#result').getAttribute('data-stage'),'settled');
   await page.locator('#result [data-counting=true]').waitFor({state:'hidden'});
   assert.equal((await save(page)).profile.coins,before.profile.coins);await view(page,'candidate-after-natural-reward-animation');await context.close();
  }

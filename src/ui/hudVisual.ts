@@ -12,5 +12,7 @@ export function writeHudVisual(profile:HudProfile,language:Language,visualXp=pro
   text('wallet-value',hudNumber(profile.coins,language));
   text('rank-label',(language==='ru'?'Ранг ':'Rank ')+rank);
   text('xp-value',`${hudNumber(profile.xp,language)} / ${hudNumber(rankThreshold(profile.rank),language)} XP`);
-  document.getElementById('xp')?.style.setProperty('--xp',`${Math.max(0,Math.min(100,100*visualXp/rankThreshold(profile.rank)))}%`);
+  const xp=document.getElementById('xp');
+  const ratio=`${Math.max(0,Math.min(100,100*visualXp/rankThreshold(profile.rank)))}%`;
+  if(xp&&xp.style.getPropertyValue('--xp')!==ratio)xp.style.setProperty('--xp',ratio);
 }

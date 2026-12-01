@@ -67,7 +67,7 @@ async function geometry(page){return page.evaluate(()=>{
  const controls=['next','result-home','result-main','result-replay'].filter(id=>!document.getElementById(id).hidden).map(id=>{const e=document.getElementById(id),b=e.getBoundingClientRect();return {id,...r(id),disabled:e.disabled,hit:e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))};});
  return {rect,controls,viewport:[innerWidth,innerHeight],rootWidth:document.documentElement.scrollWidth,bodyScroll:document.getElementById('result-body').scrollHeight,bodyHeight:document.getElementById('result-body').clientHeight};
  });}
-function validGeometry(g){assert.ok(g.rect.result.y>=g.rect['screen-header'].bottom-1);assert.ok(Math.abs(g.rect.result.bottom-g.viewport[1])<=1,'Dim covers the whole safe play viewport');assert.ok(g.rootWidth<=g.viewport[0]+1);assert.ok(g.controls.length>=2);for(const b of g.controls)assert.ok(b.h>=48&&b.w>=48&&b.y>=0&&b.bottom<=g.viewport[1]+1&&(b.disabled||b.hit),JSON.stringify({b,g}));}
+function validGeometry(g){assert.ok(g.rect.result.y>=g.rect['screen-header'].bottom-1);assert.ok(Math.abs(g.rect.result.bottom-g.viewport[1])<=1,'Dim covers the whole safe play viewport');assert.ok(g.rootWidth<=g.viewport[0]+1);assert.ok(g.controls.length>=2);for(const b of g.controls)assert.ok(b.h>=(['next','result-home'].includes(b.id)?48:44)&&b.w>=44&&b.y>=0&&b.bottom<=g.viewport[1]+1&&(b.disabled||b.hit),JSON.stringify({b,g}));}
 async function settled(page){await page.waitForFunction(()=>document.getElementById('result').dataset.stage==='settled'&&!document.getElementById('result').hidden);}
 try{
  // Exact old APK UI gives the before image; no new decoder substitutes its executable.
@@ -83,8 +83,8 @@ try{
   assert.equal(committed.profile.coins,beforeSave.profile.coins+committed.result.coins);assert.equal(await p.locator('#result-details summary').count(),0);
   await settled(p);const end=await geometry(p);validGeometry(end);assert.deepEqual(end.rect['result-actions'],arrival.rect['result-actions'],'Footer stays stationary');assert.equal(await p.locator('#wallet-value').textContent(),String(committed.profile.coins));assert.equal(await p.locator('#xp').getAttribute('aria-valuenow'),String(committed.profile.xp));
   if(stopAudio)await stopAudio();
-  const t=await p.evaluate(()=>window.result37);currentCase={kind:'layout',key,arrival,end,receipt:committed.result,trace:t};assert.ok(t.frames.length>2);assert.ok(Math.max(...t.frames.map(f=>f.chips))<=10);assert.ok(t.frames.every(f=>f.chips>=0));
-  if(!banner&&!reducedMotion){const firstArrival=t.cues.find(c=>c.key==='coin-arrival');assert.ok(firstArrival,'An actual arrival owns the normal wallet projection');assert.ok(firstArrival.at-t.commit>=740,'Flight starts after admission and cannot arrive before its physical travel');assert.ok(t.wallet.filter(x=>Number(x.value)>beforeSave.profile.coins).every(x=>x.order>firstArrival.order),'Counter changes only after the real arrival callback, independent of a late observer frame');}
+  const t=await p.evaluate(()=>window.result37);currentCase={kind:'layout',key,arrival,end,receipt:committed.result,trace:t};assert.ok(t.frames.length>2);assert.ok(Math.max(...t.frames.map(f=>f.chips))<=12);assert.ok(t.frames.every(f=>f.chips>=0));
+  if(!banner&&!reducedMotion){const firstArrival=t.cues.find(c=>c.key==='coin-arrival');assert.ok(firstArrival,'An actual arrival owns the normal wallet projection');assert.ok(firstArrival.at-t.commit>=600,'Flight starts after admission and cannot arrive before its physical travel');assert.ok(t.wallet.filter(x=>Number(x.value)>beforeSave.profile.coins).every(x=>x.order>firstArrival.order),'Counter changes only after the real arrival callback, independent of a late observer frame');}
   if(reducedMotion)assert.ok(t.frames.every(f=>f.chips===0));
   await p.screenshot({path:out+'/'+key+'.png'});rows.push(currentCase);currentCase=undefined;const video=p.video();await ep.context.close();if(record){await video.saveAs(out+'/normal-win-1x.webm');await video.delete();}
  }
@@ -120,10 +120,10 @@ try{
  await completedSession.restart();await win(completedSession);const counted=structuredClone(completedSession.state);
  for(const[name,input,now]of [['previous-week',oldWeek.state,'2026-11-30T12:00:00Z'],['old-fields',missing,exceptional.now],['quarantine',quarantined,exceptional.now],['already-counted',counted,exceptional.now]]){
   const seed=decodeSave(structuredClone(input));seed.meta.screen='play';const ep=await open({seed,now}),p=ep.page;await settled(p);assert.equal(await p.locator('.result-chip').count(),0);validGeometry(await geometry(p));
-  if(name==='previous-week'){assert.notEqual(seed.league.active.id,seed.result.league.weekId);assert.equal(await p.locator('#result-league-score').textContent(),String(seed.result.league.toPoints));assert.match(await p.locator('.result-league-period').textContent(),/23/);}
+  if(name==='previous-week'){assert.notEqual(seed.league.active.id,seed.result.league.weekId);assert.match(await p.locator('#result-league-gain').textContent(),new RegExp('\\+'+seed.result.league.points));assert.equal(await p.locator('.result-league-period').count(),0);}
   if(name==='old-fields'){assert.equal(await p.locator('#result-league-score').count(),0);assert.equal(await p.locator('#result-league-place').textContent(),'');}
   if(name==='quarantine')assert.equal(await p.locator('#league-result').isHidden(),true);
-  if(name==='already-counted'){assert.equal(seed.result.league?.points??0,0);if(seed.result.league)assert.match(await p.locator('#league-result').innerText(),/уже зачтено/);}
+  if(name==='already-counted'){assert.equal(seed.result.league?.points??0,0);if(seed.result.league)assert.doesNotMatch(await p.locator('#league-result').innerText(),/\+\d/);}
   await p.screenshot({path:out+'/'+name+'.png'});assert.deepEqual((await save(p)).profile,seed.profile);rows.push({kind:'settled-league',name});await ep.context.close();
  }
  for(const fault of ['background','back','resize','missing-target']){

@@ -61,27 +61,20 @@
    <div class="result-hero">
     <span class="result-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path class="result-rays" d="M32 2v6M32 56v6M2 32h6M56 32h6M11 11l4 4M49 49l4 4M11 53l4-4M49 15l4-4"/><circle cx="32" cy="32" r="21"/><path class="result-check" d="m20 32 8 8 17-18"/></svg></span>
     <div class="result-hero-copy"><h2 id="result-title" tabindex="-1" aria-describedby="result-announcement">Отлично!</h2><p id="result-subtitle"></p></div>
-    <p id="result-date" hidden></p>
    </div>
    <p id="result-announcement" class="sr-only"></p>
    <div id="result-rewards" class="result-tiles">
     <div id="result-coins-tile" class="result-tile"><span id="result-coins-icon" aria-hidden="true"></span><strong id="result-coins-value"></strong><span id="result-coins-label"></span></div>
-    <div id="result-xp-tile" class="result-tile"><span id="result-xp-icon" aria-hidden="true"></span><strong id="result-xp-value"></strong><span data-en="Experience">Опыт</span></div>
+    <div id="result-xp-tile" class="result-tile"><span id="result-xp-icon" aria-hidden="true"><i></i></span><strong id="result-xp-value"></strong><span>XP</span></div>
    </div>
    <p id="result-no-reward" hidden></p>
-   <section id="league-result" hidden aria-label="Лига" data-en-label="League"></section>
-   <div id="result-rare">
-    <p id="result-rank" hidden></p>
-    <section id="result-meta" hidden></section>
-    <div id="workshop-award" hidden></div>
-    <button id="instrument-reward" type="button" hidden aria-haspopup="dialog"><span class="instrument-reward-label"></span></button>
-    <p id="relax-goal-result" hidden></p>
-    <p id="quest-progress-result" hidden></p>
-    <div id="result-badges" hidden></div>
-    <p id="daily-trophy-result" hidden></p>
-    <div id="result-detail"></div>
+   <button id="result-league-open" type="button" hidden>
+    <span id="league-result"></span>
+   </button>
+   <section id="result-meta" hidden></section>
+   <div id="result-rare" hidden>
+    <button id="result-awards-open" type="button" aria-controls="result-awards"></button>
    </div>
-   <div id="result-details"><div id="reward-breakdown"></div></div>
   </div>
   <footer id="result-actions">
    <button class="primary" id="next" type="button">Следующее поле</button>
@@ -96,6 +89,16 @@
 <section class="error" id="save-error" hidden role="alert"><p id="save-error-text"></p><button id="retry" type="button" data-en="Retry">Повторить</button><button id="reload" type="button" data-en="Reload saved game">Восстановить сохранение</button></section>
 <p class="storage-note" id="storage-note" role="status"></p>
 </main>
+<dialog id="result-awards" aria-labelledby="result-awards-title">
+ <h2 id="result-awards-title" data-en="New rewards">Новые награды</h2>
+ <div id="daily-trophy-result" hidden></div>
+ <button id="instrument-reward" type="button" hidden aria-haspopup="dialog"><span class="instrument-reward-label"></span></button>
+ <div id="result-badges" hidden></div>
+ <p id="relax-goal-result" hidden></p>
+ <div id="result-detail" hidden></div>
+ <div id="result-discoveries" hidden></div>
+ <button id="result-awards-close" type="button" data-en="Done">Готово</button>
+</dialog>
 <dialog id="pause-dialog" aria-labelledby="pause-title">
   <h2 id="pause-title">Пауза</h2>
   <p id="pause-date" hidden></p>

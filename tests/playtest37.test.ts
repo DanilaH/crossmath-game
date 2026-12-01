@@ -38,11 +38,11 @@ describe('P1-02 committed result projection',()=>{
   before.profile.xp=90;after.profile.rank=4;after.profile.xp=17;after.result!.xp=10+rankThreshold(2)+rankThreshold(3)+17;
   const p=resultProjection(before,after,[])!,plan=resultPlan(p);
   expect(p.xpSegments.map(s=>s.rank)).toEqual([1,2,3,4]);expect(xpProjection(p,.5).rank).toBe(3);expect(xpProjection(p,1)).toEqual({rank:4,xp:17});
-  expect(plan.duration).toBeLessThanOrEqual(3200);expect(plan.stages.find(s=>s.name==='xp')!.end-plan.stages.find(s=>s.name==='xp')!.start).toBe(1100);
+  expect(plan.duration).toBeLessThanOrEqual(3200);expect(plan.stages.find(s=>s.name==='xp')!.end-plan.stages.find(s=>s.name==='xp')!.start).toBe(1280);
  });
  it('skips empty reward and unjoined League stages on a replay',()=>{
   const {before,after}=pair({first:false,coins:0,xp:0});after.profile={...before.profile};const p=resultProjection(before,after,[])!,plan=resultPlan(p);
-  expect(plan.stages.map(s=>s.name)).toEqual(['board-win','entrance']);expect(plan.duration).toBe(500);
+  expect(plan.stages.map(s=>s.name)).toEqual(['board-win','entrance']);expect(plan.duration).toBe(380);
  });
  it('excludes quarantined League data and refuses a previously admitted receipt',()=>{
   const {before,after}=pair({league:{weekId:'p:2026-11-23:league-lab-3',points:1}});after.leagueQuarantine={version:1,raw:{}};

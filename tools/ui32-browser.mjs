@@ -121,7 +121,7 @@ try{
   const seed=structuredClone(fixtures[fixture]);seed.meta.screen=fixture==='maximum'?'profile':fixture==='after-228'?'album':'play';
   const key=w+'x'+h+'-'+lang+'-'+theme+'-'+fixture;
   const {context,p}=await episode(seed,w,h,lang,theme);
-  try{await view(p,key,true);if(fixture==='maximum'){await tap(p,'#profile-rank');await view(p,key+'-rank',true);}if(fixture==='trophy-result'){await p.locator('#reward-breakdown').scrollIntoViewIfNeeded();await view(p,key+'-details',true);}}
+  try{await view(p,key,true);if(fixture==='maximum'){await tap(p,'#profile-rank');await view(p,key+'-rank',true);}if(fixture==='trophy-result'){await tap(p,'#result-awards-open');await view(p,key+'-details',true);}}
   catch(e){failures.push({key,error:String(e).slice(0,900)});}finally{await context.close();}
  }
  // Continuous normal-motion browser recording; seeded actual game state, real tap events.

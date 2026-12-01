@@ -1,33 +1,72 @@
 import {OwnedDomMotion} from '@danilah/mini-games-kit/feel';
 import {valueAfterVisualArrival,valueTransferEmissionDelay} from '@danilah/mini-games-kit/core';
+import type {ValueTransferPlan} from '@danilah/mini-games-kit/core';
 import type {Save} from '../app/model';
-import {config} from '../content/catalog';
-import {goals} from '../meta/missions';
 import {leagueAvatar} from './leagueView';
-import {humanDate} from './dateTicket';
 import {menuIcon} from './icons';
 import {quantity} from './locale';
 import type {Language} from './locale';
 import type {GoalProgress} from './playFeedback';
 import {RewardReadout} from './rewardReadout';
 import {writeHudVisual} from './hudVisual';
-import {resultPlan,resultProjection,xpProjection} from './resultPlan';
+import {resultPlan,resultProjection} from './resultPlan';
 import type {ResultCue,ResultProjection,ResultStage} from './resultPlan';
 
 const $=(id:string)=>document.getElementById(id)!;
 const easeOut='cubic-bezier(.16,1,.3,1)';
 const node=(tag:string,cls:string,text='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;};
+const center=(rect:DOMRect)=>({x:rect.x+rect.width/2,y:rect.y+rect.height/2});
+const rankHoldMs=100;
+const rankEffectMs=510;
 type Plan=ReturnType<typeof resultPlan>;
-interface Flight {element:HTMLElement;index:number;start:number;end:number;from:{x:number;y:number};to:{x:number;y:number};arrived:boolean}
-interface Active {projection:ResultProjection;language:Language;plan:Plan;began:number;stage:ResultStage|undefined;events:Set<ResultCue>;flights:Flight[];coinsStarted:boolean;coins:number;rank:number;targets:DOMRect[];focused:boolean;bodyScroll:number}
+type Stage=Plan['stages'][number];
+type FlightKind='coins'|'xp';
+interface Flight {
+  element:HTMLElement;
+  start:number;
+  end:number;
+  from:ReturnType<typeof center>;
+}
+interface Transfer {
+  kind:FlightKind;
+  plan:ValueTransferPlan;
+  start:number;
+  to:ReturnType<typeof center>;
+  flights:Flight[]|undefined;
+  arrived:number;
+}
+interface XpReadout {
+  part:number;
+  used:number;
+  shown:number;
+  target:number;
+  from:number;
+  changed:number;
+  fullAt:number|undefined;
+}
+interface Active {
+  projection:ResultProjection;
+  language:Language;
+  plan:Plan;
+  began:number;
+  stage:Stage|undefined;
+  nextStage:number;
+  events:Set<ResultCue>;
+  bounds:DOMRect[];
+  transfers:Transfer[];
+  xp:XpReadout;
+  coins:number;
+  labels:string[];
+  awardIndex:number;
+}
 
-/** Owns only disposable visual projections. The model has already paid the receipt. */
+/** Owns the visual projection of a committed receipt. */
 export class ResultPresentation {
   private readonly motion=new OwnedDomMotion();
   private readonly coins=new RewardReadout($('result-coins-value'));
   private readonly xp=new RewardReadout($('result-xp-value'));
+  private readonly layoutObserver=new ResizeObserver(()=>this.updateLayout());
   private pending:ResultProjection|undefined;
-  private recorded:ResultProjection|undefined;
   private active:Active|undefined;
   private frame:number|undefined;
   private built:string|undefined;
@@ -35,249 +74,354 @@ export class ResultPresentation {
   private focused:string|undefined;
   private generation=0;
   private disposed=false;
-  private readonly masked=new Map<HTMLElement,{inert:boolean;aria:string|null}>();
-  private readonly reserved=new Map<HTMLElement,string>();
+  private rankDecorations:HTMLElement[]=[];
   private language:Language='ru';
+
   constructor(private readonly state:()=>Save,private readonly cue:(key:ResultCue,generation:number)=>void,private readonly cancelCue:(active:boolean)=>void){
-    window.addEventListener('resize',this.resize);
-    document.addEventListener('scroll',this.scroll,true);
+    for(const id of ['screen-header','xp','wallet-icon','result-body','result-actions'])this.layoutObserver.observe($(id));
+    window.addEventListener('resize',this.updateLayout);
+    document.addEventListener('visibilitychange',this.visibility);
+    $('result-body').addEventListener('scroll',this.scroll);
   }
+
   prepare(before:Save,after:Save,quests:readonly GoalProgress[]):void {
     const p=resultProjection(before,after,quests);
     if(!p||p.id===this.admitted)return;
-    this.finish();this.pending=p;this.recorded=p;this.language=after.settings.language;
+    this.finish();
+    this.pending=p;
+    this.language=after.settings.language;
   }
+
   private matches(p:ResultProjection,s:Save,language:Language):boolean {
-    return s.meta.screen==='play'&&s.result?.id===p.id&&s.attempt.id===p.attemptId&&JSON.stringify(s.profile)===p.profileKey&&JSON.stringify(s.result)===JSON.stringify(p.receipt)&&language===this.language;
+    const {coins,rank,xp}=s.profile;
+    return s.meta.screen==='play'&&s.result?.id===p.id&&s.attempt.id===p.attemptId&&
+      coins===p.after.coins&&rank===p.after.rank&&xp===p.after.xp&&language===this.language;
   }
+
   ownsVisuals(s:Save,language:Language):boolean {
-    const p=this.active?.projection??this.pending;return !!p&&this.matches(p,s,language);
+    const p=this.active?.projection??this.pending;
+    return !!p&&this.matches(p,s,language);
   }
-  trackChanged():boolean {const p=this.recorded;return !!p&&p.id===this.state().result?.id&&p.trackChanged;}
-  private layout():void {const r=$('screen-header').getBoundingClientRect();$('result').style.setProperty('--result-top',`${Math.max(0,r.bottom)+8}px`);}
-  private readonly resize=()=>{this.layout();this.finish();};
-  private readonly scroll=(event:Event)=>{if(this.active&&event.target instanceof Element&&event.target.closest('.result-body')&&Math.abs($('result-body').scrollTop-this.active.bodyScroll)>.5)this.finish();};
+
+  private bounds():DOMRect[] {
+    return [$('wallet-icon'),$('xp'),document.querySelector('.result-card')!].map(e=>e.getBoundingClientRect());
+  }
+
+  private readonly updateLayout=()=>{
+    if($('result').hidden)return;
+    const top=Math.max(0,$('screen-header').getBoundingClientRect().bottom)+8;
+    const style=$('result').style,value=top+'px';
+    if(style.getPropertyValue('--result-top')!==value)style.setProperty('--result-top',value);
+    const a=this.active;
+    if(!a)return;
+    const changed=this.bounds().some((rect,i)=>(['x','y','width','height'] as const)
+      .some(key=>Math.abs(rect[key]-a.bounds[i]![key])>1));
+    if(changed)this.finish(false,'layout-changed');
+  };
+
+  private readonly visibility=()=>{if(document.hidden&&(this.active||this.pending))this.finish();};
+  private readonly scroll=()=>{if(this.active&&Math.abs($('result-body').scrollTop)>1)this.finish();};
+
   private focus(id:string):void {
-    if(this.focused===id)return;this.focused=id;$('result-title').focus({preventScroll:true});
+    if(this.focused===id)return;
+    this.focused=id;
+    $('result-title').focus({preventScroll:true});
   }
-  private targetBounds():DOMRect[]|undefined {
-    const nodes=[document.getElementById('wallet'),document.getElementById('xp')];
-    if(nodes.some(e=>!e||!e.checkVisibility()))return;
-    const bounds=nodes.map(e=>e!.getBoundingClientRect());
-    return bounds.some(r=>r.width<=0||r.height<=0||r.top<0||r.bottom>innerHeight+1)?undefined:bounds;
-  }
+
   private render(s:Save,language:Language):void {
     const r=s.result!;
-    const projection=this.recorded?.id===r.id?this.recorded:undefined;
-    const key=JSON.stringify([r,language,s.settings.avatarIndex??0,!!s.leagueQuarantine,!!s.leagueReceiptQuarantine?.[r.id],projection?.goalDetails,projection?.quests]);
+    const league=$('result-league-open');
+    const key=[r.id,language,s.settings.avatarIndex??0,league.hidden].join(':');
     if(this.built===key)return;
     this.built=key;
-    const t=(ru:string,en:string)=>language==='ru'?ru:en;
+    const ru=language==='ru';
     const score=r.stageScore??0,showCoins=r.coins>0,showScore=!showCoins&&score>0;
     $('result-coins-tile').hidden=!showCoins&&!showScore;
     $('result-xp-tile').hidden=r.xp<=0;
-    $('result-no-reward').hidden=showCoins||showScore||r.xp>0;
-    $('result-no-reward').textContent=t('Новые монеты и опыт не начислены.','No new coins or XP.');
-    $('result-coins-label').textContent=showScore?t('Очки за этап','Stage points'):t('Монеты','Coins');
+    const empty=$('result-no-reward');
+    empty.hidden=showCoins||showScore||r.xp>0;
+    empty.textContent=ru?'Новых монет и XP нет':'No new coins or XP';
+    $('result-coins-label').textContent=showScore?(ru?'Очки':'Points'):'';
     $('result-coins-icon').replaceChildren(menuIcon(showScore?'rank':'coin'));
-    $('result-xp-icon').replaceChildren(menuIcon('rank'));
     this.coins.update(key,`+${showScore?score:r.coins}`);
     this.xp.update(key,`+${r.xp}`);
-    $('result-announcement').textContent=[showCoins?`+${quantity(language,r.coins,'coin')}`:'',r.xp?`+${r.xp} XP`:'',showScore?`+${quantity(language,score,'point')}`:''].filter(Boolean).join('. ')||$('result-no-reward').textContent;
-    $('result-rank').hidden=!r.rankUps;
-    this.rankText(r.rankLevel??s.profile.rank,r,language);
-    const details=projection?.goalDetails??[],progress=projection?.quests??[];
-    const paid=r.taskCoins===undefined?undefined:r.taskCoins/config.taskRewardCoins;
-    const paidText=paid!==undefined&&Number.isInteger(paid)&&paid>0?t(`Оплачено целей: ${paid}`,`Goals paid: ${paid}`):'';
-    const rows=details.length?details.map(q=>{
-      const goal=goals.get(q.id);return `${goal?t(goal.ru,goal.en):t('Цель','Goal')}: ${q.from} → ${q.to} / ${q.target}${q.paid?' ✓':''}`;
-    }):progress.map(q=>t(`Цель: ${q.from} → ${q.to} / ${q.target}`,`Goal: ${q.from} → ${q.to} / ${q.target}`));
-    if(r.setCoins)rows.push(t('План дня выполнен','Daily goals complete'));
-    if(paidText)rows.push(paidText);
-    const quests=$('quest-progress-result');quests.hidden=!rows.length;quests.textContent=rows.join('\n');quests.dataset.complete=String(!!(r.setCoins||progress.some(q=>q.to>=q.target)));
-    const league=$('league-result'),receipt=r.league;
-    league.hidden=!receipt||!!s.leagueQuarantine||!!s.leagueReceiptQuarantine?.[r.id];
-    if(!league.hidden&&receipt){
-      const portrait=leagueAvatar('self',s.settings.avatarIndex??0);
-      const copy=node('div','result-league-copy');
-      const top=node('strong','',receipt.points>0?t(`+${receipt.points} в Лигу`,`+${receipt.points} League points`):t('Это поле уже зачтено в Лиге','This board already counted in the League'));
-      top.id='result-league-gain';
-      const scoreLine=node('span','result-league-total');
-      const amount=node('b','',receipt.toPoints===undefined?'':String(receipt.toPoints));amount.id='result-league-score';
-      if(receipt.toPoints!==undefined)scoreLine.append(amount,document.createTextNode(t(' очков за неделю',' weekly points')));
-      const place=node('span','result-league-place');place.id='result-league-place';
-      const rose=receipt.fromPlace!==undefined&&receipt.toPlace!==undefined&&receipt.toPlace<receipt.fromPlace;
-      place.classList.toggle('is-rise',rose);
-      place.textContent=receipt.toPlace===undefined?'':rose?`${receipt.fromPlace} → ${receipt.toPlace} ${t('место','place')}`:t(`${receipt.toPlace} место`,`Place ${receipt.toPlace}`);
-      const day=receipt.weekId.match(/:(\d{4}-\d{2}-\d{2}):league-lab-[123]$/)?.[1];
-      const period=node('small','result-league-period');
-      if(day){const end=new Date(day+'T12:00:00Z');end.setUTCDate(end.getUTCDate()+6);period.textContent=`${humanDate(day,language)} — ${humanDate(end.toISOString().slice(0,10),language)}`;}
-      copy.append(top,scoreLine,place,period);
-      if(receipt.gap!==undefined)copy.append(node('small','result-league-delta',t(`До следующего места: ${quantity('ru',receipt.gap,'point')}`,`To the next place: ${quantity('en',receipt.gap,'point')}`)));
-      if(receipt.observedPlace!==undefined)copy.append(node('small','result-league-delta',
-        t(`Позиция изменилась до победы: ${receipt.observedPlace} → ${receipt.fromPlace}`,`Position changed before the win: ${receipt.observedPlace} → ${receipt.fromPlace}`)));
-      league.replaceChildren(portrait,copy);
-    }
-    const summaries=['result-rank','league-result','quest-progress-result','relax-goal-result','instrument-reward','result-badges','daily-trophy-result','result-detail'].map(id=>$(id)).filter(e=>!e.hidden&&e.textContent?.trim()).map(e=>e.textContent!.trim());
-    $('result-announcement').textContent+=[...summaries].map(s=>'. '+s).join('');
+    const summary=[showCoins?`+${quantity(language,r.coins,'coin')}`:'',
+      r.xp?`+${r.xp} XP`:'',showScore?`+${quantity(language,score,'point')}`:'',
+      r.rankUps?(ru?`Новый ранг ${r.rankLevel??s.profile.rank}`:`New rank ${r.rankLevel??s.profile.rank}`):''];
+    $('result-announcement').textContent=summary.filter(Boolean).join('. ')||empty.textContent;
+    if(league.hidden)return;
+    const portrait=leagueAvatar('self',s.settings.avatarIndex??0);
+    const gain=node('strong','');
+    gain.id='result-league-gain';
+    const place=node('span','result-league-place');
+    place.id='result-league-place';
+    $('league-result').replaceChildren(portrait,gain,place);
+    this.leagueLabels(r.league,language,true);
   }
-  private rankText(rank:number,r:ResultProjection['receipt'],language:Language):void {
-    const coins=r.rankCoins??r.rankUps*config.rank.rewardCoins;
-    const text=r.rankUps?(language==='ru'?`Новый ранг ${rank} · +${coins} монет (учтено выше)`:`New rank ${rank} · +${coins} coins (included above)`):'';
-    if($('result-rank').textContent!==text)$('result-rank').textContent=text;
+
+  private leagueLabels(r:ResultProjection['receipt']['league'],language:Language,settled:boolean):void {
+    const gain=document.getElementById('result-league-gain'),place=document.getElementById('result-league-place');
+    if($('result-league-open').hidden||!gain||!place)return;
+    const ru=language==='ru',league=ru?'Лига':'League';
+    gain.textContent=settled&&r?.points?`${league} · +${r.points}`:league;
+    const at=settled?r?.toPlace:r?.fromPlace;
+    const rise=settled&&at!==undefined&&r?.fromPlace!==undefined&&at<r.fromPlace;
+    place.textContent=at===undefined?'':rise?(ru?`${r.fromPlace} → ${at} место`:`Places ${r.fromPlace} → ${at}`):ru?`${at} место`:`Place ${at}`;
+    if(rise)place.setAttribute('aria-label',ru?`Место ${r.fromPlace} → ${at}`:`Place ${r.fromPlace} to ${at}`);
+    else place.removeAttribute('aria-label');
+    place.classList.toggle('is-rise',rise);
   }
-  private conceal(e:HTMLElement,hide:boolean,delay?:number):void {
-    if(hide){if(!this.masked.has(e))this.masked.set(e,{inert:e.inert,aria:e.getAttribute('aria-hidden')});e.classList.add('result-unrevealed');e.inert=true;e.setAttribute('aria-hidden','true');}
-    else{const old=this.masked.get(e);if(!old)return;
-      if(delay!==undefined&&!e.hidden)this.motion.animate(e,[{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:e.id==='result-rank'?260:210,delay,fill:'backwards',easing:easeOut});
-      e.classList.remove('result-unrevealed');e.inert=old.inert;if(old.aria===null)e.removeAttribute('aria-hidden');else e.setAttribute('aria-hidden',old.aria);this.masked.delete(e);}
-  }
-  private revealFinal():void {for(const e of [...this.masked.keys()])this.conceal(e,false);}
-  private reserveRows():void {
-    for(const id of ['result-rank','result-league-gain','result-league-place']){
-      const e=document.getElementById(id);if(!e||e.hidden)continue;
-      this.reserved.set(e,e.style.minHeight);e.style.minHeight=e.getBoundingClientRect().height+'px';
-    }
-  }
-  private staged(a:Active,t:number):void {
-    const xp=a.plan.stages.find(s=>s.name==='xp'),award=a.plan.stages.find(s=>s.name==='award');
-    const value=xp?xpProjection(a.projection,Math.max(0,(t-xp.start)/(xp.end-xp.start))):a.projection.after;
-    this.conceal($('result-rank'),!!xp&&value.rank<=a.projection.before.rank,xp&&t<xp.end?0:undefined);
-    this.rankText(value.rank,a.projection.receipt,a.language);
-    // Ordinary workshop progress can have no rare-award beat. Retain the original
-    // plan duration/cues and reveal that known progress at settlement, never early.
-    const rareAt=award?.start??a.plan.duration;
-    let visibleIndex=0;
-    for(const e of [...$('result-rare').children] as HTMLElement[])if(e.id!=='result-rank'&&!e.hidden&&e.textContent?.trim()){
-      const delay=award&&t<award.start+90?(e.matches('button')||e.querySelector('button')?0:Math.min(visibleIndex,2)*60):undefined;
-      this.conceal(e,t<rareAt,delay);visibleIndex++;
-    }
-    for(const e of $('reward-breakdown').querySelectorAll<HTMLElement>('[data-reward-stage]')){
-      const stage=a.plan.stages.find(s=>s.name===e.dataset.rewardStage);
-      this.conceal(e,t<(stage?.start??(e.dataset.rewardStage==='award'?a.plan.duration:0)),stage&&t<stage.start+90?0:undefined);
-    }
-    const league=a.plan.stages.find(s=>s.name==='league'),r=a.projection.receipt.league;
-    if(!league||!r||r.fromPoints===undefined||r.toPoints===undefined)return;
-    const active=t>=league.start,ratio=active?Math.min(1,(t-league.start)/(league.end-league.start)):0;
-    $('result-league-score').textContent=String(Math.floor(r.fromPoints+(r.toPoints-r.fromPoints)*ratio));
-    $('result-league-gain').textContent=active?(a.language==='ru'?`+${r.points} в Лигу`:`+${r.points} League points`):(a.language==='ru'?'Лига':'League');
-    const rose=r.fromPlace!==undefined&&r.toPlace!==undefined&&r.toPlace<r.fromPlace,place=$('result-league-place');
-    place.classList.toggle('is-rise',active&&rose);
-    const at=active?r.toPlace:r.fromPlace;
-    place.textContent=at===undefined?'':active&&rose?`${r.fromPlace} → ${at} ${a.language==='ru'?'место':'place'}`:a.language==='ru'?`${at} место`:`Place ${at}`;
-  }
+
   sync(s:Save,language:Language,reduced:boolean,allowed:boolean):void {
     if(this.disposed)return;
-    if(s.meta.screen!=='play'||!s.result||$('result').hidden){this.finish();return;}
-    this.layout();this.render(s,language);
+    if(s.meta.screen!=='play'||!s.result||$('result').hidden){
+      if(this.active||this.pending)this.finish();
+      return;
+    }
+    this.render(s,language);
     if(this.active){
       if(!allowed||reduced||!this.matches(this.active.projection,s,language))this.finish();
       return;
     }
     const p=this.pending;
-    if(p){
-      if(!allowed||!this.matches(p,s,language)){this.finish();return;}
-      this.pending=undefined;this.admitted=p.id;this.language=language;
-      $('result-body').scrollTop=0;
-      if(reduced){
-        writeHudVisual(s.profile,language);$('result').dataset.stage='settled';$('result').style.visibility='';
-        ++this.generation;this.sendCue(p.receipt.rankUps?'rank-up':p.rare?'award':'board-win');this.focus(p.id);return;
-      }
-      const targets=this.targetBounds();
-      if(!targets||p.receipt.rankUps>0&&!p.xpSegments.length){writeHudVisual(s.profile,language);this.finish();this.focus(p.id);return;}
-      const a:Active={projection:p,language,plan:resultPlan(p),began:performance.now(),stage:undefined,events:new Set(),flights:[],coinsStarted:false,coins:p.coinOrigin??p.after.coins,rank:p.before.rank,targets,focused:false,bodyScroll:0};
-      this.active=a;this.reserveRows();$('result-rewards').dataset.counting='true';$('result').style.visibility='hidden';
-      this.motion.animate($('board'),[{filter:'brightness(1)'},{filter:'brightness(1.065)',offset:.42},{filter:'brightness(1)'}],{duration:220,easing:easeOut});
-      this.step(a.began,++this.generation);return;
+    if(!p){
+      $('result').dataset.stage='settled';
+      $('result').style.visibility='';
+      if(allowed)this.focus(s.result.id);
+      return;
     }
-    $('result').dataset.stage='settled';$('result').style.visibility='';
-    if(allowed)this.focus(s.result.id);
+    if(!allowed||!this.matches(p,s,language)){this.finish();return;}
+    this.updateLayout();
+    this.pending=undefined;
+    this.admitted=p.id;
+    $('result-body').scrollTop=0;
+    const labels=JSON.parse($('result-rare').dataset.labels??'[]') as string[];
+    const bounds=this.bounds();
+    const validTargets=bounds.slice(0,2).every(r=>r.width>0&&r.height>0&&r.top>=0&&r.bottom<=innerHeight+1);
+    if(reduced||!validTargets||p.receipt.rankUps>0&&!p.xpSegments.length){
+      writeHudVisual(s.profile,language);
+      $('result').dataset.stage='settled';
+      $('result').style.visibility='';
+      if(reduced){++this.generation;this.sendCue(p.receipt.rankUps?'rank-up':labels.length?'award':'board-win');}
+      this.focus(p.id);
+      return;
+    }
+    const plan=resultPlan(p,labels.length),transfers:Transfer[]=[];
+    for(const [index,kind] of (['coins','xp'] as const).entries()){
+      const transfer=plan[kind],stage=plan.stages.find(stage=>stage.name===kind);
+      if(transfer&&stage)transfers.push({kind,plan:transfer,start:stage.start,to:center(bounds[index]!),flights:undefined,arrived:0});
+    }
+    const coins=p.coinOrigin??p.after.coins,xp=p.before.xp;
+    this.active={projection:p,language,plan,began:performance.now(),stage:undefined,nextStage:0,events:new Set(),
+      bounds,transfers,coins,xp:{part:0,used:0,shown:xp,target:xp,from:xp,changed:0,fullAt:undefined},labels,awardIndex:-1};
+    this.leagueLabels(p.receipt.league,language,!plan.stages.some(s=>s.name==='league'));
+    const rare=$('result-rare');
+    rare.classList.toggle('result-unrevealed',labels.length>0);
+    rare.inert=labels.length>0;
+    $('result').style.visibility='hidden';
+    this.motion.animate($('board'),[{filter:'brightness(1)'},{filter:'brightness(1.065)',offset:.42},{filter:'brightness(1)'}],{duration:150,easing:easeOut});
+    this.step(this.active.began,++this.generation);
   }
+
   private sendCue(key:ResultCue):void {
     this.cue(key,this.generation);
     $('result').dispatchEvent(new CustomEvent('crossmath-result-cue',{bubbles:true,detail:Object.freeze({key,generation:this.generation})}));
   }
-  private emit(a:Active,key:ResultCue):void {if(!a.events.has(key)){a.events.add(key);this.sendCue(key);}}
-  private enter(a:Active,stage:ResultStage):void {
-    if(a.stage===stage)return;a.stage=stage;$('result').dataset.stage=stage;
-    if(stage!=='board-win'){
-      $('result').style.visibility='';
-      if(!a.focused){a.focused=true;this.focus(a.projection.id);}
-    }
-    if(stage==='entrance'){
-      this.motion.animate($('result-dim'),[{opacity:0},{opacity:1}],{duration:250,easing:easeOut});
-      for(const id of ['result-surface','result-body']){
-        this.motion.animate($(id),[{scale:'.96',translate:'0 8px',opacity:0},{scale:'1',translate:'0 0',opacity:1}],{duration:280,easing:easeOut});
-      }
-      // The footer fades without moving its hit targets.
-      this.motion.animate($('result-actions'),[{opacity:0},{opacity:1}],{duration:200,easing:easeOut});
-      for(const [index,id] of ['result-coins-tile','result-xp-tile'].entries()){
-        const tile=$(id);
-        if(!tile.hidden)this.motion.animate(tile,[{opacity:0},{opacity:1}],{duration:210,delay:60*index,fill:'backwards',easing:easeOut});
-      }
-    }else if(stage==='xp')this.emit(a,'xp-fill');
-    else if(stage==='league'){
-      const place=$('result-league-place');
-      if(place.classList.contains('is-rise')){
-        this.emit(a,'league-rise');
-        this.motion.animate(place,[{translate:'0 6px',opacity:0},{translate:'0 0',opacity:1}],{duration:260,easing:easeOut});
-      }
-    }else if(stage==='award')this.emit(a,'award');
+
+  private emit(a:Active,key:ResultCue):void {
+    if(!a.events.has(key)){a.events.add(key);this.sendCue(key);}
   }
 
-  private coinFrame(a:Active,t:number):void {
-    const stage=a.plan.stages.find(s=>s.name==='coins'),plan=a.plan.coins;
-    if(!stage||!plan)return;
-    if(t>=stage.end&&!a.coinsStarted){a.coins=a.projection.after.coins;return;}
-    if(t<stage.start)return;
-    if(!a.coinsStarted){
-      a.coinsStarted=true;
-      const from=$('result-coins-tile').getBoundingClientRect(),to=$('wallet').getBoundingClientRect();
-      if(from.width<=0||from.height<=0){this.finish();return;}
-      for(let i=0;i<plan.visualTokenCount;i++){
-        const e=node('i','result-chip');e.setAttribute('aria-hidden','true');$('result-flights').append(e);
-        const start=stage.start+valueTransferEmissionDelay(plan,i);
-        a.flights.push({element:e,index:i,start,end:start+plan.flightDurationMs,from:{x:from.x+from.width/2+(i%3-1)*7,y:from.y+from.height/2},to:{x:to.x+to.width/2,y:to.y+to.height/2},arrived:false});
+  private enter(a:Active,stage:Stage):void {
+    a.stage=stage;
+    $('result').dataset.stage=stage.name;
+    if(stage.name==='entrance'){
+      $('result').style.visibility='';
+      this.focus(a.projection.id);
+      this.motion.animate($('result-dim'),[{opacity:0},{opacity:1}],{duration:230,easing:easeOut});
+      for(const id of ['result-surface','result-body']){
+        this.motion.animate($(id),[{scale:'.96',translate:'0 8px',opacity:0},{scale:'1',translate:'0 0',opacity:1}],{duration:230,easing:easeOut});
       }
+      // The footer fades in place so the first visible tap is already valid.
+      this.motion.animate($('result-actions'),[{opacity:0},{opacity:1}],{duration:160,easing:easeOut});
+      for(const [index,id] of ['result-coins-tile','result-xp-tile'].entries()){
+        const tile=$(id);
+        if(!tile.hidden)this.motion.animate(tile,[{opacity:0},{opacity:1}],{duration:145,delay:35*index,fill:'backwards',easing:easeOut});
+      }
+    }else if(stage.name==='league'){
+      this.leagueLabels(a.projection.receipt.league,a.language,true);
+      if($('result-league-place').classList.contains('is-rise'))this.emit(a,'league-rise');
+      this.motion.animate($('result-league-place'),[{translate:'0 5px',opacity:.55},{translate:'0 0',opacity:1}],{duration:270,easing:easeOut});
+    }else if(stage.name==='award')this.emit(a,'award');
+  }
+
+  private flightFrame(a:Active,transfer:Transfer,t:number):void {
+    const {kind,plan,to}=transfer;
+    if(t<transfer.start)return;
+    if(!transfer.flights){
+      const source=$('result-'+kind+'-icon');
+      const from=center(source.getBoundingClientRect());
+      transfer.flights=Array.from({length:plan.visualTokenCount},(_,i)=>{
+        const element=node('i','result-chip'+(kind==='xp'?' result-xp-particle':''));
+        const start=transfer.start+valueTransferEmissionDelay(plan,i);
+        $('result-flights').append(element);
+        return {element,start,end:start+plan.flightDurationMs,from:{x:from.x+(i%3-1)*5,y:from.y}};
+      });
     }
-    for(const f of a.flights){
-      if(f.arrived||t<f.start)continue;
+    const size=kind==='xp'?5:7;
+    for(let i=transfer.arrived;i<transfer.flights.length;i++){
+      const f=transfer.flights[i]!;
+      if(t<f.start)break;
       if(t>=f.end){
-        f.arrived=true;f.element.remove();a.coins=a.projection.coinOrigin!+valueAfterVisualArrival(plan,f.index);this.emit(a,'coin-arrival');
-        this.motion.animate($('wallet-icon'),[{scale:'1'},{scale:'1.08',offset:.45},{scale:'1'}],{duration:130,easing:'ease-out'},{fromCurrent:'replace'});
-      }else{
-        const elapsed=(t-f.start)/(f.end-f.start),q=elapsed*elapsed*(3-2*elapsed),x=f.from.x+(f.to.x-f.from.x)*q,y=f.from.y+(f.to.y-f.from.y)*q-45*Math.sin(q*Math.PI);
-        f.element.style.transform=`translate(${x-7}px,${y-7}px) scale(${1-.25*q})`;f.element.style.opacity=String(Math.min(1,q*8));
+        f.element.remove();
+        transfer.arrived=i+1;
+        if(kind==='coins'){
+          a.coins=a.projection.coinOrigin!+valueAfterVisualArrival(plan,i);
+          if(i===0||i===plan.visualTokenCount-1){
+            this.emit(a,'coin-arrival');
+            this.motion.animate($('wallet-icon'),[{scale:'1'},{scale:'1.11',offset:.4},{scale:'1'}],{duration:140,easing:easeOut});
+          }
+        }else this.emit(a,'xp-fill');
+        continue;
       }
+      const progress=(t-f.start)/(f.end-f.start),q=progress*progress*(3-2*progress);
+      const arc=(kind==='xp'?30:42)*Math.sin(q*Math.PI);
+      const x=f.from.x+(to.x-f.from.x)*q-size,y=f.from.y+(to.y-f.from.y)*q-arc-size;
+      f.element.style.transform=`translate(${x}px,${y}px) rotate(${kind==='xp'?45+q*90:0}deg) scale(${1-.22*q})`;
+      f.element.style.opacity=String(Math.min(1,progress*8));
     }
   }
-  private step=(now:number,generation:number):void=>{
-    const a=this.active;if(!a||generation!==this.generation||this.disposed)return;
-    const s=this.state();
-    if(document.hidden||!this.matches(a.projection,s,s.settings.language)){this.finish();return;}
-    const bounds=this.targetBounds();
-    if(!bounds||bounds.some((r,i)=>(['x','y','width','height'] as const).some(k=>Math.abs(r[k]-a.targets[i]![k])>1))){this.finish();return;}
+
+  private xpFrame(a:Active,t:number):void {
+    const segments=a.projection.xpSegments,readout=a.xp;
+    const xp=a.transfers.find(transfer=>transfer.kind==='xp');
+    let part=segments[readout.part];
+    if(!part||!xp){
+      writeHudVisual({...a.projection.after,coins:a.coins},a.language);
+      return;
+    }
+    if(readout.fullAt!==undefined&&t-readout.fullAt>=rankHoldMs&&segments[readout.part+1]?.rank===part.rank+1){
+      const oldRank=$('rank-label').textContent!;
+      readout.used+=part.to-part.from;
+      part=segments[++readout.part]!;
+      readout.shown=readout.target=readout.from=part.from;
+      readout.changed=t;
+      readout.fullAt=undefined;
+      writeHudVisual({coins:a.coins,rank:part.rank,xp:part.from},a.language);
+      this.celebrateRank(a,oldRank);
+    }
+    const arrived=xp.arrived?valueAfterVisualArrival(xp.plan,xp.arrived-1):0;
+    const target=Math.min(part.to,part.from+Math.max(0,arrived-readout.used));
+    if(target!==readout.target){
+      readout.from=readout.shown;
+      readout.target=target;
+      readout.changed=t;
+    }
+    const progress=Math.min(1,(t-readout.changed)/105);
+    readout.shown=readout.from+(readout.target-readout.from)*(1-(1-progress)**2);
+    if(readout.shown===part.to&&readout.part<segments.length-1)readout.fullAt??=t;
+    writeHudVisual({coins:a.coins,rank:part.rank,xp:Math.floor(readout.shown)},a.language,readout.shown);
+  }
+
+  private celebrateRank(a:Active,oldRank:string):void {
+    this.emit(a,'rank-up');
+    this.clearRankDecorations();
+    const label=$('rank-label'),ghost=node('span','result-rank-ghost',oldRank);
+    const area=node('span','rank-celebration'),ring=node('i','rank-ring');
+    ghost.setAttribute('aria-hidden','true');
+    area.setAttribute('aria-hidden','true');
+    label.parentElement!.append(ghost);
+    $('rank').append(area);
+    area.append(ring);
+    this.rankDecorations=[area,ghost];
+    this.motion.animate(ghost,[{opacity:1,translate:'0 0'},{opacity:0,translate:'0 -9px'}],{duration:210,easing:easeOut},{onFinish:()=>ghost.remove()});
+    this.motion.animate(label,[{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0',offset:.53},{opacity:1,translate:'0 0'}],{duration:rankEffectMs,easing:easeOut});
+    this.motion.animate($('rank-icon'),[{scale:'1',translate:'0 0'},{scale:'1.25',translate:'1px -2px',offset:.3},
+      {scale:'1.09',translate:'-1px 0',offset:.6},{scale:'1',translate:'0 0'}],{duration:rankEffectMs,easing:easeOut});
+    this.motion.animate(ring,[{opacity:0,scale:'.72'},{opacity:1,scale:'.94',offset:.25},{opacity:0,scale:'1'}],
+      {duration:rankEffectMs,easing:easeOut},{onFinish:()=>area.remove()});
+    for(let i=0;i<8;i++){
+      const spark=node('i','rank-spark'),angle=(i+.5)*Math.PI/4;
+      const x=Math.round(Math.cos(angle)*29),y=Math.round(Math.sin(angle)*15);
+      area.append(spark);
+      this.motion.animate(spark,[{opacity:0,transform:'scale(.45)'},{opacity:1,transform:`translate(${x*.4}px,${y*.4}px)`,offset:.26},
+        {opacity:0,transform:`translate(${x}px,${y}px) rotate(50deg) scale(.45)`}],{duration:450+i*5,easing:easeOut});
+    }
+  }
+
+  private clearRankDecorations():void {
+    for(const element of this.rankDecorations){
+      this.motion.cancel(element);
+      for(const child of element.children)this.motion.cancel(child);
+      element.remove();
+    }
+    this.rankDecorations=[];
+  }
+
+  private awardFrame(a:Active,stage:Stage,t:number):void {
+    const index=a.labels.length===1?0:Math.min(3,Math.floor((t-stage.start)/200));
+    if(index===a.awardIndex)return;
+    a.awardIndex=index;
+    const summary=$('result-awards-open'),rare=$('result-rare');
+    const final=a.labels.length===1||index>=a.labels.length||index===3;
+    summary.textContent=final?summary.dataset.caption!:a.labels[index]!;
+    rare.classList.remove('result-unrevealed');
+    // Individual beats preview the list. The stable summary opens it.
+    rare.inert=!final;
+    this.motion.animate(summary,[{opacity:.15,translate:'0 4px'},{opacity:1,translate:'0 0'}],{duration:180,easing:easeOut});
+  }
+
+  private step(now:number,generation:number):void {
+    const a=this.active;
+    if(!a||generation!==this.generation||this.disposed)return;
     const t=Math.max(0,now-a.began);
     if(t>=a.plan.duration){this.finish(true);return;}
     if(t>=140)this.emit(a,'board-win');
-    const stage=a.plan.stages.find(s=>t>=s.start&&t<s.end)!;this.staged(a,t);this.enter(a,stage.name);this.coinFrame(a,t);
-    if(this.active!==a)return;
-    const xp=a.plan.stages.find(s=>s.name==='xp');
-    const value=xp?xpProjection(a.projection,Math.max(0,(t-xp.start)/(xp.end-xp.start)),true):a.projection.after;
-    if(xp&&t>=xp.start&&value.rank>a.rank){a.rank=value.rank;this.emit(a,'rank-up');this.motion.animate($('rank-icon'),[{scale:'1',filter:'brightness(1)'},{scale:'1.3',filter:'brightness(1.2)',offset:.35},{scale:'1',filter:'brightness(1)'}],{duration:550,easing:'ease-out'},{fromCurrent:'replace'});}
-    writeHudVisual({coins:a.coins,rank:value.rank,xp:Math.floor(value.xp)},a.language,value.xp);
+    while(a.plan.stages[a.nextStage]&&a.plan.stages[a.nextStage]!.start<=t)this.enter(a,a.plan.stages[a.nextStage++]!);
+    for(const transfer of a.transfers)this.flightFrame(a,transfer,t);
+    this.xpFrame(a,t);
+    if(a.stage?.name==='award')this.awardFrame(a,a.stage,t);
     this.frame=requestAnimationFrame(at=>this.step(at,generation));
-  };
-  finish(natural=false):void {
-    const owner=this.active?.projection??this.pending,had=!!owner,endedGeneration=this.generation;
-    ++this.generation;if(this.frame!==undefined)cancelAnimationFrame(this.frame);this.frame=undefined;
-    this.active=undefined;this.pending=undefined;this.motion.cancelAll();this.revealFinal();this.coins.finish();this.xp.finish();
-    for(const [e,value] of this.reserved)e.style.minHeight=value;this.reserved.clear();
-    $('result-flights').replaceChildren();delete $('result-rewards').dataset.counting;
-    $('result').style.visibility='';$('result').dataset.stage='settled';
-    if(had){const s=this.state();writeHudVisual(s.profile,s.settings.language);if(s.result){this.built=undefined;this.render(s,s.settings.language);if(s.result.id===owner.id){if(natural&&!document.hidden)this.focus(s.result.id);else this.focused=s.result.id;}}}
-    if(!natural)this.cancelCue(had);
-    if(had)$('result').dispatchEvent(new CustomEvent('crossmath-result-end',{bubbles:true,detail:Object.freeze({generation:endedGeneration,reason:natural?'complete':'interrupted'})}));
   }
-  dispose():void {this.finish();this.disposed=true;window.removeEventListener('resize',this.resize);document.removeEventListener('scroll',this.scroll,true);}
+
+  finish(natural=false,reason='interrupted'):void {
+    const owner=this.active?.projection??this.pending,endedGeneration=this.generation;
+    ++this.generation;
+    if(this.frame!==undefined)cancelAnimationFrame(this.frame);
+    this.frame=undefined;
+    this.active=undefined;
+    this.pending=undefined;
+    this.motion.cancelAll();
+    this.clearRankDecorations();
+    $('result-flights').replaceChildren();
+    $('result-rare').classList.remove('result-unrevealed');
+    $('result-rare').inert=false;
+    const summary=$('result-awards-open');
+    summary.textContent=summary.dataset.caption??'';
+    $('result').style.visibility='';
+    $('result').dataset.stage='settled';
+    if(owner){
+      const s=this.state();
+      writeHudVisual(s.profile,s.settings.language);
+      if(s.result){
+        this.render(s,s.settings.language);
+        this.leagueLabels(s.result.league,s.settings.language,true);
+        if(s.result.id===owner.id){
+          if((natural||reason==='layout-changed')&&!document.hidden)this.focus(s.result.id);
+          else this.focused=s.result.id;
+        }
+      }
+      $('result').dispatchEvent(new CustomEvent('crossmath-result-end',{bubbles:true,detail:Object.freeze({generation:endedGeneration,reason:natural?'complete':reason})}));
+    }
+    if(!natural)this.cancelCue(Boolean(owner));
+  }
+
+  dispose():void {
+    this.finish();
+    this.disposed=true;
+    this.layoutObserver.disconnect();
+    window.removeEventListener('resize',this.updateLayout);
+    document.removeEventListener('visibilitychange',this.visibility);
+    $('result-body').removeEventListener('scroll',this.scroll);
+  }
 }

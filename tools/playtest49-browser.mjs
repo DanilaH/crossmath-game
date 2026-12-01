@@ -29,6 +29,8 @@ try{
     }
     assert.equal(current.profile.solvedIds.length,level);
     if(level===3){
+      await page.locator('#result[data-stage=settled]').waitFor();
+      await tap(page,'#result-awards-open');
       assert.equal(await page.locator('#result-free').isVisible(),true);
       await tap(page,'#result-free');
       assert.equal(await page.locator('#game-choice [data-difficulty]').count(),4);
@@ -50,9 +52,12 @@ try{
       assert.deepEqual(cold.league,current.league);
     }
     if(level===8){
+      await page.locator('#result[data-stage=settled]').waitFor();
+      await tap(page,'#result-awards-open');
       assert.equal(await page.locator('#result-workshop-open').isVisible(),true);
       assert.equal(current.profile.fragments,4);
       assert.equal(current.result.cardCoins,20);
+      await tap(page,'#result-awards-close');
     }
     if([3,5,6,8].includes(level))await page.screenshot({path:`${out}/win-${level}.png`});
     const previous=current.attempt.id;

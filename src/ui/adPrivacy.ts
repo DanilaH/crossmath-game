@@ -17,7 +17,7 @@ export class AdPrivacySettings {
  private readonly noticeOpen=document.createElement('button');
  private readonly noticeDismiss=document.createElement('button');
  private dismissed=false;
- constructor(private readonly bridge:PrivacyBridge|undefined,private readonly language:()=>Language,private readonly block:(blocked:boolean)=>void,private readonly ack:()=>((accepted:boolean)=>void)|undefined,private readonly canOpen:()=>boolean){
+ constructor(private readonly bridge:PrivacyBridge|undefined,private readonly language:()=>Language,private readonly block:(blocked:boolean)=>void,private readonly ack:()=>((accepted:boolean)=>void)|undefined,private readonly canOpen:()=>boolean,private readonly choicesChanged:()=>void){
   this.entry.textContent='Реклама и данные';this.entry.dataset.en='Ads and data';this.entry.id='privacy-open';this.entry.type='button';this.entry.className='hub-button';this.entry.hidden=true;this.entry.setAttribute('aria-haspopup','dialog');
   const settings=document.getElementById('settings-options')!;
   if(product.demoCommerce)settings.after(this.entry);else settings.append(this.entry);
@@ -45,6 +45,7 @@ export class AdPrivacySettings {
   this.node('privacy-close').onclick=()=>this.close();this.dialog.oncancel=e=>{e.preventDefault();this.close();};
  }
  needsChoice():boolean {return this.enabled&&!this.saved;}
+ hasSavedChoices():boolean {return this.saved;}
  syncHome(home:HTMLElement|undefined):void{
   if(!product.demoCommerce||!this.bridge)return;
   if(!home)this.notice.remove();
@@ -58,7 +59,16 @@ export class AdPrivacySettings {
  start():void{if(this.started||this.disposed||!this.bridge)return;this.started=true;void this.read(0);}
  private node(id:string):HTMLButtonElement{return this.dialog.querySelector('#'+id) as HTMLButtonElement;}
  private async read(attempt=0):Promise<void>{if(this.writing)return;const generation=++this.generation;try{const status=await this.bridge!.adPrivacy();if(this.disposed||this.writing||generation!==this.generation)return;this.apply(status);if(status.enabled&&!status.loaded&&attempt<5)this.timer=setTimeout(()=>void this.read(attempt+1),500);else if(!status.loaded)this.message('Настройки ещё загружаются. Закройте и откройте окно ещё раз.','Choices are still loading. Close and reopen this window.');}catch{if(!this.disposed)this.message('Рекламный сервис недоступен. Играйте дальше.','Advertising is unavailable. You can keep playing.');}}
- private apply(status:PrivacyStatus):void{this.enabled=status.enabled;this.loaded=status.loaded;this.saved=typeof status.ageRestricted==='boolean'&&typeof status.consent==='boolean';this.age=typeof status.ageRestricted==='boolean'?status.ageRestricted:undefined;this.consent=typeof status.consent==='boolean'?status.consent:undefined;this.entry.hidden=!status.enabled;this.localize();this.render();}
+ private apply(status:PrivacyStatus):void{
+  const saved=typeof status.ageRestricted==='boolean'&&typeof status.consent==='boolean';
+  const changed=this.saved!==saved||this.enabled!==status.enabled;
+  this.enabled=status.enabled;this.loaded=status.loaded;this.saved=saved;
+  this.age=typeof status.ageRestricted==='boolean'?status.ageRestricted:undefined;
+  this.consent=typeof status.consent==='boolean'?status.consent:undefined;
+  this.entry.hidden=!status.enabled;
+  this.localize();this.render();
+  if(changed)this.choicesChanged();
+ }
  private localize():void{const en=this.language()==='en';const texts:Record<string,[string,string]>={
   'privacy-title':['Реклама и данные','Ads and data'],'privacy-description':['В этой тестовой сборке используется реклама Яндекса и обязательный компонент AppMetrica. SDK может обрабатывать сведения об устройстве и использовании приложения. Сделайте оба выбора, чтобы включить тестовые запросы. До сохранения выбора реклама выключена.','This test build uses Yandex ads and the required AppMetrica component. The SDK may process device and app usage data. Make both choices to enable demo requests. Ads stay off until choices are saved.'],
   'privacy-age-label':['Возраст игрока','Player age'],'privacy-age-child':['Младше 13 лет','Under 13'],'privacy-age-adult':['13 лет и старше','13 or older'],

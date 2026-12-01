@@ -51,7 +51,7 @@ export function resultProjection(before:Save,after:Save,quests:readonly GoalProg
   const trackChanged=!!oldGoal&&(oldGoal.id==='relax-easy-v1'
     ?(r.relaxGoalProgress??0)>oldGoal.progress&&oldGoal.progress<relaxGoalTarget
     :r.trackGoal?.id===oldGoal.id&&r.trackGoal.progress>oldGoal.progress);
-  const league=!!r.league&&!after.leagueQuarantine&&!after.leagueReceiptQuarantine?.[r.id];
+  const league=!!r.league&&!after.leagueQuarantine&&!after.leagueReceiptQuarantine?.[r.id]&&!after.leagueReceiptQuarantine?.[`${after.meta.activeSlot}:${r.id}`];
   const a=before.meta.quests,b=after.meta.quests;
   const goalDetails=a&&b&&a.dayKey===b.dayKey&&a.issueIndex===b.issueIndex?b.slots.flatMap((slot,i)=>{
     const old=a.slots[i];return old?.goalId===slot.goalId&&old.target===slot.target&&slot.progress>old.progress
@@ -71,14 +71,24 @@ export function xpProjection(projection:ResultProjection,ratio:number,continuous
   return {rank:part.rank,xp:continuous?xp:Math.floor(xp)};
 }
 
-export function resultPlan(p:ResultProjection) {
-  const stages:{name:ResultStage;start:number;end:number}[]=[{name:'board-win',start:0,end:220},{name:'entrance',start:220,end:500}];
-  let cursor=500;
-  const add=(name:ResultStage,duration:number)=>{stages.push({name,start:cursor,end:cursor+duration});cursor+=duration;};
-  const coins=p.receipt.coins>0&&p.coinOrigin!==undefined?createValueTransferPlan(p.receipt.coins,{minDurationMs:480,maxDurationMs:480,maxVisualTokens:10,maxAudioEvents:1,flightBaseMs:240,maxFlightDurationMs:240,flightPerVisualTokenMs:0}):undefined;
-  if(coins)add('coins',480);
-  if(p.xpSegments.length)add('xp',p.after.rank>p.before.rank?1100:480);
-  if(p.league&&(p.receipt.league?.points??0)>0)add('league',360);
-  if(p.rare)add('award',400);
-  return {stages,coins,duration:cursor};
+export function resultPlan(p:ResultProjection,awards=Number(p.rare)) {
+  const stages:{name:ResultStage;start:number;end:number}[]=[];
+  let cursor=0;
+  const add=(name:ResultStage,duration:number,start=cursor)=>{
+    stages.push({name,start,end:start+duration});
+    cursor=Math.max(cursor,start+duration);
+  };
+  const transfer=(amount:number,tokens:number,duration:number,flight:number)=>createValueTransferPlan(amount,{
+    minDurationMs:duration,maxDurationMs:duration,maxVisualTokens:tokens,maxAudioEvents:1,
+    flightBaseMs:flight,maxFlightDurationMs:flight,flightPerVisualTokenMs:0,
+  });
+  add('board-win',150);
+  add('entrance',230);
+  const coins=p.receipt.coins>0&&p.coinOrigin!==undefined?transfer(p.receipt.coins,8,540,265):undefined;
+  if(coins)add('coins',coins.durationMs);
+  const xp=p.xpSegments.length?transfer(p.receipt.xp,4,420,210):undefined;
+  if(xp)add('xp',p.after.rank>p.before.rank?1280:540,coins?720:410);
+  if(p.league&&(p.receipt.league?.points??0)>0)add('league',300);
+  if(awards)add('award',Math.min(awards+1,4)*200);
+  return {stages,coins,xp,duration:cursor};
 }

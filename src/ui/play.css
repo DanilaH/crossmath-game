@@ -68,7 +68,7 @@ html[data-host="browser"] body.in-play #shell {
   background: var(--action-wash);
 }
 
-.in-play :is(button, summary, select):focus-visible, .in-play #level:focus-visible, #result-title:focus-visible {
+.in-play :is(button, summary, select):focus-visible, .in-play #level:focus-visible {
   outline: 2px solid var(--action-ink);
   outline-offset: -2px;
 }

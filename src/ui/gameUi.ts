@@ -1,3 +1,4 @@
+import {navigationFocus} from './navigationFocus';
 import {ResourceSheet} from './resourceSheet';
 import {discoveryKeys} from '../meta/discovery';
 import type {DiscoveryKey} from '../meta/discovery';
@@ -46,7 +47,6 @@ interface Replacement { operation: OpenOperation; triggerId: string; recovery: b
 export class GameUi {
   private disposed=false;
   private readonly ads:AdsController|undefined;
-  private bonusObserver:MutationObserver|undefined;
   private notice:'recovered'|'unavailable'|undefined;
   private replacement: Replacement | undefined;
   private renderedLanguage?: Language;
@@ -88,7 +88,7 @@ export class GameUi {
       document.addEventListener('visibilitychange',this.refreshForeground);
     }
     this.feedback=new Feedback(()=>session.state.settings);
-    this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
+    this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed,()=>this.renderAds());
     this.adPrivacy=new AdPrivacySettings(nativePrivacyBridge(),()=>this.language,value=>this.blocker('privacy',value),()=>this.buttonFeel.defer(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
     if(product.demoCommerce){
       this.resources=new ResourceSheet(this.ads,()=>this.session.state,()=>this.language,
@@ -101,12 +101,11 @@ export class GameUi {
       settings.setAttribute('aria-haspopup','dialog');$('settings-options').after(settings);
       for(const node of [wallet,settings])node.onclick=()=>{if(this.ready&&!this.busy&&!session.writing&&!this.saveFailed)this.resources?.open(node);};
       wallet.onkeydown=event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();wallet.click();}};
-      for(const id of ['ad-hint','ad-continue','result-actions']){
+      for(const id of ['ad-hint','ad-continue']){
         const link=document.createElement('button');link.type='button';link.hidden=true;
         link.className='control ad-privacy-link';link.dataset.adPrivacy=id;
         link.onclick=()=>this.adPrivacy.open();
-        const anchor=$(id);
-        if(id==='result-actions')anchor.append(link);else anchor.after(link);
+        $(id).after(link);
       }
     }
     this.resultPresentation=new ResultPresentation(()=>session.state,(key,generation)=>this.feedback.resultCue(key,generation),active=>this.feedback.cancelPresentation(active));
@@ -123,7 +122,7 @@ export class GameUi {
         if (offer) this.open((replace,time)=>session.openQuest(index,replace,time),offer.mode);
       },
       questStartsNewRun:index=>session.questStartsNewRun(index),blocking:value=>this.blocker('modal',value),
-    },()=>this.feedback.workshopContact());
+    });
     const settingsIcon = menuIcon('settings');
     settingsIcon.classList.add('hub-settings');
     $('pause').querySelector('.hub-settings')?.replaceWith(settingsIcon);
@@ -165,20 +164,17 @@ export class GameUi {
     $('ad-continue').onclick=()=>this.run(time=>this.ads!.reward('continue',time));
     if(winBonusCandidate){
       const bonus=document.createElement('button');bonus.id='win-rv-bonus';bonus.type='button';bonus.className='hub-button';bonus.hidden=true;
-      Object.assign(bonus.style,{gridColumn:'1 / -1',display:'flex',alignItems:'center',justifyContent:'center',gap:'8px'});
       const video=document.createElementNS('http://www.w3.org/2000/svg','svg');
       video.setAttribute('viewBox','0 0 20 20');video.setAttribute('width','18');video.setAttribute('height','18');video.setAttribute('aria-hidden','true');video.style.flex='none';
       const frame=document.createElementNS(video.namespaceURI,'rect');frame.setAttribute('x','1');frame.setAttribute('y','2');frame.setAttribute('width','18');frame.setAttribute('height','16');frame.setAttribute('rx','3');frame.setAttribute('fill','none');frame.setAttribute('stroke','currentColor');frame.setAttribute('stroke-width','1.5');
       const play=document.createElementNS(video.namespaceURI,'path');play.setAttribute('d','M8 6L14 10L8 14Z');play.setAttribute('fill','currentColor');video.append(frame,play);
       const caption=document.createElement('span');caption.dataset.bonusCaption='';bonus.append(video,caption);
-      bonus.onclick=()=>{if(!this.winBonusAnimating())this.run(time=>this.ads!.reward('win-bonus',time));};
+      bonus.onclick=()=>this.run(time=>this.ads!.reward('win-bonus',time));
       $('result-actions').append(bonus);
-      this.bonusObserver=new MutationObserver(()=>{bonus.classList.toggle('offer-awaiting-presentation',product.demoCommerce&&this.winBonusAnimating());bonus.disabled=this.busy||session.writing||this.saveFailed||this.blocked||this.winBonusAnimating()||!this.ads?.rewardAvailable('win-bonus');});
-      this.bonusObserver.observe($('result'),{subtree:true,attributes:true,attributeFilter:['data-counting','data-phase','hidden']});
+      $('result').addEventListener('crossmath-result-end',this.refreshResultAds);
     }
     $('next').onclick=()=>{
       const discoveries=this.visibleDiscoveries();
-      this.meta.skipWorkshopReveal();
       this.finishReadouts();
       this.run(async()=>{
         await this.writeDiscoveries(discoveries);
@@ -192,7 +188,7 @@ export class GameUi {
         this.board.clearSelection();window.scrollTo(0,0);
         requestAnimationFrame(()=>{
           if(session.state.meta.calendarTrophyMonth)document.getElementById('month-trophy')?.focus();
-          else $('level').focus({preventScroll:true});
+          else navigationFocus($('level'));
         });
       });
     };
@@ -200,7 +196,7 @@ export class GameUi {
       $('restart-confirm').hidden=false;
       $('pause-dialog').dataset.confirming='restart';
       $('pause-dialog').scrollTop=0;
-      $('restart-no').focus({preventScroll:true});
+      navigationFocus($('restart-no'));
     };$('restart-no').onclick=()=>this.cancelRestart();
     $('restart-yes').onclick=()=>this.run(async()=>({committed:await session.restart()}),()=>{$<HTMLDialogElement>('pause-dialog').close();this.blocker('user',false);$('restart-confirm').hidden=true;window.scrollTo(0,0);});
     $<HTMLDialogElement>('pause-dialog').addEventListener('cancel',e=>{e.preventDefault();if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();});
@@ -243,7 +239,7 @@ export class GameUi {
   }
   private closeAvatar():boolean {
     const dialog=$<HTMLDialogElement>('avatar-dialog');if(!dialog.open)return false;
-    dialog.close();this.blocker('modal',false);$('avatar-open').focus({preventScroll:true});return true;
+    dialog.close();this.blocker('modal',false);navigationFocus($('avatar-open'));return true;
   }
   private openAvatar():void {
     if(this.busy||this.saveFailed)return;const grid=$('avatar-grid');grid.replaceChildren();
@@ -256,7 +252,7 @@ export class GameUi {
       };grid.append(button);
     }
     $('avatar-error').hidden=true;this.blocker('modal',true);$<HTMLDialogElement>('avatar-dialog').showModal();
-    grid.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+    navigationFocus(grid.querySelector<HTMLButtonElement>('[aria-pressed="true"]'));
   }
   private leaveModal():void{for(const id of ['end-run-dialog','pause-dialog','help-dialog']){const dialog=$<HTMLDialogElement>(id);if(dialog.open)dialog.close();}this.blocker('user',false);this.blocker('modal',false);$('restart-confirm').hidden=true;this.finishReadouts();this.board.clearSelection();window.scrollTo(0,0);}
 
@@ -293,12 +289,12 @@ export class GameUi {
       this.leaveModal();
       requestAnimationFrame(()=>{
         if (campaignHistory) this.meta.openCampaignHistory();
-        else if (screen==='play') $('level').focus({preventScroll:true});
-        else if (screen==='album'||screen==='league') $('deep-title').focus({preventScroll:true});
+        else if (screen==='play') navigationFocus($('level'));
+        else if (screen==='album'||screen==='league') navigationFocus($('deep-title'));
         else {
           const back=(from==='album'||from==='league')&&(screen==='home'||screen==='profile');
           const focus=back ? $(leagueEnabled&&from==='league'?(screen==='home'?'home-league-open':'league-open'):(screen==='home'?'album-open':'profile-workshop')) : $(`tab-${screen}`);
-          focus?.focus({preventScroll:true});
+          navigationFocus(focus);
         }
       });
     });
@@ -306,9 +302,11 @@ export class GameUi {
   private visibleDiscoveries():{id:string;keys:DiscoveryKey[]}|undefined{
     const receipt=this.session.state.result;
     if(!receipt||$('result').hidden||document.hidden)return;
-    const body=$('result-body').getBoundingClientRect();
+    const awards=$<HTMLDialogElement>('result-awards');
+    const visibleRoot=awards.open?awards:$('result-body');
+    const body=visibleRoot.getBoundingClientRect();
     const keys:DiscoveryKey[]=[];
-    for(const node of $('result-meta').querySelectorAll<HTMLElement>('[data-discovery]')){
+    for(const node of visibleRoot.querySelectorAll<HTMLElement>('[data-discovery]')){
       const discovery=node.dataset.discovery as DiscoveryKey;
       if(!discoveryKeys.includes(discovery)||node.closest('[inert]')||!node.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))continue;
       const rect=node.getBoundingClientRect();
@@ -324,7 +322,7 @@ export class GameUi {
     this.run(async()=>({committed:await this.session.selectDailyDay(day)}),()=>{
       requestAnimationFrame(()=> {
         const play=$<HTMLButtonElement>('daily-play');
-        (play?.disabled ? $('tab-calendar') : play)?.focus({preventScroll:true});
+        navigationFocus(play?.disabled?$('tab-calendar'):play);
       });
     });
   }
@@ -392,7 +390,7 @@ export class GameUi {
       : this.t('Заменить партию', 'Replace this board');
     this.blocker('replace', true);
     $<HTMLDialogElement>('replace-dialog').showModal();
-    requestAnimationFrame(() => $('keep-board').focus());
+    requestAnimationFrame(() => navigationFocus($('keep-board')));
   }
   private cancelReplacement(): void {
     if (this.busy || this.replacement?.recovery) return;
@@ -407,7 +405,7 @@ export class GameUi {
     this.blocker('replace', false);
     if (restoreFocus) {
       replacement.restoreModes?.(this.session.state);
-      requestAnimationFrame(() => ($(replacement.triggerId) ?? $('tab-modes'))?.focus({preventScroll:true}));
+      requestAnimationFrame(() => navigationFocus($(replacement.triggerId)??$('tab-modes')));
     }
   }
   private confirmReplacement(): void {
@@ -421,7 +419,7 @@ export class GameUi {
       this.finishReplacement(result !== 'opened');
       if (result === 'opened') {
         this.leaveModal();
-        requestAnimationFrame(() => $('level').focus({preventScroll:true}));
+        requestAnimationFrame(() => navigationFocus($('level')));
       } else this.notice = 'unavailable';
     }, error => {
       replacement.recovery = error instanceof RecoveryRequired;
@@ -477,7 +475,7 @@ export class GameUi {
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
   setReady():void{this.ready=true;this.feedback.prewarm();this.adPrivacy.start();this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
   feedbackReasons(reasons:readonly string[]):void{this.activityReasons=reasons;this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r)))this.buttonFeel.suspend();if(product.demoCommerce)this.refreshForeground();}
-  activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.meta.skipWorkshopReveal();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();queueMicrotask(()=>this.checkpoint());}this.render();}
+  activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();queueMicrotask(()=>this.checkpoint());}this.render();}
   private checkpoint():void{
     if(this.busy||this.board.hasGesture||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;
     this.run(async time=>({committed:await this.session.checkpoint(time)}),undefined,undefined,false,'checkpoint');
@@ -553,7 +551,6 @@ export class GameUi {
     this.scoreReadout.finish();
     this.resultPresentation.finish();
     this.meta.finishLeagueMotion();
-    $('result-rank').classList.remove('rank-arrived');
   }
 
   private stopStart():void {
@@ -775,10 +772,6 @@ export class GameUi {
     });
   }
   showRecoveryNotice():void {this.notice='recovered';this.render();}
-  private winBonusAnimating():boolean {
-    const workshop=$('workshop-award');
-    return !!$('result').querySelector('[data-counting="true"]')||!workshop.hidden&&workshop.dataset.phase!=='done';
-  }
   private measurementFrame:number|undefined;
   private measurePresented():void {
     const measurement=this.session.measurements;
@@ -806,6 +799,7 @@ export class GameUi {
       : !this.blocked&&meta.screen==='play'&&attempt.status==='playing';
     this.ads.updateBanner(this.ready&&!this.saveFailed&&visible);
   }
+  private readonly refreshResultAds=()=>this.renderAds();
   private renderAds():void {
     if(this.disposed)return;const s=this.session.state,a=s.attempt;
     this.resources?.render();
@@ -826,7 +820,7 @@ export class GameUi {
     const privacyChoice=this.adPrivacy.needsChoice();
     for(const node of document.querySelectorAll<HTMLButtonElement>('[data-ad-privacy]')){
       const id=node.dataset.adPrivacy;
-      node.hidden=!privacyChoice||(id==='result-actions'?!winBonusOffer(s):$(id!).hidden);
+      node.hidden=!privacyChoice||$(id!).hidden;
       text(node,this.t('Реклама и данные','Ads and data'));
     }
     const adStatus=$('ad-hint-status'),rewardStatus=this.ads?.rewardStatus('hint');
@@ -839,13 +833,14 @@ export class GameUi {
       const button=$<HTMLButtonElement>('win-rv-bonus'),offer=winBonusOffer(s);
       const claimed=product.demoCommerce&&Object.values(s.ads.requests).find(entry=>entry.settlement==='earned'&&entry.request.win?.resultId===s.result?.id&&entry.request.win);
       const available=this.ads?.rewardAvailable('win-bonus')??false;
-      button.hidden=!(offer&&(product.demoCommerce||available)||claimed);
-      button.classList.toggle('offer-awaiting-presentation',product.demoCommerce&&this.winBonusAnimating());
-      button.disabled=!available||!!claimed||this.busy||this.session.writing||this.saveFailed||this.blocked||this.winBonusAnimating();
-      if(offer&&product.demoCommerce||claimed){
-        const label=claimed?this.t('Бонус получен','Bonus claimed'):this.t(`×3 монеты за видео · +${offer!.delta}`,`3× coins with video · +${offer!.delta}`);
-        text(button.querySelector<HTMLElement>('[data-bonus-caption]')!,label);attr(button,'aria-label',label);
-      }else if(offer){const label=this.t(`+${quantity(this.language,offer.delta,'coin')} за видео`,`Watch for +${quantity(this.language,offer.delta,'coin')}`);button.querySelector('[data-bonus-caption]')!.textContent=label;button.setAttribute('aria-label',label);}
+      const showOffer=offer&&!privacyChoice&&(available||product.demoCommerce&&this.adPrivacy.hasSavedChoices());
+      button.hidden=!showOffer&&!claimed;
+      button.disabled=!available||!!claimed||this.busy||this.session.writing||this.saveFailed||this.blocked||
+        !this.reduced()&&this.resultPresentation.ownsVisuals(s,this.language);
+      const caption=button.querySelector<HTMLElement>('[data-bonus-caption]')!;
+      if(claimed)text(caption,this.t('Бонус получен','Bonus claimed'));
+      else if(!available)text(caption,this.t('Видео пока недоступно','Video unavailable'));
+      else if(offer)text(caption,this.t(`Видео · +${quantity(this.language,offer.delta,'coin')}`,`Video · +${quantity(this.language,offer.delta,'coin')}`));
     }
   }
   render():void{if(this.disposed)return;this.measurePresented();
@@ -930,7 +925,7 @@ export class GameUi {
       : this.t(`Поле ${level}`, `Board ${level}`);
     $('level').setAttribute('aria-description', a.mode === 'daily' ? a.dayKey ?? '' : band);
     const formattedDate=a.mode==='daily'&&a.dayKey?humanDate(a.dayKey,this.language):undefined;
-    for (const id of ['pause-date','result-date','help-date']) {
+    for (const id of ['pause-date','help-date']) {
       const node=$(id);node.hidden=a.mode!=='daily'||!a.dayKey||!playing;
       if(!node.hidden&&node.dataset.day!==`${a.dayKey}:${this.language}`){node.replaceChildren(dateTicket(a.dayKey!,this.language,true));node.dataset.day=`${a.dayKey}:${this.language}`;}
     }
@@ -980,7 +975,7 @@ export class GameUi {
     const result = $('result');
     const showResult = playing && !!s.result && !this.saveFailed && (!this.busy || !result.hidden);
     result.hidden = !showResult;
-    if (!showResult) { this.meta.hideInstrumentReward(); this.meta.hideWorkshopReveal(); }
+    if (!showResult) { this.meta.hideResultAwards(); }
     if (showResult && s.result) {
       const reward = s.result;
       const endless = a.mode === 'endless';
@@ -995,7 +990,7 @@ export class GameUi {
       $('result-subtitle').textContent=campaignStatus==='complete'?this.t('Кампания завершена','Campaign completed')
         :campaignStatus==='replay'?this.t(`Поле ${level} решено повторно`,`Board ${level} solved again`)
         :endless?this.t('Этап пройден','Stage cleared')
-        :a.mode==='daily'?this.t('Задача дня решена','Daily challenge solved')
+        :a.mode==='daily'?(formattedDate??this.t('Задача дня решена','Daily challenge solved'))
         :a.mode==='campaign'?this.t(`Поле ${level} пройдено`,`Board ${level} complete`):product.candidate&&a.mode==='free'?`${this.t('Поле решено','Board solved')} · ${band}`:this.t('Поле решено','Board solved');
       const nextPosition=s.profile.campaignCursor+1;
       next.textContent = a.mode === 'daily' ? this.t('В календарь', 'Back to calendar')
@@ -1019,8 +1014,7 @@ export class GameUi {
       replay.disabled = this.busy || !this.session.canRestart();
       replay.hidden = endless;
       if(freshReward)this.freshRewardId=undefined;
-      // ResultPresentation owns rank/goal visual leaves from the captured committed receipt.
-      this.meta.renderResult(s, false, this.busy || this.blocked,this.resultPresentation.trackChanged());
+      this.meta.renderResult(s,this.busy||this.blocked||this.saveFailed);
     }
     // Keep the native input's pending intent while persistence owns the writer.
     // The settled render adopts durable state, including reverting a failed change.
@@ -1033,7 +1027,7 @@ export class GameUi {
     const privacyChoice=this.adPrivacy.needsChoice();
     for(const node of document.querySelectorAll<HTMLButtonElement>('[data-ad-privacy]')){
       const id=node.dataset.adPrivacy;
-      node.hidden=!privacyChoice||(id==='result-actions'?!winBonusOffer(s):$(id!).hidden);
+      node.hidden=!privacyChoice||$(id!).hidden;
       text(node,this.t('Реклама и данные','Ads and data'));
     }
     if(this.reduced())this.scoreReadout.finish();
@@ -1045,6 +1039,6 @@ export class GameUi {
     if(playing)this.board.resize();
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
   }
-  onBack():boolean{if(this.adPrivacy.onBack()||this.resources?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.adPrivacy.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  onBack():boolean{if(this.adPrivacy.onBack()||this.resources?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
+  dispose():void{this.disposed=true;$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.adPrivacy.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

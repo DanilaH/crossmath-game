@@ -68,51 +68,44 @@ try{
   if([3,4].includes(win))assert.equal(s.profile.fragments,win-2);
   if(win===3){
    const frame=page.locator('#instrument-reward');
-   assert.equal(await frame.innerText(),'Рамка счётов · 1/4');
-   if(p3)await page.locator('#result-free:visible').waitFor();
-   else assert.equal(await page.locator('#result-unlock').innerText(),'Попробовать спокойную игру');
-   await page.locator('#workshop-award [data-part="1"]:visible').waitFor();
-   assert.equal(await page.locator('#next').isEnabled(),true);
+   const receipt=page.locator('#result-awards-open');
+   await page.locator('#result[data-stage=settled]').waitFor();
    for (const [width,height] of [[320,568],[390,844]]) {
     await page.setViewportSize({width,height});
-    await frame.scrollIntoViewIfNeeded();
-    const box=await frame.boundingBox();
-    assert.ok(box && box.height>=48 && box.y>=0 && box.y+box.height<=height);
+    assert.equal(await page.locator('#next').isEnabled(),true);
+    const box=await receipt.boundingBox();
+    assert.ok(box && box.height>=44 && box.y>=0 && box.y+box.height<=height);
    }
-   await page.setViewportSize({width:320,height:568});
-   const milestone = await page.evaluate(p3 => {
-    const bounds = id => document.getElementById(id).getBoundingClientRect();
-    const next = document.getElementById('next'), button = next.getBoundingClientRect();
-    return {partBottom:bounds('instrument-reward').bottom, progressBottom:bounds('workshop-award').bottom,
-     labelWidth:bounds(p3?'result-meta':'result-detail').width, buttonBottom:button.bottom,
-     hit:next.contains(document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2))};
-   },p3);
-   assert.ok(milestone.hit && milestone.buttonBottom <= 568 && milestone.labelWidth > 200
-    && milestone.partBottom <= 568 && milestone.partBottom > milestone.progressBottom, JSON.stringify(milestone));
-   await page.setViewportSize({width:390,height:844});
+   await tap('#result-awards-open');
+   await page.locator('#result-awards[open]').waitFor();
+   assert.match(await frame.innerText(),/1\/4/);
+   if(p3)await page.locator('#result-free:visible').waitFor();
+   else assert.equal(await page.locator('#result-unlock').innerText(),'Попробовать спокойную игру');
    await frame.tap();
    await page.locator('#card-dialog[open]').waitFor();
    assert.equal(await page.locator('#card-title').innerText(),'Счёты');
    assert.match(await page.locator('#card-body .next-part').innerText(),/1\/4/);
    assert.equal(await page.locator('#card-body .earned').count(),1);
    await tap('#close-card');
-   await page.waitForFunction(()=>document.activeElement?.id==='instrument-reward');
+   await page.waitForFunction(()=>document.activeElement?.id==='result-awards-open');
    await page.reload();await ready();
-   assert.equal(await frame.isVisible(),true);
+   assert.equal(await receipt.isVisible(),true);
    assert.equal(await page.locator('#instrument-reward.arrived').count(),0);
    const restored=await snapshot();
    assert.deepEqual(restored.result,s.result);
    assert.equal(restored.profile.fragments,1);
    assert.equal(restored.profile.coins,s.profile.coins);
-   await page.locator('#reward-breakdown').scrollIntoViewIfNeeded();
-   assert.equal(await page.locator('#result-details summary').count(),0,'Visible inline breakdown replaces ellipsis');
-   if(p3)assert.match(await page.locator('#reward-breakdown').innerText(),/Новых деталей: 1/);
-   else assert.match(await page.locator('#reward-breakdown').innerText(),/Новый режим · Спокойная игра/);
-   checks.push('frame in tray, direct abacus inspection, same result on close and cold reload; no duplicate grant');
+   assert.equal(await page.locator('#reward-breakdown').count(),0);
+   checks.push('compact award, abacus inspection, same result on close and cold reload; no duplicate grant');
    await tap('#home');await openModes();assert.equal(await page.locator('#free-open').isEnabled(),true);await tap('#free-open');if(p3)await tap('#free-tier-easy');const free=await snapshot();assert.equal(free.attempt.mode,'free');assert.equal(free.meta.inactive.campaign.attempt.status,'won');await tap('#home');await page.reload();await ready();await tap('#continue-game');assert.equal((await snapshot()).attempt.id,free.attempt.id);await tap('#home');await openModes();await tap('#campaign-continue');assert.equal((await snapshot()).attempt.mode,'campaign');await solve();win=4;assert.equal((await snapshot()).profile.fragments,2);}
  }
  if(p3)await page.locator('#result-daily-open:visible').waitFor();
- else assert.equal(await page.locator('#result-unlock').innerText(),'Открыть задачу дня');
+ else{
+  await page.locator('#result[data-stage=settled]').waitFor();
+  await tap('#result-awards-open');
+  assert.equal(await page.locator('#result-unlock').innerText(),'Открыть задачу дня');
+  await tap('#result-awards-close');
+ }
  const fifth=await snapshot();assert.equal(fifth.meta.quests.slots.every(s=>s.progress===0&&!s.paid),true);checks.push('fresh profile: unlocks at 3/5; fifth win creates missions without retroactive credit; Free/campaign slots restore');
  await tap('#home');
  assert.equal(await page.locator('.resume-card h1').innerText(),'Поле 6');
