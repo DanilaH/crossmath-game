@@ -1,5 +1,6 @@
 package com.danilah.crossmath;
 
+import android.graphics.Color;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -14,9 +15,12 @@ public class CrossmathWindowPlugin extends Plugin {
       return;
     }
     MainActivity activity = (MainActivity) getActivity();
-    activity.runOnUiThread(() -> {
-      activity.paintDesk(dark);
-      call.resolve();
-    });
+    String top=call.getString("top"),bottom=call.getString("bottom");
+    int desk=dark?0xff263143:Color.WHITE;
+    int topColor=color(top,desk),bottomColor=color(bottom,desk);
+    activity.runOnUiThread(() -> {activity.paintDesk(dark,topColor,bottomColor);call.resolve();});
+  }
+  private static int color(String value,int fallback){
+    return value!=null&&value.matches("#[0-9a-fA-F]{6}")?Color.parseColor(value):fallback;
   }
 }

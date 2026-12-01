@@ -13,6 +13,10 @@ export class AdPrivacySettings {
  private age:boolean|undefined;private consent:boolean|undefined;private loaded=false;private saved=false;private generation=0;
  private timer:ReturnType<typeof setTimeout>|undefined;
  private readonly entry=document.createElement('button');private readonly dialog=document.createElement('dialog');
+ private readonly notice=document.createElement('div');
+ private readonly noticeOpen=document.createElement('button');
+ private readonly noticeDismiss=document.createElement('button');
+ private dismissed=false;
  constructor(private readonly bridge:PrivacyBridge|undefined,private readonly language:()=>Language,private readonly block:(blocked:boolean)=>void,private readonly ack:()=>((accepted:boolean)=>void)|undefined,private readonly canOpen:()=>boolean){
   this.entry.textContent='Реклама и данные';this.entry.dataset.en='Ads and data';this.entry.id='privacy-open';this.entry.type='button';this.entry.className='hub-button';this.entry.hidden=true;this.entry.setAttribute('aria-haspopup','dialog');
   const settings=document.getElementById('settings-options')!;
@@ -21,6 +25,18 @@ export class AdPrivacySettings {
   this.dialog.innerHTML='<h2 id="privacy-title"></h2><p id="privacy-description"></p><fieldset><legend id="privacy-age-label"></legend><div class="buttons"><button type="button" id="privacy-age-child"></button><button type="button" id="privacy-age-adult"></button></div></fieldset><fieldset><legend id="privacy-consent-label"></legend><div class="buttons"><button type="button" id="privacy-consent-yes"></button><button type="button" id="privacy-consent-no"></button></div></fieldset><p id="privacy-status" role="status"></p><p><a id="privacy-policy" href="https://yandex.com/legal/confidential/" target="_blank" rel="noopener noreferrer"></a></p><div class="buttons"><button type="button" id="privacy-close"></button><button type="button" id="privacy-save" class="primary"></button></div>';
   document.body.append(this.dialog);
   this.entry.onclick=()=>this.open();
+  if(product.demoCommerce&&bridge){
+   try{this.dismissed=localStorage.getItem('crossmath.ads-setup-dismissed')==='1';}catch{/* optional notice */}
+   this.notice.className='ads-setup-notice';this.notice.hidden=true;
+   this.noticeOpen.type=this.noticeDismiss.type='button';
+   this.noticeOpen.className=this.noticeDismiss.className='control';
+   this.noticeOpen.onclick=()=>this.open();
+   this.noticeDismiss.onclick=()=>{
+    this.dismissed=true;this.render();
+    try{localStorage.setItem('crossmath.ads-setup-dismissed','1');}catch{/* already dismissed for this page */}
+   };
+   this.notice.append(this.noticeOpen,this.noticeDismiss);
+  }
   for(const [id,key,value] of [['privacy-age-child','age',true],['privacy-age-adult','age',false],['privacy-consent-yes','consent',true],['privacy-consent-no','consent',false]] as const)this.node(id).onclick=()=>{if(this.writing)return;++this.generation;this[key]=value;this.render();};
   this.node('privacy-save').onclick=()=>{if(!this.bridge||this.writing||!this.loaded||this.age===undefined||this.consent===undefined)return;
    const acknowledge=this.ack();++this.generation;this.writing=true;this.message('Сохраняем…','Saving…');this.render();
@@ -29,6 +45,12 @@ export class AdPrivacySettings {
   this.node('privacy-close').onclick=()=>this.close();this.dialog.oncancel=e=>{e.preventDefault();this.close();};
  }
  needsChoice():boolean {return this.enabled&&!this.saved;}
+ syncHome(home:HTMLElement|undefined):void{
+  if(!product.demoCommerce||!this.bridge)return;
+  if(!home)this.notice.remove();
+  else if(this.notice.parentElement!==home)home.append(this.notice);
+  this.localizeNotice();
+ }
  open():void {
   if(!this.enabled||!this.canOpen()||this.dialog.open)return;
   this.localize();this.block(true);this.dialog.showModal();void this.read();
@@ -43,12 +65,22 @@ export class AdPrivacySettings {
   'privacy-consent-label':['Согласие на обработку данных для персонализации рекламы','Consent to data processing for personalized ads'],'privacy-consent-yes':['Согласен','Allow'],'privacy-consent-no':['Не согласен','Decline'],
   'privacy-policy':['Политика конфиденциальности Яндекса','Yandex privacy policy'],'privacy-close':['Закрыть','Close'],'privacy-save':['Сохранить выбор','Save choices']};
   this.entry.textContent=en?'Ads and data':'Реклама и данные';for(const [id,pair]of Object.entries(texts))this.node(id).textContent=pair[en?1:0];
+  this.localizeNotice();
+ }
+ private localizeNotice():void{
+  if(!this.notice.isConnected)return;
+  const en=this.language()==='en';
+  const open=en?'Set up demo ads':'Настроить тестовую рекламу',dismiss=en?'Hide':'Скрыть';
+  if(this.noticeOpen.textContent!==open)this.noticeOpen.textContent=open;
+  if(this.noticeDismiss.textContent!==dismiss)this.noticeDismiss.textContent=dismiss;
  }
  private render():void{for(const [id,key,value] of [['privacy-age-child','age',true],['privacy-age-adult','age',false],['privacy-consent-yes','consent',true],['privacy-consent-no','consent',false]] as const){const node=this.node(id);node.setAttribute('aria-pressed',String(this[key]===value));node.disabled=this.writing||!this.loaded;}
   this.node('privacy-save').disabled=this.writing||!this.loaded||this.age===undefined||this.consent===undefined;
+  const hideNotice=this.dismissed||!this.loaded||!this.needsChoice();
+  if(this.notice.hidden!==hideNotice)this.notice.hidden=hideNotice;
  }
  private message(ru:string,en:string):void{this.node('privacy-status').textContent=this.language()==='en'?en:ru;}
  private close():void{if(!this.dialog.open)return;this.dialog.close();this.block(false);this.entry.focus({preventScroll:true});}
  onBack():boolean{if(!this.dialog.open)return false;this.close();return true;}
- dispose():void{this.disposed=true;clearTimeout(this.timer);this.close();this.dialog.remove();this.entry.remove();}
+ dispose():void{this.disposed=true;clearTimeout(this.timer);this.close();this.dialog.remove();this.entry.remove();this.notice.remove();}
 }

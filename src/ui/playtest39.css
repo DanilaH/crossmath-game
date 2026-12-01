@@ -4,3 +4,5 @@
 .privacy-dialog button{min-height:48px;white-space:normal}
 .privacy-dialog [aria-pressed=true]{outline:3px solid var(--accent,#8a592e);outline-offset:-3px}
 .privacy-dialog a{color:inherit;text-decoration:underline}
+.ads-setup-notice { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; }
+.ads-setup-notice .control:first-child { color:var(--action-ink); }
