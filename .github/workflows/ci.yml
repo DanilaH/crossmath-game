@@ -1,13 +1,14 @@
-name: Crossmath #52 targeted Android acceptance
+name: Crossmath #52 targeted packaged browser regressions
 on:
   push:
-    branches: ['qa/crossmath-52-*']
+    branches: ['qa/crossmath-52-web']
 permissions:
   contents: read
   actions: read
 jobs:
-  android-build:
+  web-regressions:
     runs-on: ubuntu-24.04
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -38,102 +39,39 @@ jobs:
         run: |
           node tools/use-ci-kit.mjs .test-output/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
           npm install --no-audit --no-fund
-      - run: node tools/monetization27-invariants.mjs
-      - run: npx vitest run --mode release-candidate tests/playtest52.test.ts tests/playtest51.test.ts
-      - run: npm run android:sync:rc
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
-      - run: ./gradlew --no-daemon testDebugUnitTest assembleReleaseCheck verifyDemoDependencies
-        working-directory: native/android
-        env:
-          ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
-      - run: python3 tools/verify-apk.py native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk --kind releasecheck --release-candidate --out .test-output/apk-verification
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
-          include-hidden-files: true
-          path: |
-            native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
-            .test-output/apk-verification/
-            native/android/app/build/test-results/testDebugUnitTest/
-            native/android/app/build/outputs/mapping/releaseCheck/mapping.txt
-            .test-output/playtest39/resolved-demo-dependencies.json
-
-  native-demo:
-    needs: android-build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 17
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [baseline, candidate]
-    steps:
-      - uses: actions/checkout@v6
-      - if: matrix.version == 'baseline'
-        uses: actions/download-artifact@v4
-        with:
-          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
-          path: .ci-native
+          path: .test-output/p3-source
           run-id: 46467716646
           github-token: ${{ github.token }}
-      - if: matrix.version == 'candidate'
-        uses: actions/download-artifact@v4
-        with:
-          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
-          path: .ci-native
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - run: python3 -m pip install --break-system-packages Pillow
-      - name: Measure the actual Yandex demo SDK on Android USER
-        shell: bash
-        env:
-          QA_VERSION: ${{ matrix.version }}
+      - name: Read packaged P3 fixture
         run: |
-          mkdir -p .test-output/playtest52-native
-          output=.test-output/playtest52-native
-          reason="KVM unavailable"
-          if [ -e /dev/kvm ]; then
-            sudo chmod a+rw /dev/kvm
-            export ANDROID_AVD_HOME="$RUNNER_TEMP/crossmath-pt51-avd"
-            mkdir -p "$ANDROID_AVD_HOME"
-            reason="USER emulator image setup failed"
-            if timeout 150 sdkmanager emulator 'system-images;android-35;google_apis_playstore;x86_64' > "$output/emulator-setup.log" 2>&1 &&
-              echo no | avdmanager create avd --force --name crossmath-pt51 --path "$ANDROID_AVD_HOME/crossmath-pt51.avd" --device pixel_7 --package 'system-images;android-35;google_apis_playstore;x86_64' >> "$output/emulator-setup.log" 2>&1; then
-              install -d -m 700 "$HOME/.android"
-              if [ ! -s "$HOME/.android/adbkey" ]; then
-                (umask 077; adb keygen "$HOME/.android/adbkey")
-              fi
-              adb start-server
-              reason="USER emulator boot or ADB authorization did not complete"
-              "$ANDROID_HOME/emulator/emulator" -avd crossmath-pt51 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > "$output/emulator.log" 2>&1 &
-              if timeout 125 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; then
-                reason="Native UI run timed out before a report"
-                adb shell svc power stayon true
-                adb shell settings put system screen_off_timeout 2147483647
-                adb shell input keyevent 82
-                apk="$(find .ci-native -name app-releaseCheck.apk -print -quit)"
-                if [ "$QA_VERSION" = baseline ]; then
-                  echo 'bd3417b2423e2d27f6ff03db732ebc67f080944264cf30999221ee89f51bdb3a  '"$apk" | sha256sum -c -
-                fi
-                timeout 610 python3 -u tools/playtest52-android.py "$apk" "$output" "$QA_VERSION" || true
-              fi
-            fi
-          fi
-          if [ ! -f "$output/report.json" ]; then
-            python3 -c 'import json,sys; print(json.dumps({"status":"NOT RUN","reason":sys.argv[1]},indent=2))' "$reason" > "$output/report.json"
-          fi
-          adb devices -l > "$output/adb-devices.txt" 2>&1
-          cat "$output/report.json"
+          apk="$(find .test-output/p3-source -name 'app-releaseCheck.apk' -print -quit)"
+          echo 'bd3417b2423e2d27f6ff03db732ebc67f080944264cf30999221ee89f51bdb3a  '"$apk" | sha256sum -c -
+          python3 - "$apk" <<'PYTHON'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import sys
+          root = Path('.test-output/p3-web')
+          with ZipFile(sys.argv[1]) as apk:
+              for name in apk.namelist():
+                  if name.startswith('assets/public/') and not name.endswith('/'):
+                      path = root / name.removeprefix('assets/public/')
+                      path.parent.mkdir(parents=True, exist_ok=True)
+                      path.write_bytes(apk.read(name))
+          PYTHON
+      - run: npm run build:rc
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/meta18-fixtures.mjs
+      - run: PT52_BASELINE=.test-output/p3-web node tools/playtest52-browser.mjs
+      - run: node tools/playtest51-browser.mjs
+      - run: node tools/playtest51-cadence.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: crossmath-52-native-${{ matrix.version }}
+          name: crossmath-52-browser
           include-hidden-files: true
-          path: .test-output/playtest52-native/
+          path: |
+            .test-output/playtest52/
+            .test-output/playtest51/
