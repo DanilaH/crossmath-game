@@ -1,7 +1,7 @@
 name: Crossmath #52 targeted Android acceptance
 on:
   push:
-    branches: ['qa/crossmath-52-*']
+    branches: ['qa/crossmath-52-safe-edges']
 permissions:
   contents: read
   actions: read
@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [baseline, candidate]
+        version: [candidate, focus]
     steps:
       - uses: actions/checkout@v6
       - if: matrix.version == 'baseline'

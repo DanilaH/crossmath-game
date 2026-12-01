@@ -891,10 +891,11 @@ export class GameUi {
     $('home').setAttribute('aria-label',playing||insideAlbum||insideLeague?this.t('Назад','Back'):this.t('Crossmath — на главную','Crossmath — Home'));
     const tabBar=$('root-tabs');
     tabBar.hidden=playing||s.meta.screen==='album';
-    const windowKey=`${workshop}:${!playing}:${!tabBar.hidden}`;
+    const home=s.meta.screen==='home';
+    const windowKey=`${workshop}:${home}:${!tabBar.hidden}`;
     if(this.renderedWindowKey!==windowKey){
       this.renderedWindowKey=windowKey;
-      paintAndroidDesk(workshop,!playing,!tabBar.hidden);
+      paintAndroidDesk(workshop,home,!tabBar.hidden);
     }
     for(const screen of rootScreens) {
       const tab=$<HTMLButtonElement>(`tab-${screen}`);
