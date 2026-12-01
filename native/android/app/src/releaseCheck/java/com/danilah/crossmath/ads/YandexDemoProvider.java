@@ -30,7 +30,7 @@ public final class YandexDemoProvider implements CrossmathAdProvider,DemoPrivacy
  private RewardedAdLoader rewardLoader;private InterstitialAdLoader interLoader;
  private SdkShowToken current;private Runnable detachCurrent;
  private FrameLayout bannerFrame;private BannerAdView bannerAd;private String bannerGeometry;
- private long bannerImpressions;
+ private long bannerImpressions,bannerRequests;
  private InlineDemoBanner inline;
  private boolean commerce;
  private long bannerGeneration;private final AdLoadSlot<String> bannerLoad=new AdLoadSlot<>();private boolean bannerLoaded;
@@ -148,7 +148,8 @@ public final class YandexDemoProvider implements CrossmathAdProvider,DemoPrivacy
  public View banner(int widthPx){
   if(!configured()||!foreground()||widthPx<=0)return null;
   float density=activity.getResources().getDisplayMetrics().density;
-  int dp=Math.max(1,(int)Math.floor(widthPx/density));BannerAdSize size=BannerAdSize.sticky(activity,dp);
+  int dp=Math.max(1,(int)Math.floor(widthPx/density));
+  BannerAdSize size=commerce?BannerAdSize.inline(activity,dp,50):BannerAdSize.sticky(activity,dp);
   int height=size.getHeightInPixels(activity);
   String geometry=widthPx+":"+activity.getResources().getDisplayMetrics().densityDpi+":"+height+":"+activity.getResources().getConfiguration().orientation;
   if(!geometry.equals(bannerGeometry)){
@@ -156,10 +157,10 @@ public final class YandexDemoProvider implements CrossmathAdProvider,DemoPrivacy
    bannerFrame=new FrameLayout(activity);bannerFrame.setMinimumHeight(height);bannerFrame.setLayoutParams(new ViewGroup.LayoutParams(widthPx,height));
    trace("banner.reserved width_px="+widthPx+" height_px="+height+" generation="+generation);
   }
-  if(bannerAd==null){++bannerGeneration;bannerAd=new BannerAdView(activity);bannerAd.setAdSize(size);bannerAd.setAutomaticRefreshingEnabled(bannerVisible);
+  if(bannerAd==null){++bannerGeneration;bannerAd=new BannerAdView(activity);bannerAd.setAdSize(size);bannerAd.setAutomaticRefreshingEnabled(!commerce&&bannerVisible);
    bannerFrame.addView(bannerAd,new FrameLayout.LayoutParams(size.getWidthInPixels(activity),height,android.view.Gravity.BOTTOM|android.view.Gravity.CENTER_HORIZONTAL));}
   if(!bannerLoaded){long token=bannerLoad.begin(now());if(token>=0){
-   long generation=bannerGeneration;BannerAdView view=bannerAd;trace("banner.request");
+   long generation=bannerGeneration;BannerAdView view=bannerAd;++bannerRequests;trace("banner.request");
    main.postDelayed(()->{if(!disposed&&generation==bannerGeneration&&view==bannerAd&&bannerLoad.expired(token,now())){
     view.setBannerAdEventListener(null);view.destroy();bannerFrame.removeView(view);bannerAd=null;++bannerGeneration;bannerLoad.failed(token,now());diagnostic(AdDiagnostic.Format.banner,AdDiagnostic.Phase.load_result,"banner:"+generation+":"+token,AdDiagnostic.Outcome.timeout);trace("banner.load_timeout; retired SDK view; reserve retained");changed();
    }},AdLoadSlot.WATCHDOG_MS);
@@ -177,7 +178,11 @@ public final class YandexDemoProvider implements CrossmathAdProvider,DemoPrivacy
   return inline!=null&&configured()&&foreground()?inline.view(widthPx,maxHeightPx):null;
  }
 
- public void bannerVisible(boolean visible){if(bannerVisible!=visible){bannerVisible=visible;trace(visible?"banner.view_visible (paint unverified)":"banner.hidden");if(bannerAd!=null)bannerAd.setAutomaticRefreshingEnabled(visible);}}
+ public void bannerVisible(boolean visible){if(bannerVisible!=visible){bannerVisible=visible;trace(visible?"banner.view_visible (paint unverified)":"banner.hidden");if(bannerAd!=null&&!commerce)bannerAd.setAutomaticRefreshingEnabled(visible);}}
+ public String bannerDrawIdentity(){
+  return " sdkView="+(bannerAd==null?0:System.identityHashCode(bannerAd))+" generation="+bannerGeneration
+   +" requests="+bannerRequests+" loaded="+bannerLoaded;
+ }
  private void destroyBanner(){++bannerGeneration;bannerLoad.invalidate();bannerLoaded=false;bannerGeometry=null;
   if(bannerAd!=null){bannerAd.setBannerAdEventListener(null);bannerAd.destroy();bannerAd=null;}if(bannerFrame!=null)bannerFrame.removeAllViews();bannerFrame=null;
  }

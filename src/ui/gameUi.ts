@@ -5,6 +5,7 @@ import {product} from '../product/releaseProfile';
 import {campaignLevel,campaignRoute} from '../content/campaign47';
 import {difficultyLabel} from './difficultyLabel';
 import {paintAndroidDesk} from '../platform/androidWindow';
+import {ForegroundTransition} from '../platform/foregroundTransition';
 import {AdPrivacySettings,nativePrivacyBridge} from './adPrivacy';
 import {dateTicket,humanDate} from './dateTicket';
 import {leagueAvatar} from './leagueView';
@@ -50,6 +51,11 @@ export class GameUi {
   private replacement: Replacement | undefined;
   private renderedLanguage?: Language;
   private renderedDark:boolean|undefined;
+  private renderedWindowKey:string|undefined;
+  private activityReasons:readonly string[]=[];
+  private readonly nextTransition=new ForegroundTransition<string,(allowed:boolean)=>void>();
+  private cancelWaitingNext:(()=>void)|undefined;
+  private bannerObserver:MutationObserver|undefined;
   private moveFeedback: MoveFeedback | undefined;
   private freshRewardId: string | undefined;
   private victory: VictoryFeedback | undefined;
@@ -76,6 +82,11 @@ export class GameUi {
   private clock:ReturnType<typeof setInterval>;private timer:ReturnType<typeof setInterval>;private retryAction:(()=>void)|null=null;
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
     this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),scope=>{if(scope==='availability')this.renderAds();else if(scope==='geometry')this.board.resize();else this.render();}):undefined;
+    if(product.demoCommerce&&this.ads){
+      this.bannerObserver=new MutationObserver(this.refreshForeground);
+      this.bannerObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+      document.addEventListener('visibilitychange',this.refreshForeground);
+    }
     this.feedback=new Feedback(()=>session.state.settings);
     this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
     this.adPrivacy=new AdPrivacySettings(nativePrivacyBridge(),()=>this.language,value=>this.blocker('privacy',value),()=>this.buttonFeel.defer(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
@@ -171,7 +182,9 @@ export class GameUi {
       this.finishReadouts();
       this.run(async()=>{
         await this.writeDiscoveries(discoveries);
-        await this.ads?.beforeNext();
+        if(product.demoCommerce&&this.ads){
+          if(!await this.nextWhenForeground())return {committed:false};
+        }else await this.ads?.beforeNext();
         await session.waitForWrite();
         if(this.disposed)return {committed:false};
         return {committed:await session.next()};
@@ -419,6 +432,32 @@ export class GameUi {
     });
   }
   private syncNavigation():void{if(!this.ready)return;const next=this.session.state.meta.screen!=='play';if(next===this.navigationBlocked)return;this.navigationBlocked=next;this.blocker('navigation',next);}
+  private nextResultKey():string{
+    const {attempt,meta,result}=this.session.state;
+    return meta.screen==='play'&&attempt.status==='won'&&result?JSON.stringify([attempt.id,result.id]):'';
+  }
+  private async nextWhenForeground():Promise<boolean>{
+    const key=this.nextResultKey();
+    if(!key)return false;
+    return new Promise(resolve=>{
+      this.cancelWaitingNext=()=>{this.nextTransition.cancel();this.cancelWaitingNext=undefined;resolve(false);};
+      const ticket=this.nextTransition.request(key,resolve);
+      const complete=()=>{
+        if(this.nextResultKey()!==key){this.cancelWaitingNext?.();return;}
+        this.nextTransition.complete(ticket);
+        this.refreshForeground();
+      };
+      void this.ads!.beforeNext().then(complete,complete);
+    });
+  }
+  private readonly refreshForeground=()=>{
+    if(this.disposed)return;
+    this.syncBanner();
+    const allowed=!document.hidden&&!this.saveFailed&&this.activityReasons.length===0&&!document.querySelector('dialog[open]');
+    this.nextTransition.tryRun(this.nextResultKey(),allowed,resolve=>{
+      this.cancelWaitingNext=undefined;resolve(true);
+    });
+  };
   private reduced():boolean{return this.session.state.settings.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;}
   private renderTime():void {
     const remaining=document.getElementById('league-remaining'),league=this.session.state.league;
@@ -437,7 +476,7 @@ export class GameUi {
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
   setReady():void{this.ready=true;this.feedback.prewarm();this.adPrivacy.start();this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
-  feedbackReasons(reasons:readonly string[]):void{this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r)))this.buttonFeel.suspend();}
+  feedbackReasons(reasons:readonly string[]):void{this.activityReasons=reasons;this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r)))this.buttonFeel.suspend();if(product.demoCommerce)this.refreshForeground();}
   activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.meta.skipWorkshopReveal();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();queueMicrotask(()=>this.checkpoint());}this.render();}
   private checkpoint():void{
     if(this.busy||this.board.hasGesture||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;
@@ -747,10 +786,18 @@ export class GameUi {
       measurement.input(save,available);
     });
   }
+  private syncBanner():void {
+    if(!this.ads||this.disposed)return;
+    const {attempt,meta}=this.session.state;
+    const visible=product.demoCommerce
+      ? !document.hidden&&this.activityReasons.every(reason=>reason==='navigation')&&!document.querySelector('dialog[open]')
+      : !this.blocked&&meta.screen==='play'&&attempt.status==='playing';
+    this.ads.updateBanner(this.ready&&!this.saveFailed&&visible);
+  }
   private renderAds():void {
     if(this.disposed)return;const s=this.session.state,a=s.attempt;
     this.resources?.render();
-    this.ads?.updateBanner(this.ready&&!this.blocked&&!this.saveFailed&&s.meta.screen==='play'&&a.status==='playing');
+    this.syncBanner();
     for(const [id,kind,ru,en] of [
       ['ad-hint','hint','Кредит подсказки за видео','Watch for one hint credit'],
       ['ad-continue','continue','Ещё одна жизнь за видео','Watch for one extra life'],
@@ -808,7 +855,6 @@ export class GameUi {
     const workshop = settings.theme === 'dark';
     if (this.renderedDark !== workshop) {
       this.renderedDark=workshop;
-      paintAndroidDesk(workshop);
       document.body.classList.toggle('dark', workshop);
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', workshop ? '#263143' : '#ffffff');
     }
@@ -831,6 +877,7 @@ export class GameUi {
     const hub=$('hub'),previousScreen=hub.dataset.screen;
     const previousScroll=hub.scrollTop;
     this.meta.render(s, this.busy || this.session.writing || this.saveFailed);
+    this.adPrivacy.syncHome(s.meta.screen==='home'?hub:undefined);
     if(!playing){
       const screen=s.meta.screen;
       const position=previousScreen===screen?previousScroll:screen==='league'||screen==='album'?0:this.tabScroll.get(screen as RootScreen)??0;
@@ -844,6 +891,11 @@ export class GameUi {
     $('home').setAttribute('aria-label',playing||insideAlbum||insideLeague?this.t('Назад','Back'):this.t('Crossmath — на главную','Crossmath — Home'));
     const tabBar=$('root-tabs');
     tabBar.hidden=playing||s.meta.screen==='album';
+    const windowKey=`${workshop}:${!playing}:${!tabBar.hidden}`;
+    if(this.renderedWindowKey!==windowKey){
+      this.renderedWindowKey=windowKey;
+      paintAndroidDesk(workshop,!playing,!tabBar.hidden);
+    }
     for(const screen of rootScreens) {
       const tab=$<HTMLButtonElement>(`tab-${screen}`);
       tab.disabled=this.busy||this.session.writing||this.saveFailed;
@@ -981,5 +1033,5 @@ export class GameUi {
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
   }
   onBack():boolean{if(this.adPrivacy.onBack()||this.resources?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.adPrivacy.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  dispose():void{this.disposed=true;this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.bonusObserver?.disconnect();this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.hideWorkshopReveal();this.meta.dispose();this.adPrivacy.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

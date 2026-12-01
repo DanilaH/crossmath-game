@@ -49,6 +49,7 @@ public interface CrossmathAdProvider {
     // The host reserves its measured height outside WebView, through loading/no-fill.
     View banner(int widthPx);
     void bannerVisible(boolean visible);
+    default String bannerDrawIdentity(){return "";}
     void dispose();
 
     final class Unconfigured implements CrossmathAdProvider {

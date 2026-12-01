@@ -7,6 +7,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.graphics.Rect;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.danilah.crossmath.ads.*;
@@ -25,6 +27,8 @@ public class CrossmathAdsPlugin extends Plugin {
     private volatile boolean disposed;
     private boolean foreground=true,bannerDesired;
     private NativeBannerHost banner;
+    private boolean ime;
+    private String bannerReason;
     private Rect inlineBounds;
     private View inlineView;
     private int inlineBaseWidth,inlineBaseHeight;
@@ -32,6 +36,12 @@ public class CrossmathAdsPlugin extends Plugin {
 
     private Show current;
     private ViewTreeObserver.OnWindowFocusChangeListener focus;
+    private final ViewTreeObserver.OnPreDrawListener imeObserver=()->{
+        WindowInsetsCompat insets=ViewCompat.getRootWindowInsets(getActivity().getWindow().getDecorView());
+        boolean shown=insets!=null&&insets.isVisible(WindowInsetsCompat.Type.ime());
+        if(shown!=ime){ime=shown;reconcileBanner();}
+        return true;
+    };
     private static final class Show {
         final FullscreenLease lease;final PluginCall call;final String requestId,profileId,kind;
         volatile boolean reserved;
@@ -42,6 +52,7 @@ public class CrossmathAdsPlugin extends Plugin {
     @Override public void load(){
         provider=createProvider();
         focus=hasFocus->reconcileBanner();bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);
+        bridge.getWebView().getViewTreeObserver().addOnPreDrawListener(imeObserver);
         bridge.getWebView().addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot){inlineBounds=null;hideInline();reconcileBanner();}});
         GameStoragePlugin.IO.execute(()->{
             try{
@@ -216,17 +227,53 @@ public class CrossmathAdsPlugin extends Plugin {
         if(provider==null)return;
         try{
             if(!active()||current!=null)hideInline();
-            boolean visible=inlineBounds==null&&bannerDesired&&active()&&current==null&&journal!=null&&provider.configured()&&provider.bannerReady();
-            if(visible){if(banner==null)banner=new NativeBannerHost(bridge.getWebView(),this::reconcileBanner);visible=banner.width()>0&&banner.apply(provider.banner(banner.width()));}
-            else if(banner!=null)banner.hide();
+            String reason=bannerBlock();
+            boolean visible=false;
+            if(reason==null){
+                if(banner==null){
+                    boolean persistent=provider.supportsStore();
+                    boolean trace=persistent&&getActivity().getIntent().getBooleanExtra("crossmath_banner_qa",false);
+                    banner=new NativeBannerHost(bridge.getWebView(),persistent,trace,provider::bannerDrawIdentity,this::reconcileBanner);
+                }
+                visible=banner.width()>0&&banner.apply(provider.banner(banner.width()));
+                if(!visible)reason="geometry-pending";
+            }else if(banner!=null){
+                banner.hide(reason);
+                if(!provider.configured())banner.releaseReservation();
+            }
+            reportBannerReason(reason);
             provider.bannerVisible(visible);
-        }catch(Exception error){if(banner!=null)banner.hide();}
+        }catch(RuntimeException error){
+            if(banner!=null)banner.hide("placement-error");
+            reportBannerReason("placement-error");provider.bannerVisible(false);
+        }
+    }
+    private String bannerBlock(){
+        if(disposed)return "disposed";
+        if(current!=null)return "fullscreen";
+        if(!foreground)return "background";
+        if(!active())return "window-focus";
+        if(ime)return "keyboard";
+        if(journal==null)return "storage-unavailable";
+        if(provider instanceof DemoPrivacyControl){
+            DemoPrivacyControl privacy=(DemoPrivacyControl)provider;
+            if(!privacy.privacyLoaded())return "privacy-reading";
+            if(privacy.ageRestricted()==null||privacy.userConsent()==null)return "privacy-choices-required";
+        }
+        if(!provider.configured()||!provider.bannerReady())return "sdk-unavailable";
+        if(inlineBounds!=null)return "inline-owner";
+        return bannerDesired?null:"web-blocked";
+    }
+    private void reportBannerReason(String reason){
+        if(!(provider instanceof DemoPrivacyControl)||Objects.equals(reason,bannerReason))return;
+        bannerReason=reason;
+        android.util.Log.i("CrossmathAdsDemo",reason==null?"banner.placed":"banner.suppressed reason="+reason);
     }
     @PluginMethod public void setInlineBanner(PluginCall call){main.post(()->{
         if(!Boolean.TRUE.equals(call.getBoolean("visible",false))){
             inlineBounds=null;hideInline();reconcileBanner();call.resolve();return;
         }
-        if(!active()||current!=null||journal==null||!provider.configured()||!provider.supportsStore()){
+        if(!active()||ime||current!=null||journal==null||!provider.configured()||!provider.supportsStore()){
             if(provider.supportsStore())rejectInline("host or demo SDK is unavailable");
             else hideInline();
             call.resolve();return;
@@ -293,7 +340,11 @@ public class CrossmathAdsPlugin extends Plugin {
     @Override protected void handleOnDestroy(){
         disposed=true;foreground=false;hideInline();
         if(current!=null){Show show=current;current=null;show.lease.finish();resolve(show.call,"cancelled");}
-        if(focus!=null&&bridge.getWebView().getViewTreeObserver().isAlive())bridge.getWebView().getViewTreeObserver().removeOnWindowFocusChangeListener(focus);
+        ViewTreeObserver observer=bridge.getWebView().getViewTreeObserver();
+        if(observer.isAlive()){
+            if(focus!=null)observer.removeOnWindowFocusChangeListener(focus);
+            observer.removeOnPreDrawListener(imeObserver);
+        }
         if(banner!=null)banner.dispose();provider.dispose();
     }
 }
