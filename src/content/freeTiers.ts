@@ -59,3 +59,8 @@ export function validateTierJournal(meta:MetaState):boolean{
   }
   return true;
 }
+
+/** The same pools as normal issuance, with known repeats removed for Race entry. */
+export function remainingFreeTierPuzzles(solved: ReadonlySet<string>): string[] {
+  return freeTiers.flatMap(tier => pools[tier]!.filter(puzzle => !solved.has(puzzle.puzzleId)).map(puzzle => puzzle.puzzleId));
+}

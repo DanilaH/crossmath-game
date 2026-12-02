@@ -48,3 +48,12 @@ summary:focus-visible { outline:3px solid var(--action-ink); outline-offset:2px;
 .daily-streak-records .profile-record { padding:8px; }
 .daily-reminder-offer { padding:10px; gap:6px; }
 .daily-reminder-offer button { min-height:44px; }
+
+#hub[data-screen="calendar"] .calendar-progress {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px;
+}
+#hub[data-screen="calendar"] .calendar-progress > button:only-child { grid-column:1/-1; }
+#hub[data-screen="calendar"] .calendar-progress > button { min-height:44px; min-width:0; font-size:12px; gap:4px; }
+#hub[data-screen="calendar"] .calendar-progress:has(#daily-streak) .goals-entry :is(.goal-segments,.quick-arrow) { display:none; }

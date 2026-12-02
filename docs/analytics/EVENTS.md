@@ -41,6 +41,12 @@ No row is emitted from an ordinary result render. Empty params mean `{}`. Counts
 | reminder_choice | durable one-time choice in Daily after the first qualifying win | choice:enabled/declined | profile/day |
 | reminder_permission_status | Android permission query after the explicit request returns | granted | profile/day. Permission state is independent of alarm delivery |
 | reminder_open | consumed cold or warm intent from a local reminder | empty | profile/day. Opening a notification is independent of accepting a gameplay action |
+| race_offered | opened Race admission surface or visible cadence invitation | surface:home/modes/board/result/rematch | surface/next race index/day or result receipt |
+| race_started | confirmed admission with displayed roster and the actual saved fee | surface,first,fee,policy,mode,tier,pace,botA,botB | race receipt key |
+| race_stars | final receipt with nonzero earned stars per eligible mode and tier | mode,tier,stars | race receipt key/mode/tier |
+| race_finished | durable finish, forfeit or technical cancellation | reason,place,score,botAScore,botBScore,wallSeconds,activeSeconds,mode,tier,fee,prize,net,initialPace,finalPace | race receipt key |
+| race_restored | cold load of a saved race, observed after catch-up and the configured bridge handshake | active | race receipt key |
+| race_anomaly | process clock discontinuity or automatic interstitial omitted while the race is active | reason:clock-rollback/clock-forward/forced-ad-skipped/technical | affected race or result key/condition |
 | quest_set_issued | actual null/new day/new issueIndex transition in confirmed meta.quests | issue | day/issue; issued sets |
 | quest_set_replaced | appended actual replacement record within same issued set | slot | day/issue/replacement index/content; replacements, not renders |
 | quest_set_completed | new actual meta.setReceipts entry | empty | set receipt; paid complete sets |

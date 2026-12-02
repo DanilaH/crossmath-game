@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {createServer} from 'vite';
+import {chromium} from '@playwright/test';
+import {episode,ready,save,serve,tap} from './qa/rc30-harness.mjs';
+
+const out='.test-output/star-race';
+await mkdir(out,{recursive:true});
+const model=await createServer({mode:'release-candidate',server:{middlewareMode:true,watch:null},appType:'custom'});
+const {createSave}=await model.ssrLoadModule('/src/app/model.ts');
+const {getPuzzle}=await model.ssrLoadModule('/src/content/catalog.ts');
+const {campaignRoute}=await model.ssrLoadModule('/src/content/campaign47.ts');
+const {createAttempt,applyCommand}=await model.ssrLoadModule('/src/core/engine.ts');
+const {applyRaceProgress,prepareRace,raceFrame,startRace}=await model.ssrLoadModule('/src/meta/starRace.ts');
+const {prepareExplanation}=await model.ssrLoadModule('/src/help/logic.ts');
+const host=await serve(process.env.RACE_WEB),browser=await chromium.launch();
+const now='2026-12-02T12:00:00Z';
+const errors=[],geometry=[],cases=[];
+function seed(id,{unlocked=true,puzzleId='cm-own-01-013',language='ru',theme='dark',screen='play',coins=120}={}){
+  const s=createSave('race-qa-'+id,now,'UTC','race-board');
+  s.profile.solvedIds=campaignRoute(s).slice(35,unlocked?50:49);
+  s.profile.campaignCursor=campaignRoute(s).indexOf(puzzleId);
+  s.profile.coins=coins;
+  s.attempt=createAttempt(getPuzzle(puzzleId),'race-board');
+  s.meta.screen=screen;
+  Object.assign(s.settings,{language,theme,sound:false,vibration:false,timerVisible:true});
+  return s;
+}
+const open=async(s,options)=>{
+  const opened=await episode(browser,host.url,s,{width:390,height:844,now,protocol:4,
+    config:{commerce:true,offline:true,analytics:'test'},...options});
+  opened.page.on('pageerror',e=>errors.push(e.message));
+  return opened;
+};
+const dimensions=page=>page.evaluate(()=>{
+  const rect=el=>el.getBoundingClientRect();
+  const box=id=>rect(document.getElementById(id));
+  const hit=id=>{const el=document.getElementById(id),r=rect(el);return r.height>=44
+    && r.top>=0&&r.bottom<=innerHeight+1&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));};
+  return {pitch:parseFloat(document.getElementById('board').style.getPropertyValue('--step')),viewport:[innerWidth,innerHeight],
+    gap:box('race-shelf').top-box('screen-header').bottom,reach:[hit('play-goals'),hit('race-strip'),hit('help')],
+    row:[...document.querySelectorAll('#play-screen .tools button')].filter(node=>!node.hidden).map(node=>node.id),
+    board:[box('board').x,box('board').y,box('board').width,box('board').height]};
+});
+async function correct(page){
+  const s=await save(page),puzzle=getPuzzle(s.attempt.puzzleId);
+  const proof=prepareExplanation(puzzle,s.attempt);
+  assert.equal(proof.outcome,'ready');
+  const {cellId,value}=proof.plan.assignments[0];
+  const token=s.attempt.trayOrder.find(id=>!Object.values(s.attempt.placements).includes(id)&&puzzle.tray[Number(id.slice(1))]===value);
+  await tap(page,`[data-token="${token}"]`);
+  await tap(page,`#board [data-cell="${cellId}"]`);
+}
+async function match(page,selector='#race-strip'){
+  await tap(page,selector);
+  await tap(page,'#race-match');
+  await page.locator('#race-start:enabled').waitFor();
+  return page.locator('.race-match .race-contestant').allTextContents();
+}
+try {
+  for(const [width,height] of [[320,480],[360,640],[390,844]]){
+    for(const [language,theme] of ['ru','en'].flatMap(language=>['light','dark'].map(theme=>[language,theme]))){
+      const flags={puzzleId:'cm-own-02-220',language,theme};
+      const size={width,height:height+50,banner:true,config:{commerce:true}};
+      const locked=await open(seed('locked-'+width+language,{...flags,unlocked:false}),size);
+      let before;
+      try{
+        await locked.page.waitForFunction(height=>innerHeight===height,height);
+        assert.equal(await locked.page.locator('#race-strip').isVisible(),false);
+        before=await dimensions(locked.page);
+      }finally{await locked.context.close();}
+      const {page,context}=await open(seed('open-'+width+language,flags),size);
+      try{
+        await page.waitForFunction(height=>innerHeight===height,height);
+        const after=await dimensions(page);
+        assert.ok(after.pitch>=19,JSON.stringify(after));
+        assert.ok(after.gap>=4,JSON.stringify(after));
+        assert.ok(after.reach.every(Boolean),JSON.stringify(after));
+        assert.deepEqual(after.row,['undo','sort','return','help']);
+        assert.equal(await page.locator('#race-shelf .race-runner').count(),0);
+        await tap(page,'#play-goals');
+        await page.locator('#goals-dialog[open]').waitFor();
+        await tap(page,'#goals-close');
+        await tap(page,'#race-strip');
+        await page.locator('#race-dialog[open]').waitFor();
+        if(width===390||width===320)await page.screenshot({path:`${out}/entry-${width}-${language}.png`});
+        await tap(page,'#race-close');
+        assert.deepEqual((await dimensions(page)).board,after.board);
+        geometry.push({width,height,language,theme,before,after});
+      }finally{await context.close();}
+    }
+  }
+
+  {
+    const {page,context}=await open(seed('flow',{screen:'home'}));
+    try{
+      await page.locator('#home-race-open').waitFor();
+      assert.equal(await page.locator('#home-league-open').isVisible(),true);
+      const before=await save(page);
+      const first=await match(page,'#home-race-open');
+      assert.equal(first.length,3);
+      await tap(page,'#race-close');
+      const cancelled=await save(page);
+      assert.equal(cancelled.profile.coins,before.profile.coins);
+      assert.deepEqual(cancelled.attempt,before.attempt);
+      assert.equal(cancelled.meta.starRace?.started??0,0);
+      assert.deepEqual(await match(page,'#home-race-open'),first);
+      await tap(page,'#race-start');
+      await page.locator('#race-strip[data-status=live]').waitFor();
+      const started=await save(page);
+      assert.equal(started.meta.starRace.entry.fee,0);
+      assert.equal(started.profile.coins,before.profile.coins);
+      assert.deepEqual(started.attempt.placements,before.attempt.placements);
+      for(let i=0;i<8;i++){
+        if((await save(page)).attempt.status==='won')break;
+        await correct(page);
+      }
+      const scoring=await save(page);
+      assert.ok(scoring.meta.starRace.active.board.scores[0]>0);
+      await page.locator('#result[data-stage=settled]').waitFor();
+      await tap(page,'#next');
+      await page.locator('#race-strip[data-status=live]').waitFor();
+      await tap(page,'#race-strip');
+      assert.equal(await page.locator('.race-runner').count(),3);
+      await tap(page,'#race-forfeit');
+      await tap(page,'#race-keep');
+      await tap(page,'#race-close');
+      assert.ok((await save(page)).meta.starRace.active);
+      await page.evaluate(()=>window.rc30.background(false));
+      await page.clock.setFixedTime(new Date(Date.parse(now)+300_000));
+      await page.reload();await ready(page);
+      const ended=await save(page);
+      assert.equal(ended.meta.starRace.last.reason,'finish');
+      assert.equal(ended.meta.starRace.active,undefined);
+      assert.equal(ended.meta.starRace.totals.places.reduce((a,b)=>a+b,0),1);
+      assert.ok(ended.meta.starRace.last.end-Date.parse(now)<300_000);
+      await page.waitForFunction(()=>window.rc30.analytics.some(e=>e.name==='race_finished'));
+      const outcomes=await page.evaluate(()=>window.rc30.analytics.filter(e=>e.name==='race_finished'));
+      assert.equal(outcomes.length,1);
+      await tap(page,'#race-strip');
+      await tap(page,'#race-rematch');
+      await tap(page,'#race-match');
+      await tap(page,'#race-start');
+      const paid=await save(page);
+      assert.equal(paid.profile.coins,ended.profile.coins-20);
+      assert.equal(paid.meta.starRace.entry.fee,20);
+      await tap(page,'#race-strip');
+      await tap(page,'#race-forfeit');
+      await tap(page,'#race-abandon');
+      const forfeited=await save(page);
+      assert.equal(forfeited.meta.starRace.last.reason,'forfeit');
+      assert.equal(forfeited.meta.starRace.totals.forfeits,1);
+      assert.equal(forfeited.profile.coins,paid.profile.coins);
+      await tap(page,'#home');
+      await tap(page,'#tab-profile');
+      assert.ok(await page.locator('.race-stats').isVisible());
+      cases.push('home, cancel, stable roster, first free, real solving, details, cold catch-up, paid rematch, explicit forfeit, all-place stats');
+    }finally{await context.close();}
+  }
+  {
+    const at=Date.parse(now);
+    let staged,leadAt,passAt;
+    for(let i=0;i<40&&!staged;i++){
+      let candidate=seed('motion-'+i,{puzzleId:'cm-own-02-220'});
+      assert.equal(startRace(candidate,at,'board',prepareRace(candidate)),true);
+      const puzzle=getPuzzle(candidate.attempt.puzzleId);
+      for(let turn=0;turn<12;turn++){
+        const a=candidate.attempt;
+        const proof=prepareExplanation(puzzle,a);
+        const {cellId,value}=proof.plan.assignments[0];
+        const tokenId=a.trayOrder.find(id=>!Object.values(a.placements).includes(id)&&puzzle.tray[Number(id.slice(1))]===value);
+        const next=structuredClone(candidate);
+        next.attempt=applyCommand(puzzle,a,{type:'PlaceFromTray',tokenId,cellId,commandId:'preload-'+turn,expectedRevision:a.boardRevision}).state;
+        applyRaceProgress(candidate,next,at,0,'move');
+        candidate=next;
+      }
+      assert.equal(candidate.meta.starRace.active.board.scores[0],21);
+      const maxAt=time=>Math.max(...raceFrame(candidate,time).scores.slice(1));
+      for(let ms=70_000;ms<200_000;ms+=100){
+        if(!leadAt&&maxAt(at+ms)===21&&maxAt(at+ms+3500)===21)leadAt=at+ms;
+        if(leadAt&&maxAt(at+ms)===24&&maxAt(at+ms+6500)===24){passAt=at+ms;break;}
+      }
+      if(leadAt&&passAt)staged=candidate;
+      else leadAt=passAt=undefined;
+    }
+    assert.ok(staged,'Found a deterministic prior solving trace and bot timing');
+    const options={now:new Date(leadAt).toISOString(),banner:true,config:{commerce:true}};
+    if(process.env.RACE_CAPTURE==='1')options.video=out;
+    const {page,context}=await open(staged,options);
+    const video=page.video();
+    try{
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.waitForFunction(()=>innerHeight===794);
+      const before=await dimensions(page);
+      await correct(page);
+      await correct(page);
+      await page.locator('#race-notice[data-kind=lead]:visible').waitFor();
+      assert.equal((await save(page)).meta.starRace.active.board.scores[0],23);
+      await page.waitForTimeout(360);
+      await page.clock.setFixedTime(new Date(passAt));
+      await page.locator('#race-notice[data-kind=drop]:visible').waitFor();
+      await page.waitForTimeout(430);
+      await correct(page);
+      await page.locator('#race-notice[data-kind=lead]:visible').waitFor();
+      assert.match(await page.locator('#race-notice').innerText(),/Снова/);
+      assert.deepEqual((await dimensions(page)).board,before.board);
+      for(let step=0;step<4;step++)await correct(page);
+      await page.locator('#race-notice[data-kind=win]:visible').waitFor();
+      const after=await save(page);
+      assert.equal(after.attempt.status,'playing','A race finishes while the ordinary board continues');
+      assert.equal(after.meta.starRace.last.prize,50);
+      assert.equal(after.meta.starRace.last.scores[0],30);
+      assert.equal(after.profile.coins,170);
+      await page.waitForFunction(()=>document.getElementById('wallet-value').textContent==='170');
+      await page.screenshot({path:`${out}/terminal-feel.png`});
+      cases.push('real taps and flights, lead, overtake, regained lead, mid-board 30-star finish and 50-coin payout');
+    }finally{await context.close();}
+    if(video)await video.saveAs(`${out}/race-flow.webm`);
+  }
+
+  assert.deepEqual(errors,[]);
+  await writeFile(`${out}/browser.json`,JSON.stringify({status:'PASS',geometry,cases},
+    null,2)+'\n');
+  console.log(`Star Race browser PASS · ${geometry.length} paired layouts · ${cases.join('; ')}`);
+}finally{await browser.close();await model.close();host.close();}

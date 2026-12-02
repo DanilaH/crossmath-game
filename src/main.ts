@@ -24,6 +24,7 @@ import './ui/menuScreens.css';
 import './ui/rootNavigation.css';
 import './ui/workshopReveal.css';
 import './ui/league.css';
+import './ui/starRace.css';
 import './ui/metaPolish.css';
 import './ui/ux32.css';
 import './ui/playtest36.css';

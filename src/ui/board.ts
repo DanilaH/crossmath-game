@@ -476,6 +476,7 @@ export class BoardView {
     for (const cell of this.puzzle.cells) {
       const fixed = cell.given !== undefined;
       const node = this.part(fixed ? 'span' : 'button', fixed ? 'given' : 'cell', cell.x, cell.y);
+      node.dataset.raceCell=String(cell.id);
       if (fixed) {
         node.textContent = String(cell.given);
         node.classList.toggle('two-digit', node.textContent.length === 2);

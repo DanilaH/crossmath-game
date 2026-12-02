@@ -1,3 +1,4 @@
+import {validateRace} from '../meta/starRace';
 import {discoveryAvailable,discoveryKeys} from '../meta/discovery';
 import type {DiscoveryKey} from '../meta/discovery';
 import {product} from '../product/releaseProfile';
@@ -179,6 +180,7 @@ export function decodeSave(input: unknown): Save {
   // Cosmetics alone may fall back; never discard a valid game or earned receipt.
   if(s.settings.avatarIndex!==undefined && (!Number.isInteger(s.settings.avatarIndex)||s.settings.avatarIndex<0||s.settings.avatarIndex>15))delete s.settings.avatarIndex;
   validateMeta(s);
+  validateRace(s);
   if(!validateCampaignPlan(s))return fail();
   if(s.meta.freeProgress && ![s.meta.freeProgress.relax,s.meta.freeProgress.challenge].every(nonnegative)) return fail();
   validateFreeIssuance(s.meta);

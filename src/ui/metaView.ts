@@ -1,3 +1,6 @@
+import {raceUnlocked} from '../meta/starRace';
+import type {RaceSource} from '../meta/starRace';
+import {raceProfileSummary,raceResultLabel,raceTile} from './starRaceView';
 import {navigationFocus} from './navigationFocus';
 import {discoveryAvailable} from '../meta/discovery';
 import type {DiscoveryKey} from '../meta/discovery';
@@ -101,7 +104,7 @@ export function nextFragmentText(save:Save):string {
   const remaining=workshopTarget(save.profile.solvedIds.length,save.profile.fragments)?.remaining;
   return localize(save.settings.language,`Новых полей до детали: ${remaining??0}`,`New boards until next part: ${remaining??0}`);
 }
-interface Actions { openResultLeague:()=>void; joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; discover:()=>Promise<void>; blocking:(blocked:boolean)=>void; reminderChoice?:(choice:DailyReminderChoice)=>void }
+interface Actions { race?:(source:RaceSource,button:HTMLElement)=>void; raceInvite?:()=>boolean; dismissRaceInvite?:()=>void; openResultLeague:()=>void; joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; discover:()=>Promise<void>; blocking:(blocked:boolean)=>void; reminderChoice?:(choice:DailyReminderChoice)=>void }
 const partsEN = [
   ['Frame','Rods','Left beads','Right beads'],
   ['Tray','Units','Fives','Tens'],
@@ -345,7 +348,9 @@ export class MetaView {
     const actions = el('div', 'resume-actions');
     actions.append(primary, newGame);
     stage.append(actions);
-    if(leagueEnabled){const entry=leagueEntry(save,()=>this.actions.navigate('league'),this.disabled);entry.id='home-league-open';entry.classList.add('home-league');stage.append(entry);}
+    const twin=this.actions.race&&raceUnlocked(save)?el('div','race-twins'):undefined;
+    if(leagueEnabled){const entry=leagueEntry(save,()=>this.actions.navigate('league'),this.disabled);entry.id='home-league-open';entry.classList.add('home-league');(twin??stage).append(entry);}
+    if(twin){twin.append(this.starRaceTile(save,'home'));stage.append(twin);}
     this.root.append(stage);
 
     const quick = el('div', 'home-quick');
@@ -480,7 +485,13 @@ export class MetaView {
       for (const track of freeTracks) games.append(this.freeModeOption(save,track));
     }
     if (endlessEnabled) games.append(this.endlessModeOption(save));
+    if(this.actions.race&&raceUnlocked(save))games.append(this.starRaceTile(save,'modes'));
     this.root.append(games);
+  }
+
+  private starRaceTile(save:Save,source:'home'|'modes'):HTMLButtonElement {
+    const button=raceTile(save,`${source}-race-open`,()=>this.actions.race?.(source,button),this.disabled);
+    return button;
   }
 
   private freeResumeEntry(save:Save,attempt:Save['attempt'],id:string):HTMLButtonElement {
@@ -852,7 +863,10 @@ export class MetaView {
       this.root.append(back);
     }else {
       this.root.append(this.dailyBoard(save,selected));
-      if(save.profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins)this.root.append(this.streakEntry(save));
+      const calendarProgress=el('div','calendar-progress');
+      if(save.profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins)calendarProgress.append(this.streakEntry(save));
+      calendarProgress.append(this.goalsEntry(save,'calendar-goals'));
+      this.root.append(calendarProgress);
       if(this.actions.reminderChoice&&save.meta.dailyReminder===undefined&&save.meta.dailyStreak?.since===save.meta.effectiveDay
         && selected===save.meta.effectiveDay){
         const offer=el('section','hub-panel daily-reminder-offer');
@@ -862,7 +876,7 @@ export class MetaView {
           this.button(this.t('Не сейчас','Not now'),choose('declined'),'daily-reminder-decline'));
         this.root.append(offer);
       }
-      this.root.append(this.goalsEntry(save,'calendar-goals'));
+
     }
   }
 
@@ -1006,6 +1020,8 @@ export class MetaView {
     header.append(leagueAvatar('self',save.settings.avatarIndex??0),identity);
     this.root.append(header);
     if(leagueEnabled)this.root.append(leagueEntry(save,()=>this.actions.navigate('league'),this.disabled,'profile'));
+    const raceSummary=this.actions.race&&raceProfileSummary(save);
+    if(raceSummary)this.root.append(raceSummary);
 
     const overview = el('dl','profile-overview');
     for (const [label, value] of [
@@ -1245,7 +1261,11 @@ export class MetaView {
     const workshop=candidate&&unseen('workshop');
     const showLeague=leagueEnabled&&discoveryAvailable(save,'league')&&!save.leagueReceiptQuarantine?.[r.id]&&!save.leagueReceiptQuarantine?.[`${save.meta.activeSlot}:${r.id}`]&&
       (!!r.league||candidate&&unseen('league'));
-    const key=[r.id,this.language,day,done,paid,!!quests,free,daily,showLeague,workshop,seen?.join(',')].join(':');
+    const race=save.meta.starRace;
+    const raceOutcome=this.actions.race&&race?.last?.attemptId===save.attempt.id?race.last:undefined;
+    const raceDiscovery=Boolean(this.actions.race&&unseen('race'));
+    const raceOffer=Boolean(this.actions.raceInvite?.()&&!raceOutcome&&!raceDiscovery&&!workshop&&!free&&!(showLeague&&unseen('league'))&&!r.rankUps&&!r.dailyTrophyMonth&&!r.badges?.length&&!instrumentAward(r));
+    const key=[r.id,this.language,day,done,paid,!!quests,free,daily,showLeague,workshop,raceOutcome?.id,raceDiscovery,raceOffer,seen?.join(',')].join(':');
     league.disabled=disabled;
     summary.disabled=disabled;
     this.reward.disabled=disabled&&!this.resultAwards.open;
@@ -1337,6 +1357,14 @@ export class MetaView {
       ()=>this.openDifficulty(save,summary)));
     if(workshop)addDiscovery(make('result-workshop-open',this.t('Открыта мастерская','Workshop unlocked'),'workshop',
       ()=>this.actions.navigate('album')));
+    if(raceDiscovery)addDiscovery(make('result-race-discover',this.t('Открыта гонка звёзд','Star Race unlocked'),'race',
+      ()=>this.actions.race?.('result',summary)));
+    if(raceOutcome||raceOffer){
+      const button=this.button(raceOutcome?raceResultLabel(save,raceOutcome):this.t('Гонка звёзд','Star Race'),
+        ()=>{this.closeResultAwards();this.actions.race?.('result',summary);},raceOutcome?'result-race-outcome':'result-race-invite');
+      button.disabled=false;
+      addDiscovery(button);
+    }
     discoveries.hidden=!discoveries.childElementCount;
 
     const single=labels.length===1?direct[0]:undefined;
@@ -1346,6 +1374,15 @@ export class MetaView {
     summary.dataset.caption=caption;
     summary.textContent=caption;
     if(single?.dataset.discovery)summary.dataset.discovery=single.dataset.discovery;else delete summary.dataset.discovery;
+    if(raceOffer&&single?.id==='result-race-invite'){
+      summary.dataset.raceInvite='true';
+      const dismiss=this.button(this.t('Не сейчас','Not now'),()=>this.actions.dismissRaceInvite?.(),'result-race-dismiss');
+      slot.querySelector('#result-race-dismiss')?.remove();
+      slot.append(dismiss);
+    }else{
+      delete summary.dataset.raceInvite;
+      slot.querySelector('#result-race-dismiss')?.remove();
+    }
     const controls=single===this.reward?'card-dialog':single?.id==='result-free'?'game-choice':single?undefined:'result-awards';
     if(controls){
       summary.setAttribute('aria-controls',controls);

@@ -55,9 +55,9 @@ export class SaveRepository {
     let backupRaw:string|null|undefined;
     try{
       if(raw===null)throw Error('No primary save');
-      const parsed=await readSave(raw,this.storage),before=leagueSignature(parsed as Save);
+      const parsed=await readSave(raw,this.storage),before=leagueSignature(parsed as Save),raceBefore=JSON.stringify((parsed as Save).meta?.starRace);
       state=decodeSave(parsed);validPrimary=true;
-      needsWrite=(parsed as {schemaVersion?:unknown}).schemaVersion!==state.schemaVersion||before!==leagueSignature(state);
+      needsWrite=(parsed as {schemaVersion?:unknown}).schemaVersion!==state.schemaVersion||before!==leagueSignature(state)||raceBefore!==JSON.stringify(state.meta.starRace);
     }catch(error){
       if(await this.storage.getItem(SAVE_KEY)!==raw)throw new SaveConflict('Save changed during load');
       if(error instanceof SaveReadUnavailable)throw error;

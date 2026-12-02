@@ -73,6 +73,8 @@ jobs:
       - name: FINAL-SAVE-01 independent audit and exact-base recovery regressions
         run: npx vitest run --mode release-candidate tests/final-rc-audit.test.ts tests/save-recovery.test.ts
       - run: npx vitest run --mode release-candidate tests/playtest51.test.ts tests/playtest52.test.ts
+      - run: npx vitest run --mode release-candidate tests/starRace.test.ts
+      - run: node tools/star-race-balance.mjs
       - run: node tools/monetization27-invariants.mjs
       - run: node tools/league22-model.mjs
       - run: node tools/league22-guru-model.mjs
@@ -121,6 +123,7 @@ jobs:
           check node tools/playtest42-contract.mjs
           check node tools/playtest59-analytics-browser.mjs
           check node tools/playtest59-daily-browser.mjs
+          RACE_CAPTURE=1 check node tools/star-race-browser.mjs
           check node tools/playtest43-preflight.mjs
           check node tools/playtest44-browser.mjs
           check node tools/playtest45-browser.mjs
@@ -204,6 +207,7 @@ jobs:
             .test-output/save33/
             .test-output/playtest34/
             .test-output/playtest36/
+            .test-output/star-race/
             .test-output/playtest37/
             .test-output/playtest38/
             .test-output/playtest39/

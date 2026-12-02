@@ -27,7 +27,7 @@ export class Feedback {
  private readonly buffers=new Map<Sample,AudioBuffer>();
  private readonly pending=new Set<Sample>();
  private readonly haptics=new Haptics();
- private readonly audio=new OneShotPlayer({groups:{ui:{minIntervalMs:25,replacementFadeMs:8},select:{minIntervalMs:25,replacementFadeMs:8},contact:{minIntervalMs:0,replacementFadeMs:8},celebration:{minIntervalMs:0,replacementFadeMs:8}},maxVoices:4,createContext:()=>this.getContext()});
+ private readonly audio=new OneShotPlayer({groups:{ui:{minIntervalMs:25,replacementFadeMs:8},select:{minIntervalMs:25,replacementFadeMs:8},contact:{minIntervalMs:0,replacementFadeMs:8},celebration:{minIntervalMs:0,replacementFadeMs:8},race:{minIntervalMs:0,replacementFadeMs:8}},maxVoices:4,createContext:()=>this.getContext()});
  private reasons:readonly string[]=[];private pendingOff={sound:false,vibration:false};
  private resultGeneration=0;private resultKeys=new Set<ResultCue>();private wood=0;
  private disposed=false;private started=false;
@@ -51,7 +51,7 @@ export class Feedback {
   this.audio.setEligibility({ui:eligible.ui&&settings.sound&&!this.pendingOff.sound,gameplay:eligible.gameplay&&settings.sound&&!this.pendingOff.sound});
   this.haptics.setEligibility(eligible.ui&&settings.vibration&&!this.pendingOff.vibration,eligible.gameplay&&settings.vibration&&!this.pendingOff.vibration);
  }
- private play(key:Sample,channel:'ui'|'gameplay',group:'ui'|'select'|'contact'|'celebration',gain=.27):void {
+ private play(key:Sample,channel:'ui'|'gameplay',group:'ui'|'select'|'contact'|'celebration'|'race',gain=.27):void {
   this.sync();if(!this.settings().sound||this.pendingOff.sound||!feedbackEligibility(this.reasons)[channel]||this.disposed)return;
   const buffer=this.buffers.get(key);if(!buffer){this.load(key);return;}
   const scheduled=this.audio.play({group,channel,gain,buffer});
@@ -78,6 +78,13 @@ export class Feedback {
   this.haptics.pulse(key==='rank-up'?[12,29,12,29,16]:key==='board-win'?[12,35,16]:key==='coin-arrival'?7:10,'gameplay',key==='rank-up'||key==='board-win'?2:1,key==='coin-arrival');
  }
  cancelPresentation(active=false):void{++this.resultGeneration;const owned=active||this.resultKeys.size>0;this.resultKeys.clear();if(owned){this.audio.cancel();this.haptics.cancel();}}
+ raceCue(kind:'match'|'star'|'lead'|'drop'|'win'|'loss'):void {
+  const channels={match:'ui',star:'gameplay',lead:'gameplay',drop:'gameplay',win:'gameplay',loss:'gameplay'} as const;
+  const samples={match:'ui',star:'coin',lead:'league',drop:'return',win:'award',loss:'wrong'} as const;
+  const patterns={match:6,star:7,lead:[8,22,9],drop:[12,18,6],win:[10,25,14,28,18],loss:[14,25,8]};
+  this.play(samples[kind],channels[kind],'race',kind==='win'?.28:kind==='match'?.14:.21);
+  this.haptics.pulse(patterns[kind],channels[kind],kind==='win'?2:1);
+ }
  workshopContact():void{this.play(`wood${this.wood++%3}` as Sample,'ui','contact');this.haptics.pulse(9,'ui',2);}
  dispose():void{this.disposed=true;this.audio.dispose();if(this.context&&this.context.state!=='closed')void this.context.close().catch(()=>{});this.buffers.clear();this.haptics.dispose();}
 }

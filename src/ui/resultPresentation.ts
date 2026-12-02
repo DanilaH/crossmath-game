@@ -79,7 +79,7 @@ export class ResultPresentation {
   private language:Language='ru';
 
   constructor(private readonly state:()=>Save,private readonly cue:(key:ResultCue,generation:number,landing?:boolean)=>void,private readonly cancelCue:(active:boolean)=>void,
-    private readonly board:{lift:()=>number;land:()=>void;clear:()=>void}){
+    private readonly board:{lift:()=>number;land:()=>void;clear:()=>void},private readonly heldRacePrize:(receipt:string)=>number=()=>0){
     for(const id of ['screen-header','xp','wallet-icon','result-body','result-actions'])this.layoutObserver.observe($(id));
     window.addEventListener('resize',this.updateLayout);
     document.addEventListener('visibilitychange',this.visibility);
@@ -165,6 +165,8 @@ export class ResultPresentation {
     this.leagueLabels(r.league,language,true);
   }
 
+  private visibleCoins(a:Active):number{return a.coins+a.projection.racePrize-this.heldRacePrize(a.projection.id);}
+
   private leagueLabels(r:ResultProjection['receipt']['league'],language:Language,settled:boolean):void {
     const gain=document.getElementById('result-league-gain'),place=document.getElementById('result-league-place');
     if($('result-league-open').hidden||!gain||!place)return;
@@ -218,7 +220,7 @@ export class ResultPresentation {
       const transfer=plan[kind],stage=plan.stages.find(stage=>stage.name===kind);
       if(transfer&&stage)transfers.push({kind,plan:transfer,start:stage.start,to:center(bounds[index]!),flights:undefined,arrived:0});
     }
-    const coins=p.coinOrigin??p.after.coins,xp=p.before.xp;
+    const coins=p.coinOrigin??p.after.coins-p.racePrize,xp=p.before.xp;
     this.active={projection:p,language,plan,began:performance.now(),stage:undefined,nextStage:0,events:new Set(),
       bounds,transfers,coins,xp:{part:0,used:0,shown:xp,target:xp,from:xp,changed:0,fullAt:undefined},labels,awardIndex:-1,landingAt};
     this.leagueLabels(p.receipt.league,language,!plan.stages.some(s=>s.name==='league'));
@@ -297,7 +299,7 @@ export class ResultPresentation {
     const xp=a.transfers.find(transfer=>transfer.kind==='xp');
     let part=segments[readout.part];
     if(!part||!xp){
-      writeHudVisual({...a.projection.after,coins:a.coins},a.language);
+      writeHudVisual({...a.projection.after,coins:this.visibleCoins(a)},a.language);
       return;
     }
     if(readout.fullAt!==undefined&&t-readout.fullAt>=rankHoldMs&&segments[readout.part+1]?.rank===part.rank+1){
@@ -307,7 +309,7 @@ export class ResultPresentation {
       readout.shown=readout.target=readout.from=part.from;
       readout.changed=t;
       readout.fullAt=undefined;
-      writeHudVisual({coins:a.coins,rank:part.rank,xp:part.from},a.language);
+      writeHudVisual({coins:this.visibleCoins(a),rank:part.rank,xp:part.from},a.language);
       this.celebrateRank(a,oldRank);
     }
     const arrived=xp.arrived?valueAfterVisualArrival(xp.plan,xp.arrived-1):0;
@@ -320,7 +322,7 @@ export class ResultPresentation {
     const progress=Math.min(1,(t-readout.changed)/105);
     readout.shown=readout.from+(readout.target-readout.from)*(1-(1-progress)**2);
     if(readout.shown===part.to&&readout.part<segments.length-1)readout.fullAt??=t;
-    writeHudVisual({coins:a.coins,rank:part.rank,xp:Math.floor(readout.shown)},a.language,readout.shown);
+    writeHudVisual({coins:this.visibleCoins(a),rank:part.rank,xp:Math.floor(readout.shown)},a.language,readout.shown);
   }
 
   private celebrateRank(a:Active,oldRank:string):void {

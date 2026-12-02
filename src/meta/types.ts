@@ -1,3 +1,4 @@
+import type {RaceState} from './starRace';
 import type {LeagueResultReturn} from './leagueOrigin';
 import type {DiscoveryState} from './discovery';
 import type {ReviewProgress} from '../platform/reviewPolicy';
@@ -37,4 +38,5 @@ export interface MetaState {
   review?:ReviewProgress;
   dailyStreak?:SavedDailyStreak;
   dailyReminder?:DailyReminderChoice;
+  starRace?:RaceState;
 }

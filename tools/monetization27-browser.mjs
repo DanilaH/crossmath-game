@@ -169,7 +169,9 @@ try{
  if(candidate){
   for(const capability of [true,false]){
    const seed=structuredClone(fixtures['before-8']),{context,page}=await episode(seed,{width:320,height:568},{capability,offline:capability});
-   await finishBoard(page);if(demoCommerce)await page.locator('#result[data-stage=settled]').waitFor();assert.equal(await page.locator('#win-rv-bonus:visible').count(),demoCommerce?1:0);if(demoCommerce)assert.equal(await page.locator('#win-rv-bonus').isDisabled(),true);await tap(page,'#next');
+   await finishBoard(page);if(demoCommerce)await page.locator('#result[data-stage=settled]').waitFor();
+   // An offline supported placement stays disabled. A provider without the placement hides it.
+   assert.equal(await page.locator('#win-rv-bonus:visible').count(),demoCommerce&&capability?1:0);if(demoCommerce&&capability)assert.equal(await page.locator('#win-rv-bonus').isDisabled(),true);await tap(page,'#next');
    if(!capability){await page.waitForFunction(()=>window.adsProtocolTest.open);await page.evaluate(()=>window.adsProtocolTest.finish(null));}
    await page.locator('#result').waitFor({state:'hidden'});await context.close();
   }

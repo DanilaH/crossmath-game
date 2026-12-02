@@ -1,3 +1,6 @@
+import {applyRaceProgress,forfeitRace,raceAfterCompletion,raceFrame,raceInvitation,startRace} from '../meta/starRace';
+import {raceTarget} from '../meta/starRaceClock';
+import type {RaceGain,RaceMatch,RaceSource} from '../meta/starRace';
 import {matchesLeagueResult} from '../meta/leagueOrigin';
 import {recentPlaySeconds,recordReviewSession,reviewEligible,reviewMayPrepare} from '../platform/reviewPolicy';
 import type {DailyReminderChoice} from '../meta/dailyEngagement';
@@ -132,6 +135,11 @@ export class GameSession {
     let reserved=false;
     await this.receiveAdWrite(stillActive,async()=>{
       const next=structuredClone(this.state);
+      // The provider does not durably confirm when the fullscreen creative became visible.
+      if(next.meta.starRace?.active){
+        this.measurements.emit(this.state,'race_anomaly',resultId,{reason:'forced-ad-skipped'},'system',null);
+        return;
+      }
       if(!beginInterstitial(next,resultId))return;
       await this.persist(next,0);
       reserved=true;
@@ -147,6 +155,70 @@ export class GameSession {
   }
   constructor(public state: Save, private readonly repository: SaveRepository, private readonly id:()=>string,private readonly now:()=>string=()=>new Date().toISOString(),public measurements:Measurements=disabledMeasurements) {}
   reviewProcess:string|undefined;
+  private raceClock:{wall:number;monotonic:number}|undefined;
+  lastRaceGain:RaceGain={stars:0,equations:[]};
+  readonly raceSession=globalThis.crypto.randomUUID();
+  private restoredRaceId:string|undefined;
+
+  measureRaceRestore():void {
+    if(!this.restoredRaceId||!this.measurements.enabled)return;
+    const id=this.restoredRaceId;
+    this.restoredRaceId=undefined;
+    const state=this.state.meta.starRace;
+    this.measurements.emit(this.state,'race_restored',id,{active:state?.entry?.id===id},'system',null);
+    if(state?.last?.id===id)this.measurements.raceSettlement(this.state,state.last);
+  }
+
+  raceTime():number {
+    const running=this.state.meta.starRace?.active;
+    const wall=Date.parse(this.now());
+    if(!running){this.raceClock=undefined;return wall;}
+    const monotonic=performance.now(),previous=this.raceClock;
+    const projected=previous?previous.wall+Math.floor(monotonic-previous.monotonic):running.board.at;
+    const entry=this.state.meta.starRace!.entry!;
+    if(wall+3000<projected)this.measurements.emit(this.state,'race_anomaly',entry.id+':rollback',{reason:'clock-rollback'},'system',null);
+    if(wall>projected+120_000 && previous)this.measurements.emit(this.state,'race_anomaly',entry.id+':forward',{reason:'clock-forward'},'system',null);
+    const observed=Math.max(wall,running.board.at,projected);
+    if(!previous||observed>previous.wall)this.raceClock={wall:observed,monotonic};
+    return observed;
+  }
+
+  async beginStarRace(match:RaceMatch,source:RaceSource,elapsed=0):Promise<boolean>{
+    if(this.busy||!product.candidate)return false;
+    this.busy=true;
+    try{
+      const next=structuredClone(this.state);
+      if(!startRace(next,this.raceTime(),source,match))return false;
+      next.meta.screen='play';
+      await this.persist(next,elapsed);
+      return true;
+    }finally{this.finishWrite();}
+  }
+
+  async updateStarRace(elapsed=0,abandon=false):Promise<boolean>{
+    const active=this.state.meta.starRace?.active;
+    if(this.busy||!active)return false;
+    const at=this.raceTime();
+    const frame=raceFrame(this.state,at);
+    if(!abandon&&at-active.board.at<25_000&&!frame?.scores.includes(raceTarget))return false;
+    this.busy=true;
+    try{await this.persist(structuredClone(this.state),elapsed,undefined,abandon);return true;}
+    finally{this.finishWrite();}
+  }
+
+  async recordRaceInvitation(dismissed=false):Promise<boolean>{
+    const invite=this.state.meta.starRace?.invite;
+    if(this.busy||!invite||(!dismissed&&!raceInvitation(this.state,this.raceSession))
+      ||dismissed&&(invite.session!==this.raceSession||invite.dismissedDay===this.state.meta.effectiveDay))return false;
+    this.busy=true;
+    try{
+      const next=structuredClone(this.state),slot=next.meta.starRace!.invite;
+      if(dismissed)slot.dismissedDay=next.meta.effectiveDay;
+      else {slot.day=next.meta.effectiveDay;slot.session=this.raceSession;slot.wins=0;}
+      await this.persist(next,0);
+      return true;
+    }finally{this.finishWrite();}
+  }
   private reviewAction:{attemptId:string;at:number}|undefined;
 
   async chooseDailyReminder(choice:DailyReminderChoice):Promise<boolean>{
@@ -174,15 +246,18 @@ export class GameSession {
     }finally{this.finishWrite();}
   }
   async restore(adoptCampaign=false): Promise<void> {
+    this.restoredRaceId??=this.state.meta.starRace?.entry?.id;
     if(adoptCampaign&&!this.state.campaignPlan){
       const next=structuredClone(this.state);
       next.campaignPlan=buildCampaignPlan(next);
       this.busy=true;
       try{await this.persist(next,0);}finally{this.finishWrite();}
-      if(endlessEnabled||this.state.meta.activeSlot!=='endless')return;
+      if(endlessEnabled||this.state.meta.activeSlot!=='endless'){this.measureRaceRestore();return;}
     }
     if (endlessEnabled || this.state.meta.activeSlot !== 'endless') {
       if(!adoptCampaign||!this.state.meta.quests||this.hasDayChange()||this.hasLeagueUpdate())await this.refreshDay();
+      await this.updateStarRace();
+      this.measureRaceRestore();
       return;
     }
     const next = structuredClone(this.state);
@@ -205,20 +280,28 @@ export class GameSession {
 
   private get suspendedAttempt(): boolean { return !endlessEnabled && this.state.attempt.mode === 'endless'; }
 
-  private async persist(next: Save, elapsed: number, cause:MeasurementCause={type:'system'}): Promise<void> {
+  private async persist(next: Save, elapsed: number, cause:MeasurementCause={type:'system'},abandonRace=false): Promise<void> {
     next.attempt.elapsedPlaying+=Math.max(0,elapsed);
     recordTime(next,this.state.attempt.mode,elapsed);
     const lastAction=this.reviewAction;
     if(this.reviewProcess&&lastAction?.attemptId===this.state.attempt.id&&this.state.attempt.status==='playing'){
       recordReviewSession(next,this.reviewProcess,recentPlaySeconds(lastAction.at,performance.now(),elapsed));
     }
-    const timestamp=this.now();refreshDay(next,timestamp);next=settleCompletion(next,timestamp);
+    const timestamp=this.now(),raceTime=this.raceTime();
+    const raceEvent=cause.type==='command'
+      ? cause.action==='PlaceFromTray'||cause.action==='MoveCell'?'move':cause.action==='Undo'||cause.action==='ReturnToTray'?'undo':undefined
+      : cause.type==='help'&&cause.receipt.outcome==='applied'?'help':undefined;
+    const gain=product.candidate||next.meta.starRace?.active?applyRaceProgress(this.state,next,raceTime,elapsed,raceEvent):{stars:0,equations:[]};
+    if(abandonRace)forfeitRace(next,raceTime);
+    refreshDay(next,timestamp);next=settleCompletion(next,timestamp);
+    raceAfterCompletion(this.state,next);
     const medal=leagueEnabled&&next.meta.screen==='league'?next.league?.history.at(-1):undefined;
     const revealId=medal?.presented===false?medal.id:undefined;
     if(revealId)medal!.presented=true;
     next.revision=this.state.revision+1;
     const before=this.state;
     this.state=await this.repository.commit(this.state,next);
+    this.lastRaceGain=gain;
     if(this.reviewProcess&&(cause.type==='command'||cause.type==='help'&&cause.receipt.outcome==='applied')){
       this.reviewAction={attemptId:this.state.attempt.id,at:performance.now()};
     }

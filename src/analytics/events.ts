@@ -1,3 +1,5 @@
+import type {RaceResult,RaceSource} from '../meta/starRace';
+import type {RaceStrength} from '../meta/starRaceClock';
 import type { Save, HelpReceipt } from '../app/model';
 import type { Attempt, BoardAction } from '../core/types';
 import { getPuzzle } from '../content/catalog';
@@ -13,6 +15,12 @@ export interface EventParams {
  first_playable_open:Record<string,never>;
  conscious_play_day:Record<string,never>;
  review_request:Record<string,never>; review_flow:{phase:'prepare'|'launch';status:ReviewStatus};
+ race_offered:{surface:RaceSource};
+ race_started:{surface:RaceSource;first:boolean;fee:number;policy:string;mode:'campaign'|'free';tier:RaceResult['tier'];pace:number;botA:RaceStrength;botB:RaceStrength};
+ race_stars:{mode:'campaign'|'free';tier:RaceResult['tier'];stars:number};
+ race_finished:{reason:RaceResult['reason'];place:number|null;score:number;botAScore:number;botBScore:number;wallSeconds:number;activeSeconds:number;mode:'campaign'|'free';tier:RaceResult['tier'];fee:number;prize:number;net:number;initialPace:number;finalPace:number};
+ race_restored:{active:boolean};
+ race_anomaly:{reason:'clock-rollback'|'clock-forward'|'forced-ad-skipped'|'technical'};
  daily_streak_extended:{count:number;best:number};
  reminder_choice:{choice:'enabled'|'declined'}; reminder_permission_status:{granted:boolean}; reminder_open:Record<string,never>;
  puzzle_started_by_player:{entry:'new'|'preissued'};
@@ -48,6 +56,9 @@ export type MeasurementCause=
 
 const fields:{[K in EventName]:readonly (keyof EventParams[K])[]}={
  first_playable_open:[],conscious_play_day:[],review_request:[],review_flow:['phase','status'],puzzle_started_by_player:['entry'],puzzle_resumed_by_player:[],puzzle_first_action:['activeSeconds','latencyMs'],puzzle_completed:['first','activeSeconds','assisted','coins','xp'],
+ race_offered:['surface'],race_started:['surface','first','fee','policy','mode','tier','pace','botA','botB'],
+ race_stars:['mode','tier','stars'],race_finished:['reason','place','score','botAScore','botBScore','wallSeconds','activeSeconds','mode','tier','fee','prize','net','initialPace','finalPace'],
+ race_restored:['active'],race_anomaly:['reason'],
  daily_streak_extended:['count','best'],reminder_choice:['choice'],reminder_permission_status:['granted'],reminder_open:[],
  puzzle_summary:['reason','activeSeconds','coverage','mistakes','undo','explain','reveal'],puzzle_left:['destination'],puzzle_parked:['destination'],puzzle_restarted:[],
  help_requested:['kind','quoteCoins','quoteCredits','balanceCoins','balanceCredits','available'],help_outcome:['kind','outcome','stage','coinsDebited','creditsDebited'],reward_settled:['kind','target','coins','credits','lives'],
@@ -98,6 +109,30 @@ export class Measurements {
    }).catch(()=>undefined).finally(()=>{--this.inFlight;});
   }catch{/* optional measurement must not change a commit/UI result */}
  }
+ raceOffer(save:Save,surface:RaceSource,opportunity?:string):void {
+  const generation=save.meta.starRace?.started??0;
+  this.emit(save,'race_offered',opportunity??`${surface}:${generation}:${save.meta.effectiveDay}`,{surface},'system',null);
+ }
+ private raceCommitted(before:Save,after:Save):void {
+  const state=after.meta.starRace,prior=before.meta.starRace;
+  const entry=state?.entry,active=state?.active;
+  if(entry&&active&&entry.id!==prior?.entry?.id)this.emit(after,'race_started',entry.id,{
+    surface:entry.source,first:entry.first,fee:entry.fee,policy:entry.policy,mode:entry.mode,tier:entry.tier,pace:active.initialPace,
+    botA:active.opponents[0].strength,botB:active.opponents[1].strength,
+  },'system',null);
+  const result=state?.last;
+  if(result&&result.id!==prior?.last?.id)this.raceSettlement(after,result);
+ }
+ raceSettlement(after:Save,result:RaceResult):void {
+  this.emit(after,'race_finished',result.id,{reason:result.reason,place:result.place,score:result.scores[0],
+    botAScore:result.scores[1],botBScore:result.scores[2],wallSeconds:(result.end-result.start)/1000,
+    activeSeconds:result.activeSeconds,mode:result.mode,tier:result.tier,fee:result.fee,prize:result.prize,net:result.net,
+    initialPace:result.initialPace,finalPace:result.finalPace},'system',null);
+  for(const [group,stars] of Object.entries(result.gains)){
+    const [mode,tier]=group.split(':') as [RaceResult['mode'],RaceResult['tier']];
+    this.emit(after,'race_stars',`${result.id}:${group}`,{mode,tier,stars},'system',null);
+  }
+ }
  playable(save:Save):void {
   if(!this.sink||save.meta.screen!=='play'||save.attempt.mode==='endless'||save.attempt.status!=='playing'||save.attempt.userPaused)return;
   const c=this.counts(save.attempt);if(c.presentedAt===null)c.presentedAt=performance.now();
@@ -127,6 +162,7 @@ export class Measurements {
  committed(before:Save,after:Save,cause:MeasurementCause,elapsed:number):void {
   if(!this.sink)return;
   try{
+   this.raceCommitted(before,after);
    const a=after.attempt,b=before.attempt;
    if(cause.type==='command'||cause.type==='help'&&cause.receipt.outcome==='applied'){
     const c=this.counts(b);if(!c.started)this.start({...after,attempt:b},'first-action','preissued',!pristine(b));

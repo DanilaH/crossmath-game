@@ -15,6 +15,7 @@ export interface ResultProjection {
   readonly before:HudProfile;
   readonly after:HudProfile;
   readonly coinOrigin:number|undefined;
+  readonly racePrize:number;
   readonly xpSegments:readonly XpSegment[];
   readonly quests:readonly GoalProgress[];
   readonly goalDetails:readonly Readonly<{id:string;from:number;to:number;target:number;paid:boolean}>[];
@@ -36,7 +37,9 @@ export function resultProjection(before:Save,after:Save,quests:readonly GoalProg
   if(!r||r.id===before.result?.id||r.attemptId!==after.attempt.id||after.attempt.status!=='won')return;
   const debit=Object.entries(after.helpReceipts).reduce((sum,[id,receipt])=>sum+(!before.helpReceipts[id]&&receipt.outcome==='applied'?receipt.costCoins:0),0);
   const origin=before.profile.coins-debit;
-  const coinOrigin=origin>=0&&after.profile.coins-origin===r.coins?origin:undefined;
+  const race=after.meta.starRace?.last;
+  const racePrize=race?.id!==before.meta.starRace?.last?.id&&race?.attemptId===r.attemptId&&race.reason==='finish'?race.prize:0;
+  const coinOrigin=origin>=0&&after.profile.coins-origin===r.coins+racePrize?origin:undefined;
   const segments:XpSegment[]=[];
   let gain=after.profile.xp-before.profile.xp;
   // The threshold curve is bounded; sum its changing prefix, then its constant tail.
@@ -58,7 +61,7 @@ export function resultProjection(before:Save,after:Save,quests:readonly GoalProg
       ?[Object.freeze({id:slot.goalId,from:old.progress,to:slot.progress,target:slot.target,paid:!old.paid&&slot.paid})]:[];
   }):[];
   const rare=!!(r.fragments||r.badges?.length||r.dailyTrophyMonth||r.unlockedModes?.length||quests.length||goalDetails.length||trackChanged);
-  return Object.freeze({id:r.id,attemptId:r.attemptId,receipt:freezeSnapshot(structuredClone(r)),profileKey:JSON.stringify(after.profile),before:profile(before),after:profile(after),coinOrigin,xpSegments:Object.freeze(segments.map(s=>Object.freeze(s))),quests:Object.freeze(quests.map(q=>Object.freeze({...q}))),goalDetails:Object.freeze(goalDetails),trackChanged,league,rare});
+  return Object.freeze({id:r.id,attemptId:r.attemptId,receipt:freezeSnapshot(structuredClone(r)),profileKey:JSON.stringify(after.profile),before:profile(before),after:profile(after),coinOrigin,racePrize,xpSegments:Object.freeze(segments.map(s=>Object.freeze(s))),quests:Object.freeze(quests.map(q=>Object.freeze({...q}))),goalDetails:Object.freeze(goalDetails),trackChanged,league,rare});
 }
 
 export function xpProjection(projection:ResultProjection,ratio:number,continuous=false):Pick<HudProfile,'rank'|'xp'> {

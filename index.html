@@ -23,6 +23,9 @@
   <button id="tab-profile" type="button"><span data-en="Profile">Профиль</span></button>
 </nav>
 <section id="play-screen" aria-labelledby="level">
+  <div id="race-shelf">
+    <span id="race-goals-slot"></span>
+    <div class="race-center">
   <div class="play-stats">
     <h1 id="level" tabindex="-1" hidden></h1>
     <p id="play-context" hidden></p>
@@ -30,6 +33,13 @@
     <p id="play-time" hidden></p>
     <p id="run-status" hidden></p>
     <p id="run-kind" hidden></p>
+  </div>
+      <div id="race-notice" role="status" hidden></div>
+    </div>
+    <button id="race-strip" type="button" aria-haspopup="dialog" aria-controls="race-dialog" hidden>
+      <span class="race-star" aria-hidden="true">★</span>
+      <span class="race-strip-copy"><span data-en="Star Race">Гонка звёзд</span><strong id="race-score"></strong><span class="race-meter" aria-hidden="true"><i></i></span></span>
+    </button>
   </div>
   <div class="play-area">
   <section class="boardpad" aria-label="Арифметическое поле" data-en-label="Puzzle board">
@@ -85,6 +95,7 @@
  </div>
 </section>
 <div id="result-flights" aria-hidden="true"></div>
+<div id="race-flights" aria-hidden="true"></div>
 </section>
 <section class="error" id="save-error" hidden role="alert"><p id="save-error-text"></p><button id="retry" type="button" data-en="Retry">Повторить</button><button id="reload" type="button" data-en="Reload saved game">Восстановить сохранение</button></section>
 <p class="storage-note" id="storage-note" role="status"></p>
@@ -151,6 +162,11 @@
     <button id="ad-hint" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg><span id="ad-hint-label"></span></button>
     <p id="ad-hint-status" role="status" hidden></p>
   </div>
+</dialog>
+<dialog id="race-dialog" aria-labelledby="race-dialog-title">
+ <h2 id="race-dialog-title" data-en="Star Race">Гонка звёзд</h2>
+ <div id="race-dialog-content"></div>
+ <button id="race-close" type="button" class="hub-button" data-en="Close">Закрыть</button>
 </dialog>
 <dialog id="goals-dialog" aria-labelledby="goals-title"><h2 id="goals-title"></h2><div id="goals-body"></div><button class="primary" id="goals-close" type="button" data-en="Close">Закрыть</button></dialog>
 <dialog id="avatar-dialog" aria-labelledby="avatar-title"><h2 id="avatar-title" data-en="Avatar">Аватар</h2><div id="avatar-grid"></div><p id="avatar-error" role="status" hidden></p><button id="avatar-close" class="hub-button" type="button" data-en="Cancel">Отмена</button></dialog>
