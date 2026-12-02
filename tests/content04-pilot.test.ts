@@ -53,12 +53,12 @@ it('admits the numeric-variety bank using actual production parser, independent 
    assert.equal(answer.filter(v=>v===1).length,Number(meta.one));
    assert.deepEqual([...p.tray].sort((a,b)=>a-b),p.cells.filter(c=>c.given===undefined).map(c=>answer[c.id]!).sort((a,b)=>a-b));
    for(const c of p.cells)if(c.given!==undefined)assert.equal(c.given,answer[c.id]);
-   for(const e of p.equations){const [a,b,c]=e.cells.map(id=>answer[id]!);assert(({'+':a!+b!===c,'-':a!-b!===c,'*':a!*b!===c,'/':b!*c!===a})[e.op]);if(e.op==='*'||e.op==='/')assert(![a,b,c].includes(1));}
+   for(const e of p.equations){const a=answer[e.cells[0]]!,b=answer[e.cells[1]]!,c=answer[e.cells[2]]!;assert(({'+':a+b===c,'-':a-b===c,'*':a*b===c,'/':b*c===a})[e.op]);if(e.op==='*'||e.op==='/')assert(![a,b,c].includes(1));}
    const unique=countSolutions(p);assert.deepEqual(unique,{count:1,exhausted:false},'runtime independent uniqueness');
    const empty=prove(p,answer,false),prefix=prove(p,answer,true);
    if(meta.directClass)assert.equal(empty.nonDirect,0,'direct class');else assert(empty.nonDirect>0,'non-direct class retained');
    passed.push({id,group:meta.group,one:meta.one,newShape:meta.newShape,shape:boardShape(p),empty,prefix});
-   const key=meta.group+':'+meta.one;const limit=wanted[meta.group]!*(meta.one?.2:.8);
+   const key=meta.group+':'+meta.one;const limit=wanted[meta.group]!*(meta.one ? 0.2 : 0.8);
    const sk=meta.group+':'+boardShape(p);if((quota.get(key)??0)>=limit||(shapes.get(sk)??0)>=5)continue;
    quota.set(key,(quota.get(key)??0)+1);shapes.set(sk,(shapes.get(sk)??0)+1);selected.push(p);selectedAnswers[id]=answers[id]!;
   }catch(e){rejected.push({id,group:provenance[id]?.group,reason:String(e)});}
