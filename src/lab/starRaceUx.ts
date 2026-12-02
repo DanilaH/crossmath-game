@@ -59,7 +59,11 @@ const answers=solutions as Record<string,{answer:number[]}>;
 let scene:Scene='home',mode:RunMode='campaign',tier:Difficulty='standard',index=0,puzzle=getPuzzle(bank.standard[0]!),attempt=createAttempt(puzzle,crypto.randomUUID(),'campaign');
 let race:Race|null=null,previewBots:Bot[]|null=null,wallet=186,freeUsed=false,rating=12,completed=15,ordinaryWins=0,offerDue=true,collision=false,hideRace=false,showResult=false,animating=false,epoch=0,matchEpoch=0,offset=0,adPauseAt:number|null=null,adPaused=0;
 let audioGen=0,lastLead=1,seenNear=false,suppressClose=false,readying=false,lastPaintKey='',resultBase=15,lastResultId='',lastTerminalId='';
-let pendingGain=0,starFlights:HTMLElement[]=[];
+let pendingGain=0,pendingPrize=0,terminalBoardId='',presentedTerminal='',starFlights:HTMLElement[]=[];
+const activeFlights=new Map<HTMLElement,Animation>(),solved=new Set<string>();
+const setText=(n:HTMLElement,value:string)=>{if(n.textContent!==value)n.textContent=value;};
+const showRaceStrip=()=>Boolean(race&&(!race.outcome||terminalBoardId===attempt.id))&&!hideRace;
+const showTerminal=()=>Boolean(race?.outcome&&terminalBoardId===attempt.id);
 const target=30,fee=20;
 const prizeFor=(place:number)=>place===1?50:place===2?20:0;
 const now=()=> (adPauseAt??Date.now())+offset-adPaused;
@@ -73,7 +77,7 @@ function button(label:string,action:()=>void,primary=false,id=''):HTMLButtonElem
 function line(p:HTMLElement,s:string,cls=''){p.append(el('p',cls,s));}
 function close(){if(dialog.open)dialog.close();}
 function open(title:string,body:(p:HTMLDivElement)=>void,kind='detail',closer=true){
- if(dialog.open){suppressClose=true;dialog.close();}
+ cancelFlights();if(dialog.open){suppressClose=true;dialog.close();}
  dialog.replaceChildren();dialog.dataset.kind=kind;const h=el('h2','',title);dialog.append(h);
  const p=el('div','race-lab-stack');dialog.append(p);body(p);
  if(closer)p.append(button(t('Закрыть','Close'),close,false,'race-close'));
@@ -97,9 +101,9 @@ function makeBots():Bot[]{
   return {name:names[(nameIndex+i*37)%names.length]!,avatar:(avatar+i*7+1)%16,level,style,events};
  });
 }
-function cancelFlights(){motion.cancelAll();flights.replaceChildren();starFlights=[];pendingGain=0;}
+function cancelFlights(){motion.cancelAll();for(const a of activeFlights.values())a.cancel();activeFlights.clear();flights.replaceChildren();starFlights=[];pendingGain=0;pendingPrize=0;if(race?.outcome)presentedTerminal=race.id;}
 function paintRace(){
- const r=race,show=Boolean(r)&&!hideRace&&scene==='play';strip.hidden=!show;
+ const r=race,show=showRaceStrip()&&scene==='play';strip.hidden=!show;
  if(!r){$('race-tracks').replaceChildren();return;}
  const key=r.id+':'+settings.language;
  if(lastPaintKey!==key){lastPaintKey=key;$('race-tracks').replaceChildren();
@@ -110,17 +114,17 @@ function paintRace(){
    lane.append(name,track,el('span','race-runner-points'));$('race-tracks').append(lane);
   }
  }
- const p=r.outcome?.place??place(r.scores);
- const terminal=Boolean(r.outcome),shownScore=Math.max(0,r.scores[0]-pendingGain);
+ const terminal=Boolean(r.outcome&&(pendingGain===0||r.outcome.place!==1)),shownScore=Math.max(0,r.scores[0]-pendingGain);
+ const p=terminal?r.outcome!.place:place([shownScore,r.scores[1],r.scores[2]]);
  strip.dataset.status=terminal?(p===1?'won':'lost'):'active';
  strip.dataset.danger=String(!terminal&&Math.max(r.scores[1],r.scores[2])>=r.target-5);
- $('race-kicker').textContent=terminal?(p===1?t('Победа!','Victory!'):t('Гонка окончена','Race finished')):t('Гонка звёзд','Star Race');
- $('race-score').textContent=terminal?(r.outcome!.prize?'+'+r.outcome!.prize+' '+t('монет','coins'):t('Без приза','No prize')):'★ '+shownScore+'/'+r.target;
- $('race-place').textContent=t(p+'-е место','Place '+p);
+ setText($('race-kicker'),terminal?(p===1?t('Победа!','Victory!'):t('Гонка окончена','Race finished')):modeText()+' · '+tierText());
+ setText($('race-score'),terminal?(r.outcome!.prize?'+'+r.outcome!.prize+' '+t('монет','coins'):t('Без приза','No prize')):'★ '+shownScore+'/'+r.target);
+ setText($('race-place'),t(p+'-е место','Place '+p));
  const values=[shownScore,r.scores[1],r.scores[2]];
  for(const [i,lane] of Array.from($('race-tracks').children).entries()){
-  (lane as HTMLElement).style.setProperty('--progress',Math.min(100,values[i]!/r.target*100)+'%');
-  (lane.querySelector('.race-runner-points') as HTMLElement).textContent=String(values[i]);
+  const v=Math.min(100,values[i]!/r.target*100)+'%';if((lane as HTMLElement).style.getPropertyValue('--progress')!==v)(lane as HTMLElement).style.setProperty('--progress',v);
+  setText(lane.querySelector('.race-runner-points') as HTMLElement,String(values[i]));
  }
  strip.setAttribute('aria-label',t('Гонка: ','Race: ')+scoreText(r)+' · '+t(p+'-е место','place '+p));
  const tile=document.getElementById('race-home');if(tile){tile.querySelector('small')!.textContent=terminal?t(p+'-е место · итог','Place '+p+' · result'):t('Продолжить · ','Continue · ')+scoreText(r);}
@@ -136,11 +140,17 @@ function accent(node:HTMLElement,kind:'rise'|'near'|'win'|'loss'){
 function terminal(at:number,p:number){
  const r=race;if(!r||r.outcome)return;
  r.outcome={at,place:p,prize:prizeFor(p)};
- wallet+=r.outcome.prize;
+ wallet+=r.outcome.prize;terminalBoardId=attempt.id;
  rating=Math.max(1,rating+(p===1?1:p===3?-1:0));lastTerminalId=r.id;
- paintRace();if(scene==='play'&&!dialog.open&&!document.hidden){accent(strip,p===1?'win':'loss');cue(p===1?'award':'league-rise');if(r.outcome.prize&&!settings.reducedMotion)coinFlight(r.outcome.prize);}
- $('wallet-value').textContent=String(wallet);
+ if(p===1&&pendingGain>0){pendingPrize=r.outcome.prize;paintRace();}else presentTerminal();
  if(showResult)paintResult();
+}
+function presentTerminal(){
+ const r=race;if(!r?.outcome||presentedTerminal===r.id)return;presentedTerminal=r.id;const p=r.outcome.place,amount=r.outcome.prize;
+ paintRace();const visible=scene==='play'&&!dialog.open&&!document.hidden&&showRaceStrip();
+ if(visible){accent(strip,p===1?'win':'loss');cue(p===1?'award':'league-rise');}
+ if(visible&&amount&&!settings.reducedMotion){pendingPrize=amount;const id=r.id;coinFlight(amount,()=>{if(race?.id!==id)return;pendingPrize=0;setText($('wallet-value'),String(wallet));cue('coin-arrival');});}
+ else{pendingPrize=0;setText($('wallet-value'),String(wallet));}
 }
 function advance(until=now(),includeEqual=true){
  const r=race;if(!r||r.outcome)return;
@@ -158,16 +168,16 @@ function advance(until=now(),includeEqual=true){
  }
  lastLead=rank;seenNear=near;paintRace();
 }
-function coinFlight(amount:number){
- const from=strip.getBoundingClientRect(),to=$('wallet').getBoundingClientRect();if(!from.width||!to.width)return;
- fly(from.left+from.width*.3,from.top+from.height/2,to.left+to.width/2,to.top+to.height/2,'+'+amount+' ●','coin',380,()=>cue('coin-arrival'));
+function coinFlight(amount:number,done:()=>void){
+ const from=strip.getBoundingClientRect(),to=$('wallet').getBoundingClientRect();if(!from.width||!to.width){done();return;}
+ fly(from.left+from.width*.3,from.top+from.height/2,to.left+to.width/2,to.top+to.height/2,'+'+amount+' ●','coin',380,done);
 }
 function fly(x:number,y:number,tx:number,ty:number,label:string,kind:string,duration:number,done:()=>void){
  const n=el('span','race-particle '+kind,label);n.style.left=x+'px';n.style.top=y+'px';flights.append(n);
  starFlights.push(n);
- const finish=()=>{n.remove();starFlights=starFlights.filter(e=>e!==n);done();};
- const a=n.animate([{transform:'translate(-50%,-50%) scale(.7)',opacity:.4},{transform:'translate(-50%,-50%) translate('+((tx-x)*.2)+'px,'+((ty-y)*.42-16)+'px) scale(1.12)',opacity:1,offset:.24},{transform:'translate(-50%,-50%) translate('+(tx-x)+'px,'+(ty-y)+'px) scale(.65)',opacity:1}],{duration,easing:'cubic-bezier(.16,.72,.28,1)',fill:'none'});
- a.onfinish=finish;a.oncancel=()=>{n.remove();starFlights=starFlights.filter(e=>e!==n);};
+ const finish=()=>{activeFlights.delete(n);n.remove();starFlights=starFlights.filter(e=>e!==n);done();};
+ const a=n.animate([{transform:'translate(-50%,-50%) scale(.7)',opacity:.4},{transform:'translate(-50%,-50%) translate('+((tx-x)*.2)+'px,'+((ty-y)*.42-16)+'px) scale(1.12)',opacity:1,offset:.24},{transform:'translate(-50%,-50%) translate('+(tx-x)+'px,'+(ty-y)+'px) scale(.65)',opacity:1}],{duration,delay:kind==='star'?105:0,easing:'cubic-bezier(.16,.72,.28,1)',fill:'backwards'});
+ activeFlights.set(n,a);a.onfinish=finish;a.oncancel=()=>{activeFlights.delete(n);n.remove();starFlights=starFlights.filter(e=>e!==n);};
 }
 function starGain(before:typeof attempt,after:typeof attempt,action:BoardAction|'help',at:number){
  const r=race;if(!r||r.outcome)return;
@@ -190,7 +200,7 @@ function starGain(before:typeof attempt,after:typeof attempt,action:BoardAction|
    pendingGain+=gain;const run=r.id;const start=epoch;paintRace();
    fly(src.left+src.width/2,src.top+src.height/2,dst.left+dst.width/2,dst.top+dst.height/2,'★ +'+gain,'star',300,()=>{
     if(race?.id!==run||epoch!==start)return;
-    pendingGain=Math.max(0,pendingGain-gain);paintRace();accent(strip,'rise');if(!race.outcome)cue('league-rise');
+    pendingGain=Math.max(0,pendingGain-gain);paintRace();accent(strip,'rise');if(!race.outcome)cue('league-rise');else if(pendingGain===0)presentTerminal();
    });
   }else{paintRace();if(!r.outcome)cue('league-rise');}
   if(r.scores[0]>=r.target){terminal(at,1);return;}
@@ -212,7 +222,7 @@ function renderHome(){
   const quick=el('div','home-quick');for(const [label,cls,icon,sub] of [[t('Задача дня','Daily'),'quick-daily','calendar',t('Сегодня','Today')],[t('Мастерская','Workshop'),'quick-workshop','workshop','2/4']] as const){const b=button('',()=>open(label,p=>line(p,t('Макет раздела','Section fixture'))));b.classList.add(cls);const art=menuIcon(icon);art.classList.add('race-quick-art');const copy=el('span','quick-copy');copy.append(el('strong','',label),el('span','quick-status',sub));b.append(art,copy);quick.append(b);}hub.append(quick);
  }else if(scene==='modes'){
   hub.append(el('h1','',t('Режимы','Modes')));
-  const modes=el('section','hub-panel');modes.append(button(t('Кампания · продолжить','Campaign · continue'),()=>{mode='campaign';goPlay();},true),button(t('Свободная игра · 4 сложности','Free Play · 4 difficulties'),chooseMode));hub.append(modes);
+  const modes=el('section','hub-panel');modes.append(button(t('Кампания · продолжить','Campaign · continue'),()=>selectMode('campaign',tier),true),button(t('Свободная игра · 4 сложности','Free Play · 4 difficulties'),chooseMode));hub.append(modes);
   const offer=el('section','hub-panel race-mode-offer');offer.append(el('span','race-star-icon','★'),el('h2','',t('Гонка звёзд','Star Race')));
   line(offer,t('Решайте примеры быстрее двух соперников.','Solve equations faster than two opponents.'));offer.append(button(race&&!race.outcome?t('Продолжить гонку','Continue race'):t('Участвовать','Join'),detail,true,'race-modes'));hub.append(offer);
  }else if(scene==='daily'||scene==='profile'){
@@ -222,10 +232,15 @@ function renderHome(){
  }
  paintRace();
 }
+function selectMode(next:RunMode,d:Difficulty){
+ if(next===mode&&d===tier){close();goPlay();return;}
+ const change=()=>{mode=next;tier=d;index=-1;newBoard();close();goPlay();};
+ if(Object.keys(attempt.placements).length&&attempt.status==='playing')open(t('Сменить поле?','Change board?'),p=>{line(p,t('В этом макете сохранится только выбранное поле. В игре потребуется сохранить или явно заменить текущую партию.','This lab retains only the selected board. Production must park or explicitly replace the current attempt.'));p.append(button(t('Сменить','Change'),change,true));});else change();
+}
 function chooseMode(){
  open(t('Продолжить игру','Continue game'),p=>{
-  p.append(button(t('Кампания · текущее поле','Campaign · current board'),()=>{mode='campaign';close();goPlay();},true));
-  for(const d of ['easy','standard','hard','expert'] as const)p.append(button(({easy:t('Лёгкая','Easy'),standard:t('Средняя','Medium'),hard:t('Сложная','Hard'),expert:t('Экспертная','Expert')})[d],()=>{mode='free';tier=d;index=-1;newBoard();close();goPlay();}));
+  p.append(button(t('Кампания · текущее поле','Campaign · current board'),()=>selectMode('campaign',tier),true));
+  for(const d of ['easy','standard','hard','expert'] as const)p.append(button(({easy:t('Лёгкая','Easy'),standard:t('Средняя','Medium'),hard:t('Сложная','Hard'),expert:t('Экспертная','Expert')})[d],()=>selectMode('free',d)));
  },'mode');
 }
 function podium(p:HTMLElement){
@@ -283,14 +298,14 @@ function matching(){
   },two+350);
  },'matching',false);
 }
-function playSample(key:string,volume:number){if(!settings.sound||document.hidden)return;const a=new Audio(new URL('audio/'+key+'.wav',document.baseURI).href);a.volume=volume;void a.play().catch(()=>{});}
+function playSample(key:string,volume:number){if(!settings.sound||document.hidden)return;const embedded=(window as Window&{__raceAudio?:Record<string,string>}).__raceAudio?.[key];const a=new Audio(embedded??new URL('audio/'+key+'.wav',document.baseURI).href);a.volume=volume;void a.play().catch(()=>{});}
 function startRace(roster:Bot[]){
  const cost=freeUsed?fee:0;if(wallet<cost||document.hidden){close();return;}
  matchEpoch++;close();readying=true;scene='play';showResult=false;render();
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
   if(document.hidden||scene!=='play'){readying=false;render();return;}
   wallet-=cost;freeUsed=true;previewBots=null;
-  race={id:crypto.randomUUID(),started:now(),fee:cost,target,bots:roster,scores:[0,0,0],credited:new Set(),cursors:[0,0],outcome:null,rating};
+  terminalBoardId='';presentedTerminal='';race={id:crypto.randomUUID(),started:now(),fee:cost,target,bots:roster,scores:[0,0,0],credited:new Set(),cursors:[0,0],outcome:null,rating};
   evaluate(puzzle,attempt).forEach((s,i)=>{if(s==='valid')race!.credited.add(puzzle.puzzleId+':'+i);});
   readying=false;offerDue=false;lastLead=1;seenNear=false;pendingGain=0;render();accent(strip,'rise');cue('award');
  }));
@@ -306,16 +321,16 @@ function paintResult(){
  if(race&&!race.outcome)cluster.append(button('★ '+scoreText(race),detail,false,'race-result-action'));
  if(!race&&offerDue&&!collision)cluster.append(button(t('★ Первая гонка бесплатно','★ First race free'),admission,false,'race-offer'));
  panel.append(cluster);panel.hidden=!cluster.childElementCount;
- $('result-rare').hidden=!collision&&!race?.outcome;
- $('result-awards-open').textContent=race?.outcome?(race.outcome.place===1?t('★ Победа в гонке','★ Race won'):t('★ Гонка завершена','★ Race finished'))+(collision?t(' · ещё 3 награды',' · 3 more rewards'):''):t('Новые награды · 3','New rewards · 3');
+ $('result-rare').hidden=!collision&&!showTerminal();
+ $('result-awards-open').textContent=showTerminal()&&race?.outcome?(race.outcome.place===1?t('★ Победа в гонке','★ Race won'):t('★ Гонка завершена','★ Race finished'))+(collision?t(' · ещё 3 награды',' · 3 more rewards'):''):t('Новые награды · 3','New rewards · 3');
  ad.hidden=!collision;ad.textContent=t('▷ Утроить монеты · макет','▷ Triple coins · fixture');
 }
 function render(move?:MoveFeedback){
- document.documentElement.lang=settings.language;document.body.classList.toggle('in-play',scene==='play');document.body.classList.toggle('in-hub',scene!=='play');
+ document.documentElement.lang=settings.language;for(const [id,ru,en] of [['undo','Отмена','Undo'],['sort','Сортировка','Sort'],['return','В лоток','Return'],['help','Подсказка','Hint'],['tab-home','Главная','Home'],['tab-calendar','День','Daily'],['tab-modes','Режимы','Modes'],['tab-profile','Профиль','Profile']] as const){const span=$(id).querySelector('span');if(span)setText(span,t(ru,en));}document.body.classList.toggle('in-play',scene==='play');document.body.classList.toggle('in-hub',scene!=='play');
  document.body.classList.toggle('dark',settings.theme==='dark');document.body.classList.toggle('calm',settings.reducedMotion);
  $('hub').hidden=scene==='play';$('play-screen').hidden=scene!=='play';$('root-tabs').hidden=scene==='play';$('play-screen').classList.add('is-solving');
- $('rank-label').textContent=t('Ранг 4','Rank 4');$('xp-value').textContent='42 / 100';$('xp').style.setProperty('--xp','42%');$('wallet-value').textContent=String(wallet);
- const onStrip=Boolean(race)&&!hideRace;$('level').hidden=onStrip;$('level').textContent=mode==='campaign'?t('Поле 24','Board 24'):t('Свободная игра','Free Play');$('play-context').hidden=onStrip;$('play-context').textContent=tierText();
+ $('rank-label').textContent=t('Ранг 4','Rank 4');$('xp-value').textContent='42 / 100';$('xp').style.setProperty('--xp','42%');$('wallet-value').textContent=String(wallet-pendingPrize);
+ const onStrip=showRaceStrip();$('level').hidden=onStrip;$('level').textContent=mode==='campaign'?t('Поле 24','Board 24'):t('Свободная игра','Free Play');$('play-context').hidden=onStrip;$('play-context').textContent=tierText();
  $('play-goals').hidden=showResult;$('play-goals-progress').textContent=t('Зад. 1/3','Goals 1/3');
  for(const id of ['tab-home','tab-calendar','tab-modes','tab-profile']){const tab=$(id);const active=({home:'tab-home',modes:'tab-modes',daily:'tab-calendar',profile:'tab-profile',play:''})[scene]===id;if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');}
  for(const id of ['sort','help','return'])$<HTMLButtonElement>(id).disabled=blocked();
@@ -328,7 +343,7 @@ function goPlay(){advance();scene='play';render();}
 function newBoard(){
  epoch++;cancelFlights();board.finishVictory();showResult=false;animating=false;
  index=(index+1)%bank[tier].length;puzzle=getPuzzle(bank[tier][index]!);attempt=createAttempt(puzzle,crypto.randomUUID(),mode);
- if(race?.outcome){race=null;lastPaintKey='';}
+ if(race?.outcome){terminalBoardId='';}
 }
 function command(action:BoardAction,metadata:{commandId:string;expectedRevision:number}={commandId:crypto.randomUUID(),expectedRevision:attempt.boardRevision}){
  if(blocked())return;
@@ -338,14 +353,14 @@ function command(action:BoardAction,metadata:{commandId:string;expectedRevision:
 }
 function win(){
  if(showResult||animating)return;
- const id=attempt.id;if(lastResultId!==id){lastResultId=id;resultBase=({easy:10,standard:15,hard:20,expert:25})[tier];wallet+=resultBase;completed++;ordinaryWins++;if(!race&&ordinaryWins%3===0)offerDue=true;}
- const g=++epoch;animating=true;const delay=settings.reducedMotion?0:board.beginVictory();
+ const id=attempt.id;if(lastResultId!==id){lastResultId=id;const first=!solved.has(puzzle.puzzleId);resultBase=first?({easy:10,standard:15,hard:20,expert:25})[tier]:0;solved.add(puzzle.puzzleId);wallet+=resultBase;if(first){completed++;ordinaryWins++;if(!race&&ordinaryWins%3===0)offerDue=true;}}
+ const g=epoch;animating=true;const delay=settings.reducedMotion?0:board.beginVictory();
  setTimeout(()=>{if(g!==epoch)return;board.landVictory();cue('board-win');},delay);
- setTimeout(()=>{if(g!==epoch)return;animating=false;showResult=true;cancelFlights();render();},delay+120);
+ setTimeout(()=>{if(g!==epoch)return;animating=false;showResult=true;cancelFlights();render();},Math.max(delay+120,pendingGain>0?460:0));
 }
 function fixtureStart(){
  if(race&&!race.outcome)return;
- const bots=makeBots();race={id:crypto.randomUUID(),started:now(),fee:0,target,bots,scores:[0,0,0],credited:new Set(),cursors:[0,0],outcome:null,rating};
+ const bots=makeBots();terminalBoardId='';presentedTerminal='';race={id:crypto.randomUUID(),started:now(),fee:0,target,bots,scores:[0,0,0],credited:new Set(),cursors:[0,0],outcome:null,rating};
  lastLead=1;seenNear=false;lastPaintKey='';render();
 }
 function solveOne(only=false){
@@ -369,10 +384,10 @@ function scenario(name:string){
  if(name==='away'){offset+=180000;advance();render();return;}
  if(name==='bot'){offset+=20000;advance();render();return;}
  if(name==='ad'){adPauseAt=Date.now();open(t('Рекламное окно · имитация','Ad window · simulation'),p=>line(p,t('Техническая пауза гонки. Нет SDK и начислений.','Technical race pause. No SDK or rewards.')),'ad');return;}
- if(name==='reset'){race=null;previewBots=null;wallet=186;freeUsed=false;rating=12;offset=0;adPaused=0;offerDue=true;showResult=false;tier='standard';index=-1;newBoard();scene='home';render();return;}
+ if(name==='reset'){race=null;previewBots=null;wallet=186;freeUsed=false;rating=12;offset=0;adPaused=0;offerDue=true;showResult=false;tier='standard';mode='campaign';index=-1;solved.clear();terminalBoardId='';presentedTerminal='';newBoard();scene='home';render();return;}
  scene='play';if(attempt.status==='won')newBoard();render();fixtureStart();
- if(name==='nearWin'){race!.scores=[29,25,19];lastLead=1;paintRace();}
- if(name==='nearLoss'){race!.scores=[12,29,16];race!.bots[0].events=[{at:now()-race!.started+1100,points:1}];race!.cursors=[0,0];paintRace();}
+ if(name==='nearWin'){race!.scores=[29,25,19];race!.bots.forEach(b=>{b.events=[{at:now()-race!.started+20000,points:1}];});race!.cursors=[0,0];lastLead=1;paintRace();}
+ if(name==='nearLoss'){race!.scores=[12,29,16];race!.bots[0]!.events=[{at:now()-race!.started+1100,points:1}];race!.bots[1]!.events=[{at:now()-race!.started+20000,points:1}];race!.cursors=[0,0];paintRace();}
  if(name==='solve')solveOne(false);
  if(name==='one')solveOne(true);
 }
@@ -387,14 +402,14 @@ for(const [id,icon] of [['tab-home','campaign'],['tab-calendar','calendar'],['ta
 btn('home',()=>{cancelFlights();scene='home';render();});btn('result-main',()=>{cancelFlights();scene='home';render();});btn('pause',lab);btn('rank',()=>open(t('Ранг','Rank'),p=>line(p,'42 / 100 XP')));
 btn('race-strip',detail);btn('play-goals',()=>open(t('Задания дня','Daily goals'),p=>line(p,'1 / 3')));
 btn('result-league-open',()=>open(t('Лига','League'),p=>line(p,t('4-е место · тест','Place 4 · test'))));
-btn('result-awards-open',()=>{if(race?.outcome){detail();return;}open(t('Новые награды','New rewards'),p=>line(p,t('Деталь мастерской, ранг, достижение — тестовая очередь.','Workshop, rank, achievement — test queue.')));});
-btn('win-rv-bonus',()=>scenario('ad'));btn('next',()=>{newBoard();scene='play';render();});btn('result-replay',()=>{newBoard();render();});
+btn('result-awards-open',()=>{if(showTerminal()){detail();return;}open(t('Новые награды','New rewards'),p=>line(p,t('Деталь мастерской, ранг, достижение — тестовая очередь.','Workshop, rank, achievement — test queue.')));});
+btn('win-rv-bonus',()=>scenario('ad'));btn('next',()=>{newBoard();scene='play';render();});btn('result-replay',()=>{epoch++;cancelFlights();board.finishVictory();attempt=createAttempt(puzzle,crypto.randomUUID(),mode);showResult=false;animating=false;render();});
 btn('undo',()=>command({type:'Undo'}));btn('sort',()=>command({type:'SortTray'}));btn('return',()=>board.returnSelected());
 btn('help',()=>open(t('Подсказка · макет','Hint · fixture'),p=>{
  line(p,t('Примеры, решённые подсказкой, не дают звёзд. Без списания в лаборатории.','Hint-closed equations earn no stars. No lab payment.'));
  p.append(button(t('Подсказать ход','Give hint'),()=>{close();const c=puzzle.cells.find(c=>c.given===undefined&&!Object.hasOwn(attempt.placements,c.id));if(!c)return;const val=answers[puzzle.puzzleId]?.answer[c.id];const token=puzzle.tray.findIndex((v,i)=>v===val&&!Object.values(attempt.placements).includes('t'+i));if(token<0)return;const before=attempt;attempt=applyHelpLayout(puzzle,attempt,{placements:{...attempt.placements,[c.id]:'t'+token},trayOrder:attempt.trayOrder},crypto.randomUUID());render();starGain(before,attempt,'help',now());if(attempt.status==='won')win();},true));
  }));
-for(const [id,s] of [['tab-home','home'],['tab-calendar','daily'],['tab-modes','modes'],['tab-profile','profile']] as const)btn(id,()=>{scene=s;render();});
+for(const [id,s] of [['tab-home','home'],['tab-calendar','daily'],['tab-modes','modes'],['tab-profile','profile']] as const)btn(id,()=>{cancelFlights();scene=s;render();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelFlights();board.finishVictory();feedback.setActive(false);if(dialog.open&&dialog.dataset.kind==='matching'){matchEpoch++;close();}}else{advance();render();}});
 window.setInterval(()=>{advance();},200);
 Object.assign(window,{__raceUxLab:{scenario, snapshot:()=>({scene,mode,tier,puzzle:puzzle.puzzleId,attempt:structuredClone(attempt),race:race?{...race,credited:[...race.credited]}:null,wallet,freeUsed,completed,showResult,dialog:dialog.dataset.kind,open:dialog.open,terminal:lastTerminalId,flights:starFlights.length}), version:'UX2'}});

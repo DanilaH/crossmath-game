@@ -31,12 +31,19 @@ jobs:
           npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npx vite build --config vite.star-race-ux.config.ts
+      - run: node tools/star-race-ux-pack.mjs
       - run: npx playwright install --with-deps chromium
       - name: Run isolated UX scenarios
         run: |
           python3 -m http.server 4178 --directory .test-output/star-race-ux/site > /tmp/star-race-server.log 2>&1 &
           for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4178/star-race-ux.html >/dev/null && break; sleep 1; done
           node tools/star-race-ux-browser.mjs
+      - name: Record browser motion evidence
+        if: always()
+        run: |
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          video=$(find .test-output/star-race-ux/evidence -name '*.webm' | head -1)
+          if [ -n "$video" ]; then ffmpeg -y -i "$video" -vf 'fps=12,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer' -loop 0 .test-output/star-race-ux/evidence/race-flow.gif -loglevel error; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
