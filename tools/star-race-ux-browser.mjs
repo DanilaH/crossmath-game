@@ -13,6 +13,12 @@ try{
   await page.getByRole('button',{name:'Подробнее',exact:true}).click();
   await page.getByRole('button',{name:'Начать гонку',exact:true}).click();
   await page.waitForSelector('#board [data-cell]');
+  // Real input: place 3 at the right intersection in the known field 13, then undo.
+  await page.locator('#tray [data-token="t1"]').tap();
+  await page.locator('#board [data-cell="4"]').tap();
+  await page.waitForFunction(()=>document.querySelector('#board [data-cell="4"] .tile')?.textContent?.trim()==='3');
+  await page.locator('#undo').tap();
+  await page.waitForFunction(()=>!document.querySelector('#board [data-cell="4"] .tile')?.textContent?.trim());
   const size=async()=>{await page.waitForTimeout(120);return page.locator('#board').evaluate(e=>{const r=e.getBoundingClientRect();return {width:r.width,height:r.height,hit:getComputedStyle(e).getPropertyValue('--hit')}})};
   const lab=async(label)=>{await page.locator('#pause').click();await page.getByRole('button',{name:label,exact:false}).click();};
   const a=await size();await page.screenshot({path:output+'/evidence/'+width+'-A.png'});

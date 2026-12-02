@@ -124,7 +124,7 @@ function render(move?:MoveFeedback){
  requestAnimationFrame(board.resize);
 }
 function newBoard(){epoch++;board.finishVictory();showResult=false;animating=false;index=(index+1)%easy.length;puzzle=getPuzzle(dense?'cm-own-01-025':easy[index]!);attempt=createAttempt(puzzle,crypto.randomUUID(),'free');}
-function command(action:BoardAction,metadata={commandId:crypto.randomUUID(),expectedRevision:attempt.boardRevision}){
+function command(action:BoardAction,metadata:{commandId:string;expectedRevision:number}={commandId:crypto.randomUUID(),expectedRevision:attempt.boardRevision}){
  if(blocked())return;
  const before=attempt,result=applyCommand(puzzle,attempt,{...action,...metadata});
  if(result.outcome!=='applied')return;
@@ -146,7 +146,6 @@ function fixtureWin(final=false){
  if(final)wins=target-1;
  scene='play';showResult=false;render();
  const values=answer[puzzle.puzzleId]?.answer;if(!values)return;
- const missing=puzzle.cells.filter(c=>c.given===undefined&&!Object.hasOwn(attempt.placements,c.id));
  // Reset any wrong fixture input and apply actual ordinary board commands with physical token IDs.
  attempt=createAttempt(puzzle,crypto.randomUUID(),'free');render();
  for(const c of puzzle.cells.filter(c=>c.given===undefined)){
@@ -154,7 +153,6 @@ function fixtureWin(final=false){
    if(i<0)throw Error('Fixture token missing');
    command({type:'PlaceFromTray',cellId:c.id,tokenId:'t'+i});
  }
- void missing;
 }
 function lab(){
  open('UX-лаборатория',p=>{
