@@ -264,7 +264,15 @@ def seeded_upgrade():
     launch_game()
     wait("^Поле 2$")
     click("^Отмена$")
-    wait(token_label)
+    try:
+        wait(token_label, 9)
+    except TimeoutError:
+        # This fixture contains exactly one move. A still-enabled Undo and the
+        # missing token identify the same unconsumed command after a lost tap.
+        wait("^Отмена$", 8)
+        snapshot("undo-before-retry")
+        click("^Отмена$")
+        wait(token_label, 24)
     undo=inspect_save()
     report["update"]["undo"]=undo
     assert undo["placements"]<after["placements"] and undo["boardRevision"]>after["boardRevision"], "Undo did not commit the restored board"

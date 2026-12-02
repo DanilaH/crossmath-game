@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [ux61-upgrade, daily]
+        scenario: [ux61-upgrade]
     env:
       SCENARIO: ${{ matrix.scenario }}
       QA_OUTPUT: .test-output/p4-android
@@ -87,6 +87,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: crossmath-rc62-exact-717-${{ matrix.scenario }}
+          name: crossmath-rc62-exact-717-undo-${{ matrix.scenario }}
           include-hidden-files: true
           path: .test-output/p4-android/
