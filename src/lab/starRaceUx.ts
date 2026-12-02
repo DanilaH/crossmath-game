@@ -53,11 +53,11 @@ const t=(ru:string,en:string)=>settings.language==='ru'?ru:en;
 type Scene='home'|'modes'|'play'|'daily'|'profile';
 type RunMode='campaign'|'free';
 type Bot={name:string;avatar:number;level:number;style:'steady'|'burst';events:{at:number;points:number}[]};
-type Race={id:string;started:number;fee:number;target:number;bots:Bot[];scores:[number,number,number];credited:Set<string>;cursors:[number,number];outcome:null|{at:number;place:number;prize:number};rating:number};
+type Race={id:string;started:number;fee:number;target:number;bots:[Bot,Bot];scores:[number,number,number];credited:Set<string>;cursors:[number,number];outcome:null|{at:number;place:number;prize:number};rating:number};
 const bank:Record<Difficulty,string[]>={easy:['cm-own-01-029','cm-own-01-031','cm-own-01-039'],standard:['cm-own-01-013','cm-own-01-015','cm-own-01-017'],hard:['cm-own-01-020','cm-own-01-022','cm-own-01-026'],expert:['cm-own-01-025','cm-own-01-028','cm-own-01-040']};
 const answers=solutions as Record<string,{answer:number[]}>;
 let scene:Scene='home',mode:RunMode='campaign',tier:Difficulty='standard',index=0,puzzle=getPuzzle(bank.standard[0]!),attempt=createAttempt(puzzle,crypto.randomUUID(),'campaign');
-let race:Race|null=null,previewBots:Bot[]|null=null,wallet=186,freeUsed=false,rating=12,completed=15,ordinaryWins=0,offerDue=true,collision=false,hideRace=false,showResult=false,animating=false,epoch=0,matchEpoch=0,offset=0,adPauseAt:number|null=null,adPaused=0;
+let race:Race|null=null,previewBots:[Bot,Bot]|null=null,wallet=186,freeUsed=false,rating=12,completed=15,ordinaryWins=0,offerDue=true,collision=false,hideRace=false,showResult=false,animating=false,epoch=0,matchEpoch=0,offset=0,adPauseAt:number|null=null,adPaused=0;
 let audioGen=0,lastLead=1,seenNear=false,suppressClose=false,readying=false,lastPaintKey='',resultBase=15,lastResultId='',lastTerminalId='';
 let pendingGain=0,pendingPrize=0,terminalBoardId='',presentedTerminal='',starFlights:HTMLElement[]=[];
 const activeFlights=new Map<HTMLElement,Animation>(),solved=new Set<string>();
@@ -90,7 +90,7 @@ dialog.addEventListener('close',()=>{
  feedback.setActive(!blocked());render();
 });
 function seeded(seed:number){return()=>{seed=(seed+0x6d2b79f5)|0;let z=Math.imul(seed^seed>>>15,1|seed);z^=z+Math.imul(z^z>>>7,61|z);return ((z^z>>>14)>>>0)/4294967296;};}
-function makeBots():Bot[]{
+function makeBots():[Bot,Bot]{
  const rng=seeded(Math.floor(Math.random()*2147483647)),names=leagueAliasPools.flat(),nameIndex=Math.floor(rng()*names.length);
  const avatar=Math.floor(rng()*16);
  return [0,1].map(i=>{
@@ -99,7 +99,7 @@ function makeBots():Bot[]{
   const pace=Math.max(.55,Math.min(1.6,1+(12-level)*.045));
   while(sum<target){const points=Math.min(target-sum,1+Math.floor(rng()*3));at+=Math.round((6500+rng()*6500)*pace*(i===1?(events.length%3===0?1.7:.65):1));events.push({at,points});sum+=points;}
   return {name:names[(nameIndex+i*37)%names.length]!,avatar:(avatar+i*7+1)%16,level,style,events};
- });
+ }) as [Bot,Bot];
 }
 function cancelFlights(){motion.cancelAll();for(const a of activeFlights.values())a.cancel();activeFlights.clear();flights.replaceChildren();starFlights=[];pendingGain=0;pendingPrize=0;if(race?.outcome)presentedTerminal=race.id;}
 function paintRace(){
@@ -280,7 +280,6 @@ function admission(){
 }
 function matching(){
  const cost=freeUsed?fee:0;if(wallet<cost||race&&!race.outcome)return;
- if(attempt.status==='won')newBoard();
  previewBots??=makeBots();const roster=previewBots;const generation=++matchEpoch;
  open(t('Подбираем соперников…','Matching opponents…'),p=>{
   line(p,t('С компьютером · офлайн','Computer opponents · offline'));
@@ -299,9 +298,9 @@ function matching(){
  },'matching',false);
 }
 function playSample(key:string,volume:number){if(!settings.sound||document.hidden)return;const embedded=(window as Window&{__raceAudio?:Record<string,string>}).__raceAudio?.[key];const a=new Audio(embedded??new URL('audio/'+key+'.wav',document.baseURI).href);a.volume=volume;void a.play().catch(()=>{});}
-function startRace(roster:Bot[]){
+function startRace(roster:[Bot,Bot]){
  const cost=freeUsed?fee:0;if(wallet<cost||document.hidden){close();return;}
- matchEpoch++;close();readying=true;scene='play';showResult=false;render();
+ matchEpoch++;close();if(attempt.status==='won')newBoard();readying=true;scene='play';showResult=false;render();
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
   if(document.hidden||scene!=='play'){readying=false;render();return;}
   wallet-=cost;freeUsed=true;previewBots=null;

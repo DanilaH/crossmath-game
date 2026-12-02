@@ -26,7 +26,7 @@ async function join(page,record=false){
  if(record)await shot(page,'matching-one');
  await page.waitForSelector('.race-match-slot[data-slot="2"].revealed');
  if(record)await shot(page,'matching-ready');
- await page.waitForFunction(()=>window.__raceUxLab.snapshot().race!==null&&window.__raceUxLab.snapshot().scene==='play');
+ await page.waitForFunction(()=>window.__raceUxLab.snapshot().race!==null&&window.__raceUxLab.snapshot().scene==='play'&&!window.__raceUxLab.snapshot().open);
  await settle(page);
 }
 async function tapMove(page,token,cell){
