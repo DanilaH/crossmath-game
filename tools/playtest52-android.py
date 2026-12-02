@@ -15,7 +15,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("apk", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("scenario", nargs="?", default="candidate",
-                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "startup", "ux61", "ux61-win-ad"))
+                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "startup", "ux61", "ux61-win-ad", "ux61-feedback"))
 parser.add_argument("--fixture-apk", type=Path)
 parser.add_argument("--apk-sha256")
 parser.add_argument("--old-apk", type=Path)
@@ -26,9 +26,9 @@ parser.add_argument("--legacy-choices", choices=("valid", "corrupt"),
 args = parser.parse_args()
 apk, out, scenario = args.apk, args.output, args.scenario
 seeded = args.fixture_apk is not None
-if seeded and (scenario not in {"fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "ux61", "ux61-win-ad"} or not args.apk_sha256):
+if seeded and (scenario not in {"fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "ux61", "ux61-win-ad", "ux61-feedback"} or not args.apk_sha256):
     parser.error("Fixture mode requires an acceptance scenario and the exact game APK SHA-256")
-if scenario in {"banner","upgrade","rewarded","league","ux61","ux61-win-ad"} and not seeded:
+if scenario in {"banner","upgrade","rewarded","league","ux61","ux61-win-ad","ux61-feedback"} and not seeded:
     parser.error("The acceptance scenario requires the fixture APK")
 if scenario == "upgrade" and not args.old_apk:
     parser.error("The in-place upgrade must start from the P3 APK")
@@ -187,7 +187,7 @@ def install_fixture():
     for path in (args.old_apk if scenario == "upgrade" else apk, args.fixture_apk):
         if "Success" not in adb("install", str(path), timeout=60).decode():
             raise AssertionError("Could not install " + path.name)
-    if scenario in {"upgrade","ux61"}:
+    if scenario in {"upgrade","ux61","ux61-feedback"}:
         return
     instrument = fixture_package + "/.SaveFixtureInstrumentation"
     receipt = shell("am", "instrument", "-w", "-e", "scenario", scenario, instrument, timeout=30)
@@ -1017,6 +1017,64 @@ def ux61_native():
         else:
             shell("settings", "put", "system", "font_scale", old_scale)
 
+def ux61_feedback():
+    instrument = "com.danilah.crossmath.qa/.SaveFixtureInstrumentation"
+    feedback = report["feedback"] = {}
+    toggles = {"sound": "^Звуки ходов$", "vibration": "^Вибрация$", "reduced": "^Меньше движения$"}
+    shell("svc", "wifi", "disable")
+    shell("svc", "data", "disable")
+
+    def open_settings():
+        click("^Пауза$")
+        click("^Настройки$")
+        wait(toggles["sound"])
+
+    def read_toggles():
+        values = {}
+        for key, pattern in toggles.items():
+            candidates = [node for node in hierarchy() if re.search(pattern, label(node))]
+            toggle = next((node for node in candidates if node.get("checkable") == "true"), None)
+            if toggle is None:
+                raise Inconclusive(f"System tree omitted checkable state for {key}")
+            values[key] = toggle.get("checked") == "true"
+        return values
+
+    cases = {
+        "sound-only": {"sound": True, "vibration": False, "reduced": False},
+        "haptics-only": {"sound": False, "vibration": True, "reduced": False},
+        "quiet-reduced": {"sound": False, "vibration": False, "reduced": True},
+    }
+    for name, target in cases.items():
+        assert shell("pm", "clear", package) == "Success"
+        receipt = shell("am", "instrument", "-w", "-e", "scenario", "ux61-short", instrument, timeout=45)
+        assert "INSTRUMENTATION_CODE: -1" in receipt
+        launch_game()
+        wait("^Поле 1$")
+        open_settings()
+        original = read_toggles()
+        for key in toggles:
+            if original[key] != target[key]:
+                click(toggles[key])
+        assert read_toggles() == target
+        snapshot(name+"-settings")
+        shell("am", "force-stop", package)
+        launch_game()
+        wait("^Поле 1$")
+        open_settings()
+        assert read_toggles() == target
+        click("^Продолжить$")
+        (out/(name+"-vibrator-before.txt")).write_text(shell("dumpsys", "vibrator_manager")+"\n")
+        mark(name+"-FIELD_INPUT")
+        solve(1)
+        wait("Следующее поле")
+        snapshot(name+"-win")
+        (out/(name+"-vibrator-after.txt")).write_text(shell("dumpsys", "vibrator_manager")+"\n")
+        (out/(name+"-audio.txt")).write_text(shell("dumpsys", "media.audio_flinger")+"\n")
+        saved = inspect_save()
+        assert saved["placements"] == 1 and saved["boardRevision"] == 1
+        feedback[name] = {"settingsAfterColdStart": target, "saved": saved}
+        checkpoint()
+
 try:
     report.update(api=shell("getprop","ro.build.version.sdk"),build=shell("getprop","ro.build.type"),
                   webview=shell("dumpsys","webviewupdate").splitlines()[1])
@@ -1030,6 +1088,10 @@ try:
     adb("logcat","-c")
     log_file=(out/"stream.log").open("wb")
     logger=subprocess.Popen(["adb","logcat","-v","monotonic","-s",*sdk_tags],stdout=log_file)
+    if scenario=="ux61-feedback":
+        ux61_feedback()
+        report["status"]="PASS"
+        sys.exit(0)
     if scenario=="ux61":
         ux61_native()
         report["status"]="PASS"

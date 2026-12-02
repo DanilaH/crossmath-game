@@ -1,0 +1,95 @@
+name: UX61 Android evidence on APK from CI 713
+on:
+  push:
+    branches: [qa/ux61-android-exact-713]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [upgrade, ux61-upgrade, ux61-feedback]
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      QA_OUTPUT: .test-output/p4-android
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          path: .ci-native
+          run-id: 46939421887
+          github-token: ${{ github.token }}
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: python3 -m pip install --break-system-packages Pillow
+      - name: Test the exact APK on a disposable Android USER device
+        shell: bash
+        run: |
+          mkdir -p "$QA_OUTPUT"
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/crossmath-p4-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          image='system-images;android-35;google_apis_playstore;x86_64'
+          timeout 150 sdkmanager emulator "$image" > "$QA_OUTPUT/emulator-setup.log" 2>&1
+          avdmanager create avd --force --name crossmath-p4 --device pixel_7 --package "$image" \
+            <<< no >> "$QA_OUTPUT/emulator-setup.log" 2>&1
+          install -d -m 700 "$HOME/.android"
+          if [ ! -s "$HOME/.android/adbkey" ]; then
+            (umask 077; adb keygen "$HOME/.android/adbkey")
+          fi
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd crossmath-p4 -no-window -no-audio -no-snapshot -no-boot-anim \
+            -gpu swiftshader_indirect -memory 3072 -cores 2 > "$QA_OUTPUT/emulator.log" 2>&1 &
+          timeout 150 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb devices -l > "$QA_OUTPUT/adb-devices.txt"
+          adb shell cmd package wait-for-handler --timeout 20000 || true
+          adb shell svc power stayon true
+          adb shell input keyevent 82
+          game="$(find .ci-native -name app-releaseCheck.apk -print -quit)"
+          fixture="$(find .ci-native -name crossmath-save-fixtures.apk -print -quit)"
+          old="$(find .ci-native -name p3-same-ci-signer.apk -print -quit)"
+          report="$(find .ci-native -path '*/apk-verification/verification.json' -print -quit)"
+          sha=$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["source"]=="fc8aa52a184bb1af00b4a90015cd458041c20dc2"; print(p["apkSha256"])' "$report")
+          test "$sha" = 66d2af09c4f2bac039f0e7d86ac89650f35d3fe90b92b46a514dde5b512b43e9
+          fixture_sha=$(cat "$(dirname "$fixture")/fixture-sha256.txt")
+          printf '%s  %s\n' "$sha" "$game" "$fixture_sha" "$fixture" | sha256sum -c -
+          args=()
+          if [ "$SCENARIO" = upgrade ]; then args+=(--old-apk "$old"); fi
+          scenario="$SCENARIO"
+          if [ "$scenario" = ux61-upgrade ]; then
+            scenario=upgrade
+            old="$(find .ci-native -name star-race-same-ci-signer.apk -print -quit)"
+            proof="$(find .ci-native -name star-race-equivalence.json -print -quit)"
+            old_sha=$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["allEntriesMatch"]; print(p["resignedSha256"])' "$proof")
+            printf '%s  %s\n' "$old_sha" "$old" | sha256sum -c -
+            args+=(--old-apk "$old")
+          fi
+          if [ "$scenario" = rewarded-restore ]; then scenario=rewarded; args+=(--interrupt-reward); fi
+          timeout 410 python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" \
+            --apk-sha256 "$sha" --fixture-apk "$fixture" "${args[@]}" || test -s "$QA_OUTPUT/report.json"
+      - name: Record acceptance separately from the build
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$QA_OUTPUT"
+          if [ ! -s "$QA_OUTPUT/report.json" ]; then
+            printf '{"status":"NOT RUN","reason":"APK verification, emulator setup or the runner failed before a report"}\n' > "$QA_OUTPUT/report.json"
+          fi
+          status=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status","NOT RUN"))' "$QA_OUTPUT/report.json")
+          printf '## Android %s · **%s**\n\nSee the scenario artifact for callbacks, persisted state and frames.\n' "$SCENARIO" "$status" >> "$GITHUB_STEP_SUMMARY"
+          test "$status" = PASS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crossmath-ux61-exact-713-${{ matrix.scenario }}
+          include-hidden-files: true
+          path: .test-output/p4-android/
