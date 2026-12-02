@@ -14,6 +14,8 @@ try{
  const answers={...JSON.parse(await readFile('docs/spec/product/content_v09/author_solutions.json','utf8')),...JSON.parse(await readFile('docs/spec/product/content_v2/author_solutions.json','utf8'))};
  const extraAnswers=JSON.parse(await readFile('docs/experiments/content03/author_solutions.json','utf8'));
  for(const m of JSON.parse(await readFile('docs/acceptance/release29/content-map.json','utf8')))answers[m.product]=extraAnswers[m.source];
+ const {generatedDailyAnswer}=await server.ssrLoadModule('/src/content/generatedDailyRecord.ts');
+ if(process.env.META18_MODE==='release-candidate')Object.assign(answers,JSON.parse(await readFile('src/content/expansionAnswers.json','utf8')));
  const old=JSON.parse(await readFile('docs/experiments/league22-guru/MEASUREMENTS.json','utf8'));
  const proposals=JSON.parse(await readFile('docs/experiments/league22-guru/reward-options.json','utf8')).options;
  const rewards=[{id:'NONE',places:[]},...proposals,{id:'D',nameRU:'Меньше монет, без подсказок',places:[{coins:30,hints:0},{coins:20,hints:0},{coins:10,hints:0}]}];
@@ -26,7 +28,10 @@ try{
   const repo=new SaveRepository({getItem:async k=>data.get(k)??null,setItem:async(k,v)=>{data.set(k,v);},removeItem:async k=>{data.delete(k);}},()=>structuredClone(seed));
   const session=new GameSession(await repo.load(),repo,()=>`sim-${++serial}`,()=>now);
   async function win(){
-   const p=catalog.getPuzzle(session.state.attempt.puzzleId),answer=answers[p.puzzleId].answer,used=new Set();session.state.attempt.placements={};
+   const p=catalog.getPuzzle(session.state.attempt.puzzleId);
+   const answer=answers[p.puzzleId]?.answer??generatedDailyAnswer(p.puzzleId);
+   assert.ok(answer,'Verified solution available for '+p.puzzleId);
+   const used=new Set();session.state.attempt.placements={};
    for(const cell of p.cells.filter(c=>c.given===undefined)){const i=p.tray.findIndex((v,i)=>v===answer[cell.id]&&!used.has(i));assert.ok(i>=0);used.add(i);session.state.attempt.placements[cell.id]='t'+i;}
    session.state.attempt.status='won';await session.navigate('home');return structuredClone(session.state.result);
   }
