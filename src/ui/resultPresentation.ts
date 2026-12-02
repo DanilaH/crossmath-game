@@ -245,7 +245,7 @@ export class ResultPresentation {
       $('result').style.visibility='';
       this.focus(a.projection.id);
       const entrance={duration:210,delay:28,fill:'backwards',easing:easeOut} as const;
-      for(const layer of [$('result-dim'),document.querySelector('.result-card')]){
+      for(const layer of ['result-dim','result-surface','result-body'].map($)){
         this.motion.animate(layer,[{opacity:0},{opacity:1}],entrance);
       }
     }else if(stage.name==='league'){

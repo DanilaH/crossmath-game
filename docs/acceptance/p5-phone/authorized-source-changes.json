@@ -133,7 +133,7 @@
   {
     "path": "src/ui/resultPresentation.ts",
     "beforeSha256": "02d671b774195e2de55bf5c2a2e39937a2ca4b5f8f56f40a353d2ae26b2b795e",
-    "afterSha256": "5c11cbb6a46c4b196488ef5b164b94e66b69ac379d620448b207ae4b1b52a591",
+    "afterSha256": "e911ceeba750c6d4aad434e8b18422fcd193b7af65ab18f2785c5096bb16c6ea",
     "changes": [
       {
         "before": "      return;\n    }\n    const landingAt=this.board.lift();\n    const plan=resultPlan(p,labels.length,landingAt+45),transfers:Transfer[]=[];\n    for(const [index,kind] of (['coins','xp'] as const).entries()){\n      const transfer=plan[kind],stage=plan.stages.find(stage=>stage.name===kind);\n      if(transfer&&stage)transfers.push({kind,plan:transfer,start:stage.start,to:center(bounds[index]!),flights:undefined,arrived:0});\n",
@@ -141,7 +141,7 @@
       },
       {
         "before": "    if(stage.name==='entrance'){\n      $('result').style.visibility='';\n      this.focus(a.projection.id);\n      this.motion.animate($('result-dim'),[{opacity:0},{opacity:1}],{duration:230,easing:easeOut});\n      for(const id of ['result-surface','result-body']){\n        this.motion.animate($(id),[{scale:'.96',translate:'0 8px',opacity:0},{scale:'1',translate:'0 0',opacity:1}],{duration:230,easing:easeOut});\n      }\n      // The footer fades in place so the first visible tap is already valid.\n      this.motion.animate($('result-actions'),[{opacity:0},{opacity:1}],{duration:160,easing:easeOut});\n      for(const [index,id] of ['result-coins-tile','result-xp-tile'].entries()){\n        const tile=$(id);\n        if(!tile.hidden)this.motion.animate(tile,[{opacity:0},{opacity:1}],{duration:145,delay:35*index,fill:'backwards',easing:easeOut});\n      }\n    }else if(stage.name==='league'){\n      this.leagueLabels(a.projection.receipt.league,a.language,true);\n",
-        "after": "    if(stage.name==='entrance'){\n      $('result').style.visibility='';\n      this.focus(a.projection.id);\n      const entrance={duration:210,delay:28,fill:'backwards',easing:easeOut} as const;\n      for(const layer of [$('result-dim'),document.querySelector('.result-card')]){\n        this.motion.animate(layer,[{opacity:0},{opacity:1}],entrance);\n      }\n    }else if(stage.name==='league'){\n      this.leagueLabels(a.projection.receipt.league,a.language,true);\n"
+        "after": "    if(stage.name==='entrance'){\n      $('result').style.visibility='';\n      this.focus(a.projection.id);\n      const entrance={duration:210,delay:28,fill:'backwards',easing:easeOut} as const;\n      for(const layer of ['result-dim','result-surface','result-body'].map($)){\n        this.motion.animate(layer,[{opacity:0},{opacity:1}],entrance);\n      }\n    }else if(stage.name==='league'){\n      this.leagueLabels(a.projection.receipt.league,a.language,true);\n"
       }
     ]
   }
