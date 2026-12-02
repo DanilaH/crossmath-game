@@ -33,6 +33,8 @@ jobs:
           node tools/use-ci-kit.mjs .test-output/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
           npm install --no-audit --no-fund
       - run: npx vitest run --mode release-candidate tests/content04-pilot.test.ts
+      - name: Propose campaign route with unchanged tiers and structural bands
+        run: python3 -B docs/experiments/content04/route.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

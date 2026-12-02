@@ -15,7 +15,11 @@ solver=load('independent_solver','docs/spec/product/content_v2/verify.py')
 BANKS=['docs/spec/product/content_v09/boards.json','docs/spec/product/content_v2/boards.json','src/content/additionalBoards.json']
 ANSWERS=['docs/spec/product/content_v09/author_solutions.json','docs/spec/product/content_v2/author_solutions.json','src/content/additionalAnswers.json']
 GROUPS=['easy','standard','hard','expert','daily']
-TARGET={'easy':50,'standard':50,'hard':50,'expert':50,'daily':40}
+# Quotas chosen to repair the actual campaign shortage after L20, not merely inflate the bank.
+STRATA={'easy':{'short':20,'full':80},'standard':{'short':30,'full':20},
+        'hard':{'short':20,'full':60},'expert':{'short':20,'mid':15,'large':15},
+        'daily':{'direct':16,'other':24}}
+TARGET={g:sum(q.values()) for g,q in STRATA.items()}
 CAP={'easy':30,'standard':40,'hard':50,'expert':80,'daily':50}
 OLD=[p for name in BANKS for p in json.loads((ROOT/name).read_text())]
 ANS={k:v for name in ANSWERS for k,v in json.loads((ROOT/name).read_text()).items()}
@@ -59,6 +63,12 @@ def peel(pins,hidden):
         left-=singles;rounds+=1
     return initial,len(left),rounds
 
+def stratum(p):
+    g=group(p);n=len(p['equations'])
+    if g=='daily':return 'direct' if template_info(p)[1][1]==0 else 'other'
+    if g=='expert':return 'large' if n>=22 else 'mid' if n>=15 else 'short'
+    return 'full' if n>=(7 if g=='easy' else 9) else 'short'
+
 def template_info(p):
     lines=lines_of(p);pins=[set(l[::2]) for l in lines];hidden={(c['x'],c['y']) for c in p['cells'] if 'given' not in c}
     return lines,peel(pins,hidden)
@@ -71,8 +81,11 @@ def rows_by_op(cap):
         for i,v in enumerate(row[:3]):ix[i,v,op].append(row)
     return ix
 
-def quota(n,rng):
-    md=max(1,min(n-2,round(n*rng.choice([.20,.25,.30,.33]))))
+def quota(n,rng,g):
+    bands={'easy':[.15,.20,.25,.30],'standard':[.20,.25,.30,.33],
+           'hard':[.20,.25,.30,.33],'expert':[.15,.20,.25,.30],
+           'daily':[.12,.16,.20,.24]}
+    md=max(1,min(n-2,round(n*rng.choice(bands[g]))))
     mult=rng.randint(1,md-1) if md>=2 else rng.randrange(2)
     plus=max(1,min(n-md-1,(n-md)//2+rng.choice([-1,0,0,1])))
     return {'+':plus,'-':n-md-plus,'*':mult,'/':md-mult}
@@ -149,67 +162,76 @@ def main():
     assert set(BY_ID)==set(ANS)
     old_shapes={shape(p) for p in OLD};old_masks={mask(p) for p in OLD}
     masks=set(old_masks);numbers={numeric(p,ANS[p['puzzleId']]['answer']) for p in OLD}
-    out=[];answers={};records={};report={'seed':SEED,'source':'0.5.55 @14da569b','baseline':{},'generation':{},'target':TARGET}
+    out=[];answers={};records={};report={'seed':SEED,'source':'0.5.55 @14da569b','baseline':{},'generation':{},'target':TARGET,'strata':STRATA}
     for g in GROUPS:
         rng=random.Random(SEED+GROUPS.index(g)*1009)
         controls=[p for p in OLD if group(p)==g and p['puzzleId'] not in FTUE and len(p['equations'])>= (4 if g in ('easy','standard') else 5)]
         # Sample the existing structural bands, not an imported donor board. Prefer new geometry and masks.
-        templates=defaultdict(list)
-        for p in controls:templates[shape(p)].append(p)
-        template_shapes=sorted(templates)
         usage=Counter();reject=Counter();group_items=[];new_shape_count=0
         report['baseline'][g]=summarize([p for p in OLD if group(p)==g],ANS)
-        for allow_one in [False,True]:
-            # Extra candidates for the separate actual runtime proof filter.
-            need=(TARGET[g]*5//4) if not allow_one else (TARGET[g]*2//5)
-            made=0;attempts=0
-            while made<need and attempts<6000:
-                attempts+=1
-                sh=min(rng.sample(template_shapes,min(6,len(template_shapes))),key=lambda s:usage[s])
-                template=rng.choice(templates[sh]);old_lines,old_peel=template_info(template)
-                n=len(old_lines);holes=len(template['tray']);size=max(template['width'],template['height'])
-                want_direct=old_peel[1]==0
-                # New geometry attempt (otherwise new mask/numbers on own shape).
-                if attempts%3==1 and n>=5:
-                    bound=max(size,9 if g in ('easy','standard','hard') else 11)
-                    lines=geometry_lab.geometry(bound,n,rng)
-                    if not lines:lines=old_lines
-                else:lines=old_lines
-                coords=sorted({p for l in lines for p in l[::2]});pins=[set(l[::2]) for l in lines]
-                if len(coords)<holes:reject['geometry_cells']+=1;continue
-                signature=canonical(coords)
-                if usage[signature]>=max(3,math.ceil(TARGET[g]/10)):
-                    reject['shape_concentration']+=1;continue
-                for _ in range(110):
-                    hidden=set(rng.sample(coords,holes))
-                    initial,residual,rounds=peel(pins,hidden)
-                    if initial<1 or (residual==0)!=want_direct:continue
-                    if not want_direct and abs(residual-old_peel[1])>max(3,old_peel[1]//2):continue
-                    m=canonical(coords,['h' if p in hidden else 'g' for p in coords])
-                    if m not in masks:break
-                else:reject['mask']+=1;continue
-                assignment=assign(lines,CAP[g],allow_one,rng,quota(n,rng))
-                if not assignment:reject['arithmetic_budget']+=1;continue
-                known,operators,visits=assignment
-                board=base.layout(lines,known,operators,hidden,rng)
-                if max(board['width'],board['height'])>13:reject['bounds']+=1;continue
-                answer=[known[p] for p in sorted(coords,key=lambda p:(p[1],p[0]))]
-                assert answer.count(1)==int(allow_one)
-                if numeric(board,answer) in numbers:reject['numeric_duplicate']+=1;continue
-                if len(set(board['tray']))/len(board['tray'])<.67:reject['repeated_tray']+=1;continue
-                try:unique=solver.count_solutions(board)
-                except RuntimeError:reject['solver_budget']+=1;continue
-                if unique!=1:reject['nonunique']+=1;continue
-                bucket='daily' if g=='daily' else template.get('bucket') or {'easy':'easy-short','standard':'normal-short','hard':'hard-short','expert':'expert-short'}[g]
-                id=f'cm-own-03-{91+len(out):03}'
-                board.update(puzzleId=id,contentVersion=3,rulesetVersion='cm-integer-1',difficulty=template['difficulty'],
-                    bucket=bucket,campaignPosition=1,decisionTags=['content04-candidate','numeric-diversity'])
-                out.append(board);group_items.append(board);answers[id]={'answer':answer}
-                records[id]={'group':g,'template':template['puzzleId'],'one':allow_one,'directClass':want_direct,'initial':initial,
-                    'peelResidual':residual,'peelRounds':rounds,'newShape':signature not in old_shapes,'assignmentVisits':visits}
-                new_shape_count+=int(signature not in old_shapes);usage[signature]+=1;masks.add(m);numbers.add(numeric(board,answer));made+=1
-                if made%10==0:print(g,'one',allow_one,'accepted',made,'of',need,'attempts',attempts,flush=True)
-            if made!=need:raise RuntimeError((g,allow_one,made,need,dict(reject)))
+        for band,wanted in STRATA[g].items():
+            templates=defaultdict(list)
+            for p in controls:
+                if stratum(p)==band:templates[shape(p)].append(p)
+            template_shapes=sorted(templates)
+            assert template_shapes,(g,band)
+            for allow_one in [False,True]:
+                admitted_one=round(wanted*.2)
+                admitted=admitted_one if allow_one else wanted-admitted_one
+                # Hardest expert fields have a stricter current v3 Explain budget.
+                # Oversample those rather than weakening runtime proof constraints.
+                multiplier=5 if g=='expert' and band=='large' else 1.65
+                need=math.ceil(admitted*multiplier)+3
+                made=0;attempts=0
+                while made<need and attempts<6000:
+                    attempts+=1
+                    sh=min(rng.sample(template_shapes,min(6,len(template_shapes))),key=lambda s:usage[s])
+                    template=rng.choice(templates[sh]);old_lines,old_peel=template_info(template)
+                    n=len(old_lines);holes=len(template['tray']);size=max(template['width'],template['height'])
+                    want_direct=old_peel[1]==0
+                    if attempts%2==1 and n>=5:
+                        bound=max(size,9 if g in ('easy','standard','hard') else 11)
+                        lines=geometry_lab.geometry(bound,n,rng)
+                        if not lines:lines=old_lines
+                    else:lines=old_lines
+                    coords=sorted({p for l in lines for p in l[::2]});pins=[set(l[::2]) for l in lines]
+                    if len(coords)<holes:reject['geometry_cells']+=1;continue
+                    signature=canonical(coords)
+                    if usage[signature]>=max(6,math.ceil(TARGET[g]/12)):
+                        reject['shape_concentration']+=1;continue
+                    for _ in range(140):
+                        hidden=set(rng.sample(coords,holes))
+                        initial,residual,rounds=peel(pins,hidden)
+                        if initial<1 or (residual==0)!=want_direct:continue
+                        if not want_direct and abs(residual-old_peel[1])>max(3,old_peel[1]//2):continue
+                        m=canonical(coords,['h' if p in hidden else 'g' for p in coords])
+                        if m not in masks:break
+                    else:reject['mask']+=1;continue
+                    old_max=max(ANS[template['puzzleId']]['answer'])
+                    cap=max(12,min(CAP[g],max(holes,round(old_max*rng.choice([.9,1,1.1,1.2])))))
+                    assignment=assign(lines,cap,allow_one,rng,quota(n,rng,g))
+                    if not assignment:reject['arithmetic_budget']+=1;continue
+                    known,operators,visits=assignment
+                    board=base.layout(lines,known,operators,hidden,rng)
+                    if max(board['width'],board['height'])>13:reject['bounds']+=1;continue
+                    answer=[known[p] for p in sorted(coords,key=lambda p:(p[1],p[0]))]
+                    assert answer.count(1)==int(allow_one)
+                    if numeric(board,answer) in numbers:reject['numeric_duplicate']+=1;continue
+                    if len(set(board['tray']))/len(board['tray'])<.67:reject['repeated_tray']+=1;continue
+                    try:unique=solver.count_solutions(board)
+                    except RuntimeError:reject['solver_budget']+=1;continue
+                    if unique!=1:reject['nonunique']+=1;continue
+                    bucket='daily' if g=='daily' else template.get('bucket') or {'easy':'easy-short','standard':'normal-short','hard':'hard-short','expert':'expert-short'}[g]
+                    id=f'cm-own-03-{91+len(out):03}'
+                    assert len(out)<909,'candidate namespace exceeded'
+                    board.update(puzzleId=id,contentVersion=3,rulesetVersion='cm-integer-1',difficulty=template['difficulty'],
+                        bucket=bucket,campaignPosition=1,decisionTags=['content04-candidate','numeric-diversity'])
+                    out.append(board);group_items.append(board);answers[id]={'answer':answer}
+                    records[id]={'group':g,'stratum':band,'template':template['puzzleId'],'one':allow_one,'directClass':want_direct,'initial':initial,
+                        'peelResidual':residual,'peelRounds':rounds,'newShape':signature not in old_shapes,'assignmentVisits':visits,'cap':cap}
+                    new_shape_count+=int(signature not in old_shapes);usage[signature]+=1;masks.add(m);numbers.add(numeric(board,answer));made+=1
+                    if made%10==0 or made==need:print(g,band,'one',allow_one,'accepted',made,'of',need,'attempts',attempts,flush=True)
+                if made!=need:raise RuntimeError((g,band,allow_one,made,need,dict(reject)))
         report['generation'][g]={'candidates':summarize(group_items,answers),'newShapeBoards':new_shape_count,'rejections':dict(reject)}
     report['canonicalCampaign']=[{'start':i+1,**summarize([BY_ID[id] for id in ROUTE[i:i+20]],ANS)} for i in range(0,240,20)]
     for name,data in [('candidates.json',out),('candidateAnswers.json',answers),('provenance.json',records)]:

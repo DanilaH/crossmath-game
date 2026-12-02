@@ -40,8 +40,8 @@ function prove(p:Puzzle,answer:number[],prefix:boolean){
 }
 it('admits the numeric-variety bank using actual production parser, independent count and default-budget Explain',()=>{
  const candidates=read('candidates.json') as unknown[],answers=read('candidateAnswers.json') as Record<string,{answer:number[]}>;
- const provenance=read('provenance.json') as Record<string,{group:string;template:string;one:boolean;directClass:boolean;newShape:boolean}>;
- const wanted:Record<string,number>={easy:50,standard:50,hard:50,expert:50,daily:40};
+ const provenance=read('provenance.json') as Record<string,{group:string;stratum:string;template:string;one:boolean;directClass:boolean;newShape:boolean}>;
+ const generation=read('generation.json') as {target:Record<string,number>;strata:Record<string,Record<string,number>>};const wanted=generation.target;
  const old=new Set([...boards,...referenceBoards,...additionalBoards].map(p=>p.puzzleId));
  assert.equal(old.size,605);
  const rejected:unknown[]=[],passed:unknown[]=[],selected:Puzzle[]=[],selectedAnswers:Record<string,{answer:number[]}>= {},quota=new Map<string,number>(),shapes=new Map<string,number>();
@@ -57,20 +57,20 @@ it('admits the numeric-variety bank using actual production parser, independent 
    const unique=countSolutions(p);assert.deepEqual(unique,{count:1,exhausted:false},'runtime independent uniqueness');
    const empty=prove(p,answer,false),prefix=prove(p,answer,true);
    if(meta.directClass)assert.equal(empty.nonDirect,0,'direct class');else assert(empty.nonDirect>0,'non-direct class retained');
-   passed.push({id,group:meta.group,one:meta.one,newShape:meta.newShape,shape:boardShape(p),empty,prefix});
-   const key=meta.group+':'+meta.one;const limit=wanted[meta.group]!*(meta.one ? 0.2 : 0.8);
+   passed.push({id,group:meta.group,one:meta.one,stratum:meta.stratum,newShape:meta.newShape,shape:boardShape(p),empty,prefix});
+   const key=meta.group+':'+meta.stratum+':'+meta.one;const total=generation.strata[meta.group]![meta.stratum]!;const ones=Math.round(total*.2);const limit=meta.one?ones:total-ones;
    const sk=meta.group+':'+boardShape(p);if((quota.get(key)??0)>=limit||(shapes.get(sk)??0)>=5)continue;
    quota.set(key,(quota.get(key)??0)+1);shapes.set(sk,(shapes.get(sk)??0)+1);selected.push(p);selectedAnswers[id]=answers[id]!;
   }catch(e){rejected.push({id,group:provenance[id]?.group,reason:String(e)});}
  }
  const summary=Object.entries(wanted).map(([g,target])=>{
   const ps=selected.filter(p=>provenance[p.puzzleId]!.group===g),values=ps.flatMap(p=>selectedAnswers[p.puzzleId]!.answer),ops=ps.flatMap(p=>p.equations.map(e=>e.op)),hist:Record<string,number>={};for(const v of values)hist[v]=(hist[v]??0)+1;
-  return {group:g,target,accepted:ps.length,oneBoards:ps.filter(p=>provenance[p.puzzleId]!.one).length,maxOne:Math.max(0,...ps.map(p=>selectedAnswers[p.puzzleId]!.answer.filter(v=>v===1).length)),shapes:new Set(ps.map(boardShape)).size,newShapeBoards:ps.filter(p=>provenance[p.puzzleId]!.newShape).length,operations:Object.fromEntries(['+','-','*','/'].map(op=>[op,ops.filter(v=>v===op).length])),histogram:hist};
+  return {group:g,target,strata:Object.fromEntries(Object.entries(generation.strata[g]!).map(([s,n])=>[s,{target:n,actual:ps.filter(p=>provenance[p.puzzleId]!.stratum===s).length}])),accepted:ps.length,oneBoards:ps.filter(p=>provenance[p.puzzleId]!.one).length,maxOne:Math.max(0,...ps.map(p=>selectedAnswers[p.puzzleId]!.answer.filter(v=>v===1).length)),shapes:new Set(ps.map(boardShape)).size,newShapeBoards:ps.filter(p=>provenance[p.puzzleId]!.newShape).length,operations:Object.fromEntries(['+','-','*','/'].map(op=>[op,ops.filter(v=>v===op).length])),histogram:hist};
  });
  // Deliver only fields which passed both independent solvers and both proof paths.
  const hashes={boards:save('boards.json',selected),answers:save('author_solutions.json',selectedAnswers)};
- const report={baseline:'14da569b 0.5.55',status:summary.every(x=>x.target===x.accepted&&x.oneBoards===x.target*.2)?'PASS':'PARTIAL',generated:candidates.length,runtimeVerified:passed.length,admitted:selected.length,summary,hashes,rejected,passed};
+ const report={baseline:'14da569b 0.5.55',status:summary.every(x=>x.target===x.accepted&&x.oneBoards===x.target*.2&&Object.values(x.strata).every(s=>s.target===s.actual))?'PASS':'PARTIAL',generated:candidates.length,runtimeVerified:passed.length,admitted:selected.length,summary,hashes,rejected,passed};
  save('runtime-report.json',report);console.log(JSON.stringify({...report,passed:undefined,rejected:rejected.slice(0,12),rejectedCount:rejected.length}));
  expect(selected.length).toBe(Object.values(wanted).reduce((a,b)=>a+b,0));
- expect(summary.every(x=>x.oneBoards===x.target*.2&&x.maxOne<=1)).toBe(true);
-},240_000);
+ expect(summary.every(x=>x.oneBoards===x.target*.2&&x.maxOne<=1&&Object.values(x.strata).every(s=>s.target===s.actual))).toBe(true);
+},300_000);
