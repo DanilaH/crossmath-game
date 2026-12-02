@@ -374,8 +374,12 @@
   {
     "path": "src/ui/play.css",
     "beforeSha256": "91c9648f5b53386fcc34f3147a4a18e2c481ec6164a2f6e5795d88379803011c",
-    "afterSha256": "653971b13a0087c5d3421db6abee2c6215150e5a189b07b2ed344c5de0ed60ec",
+    "afterSha256": "3b9b0342647c1a7c2cbec2c34e00a2465d39512ccbe44ecc568d3378319e49b6",
     "changes": [
+      {
+        "before": "\nbody.in-play:has(#play-screen.is-solving, #defeat:not([hidden])) #shell {\n  height: 100dvh;\n  min-height: min(25rem, 400px);\n}\n\nhtml[data-host=\"browser\"] body.in-play #shell {\n  padding-top: calc(8px + env(safe-area-inset-top, 0px));\n",
+        "after": "\nbody.in-play:has(#play-screen.is-solving, #defeat:not([hidden])) #shell {\n  height: 100dvh;\n  min-height: min(25rem, 400px);\n}\n\nbody.in-play:has(#play-screen.is-solving) #shell {\n  min-height: 0;\n}\n\nhtml[data-host=\"browser\"] body.in-play #shell {\n  padding-top: calc(8px + env(safe-area-inset-top, 0px));\n"
+      },
       {
         "before": "}\n\n.board-scroll .cell.empty { touch-action: pan-x pan-y; }\n\n.board {\n  --board-face: calc(var(--step) - 4px);\n  --board-inset: calc((var(--hit) - var(--step)) / 2);\n  color: var(--play-board-ink);\n",
         "after": "}\n\n.board-scroll .cell.empty { touch-action: pan-x pan-y; }\n\n.board-more {\n  position:absolute;\n  inset:auto 0 0 auto;\n  z-index:2;\n  padding:2px 5px;\n  border-radius:5px;\n  background:var(--play-panel);\n  color:var(--play-ink);\n  box-shadow:0 1px 3px #0003;\n  font-size:10px;\n  font-weight:700;\n  pointer-events:none;\n}\n\n.board {\n  --board-face: calc(var(--step) - 4px);\n  --board-inset: calc((var(--hit) - var(--step)) / 2);\n  color: var(--play-board-ink);\n"

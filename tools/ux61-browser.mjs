@@ -49,10 +49,14 @@ async function boardMetrics(page){
    const r=node.getBoundingClientRect();
    return node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
   });
+  const tools=['sort','help'].map(id=>{
+   const node=document.getElementById(id),box=node.getBoundingClientRect();
+   return {id,top:box.top,bottom:box.bottom,hit:node.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))};
+  });
   return {viewport:[innerWidth,innerHeight],step:parseFloat(board.style.getPropertyValue('--step')),
     total:cells.length,visible:shown.length,missing:cells.filter(node=>!shown.includes(node)).map(node=>node.dataset.cell),
     overflow:scroller.scrollHeight-scroller.clientHeight,offset:scroller.scrollTop,
-    cue:document.querySelector('#board-more')?.hidden===false};
+    cue:document.querySelector('#board-more')?.hidden===false,tools};
  });
 }
 async function swipeBoard(page,context){
@@ -117,7 +121,7 @@ try {
  for(const [name,dir] of [...(baseline?[['before',baseline]]:[]),['after',process.env.UX61_WEB??'dist']]){
   const web=await serve(dir);
   try {
-   for(const size of [[320,430],[320,480],[360,640],[390,844]])for(const banner of [false,true]){
+   for(const [size,banner] of [...[[320,430],[320,480],[360,640],[390,844]].flatMap(size=>[[size,false],[size,true]]),[[320,408],true]]){
     const seed=fixture('play');
     seed.attempt=createAttempt(getPuzzle('cm-own-02-220'),'ux61-dense');
     const key=name+'-01-'+size.join('x')+(banner?'-banner':'');
@@ -140,7 +144,16 @@ try {
        row.resizeCancelled=true;
       }
      }else if(name==='after')assert(!first.cue);
-     if(name==='after')assert.equal(first.total,29);
+     if(name==='after'){
+      assert.equal(first.total,29);
+      assert(first.tools.every(tool=>tool.hit&&tool.bottom<=first.viewport[1]),JSON.stringify(first.tools));
+      if(size[1]===408){
+       await tap(page,'#help');
+       await page.locator('#help-dialog[open]').waitFor();
+       await tap(page,'#close-help');
+       assert.equal((await save(page)).attempt.id,seed.attempt.id);
+      }
+     }
      measurements.push(row);
     },{banner});
    }

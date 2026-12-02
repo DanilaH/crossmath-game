@@ -953,9 +953,17 @@ def ux61_native():
                     persisted = inspect_save()
                     assert persisted["boardRevision"] == 1 and persisted["placements"] == 1
                     frame["persisted"] = persisted
-                    frame["completed"] = True
                     launch_game()
+                    if name.endswith("dense"):
+                        frame["helpToolBounds"] = bounds(wait(hint_button))
+                        open_help()
+                        snapshot(key+"-help")
+                        return_from_help()
+                        frame["helpOpenedAndReturned"] = True
+                    else:
+                        wait(r"Следующее поле")
                     geometry(key)
+                    frame["completed"] = True
                 except (TimeoutError,subprocess.SubprocessError) as failure:
                     frame["reason"]=str(failure)[:220]
                 finally:
