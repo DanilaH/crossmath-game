@@ -90,19 +90,24 @@ def quota(n,rng,g):
     plus=max(1,min(n-md-1,(n-md)//2+rng.choice([-1,0,0,1])))
     return {'+':plus,'-':n-md-plus,'*':mult,'/':md-mult}
 
-def assign(lines,cap,allow_one,rng,targets):
+def equation_key(row):
+    a,b,c,op=row
+    if op in '+*' and a>b:
+        a,b=b,a
+    return op,a,b,c
+
+def assign(lines,cap,allow_one,rng,targets,target_max,equation_frequency):
     coords=sorted({p for l in lines for p in l[::2]})
     known={rng.choice(coords):1} if allow_one else {}
     counts=Counter(known.values());ops=Counter();symbols={};catalog=rows_by_op(cap)
     degree=Counter(p for l in lines for p in l[::2]);visits=0
     repeat_cap=max(2,math.ceil(len(coords)*.12))
-    # Multiple numeric styles; no systematic minimum-number term.
-    center=rng.choice([.28,.36,.44,.52])
-    def walk(remaining):
+    used_equations=set()
+    def walk(remaining,maximum):
         nonlocal visits
         visits+=1
         if visits>650:return False
-        if not remaining:return True
+        if not remaining:return maximum>=target_max
         line=max(remaining,key=lambda l:(sum(p in known for p in l[::2]),sum(degree[p] for p in l[::2])))
         cells=line[::2];fixed=[(i,known[p]) for i,p in enumerate(cells) if p in known]
         new=[i for i,p in enumerate(cells) if p not in known];choices=[]
@@ -113,15 +118,21 @@ def assign(lines,cap,allow_one,rng,targets):
             for row in candidates:
                 if any(row[i]!=v for i,v in fixed):continue
                 if any(row[i]==1 for i in new):continue # explicit 0/1-board quota
+                if equation_key(row) in used_equations:continue
                 c=Counter(row[i] for i in new)
                 if any(counts[v]+n>repeat_cap for v,n in c.items()):continue
+                if len(remaining)==1 and max(maximum,*row[:3])<target_max:continue
                 possible.append(row)
             if not possible:continue
             selected=rng.sample(possible,min(18,len(possible)))
             ranked=[]
             for row in selected:
                 vals=[row[i] for i in new]
-                cost=.75*sum(counts[v] for v in vals)+.65*(len(vals)-len(set(vals)))+.23*sum(abs(v/cap-center) for v in vals)+rng.random()
+                cost=.75*sum(counts[v] for v in vals)+.65*(len(vals)-len(set(vals)))+rng.random()
+                # Spread repeated facts across fields; neither end of the numeric range is cheaper.
+                cost+=.32*math.log1p(equation_frequency[equation_key(row)])
+                if maximum<target_max<=max(row[:3]):
+                    cost-=.8
                 ranked.append((cost,row))
             for cost,row in sorted(ranked)[:7]:
                 # Quota urgency and row diversity; tie-breaking seeded.
@@ -129,13 +140,16 @@ def assign(lines,cap,allow_one,rng,targets):
         rest=[l for l in remaining if l!=line]
         for _,row in sorted(choices):
             op=row[3];vals=[row[i] for i in new]
+            key=equation_key(row)
             known.update((cells[i],row[i]) for i in new);counts.update(vals);ops[op]+=1;symbols[line]=op
-            if walk(rest):return True
+            used_equations.add(key)
+            if walk(rest,max(maximum,*row[:3])):return True
+            used_equations.remove(key)
             for i in new:del known[cells[i]]
             counts.subtract(vals);ops[op]-=1;del symbols[line]
             if visits>650:break
         return False
-    return (known,symbols,visits) if walk(lines) else None
+    return (known,symbols,visits) if walk(lines,max(known.values(),default=0)) else None
 
 def summarize(ps,answers):
     vals=[v for p in ps for v in answers[p['puzzleId']]['answer']]
@@ -168,6 +182,7 @@ def main():
         controls=[p for p in OLD if group(p)==g and p['puzzleId'] not in FTUE and len(p['equations'])>= (4 if g in ('easy','standard') else 5)]
         # Sample the existing structural bands, not an imported donor board. Prefer new geometry and masks.
         usage=Counter();reject=Counter();group_items=[];new_shape_count=0
+        equation_frequency=Counter()
         report['baseline'][g]=summarize([p for p in OLD if group(p)==g],ANS)
         for band,wanted in STRATA[g].items():
             templates=defaultdict(list)
@@ -209,7 +224,8 @@ def main():
                     else:reject['mask']+=1;continue
                     old_max=max(ANS[template['puzzleId']]['answer'])
                     cap=max(12,min(CAP[g],max(holes,round(old_max*rng.choice([.9,1,1.1,1.2])))))
-                    assignment=assign(lines,cap,allow_one,rng,quota(n,rng,g))
+                    target_max=min(cap,math.ceil(.9*old_max))
+                    assignment=assign(lines,cap,allow_one,rng,quota(n,rng,g),target_max,equation_frequency)
                     if not assignment:reject['arithmetic_budget']+=1;continue
                     known,operators,visits=assignment
                     board=base.layout(lines,known,operators,hidden,rng)
@@ -228,7 +244,9 @@ def main():
                         bucket=bucket,campaignPosition=1,decisionTags=['content04-candidate','numeric-diversity'])
                     out.append(board);group_items.append(board);answers[id]={'answer':answer}
                     records[id]={'group':g,'stratum':band,'template':template['puzzleId'],'one':allow_one,'directClass':want_direct,'initial':initial,
-                        'peelResidual':residual,'peelRounds':rounds,'newShape':signature not in old_shapes,'assignmentVisits':visits,'cap':cap}
+                        'peelResidual':residual,'peelRounds':rounds,'newShape':signature not in old_shapes,'assignmentVisits':visits,
+                        'cap':cap,'targetMax':target_max}
+                    equation_frequency.update(equation_key((*[known[p] for p in line[::2]],op)) for line,op in operators.items())
                     new_shape_count+=int(signature not in old_shapes);usage[signature]+=1;masks.add(m);numbers.add(numeric(board,answer));made+=1
                     if made%10==0 or made==need:print(g,band,'one',allow_one,'accepted',made,'of',need,'attempts',attempts,flush=True)
                 if made!=need:raise RuntimeError((g,band,allow_one,made,need,dict(reject)))

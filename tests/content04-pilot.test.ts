@@ -40,9 +40,9 @@ function prove(p:Puzzle,answer:number[],prefix:boolean){
 }
 it('admits the numeric-variety bank using actual production parser, independent count and default-budget Explain',()=>{
  const candidates=read('candidates.json') as unknown[],answers=read('candidateAnswers.json') as Record<string,{answer:number[]}>;
- const provenance=read('provenance.json') as Record<string,{group:string;stratum:string;template:string;one:boolean;directClass:boolean;newShape:boolean}>;
+ const provenance=read('provenance.json') as Record<string,{group:string;stratum:string;template:string;one:boolean;directClass:boolean;newShape:boolean;cap:number;targetMax:number}>;
  const generation=read('generation.json') as {target:Record<string,number>;strata:Record<string,Record<string,number>>};const wanted=generation.target;
- const old=new Set([...boards,...referenceBoards,...additionalBoards].map(p=>p.puzzleId));
+ const old=new Map([...boards,...referenceBoards,...additionalBoards].map(p=>[p.puzzleId,p]));
  assert.equal(old.size,605);
  const rejected:unknown[]=[],passed:unknown[]=[],selected:Puzzle[]=[],selectedAnswers:Record<string,{answer:number[]}>= {},quota=new Map<string,number>(),shapes=new Map<string,number>();
  for(const raw of candidates){
@@ -51,9 +51,24 @@ it('admits the numeric-variety bank using actual production parser, independent 
    const p=parsePuzzle(raw),answer=answers[id]!.answer,meta=provenance[id]!;
    assert(!old.has(id),'existing ID');assert.equal(answer.length,p.cells.length);
    assert.equal(answer.filter(v=>v===1).length,Number(meta.one));
+   const template=old.get(meta.template);
+   assert(template,'existing numeric template');
+   const templateMax=Math.max(...template.tray,...template.cells.map(cell=>cell.given??0));
+   assert.equal(meta.targetMax,Math.min(meta.cap,Math.ceil(.9*templateMax)));
+   const maximum=Math.max(...answer);
+   assert(maximum>=meta.targetMax&&maximum<=meta.cap,'template numeric range');
    assert.deepEqual([...p.tray].sort((a,b)=>a-b),p.cells.filter(c=>c.given===undefined).map(c=>answer[c.id]!).sort((a,b)=>a-b));
    for(const c of p.cells)if(c.given!==undefined)assert.equal(c.given,answer[c.id]);
-   for(const e of p.equations){const a=answer[e.cells[0]]!,b=answer[e.cells[1]]!,c=answer[e.cells[2]]!;assert(({'+':a+b===c,'-':a-b===c,'*':a*b===c,'/':b*c===a})[e.op]);if(e.op==='*'||e.op==='/')assert(![a,b,c].includes(1));}
+   const equations=new Set<string>();
+   for(const {cells,op} of p.equations){
+    const [a,b,c]=cells.map(id=>answer[id]!) as [number,number,number];
+    assert(({'+':a+b===c,'-':a-b===c,'*':a*b===c,'/':b*c===a})[op]);
+    if(op==='*'||op==='/')assert(![a,b,c].includes(1));
+    const operands=op==='+'||op==='*'?[Math.min(a,b),Math.max(a,b)]:[a,b];
+    const key=[op,...operands,c].join(':');
+    assert(!equations.has(key),'repeated arithmetic within a field');
+    equations.add(key);
+   }
    const unique=countSolutions(p);assert.deepEqual(unique,{count:1,exhausted:false},'runtime independent uniqueness');
    const empty=prove(p,answer,false),prefix=prove(p,answer,true);
    if(meta.directClass)assert.equal(empty.nonDirect,0,'direct class');else assert(empty.nonDirect>0,'non-direct class retained');
