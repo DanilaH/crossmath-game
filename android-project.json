@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "appId": "com.danilah.crossmath",
-  "versionName": "0.5.53",
-  "versionCode": 58,
+  "versionName": "0.5.54",
+  "versionCode": 59,
   "orientation": "portrait",
   "certificateSha256": null,
   "releaseExcludedPaths": [

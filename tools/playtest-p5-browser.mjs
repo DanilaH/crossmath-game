@@ -168,11 +168,11 @@ try {
     }finally{await context.close();}
   }
 
-  const formats=[[390,844,'ru','light'],[320,480,'en','dark']];
+  const formats=[[390,844,'ru','light'],[320,480,'en','dark'],[360,640,'ru','light',true]];
   const victory=[];
-  for(const [width,height,language,theme] of formats){
+  for(const [width,height,language,theme,forcedOverflow=false] of formats){
     const seed=createSave('p5-victory','2026-12-02T00:00:00Z','UTC','first');
-    const bridge=width===390;
+    const bridge=width===390||forcedOverflow;
     if(bridge)Object.assign(seed.attempt,{puzzleId:'cm-own-01-013',trayOrder:['t0','t1','t2','t3'],
       placements:{3:'t3',4:'t1'},boardRevision:2});
     Object.assign(seed.settings,{language,theme});
@@ -180,28 +180,41 @@ try {
     const {page,context}=await episode(browser,host.url,seed,{width,height,banner:true,protocol:4,config:{commerce:true},video});
     try{
       await page.emulateMedia({reducedMotion:'no-preference'});
+      if(forcedOverflow){
+        await page.addStyleTag({content:'.board-scroll{max-height:105px}'});
+        assert.ok(await page.locator('.board-scroll').evaluate(scroll=>scroll.scrollHeight>scroll.clientHeight));
+      }
       await page.evaluate(()=>{
         const trace=window.p5Visual={frames:[],audio:[],cues:[]};
         window.addEventListener('crossmath-feedback',event=>trace.audio.push({...event.detail,at:performance.now()}));
         document.addEventListener('crossmath-result-cue',event=>trace.cues.push({...event.detail,at:performance.now()}));
         const board=document.getElementById('board'),result=document.getElementById('result');
         const capture=()=>{
+          const style=getComputedStyle(board),matrix=new DOMMatrix(style.transform),root=board.getBoundingClientRect();
+          const celebrating=board.hasAttribute('data-victory');
+          if(celebrating){
+            const scroll=board.closest('.board-scroll'),bounds=(scroll.hasAttribute('data-victory-bleed')?scroll.closest('.play-area'):scroll).getBoundingClientRect();
+            if(scroll.hasAttribute('data-victory-bleed'))trace.bleeds=true;
+            if(root.top<Math.max(0,bounds.top)-1||root.bottom>Math.min(innerHeight,bounds.bottom)+1||
+              root.left<Math.max(0,bounds.left)-1||root.right>Math.min(innerWidth,bounds.right)+1)trace.clipped=true;
+          }
           for(const node of board.querySelectorAll('.given,.op')){
             if(!node.getAnimations().length)continue;
-            const {left,top,width,height}=node.getBoundingClientRect();
-            const root=board.getBoundingClientRect(),style=getComputedStyle(node);
-            const expectedX=root.left+(parseFloat(style.left)||0),expectedY=root.top+(parseFloat(style.top)||0);
+            const {left,top,width,height}=node.getBoundingClientRect(),style=getComputedStyle(node);
+            const expectedX=root.left+(parseFloat(style.left)||0)*matrix.a,expectedY=root.top+(parseFloat(style.top)||0)*matrix.d;
             if(Math.abs(left+width/2-expectedX)>1||Math.abs(top+height/2-expectedY)>1)trace.offCenter=true;
           }
           const paint=[...board.querySelectorAll('.board-paint')].map(node=>+getComputedStyle(node).opacity);
           const compressed=cell=>board.querySelector(`[data-cell="${cell}"] .tile`)?.getAnimations().some(
             animation=>animation.effect.getKeyframes().some(frame=>frame.transform?.startsWith('scale(')));
-          trace.frames.push({at:performance.now(),stage:result.dataset.stage,paint,lift:new DOMMatrix(getComputedStyle(board).transform).m42,
+          trace.frames.push({at:performance.now(),stage:result.dataset.stage,paint,celebrating,scale:matrix.a,scaleY:matrix.d,y:matrix.m42,
+            shadow:!!document.querySelector('.board-victory-shadow'),
+            recessed:[...board.querySelectorAll('.board-recess')].some(recess=>recess.getAnimations().length&&+getComputedStyle(recess).opacity>.3),
             leftPressed:compressed(3),rightPressed:compressed(4),
             dustOpacity:+getComputedStyle(board.querySelector('.impact-dust')??board).opacity,
             crackOpacity:+getComputedStyle(board.querySelector('.impact-cracks')??board).opacity,
             dust:board.querySelectorAll('.impact-dust circle').length,
-            cracks:board.querySelectorAll('.impact-cracks path').length});
+            cracks:[...new Set([...board.querySelectorAll('.impact-cracks path')].map(path=>path.dataset.edge))]});
           if(trace.frames.length<300)requestAnimationFrame(capture);
         };
         requestAnimationFrame(capture);
@@ -221,8 +234,14 @@ try {
       await finished(page);
       const trace=await page.evaluate(()=>({...window.p5Visual,haptics:window.rc30.haptics}));
       const wave=trace.frames.filter(frame=>frame.paint.some(opacity=>opacity>0&&opacity<1));
-      const air=trace.frames.filter(frame=>frame.lift<-3);
-      const impact=trace.frames.find(frame=>frame.dust>0&&frame.cracks>0&&frame.dustOpacity>.3&&frame.crackOpacity>.5&&frame.stage==='board-win');
+      const flight=trace.frames.filter(frame=>frame.celebrating&&frame.shadow&&frame.stage==='board-win');
+      const ground=flight[0]?.scale??1;
+      const air=flight.filter(frame=>frame.scale>ground*1.035);
+      assert.ok(flight.every(frame=>Math.abs(frame.scale-frame.scaleY)<.001&&Math.abs(frame.y-flight[0].y)<.1),'Flat lift keeps one board center and one scale');
+      assert.equal(trace.clipped,undefined,'Victory stays inside all clipping bounds');
+      assert.equal(!!trace.bleeds,!forcedOverflow,'Only a board that fits can paint outside its scrollport');
+      assert.ok(trace.frames.some(frame=>frame.recessed),'A fixed socket lights its inset at contact');
+      const impact=trace.frames.find(frame=>frame.dust>0&&frame.cracks.length===4&&frame.dustOpacity>.3&&frame.crackOpacity>.5&&frame.stage==='board-win');
       assert.ok(wave.length&&air.length&&impact,'Paint, lift, and visible dust and cracks before the result overlay');
       assert.equal(trace.offCenter,undefined,'Compressed givens and operators stay centered');
       assert.ok(wave[0].at<air[0].at&&air[0].at<impact.at);
@@ -231,6 +250,8 @@ try {
       if(bridge)assert.ok(trace.frames.some(frame=>frame.leftPressed&&frame.rightPressed),'The final bridge compresses both islands');
       assert.ok(trace.haptics.some(entry=>entry.method==='pulse'&&entry.options.priority===2));
       assert.equal(await page.locator('.board-impact').count(),0);
+      assert.equal(await page.locator('.board-victory-shadow').count(),0);
+      assert.equal(await page.locator('.board-scroll[data-victory-bleed]').count(),0);
       const after=await save(page);
       await page.reload();await finished(page);
       assert.deepEqual((await save(page)).result,after.result);
