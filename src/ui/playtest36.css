@@ -92,6 +92,7 @@ body #hub[data-screen="home"] { gap:8px; }
   #hub[data-screen="home"] .quick-daily .date-ticket { display:none; }
   .quick-day-icon { display:grid;place-items:center; }
   .quick-day-icon .menu-icon { width:26px;height:26px; }
+  #hub[data-screen="home"] .home-parts-count { white-space:nowrap;font-size:10px;padding:1px 3px; }
   #hub[data-screen="home"] .home-quick .quick-copy strong { font-size:13px; }
 }
 .date-ticket { flex:none; width:54px; height:64px; rotate:-3deg; margin:3px; }

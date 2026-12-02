@@ -1150,7 +1150,7 @@ export class GameUi {
       const lastEquation=previous?p.equations.findIndex(eq=>eq.cells.some(id=>a.placements[id]!==previous[id])):-1;
       text($('result-equation'),equationText(p,a,Math.max(0,lastEquation)));
       const nextPosition=s.profile.campaignCursor+1;
-      next.textContent = a.mode === 'daily' ? this.t('В календарь', 'Back to calendar')
+      const nextLabel = a.mode === 'daily' ? this.t('В календарь', 'Back to calendar')
         : endless ? this.t('Следующий этап', 'Next stage')
         : a.mode==='campaign' && !campaignClosed && nextPosition>level+1
           ? this.t(`Продолжить кампанию · Поле ${nextPosition}`,`Continue campaign · Board ${nextPosition}`)
@@ -1161,12 +1161,13 @@ export class GameUi {
       if(nextId){
         const tier=getPuzzle(nextId).difficulty;
         next.dataset.nextDifficulty=tier;
-        text(next,this.t('Следующее поле','Next board'));
         text(nextDetail,this.t(`Поле ${nextPosition}`,`Board ${nextPosition}`)+` · ${difficultyLabel(tier,this.language)}`);
       }else{
         delete next.dataset.nextDifficulty;
         text(nextDetail,'');
       }
+      text($('next-label'),nextId?this.t('Следующее поле','Next board'):nextLabel);
+      attr(next,'aria-label',$('next-label').textContent!);
       next.hidden = campaignClosed;
       next.disabled = this.busy || (endless && run?.status !== 'active');
       resultHome.textContent = finished ? this.t('На главную', 'Home') : this.t('Пройденные поля', 'Completed boards');

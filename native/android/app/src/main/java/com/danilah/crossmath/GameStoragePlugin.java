@@ -71,7 +71,22 @@ public class GameStoragePlugin extends Plugin {
             for(int i=0;i<entries.length();i++){JSONObject entry=entries.getJSONObject(i);puts.put(entry.getString("key"),entry.getString("value"));}
             List<String> remove=new ArrayList<>();for(int i=0;i<deletes.length();i++)remove.add(deletes.getString(i));
             boolean applied=StorageBatch.apply(directory(),values,expected,puts,remove);JSObject result=new JSObject();result.put("applied",applied);call.resolve(result);
-            if(applied&&puts.containsKey(PRIMARY))DailyReminder.primaryChanged(getContext(),expected.get(PRIMARY),puts.get(PRIMARY));
+            if(applied&&puts.containsKey(PRIMARY)){
+                recordEmulatorRevision(puts.get(PRIMARY));
+                DailyReminder.primaryChanged(getContext(),expected.get(PRIMARY),puts.get(PRIMARY));
+            }
         }catch(Exception error){call.reject("Storage transaction failed");}
     });}
+
+    private void recordEmulatorRevision(String saved){
+        String hardware=android.os.Build.HARDWARE;
+        if(!("ranchu".equals(hardware)||"goldfish".equals(hardware)))return;
+        try{
+            android.app.Activity activity=getActivity();
+            if(activity==null||activity.getIntent()==null
+                    ||!activity.getIntent().getBooleanExtra("crossmath_banner_qa",false))return;
+            JSONObject attempt=new JSONObject(saved).optJSONObject("attempt");
+            if(attempt!=null)android.util.Log.i("CrossmathStorageQA","published boardRevision="+attempt.optInt("boardRevision",-1));
+        }catch(JSONException|RuntimeException ignored){/* Evidence must never affect a committed write. */}
+    }
 }

@@ -47,7 +47,7 @@ package="com.danilah.crossmath.releasecheck"
 activity=package+"/com.danilah.crossmath.MainActivity"
 tag="CrossmathBannerCheck"
 report={"sha256":apk_hash,"baseline":baseline,"scenario":scenario,"seeded":seeded,"scenes":{}}
-sdk_tags=["Yandex Ads:I","[Yandex Ads]:I","CrossmathAdsDemo:I","CrossmathBannerQA:I",tag+":I","AndroidRuntime:E","ActivityManager:W","InputDispatcher:W"]
+sdk_tags=["Yandex Ads:I","[Yandex Ads]:I","CrossmathAdsDemo:I","CrossmathBannerQA:I","CrossmathStorageQA:I",tag+":I","AndroidRuntime:E","ActivityManager:W","InputDispatcher:W"]
 
 class Inconclusive(RuntimeError):
     """The SDK did not provide enough evidence to accept the scenario."""
@@ -249,6 +249,9 @@ def seeded_upgrade():
         check_legacy_choices("legacy-"+args.legacy_choices,True)
     assert before["placements"]>0 and before["history"]>0
     assert "Success" in adb("install", "-r", str(apk), timeout=80).decode()
+    # The streaming log retains the old process; startup assertions must observe
+    # only the SDK initialization after the package update.
+    adb("logcat","-c")
     launch_game()
     wait("^Поле 2$")
     expect_auto_start(require_creative=bool(args.legacy_choices))
@@ -886,6 +889,40 @@ def ux61_native():
         evidence["geometry"][name] = {"nodes": labels, "bannerDraw": draws[-1] if draws else None}
         (out/(name+"-window.txt")).write_text(shell("dumpsys", "window", "insets")+ "\n")
 
+    def patch(name, node):
+        path = snapshot(name)
+        left,top,right,bottom = bounds(node)
+        inset = max(2,min(right-left,bottom-top)//5)
+        with Image.open(path) as image:
+            return image.convert("RGB").crop((left+inset,top+inset,right-inset,bottom-inset))
+
+    def observed_tap(name, node, sample_node):
+        initial=patch(name+"-before",sample_node)
+        left,top,right,bottom=bounds(node)
+        started=time.monotonic()
+        shell("log","-t",tag,name+"_INPUT_BEGIN",";", "input","tap",
+              str((left+right)//2),str((top+bottom)//2),";","log","-t",tag,name+"_INPUT_END")
+        injected=round((time.monotonic()-started)*1000,1)
+        for index in range(8):
+            frame_at=time.monotonic()
+            frame=patch(name+"-frame-"+str(index),sample_node)
+            difference=ImageStat.Stat(ImageChops.difference(initial,frame)).mean
+            if sum(difference)>2:
+                return {"fromInputBracketUpperMs":round((time.monotonic()-started)*1000,1),
+                        "screencapMs":round((time.monotonic()-frame_at)*1000,1),"injectionShellMs":injected}
+        return {"fromInputBracketUpperMs":None,"injectionShellMs":injected}
+
+    def storage_time(name):
+        trace=logs()
+        tokens=[(float(m.group(1)),m.group(2)) for line in trace.splitlines()
+                if (m:=re.match(r"^\[?\s*(\d+\.\d+)\s.*?[: ](.*)$",line))]
+        start=next((at for at,line in tokens if name+"_INPUT_BEGIN" in line),None)
+        end=next((at for at,line in tokens if name+"_INPUT_END" in line),None)
+        published=next((at for at,line in tokens if start is not None and at>=start and "published boardRevision=1" in line),None)
+        if start is None or end is None or published is None:
+            return None
+        return [round(1000*max(0,published-end),1),round(1000*(published-start),1)]
+
     try:
         for network in [False, True]:
             for radio in ["wifi", "data"]:
@@ -895,20 +932,34 @@ def ux61_native():
                 shell("wm", "density", "400")
                 seed(name)
                 adb("logcat", "-c")
-                observed = fixture("ux61-probe", "-e", "waitBanner", str(network).lower())
-                values = dict(re.findall(r"^INSTRUMENTATION_RESULT: ([\w]+)=(.*)$", observed, re.M))
-                completed = "INSTRUMENTATION_CODE: -1" in observed
-                frame = {"fixture": name, "network": network, "completed": completed, **values}
-                frame["bannerCreative"] = any("CrossmathBannerQA: draw " in line and "visible=true" in line
-                                              and "loaded=true" in line for line in logs().splitlines())
+                key=name+("-online" if network else "-offline")
+                frame = {"fixture": name, "network": network, "completed": False}
                 evidence["drops"].append(frame)
-                checkpoint()
-                if completed:
+                try:
+                    launch_game()
+                    token=wait(r"^Число \d+, экземпляр",35)
+                    if network:
+                        frame["bannerCreative"]=observe(r"CrossmathBannerQA: draw .*visible=true .*loaded=true",14)
+                    else:
+                        frame["bannerCreative"]=False
+                    token=wait(r"^Число \d+, экземпляр")
+                    frame["pick"]=observed_tap(key+"-pick",token,token)
+                    cell=wait(r"^Строка \d+, столбец \d+\. Пустая клетка")
+                    before_placement=time.monotonic()
+                    frame["place"]=observed_tap(key+"-place",cell,cell)
+                    wait(r"Следующее поле" if name.endswith("short") else r"^Сортировка$")
+                    frame["followingActionUpperMs"]=round((time.monotonic()-before_placement)*1000,1)
+                    frame["storageBracketMs"]=storage_time(key+"-place")
                     persisted = inspect_save()
                     assert persisted["boardRevision"] == 1 and persisted["placements"] == 1
                     frame["persisted"] = persisted
+                    frame["completed"] = True
                     launch_game()
-                    geometry(name + ("-online" if network else "-offline"))
+                    geometry(key)
+                except (TimeoutError,subprocess.SubprocessError) as failure:
+                    frame["reason"]=str(failure)[:220]
+                finally:
+                    checkpoint()
         shell("wm", "size", "reset")
         shell("wm", "density", "reset")
         shell("settings", "put", "system", "font_scale", "1.3")
@@ -940,10 +991,20 @@ def ux61_native():
         evidence["accessibility"]["backToSameBoard"] = True
         evidence["accessibility"]["fontScale"] = shell("settings", "get", "system", "font_scale")
         evidence["accessibility"]["talkBackPackage"] = bool(shell("pm", "list", "packages", "com.google.android.marvin.talkback"))
+        with Image.open(snapshot("system-bars-before")) as reference:
+            width,height=reference.size
+        shell("input","swipe",str(width//2),"0",str(width//2),str(round(height*.055)),"240")
+        snapshot("system-bars-exposed")
+        (out/"system-bars-exposed-window.txt").write_text(shell("dumpsys","window","insets")+"\n")
+        time.sleep(3)
+        geometry("system-bars-return")
         (out/"vibrator-service.txt").write_text(shell("dumpsys", "vibrator_manager") + "\n")
         (out/"audio-service.txt").write_text(shell("dumpsys", "audio") + "\n")
         if not all(frame["completed"] for frame in evidence["drops"]):
             raise Inconclusive("One or more native touch probes did not complete")
+        if not all(frame.get("storageBracketMs") and frame.get("place",{}).get("fromInputBracketUpperMs") is not None
+                   for frame in evidence["drops"]):
+            raise Inconclusive("The placement frame or the committed-save timestamp was missing")
         if not all(frame["bannerCreative"] for frame in evidence["drops"] if frame["network"]):
             raise Inconclusive("Missing native banner draw in one or more online touch probes")
         if not all(evidence["accessibility"].get(mode, {}).get("overlayActive") for mode in ["gestural", "threebutton"]):

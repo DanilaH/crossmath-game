@@ -71,7 +71,7 @@
   <div id="result-body" class="result-body" tabindex="-1">
    <div class="result-hero">
     <span class="result-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path class="result-rays" d="M32 2v6M32 56v6M2 32h6M56 32h6M11 11l4 4M49 49l4 4M11 53l4-4M49 15l4-4"/><circle cx="32" cy="32" r="21"/><path class="result-check" d="m20 32 8 8 17-18"/></svg></span>
-    <div class="result-hero-copy"><h2 id="result-title" tabindex="-1" aria-describedby="result-announcement">Отлично!</h2><p id="result-subtitle"></p><p id="result-equation"></p></div>
+    <div class="result-hero-copy"><h2 id="result-title" tabindex="-1" aria-describedby="result-announcement">Отлично!</h2><div class="result-caption"><p id="result-subtitle"></p><p id="result-equation"></p></div></div>
    </div>
    <p id="result-announcement" class="sr-only"></p>
    <div id="result-rewards" class="result-tiles">
@@ -88,8 +88,7 @@
    </div>
   </div>
   <footer id="result-actions">
-   <button class="primary" id="next" type="button" aria-describedby="next-board-detail">Следующее поле</button>
-   <p id="next-board-detail" hidden></p>
+   <button class="primary" id="next" type="button" aria-describedby="next-board-detail"><span id="next-label">Следующее поле</span><span id="next-board-detail" hidden></span></button>
    <button class="primary" id="result-home" type="button" hidden data-en="Home">На главную</button>
    <button id="result-main" type="button" data-en="Home">На главную</button>
    <button class="win-secondary" id="result-replay" type="button" data-en="Replay">Повторить</button>

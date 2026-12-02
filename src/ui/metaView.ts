@@ -913,12 +913,11 @@ export class MetaView {
   private calendar(save:Save):void {
     const selected=selectedDailyDay(save);
     const trophyMonth=save.meta.calendarTrophyMonth;
-    this.root.append(this.monthGrid(save,trophyMonth));
     if(trophyMonth){
       const back=this.button(this.t('К сегодняшней задаче','Back to today'),()=>this.actions.selectDay(save.meta.effectiveDay),'daily-today');
-      this.root.append(back);
+      this.root.append(this.monthGrid(save,trophyMonth),back);
     }else {
-      this.root.append(this.dailyBoard(save,selected));
+      this.root.append(this.dailyBoard(save,selected),this.monthGrid(save));
       const calendarProgress=el('div','calendar-progress');
       if(save.profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins)calendarProgress.append(this.streakEntry(save));
       calendarProgress.append(this.goalsEntry(save,'calendar-goals'));

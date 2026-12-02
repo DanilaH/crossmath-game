@@ -34,7 +34,9 @@ const repo=new SaveRepository({getItem:async k=>entries.get(k)??null,setItem:asy
   removeItem:async k=>{entries.delete(k);}},()=>structuredClone(rich.seed));
 const manual=new GameSession(await repo.load(),repo,()=>`pt55-${++n}`,()=>rich.now);
 await manual.command(rich.last);
-assert.equal(await manual.openFreeTier('standard',false),'opened');
+// The comparison launches the historical APK too. Use a Free board from the
+// common legacy pool so a new candidate-only board cannot invalidate its save.
+assert.equal(await manual.openFree('easy',false),'opened');
 const withFree=structuredClone(manual.state);
 const freshNow='2026-12-01T12:00:00Z',fresh=createSave('pt55-fresh',freshNow,'UTC','first');
 fresh.league=joinLeague(undefined,fresh.profile.id,'UTC',freshNow);
