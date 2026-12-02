@@ -1,0 +1,45 @@
+name: Star Race UX pilot
+on:
+  push:
+    branches: [ux/star-race-preproduction-20261202]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prototype:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/checkout@v6
+        with:
+          repository: DanilaH/mini-games-kit
+          ref: b1bf2026eda7dd68a5ccbc883946191e03d235af
+          path: .test-output/kit
+          token: ${{ secrets.KIT_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Install pinned dependencies
+        run: |
+          cd .test-output/kit
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npm pack --ignore-scripts --pack-destination ..
+          cd ../..
+          node tools/use-ci-kit.mjs .test-output/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
+          npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npx vite build --config vite.star-race-ux.config.ts
+      - run: npx playwright install --with-deps chromium
+      - name: Run isolated UX scenarios
+        run: |
+          python3 -m http.server 4178 --directory .test-output/star-race-ux/site > /tmp/star-race-server.log 2>&1 &
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4178/star-race-ux.html >/dev/null && break; sleep 1; done
+          node tools/star-race-ux-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: star-race-ux-prototype
+          path: .test-output/star-race-ux/
+          include-hidden-files: true

@@ -1,0 +1,16 @@
+/* Isolated prototype only. Real consumer styles imported without replacing them. */
+#race-lab-banner{position:fixed;bottom:0;left:0;right:0;height:50px;display:grid;place-items:center;border-top:1px dashed var(--play-line);font:600 11px Rubik,sans-serif;color:var(--play-muted);background:var(--desk);text-align:center;z-index:12;padding:3px}
+body.in-play #shell,body.in-play:has(#play-screen.is-solving) #shell,body.in-hub #shell{height:calc(100dvh - 50px);min-height:0}
+body.in-hub #hub{overflow:auto;min-height:0}
+#race-chip{min-height:40px;padding:4px 9px;border:1px solid var(--reward-edge);border-radius:10px;color:var(--reward-ink);background:var(--reward-wash);white-space:nowrap;font-size:12px;font-weight:740}
+#race-result-row{display:grid;grid-template-columns:22px 1fr auto;gap:7px;align-items:center;width:100%;min-height:44px;padding:5px 8px;border:1px solid var(--reward-edge);border-radius:8px;background:var(--reward-wash);color:var(--reward-ink);text-align:left;font-size:13px;font-weight:680}
+#race-result-star{font-size:20px;text-align:center;color:var(--reward-ink)}
+#race-result-count{font-variant-numeric:tabular-nums}
+#result.result-overlay{bottom:50px}
+#race-lab-dialog{max-height:calc(100dvh - 80px);width:min(358px,calc(100% - 30px));padding:14px}
+#race-lab-dialog h2{font-size:20px;margin:0 0 8px}
+.race-lab-stack{display:grid;gap:6px}
+.race-lab-stack p{margin:0 0 6px;color:var(--play-muted);font-size:14px}
+.race-lab-stack .hub-button{min-height:44px;padding:7px 9px}
+.race-lab-progress{display:grid;gap:4px;font-weight:650;font-size:14px}
+.race-lab-progress i{height:8px;border-radius:6px;background:linear-gradient(to right,var(--action-ink) var(--fraction),var(--play-line) var(--fraction))}
