@@ -106,7 +106,10 @@ public class CrossmathAdsPlugin extends Plugin {
     private boolean active(){return !disposed&&foreground&&getActivity()!=null&&!getActivity().isFinishing()&&getActivity().getWindow().getDecorView().hasWindowFocus();}
     private JSObject status(){
         JSObject state=new JSObject();boolean rewarded=false,interstitial=false,hasBanner=false,bonus=false,store=false;
-        try{boolean enabled=!disposed&&journal!=null&&provider!=null&&provider.configured();rewarded=enabled&&provider.rewardedReady();interstitial=enabled&&provider.interstitialReady();hasBanner=enabled&&provider.bannerReady();bonus=enabled&&provider.supportsWinBonus();store=enabled&&provider.supportsStore();}
+        try{boolean enabled=!disposed&&provider!=null&&provider.configured();
+            boolean canGrant=enabled&&journal!=null;
+            rewarded=canGrant&&provider.rewardedReady();interstitial=enabled&&provider.interstitialReady();
+            hasBanner=enabled&&provider.bannerReady();bonus=canGrant&&provider.supportsWinBonus();store=canGrant&&provider.supportsStore();}
         catch(Exception error){rewarded=false;interstitial=false;hasBanner=false;bonus=false;store=false;}
         state.put("protocolVersion",4);state.put("rewarded",rewarded);state.put("interstitial",interstitial);state.put("banner",hasBanner);
         JSArray kinds=new JSArray();kinds.put("hint");kinds.put("continue");if(bonus)kinds.put("win-bonus");if(store){kinds.put("store-hint");kinds.put("store-coin");}state.put("rewardKinds",kinds);return state;
@@ -171,7 +174,7 @@ public class CrossmathAdsPlugin extends Plugin {
         String presentation=call.getString("presentationId"),id=rewarded?call.getString("id"):null;
         long startBefore=BridgeNumbers.counter(call.getData().opt("startBefore")),remaining=startBefore-System.currentTimeMillis();
         String kind=call.getString("kind"),profile=call.getString("profileId");
-        if(current!=null||!active()||journal==null||!provider.configured()||remaining<=0||remaining>1500||presentation==null||presentation.isEmpty()||
+        if(current!=null||!active()||(rewarded&&journal==null)||!provider.configured()||remaining<=0||remaining>1500||presentation==null||presentation.isEmpty()||
           (rewarded? !provider.rewardedReady()||!provider.supportsReward(kind):!provider.interstitialReady())){
             if(rewarded&&journal!=null){GameStoragePlugin.IO.execute(()->{try{journal.reserve(id,profile,kind);persistReceipt(id,"failed");}catch(Exception error){/* Do not overwrite a pre-existing request. */}});}
             resolve(call,"unavailable");return;
@@ -251,7 +254,6 @@ public class CrossmathAdsPlugin extends Plugin {
         if(!foreground)return "background";
         if(!active())return "window-focus";
         if(ime)return "keyboard";
-        if(journal==null)return "storage-unavailable";
         if(!provider.configured()||!provider.bannerReady())return "sdk-unavailable";
         if(inlineBounds!=null)return "inline-owner";
         return bannerDesired?null:"web-blocked";

@@ -56,7 +56,7 @@ export class BoardView {
   private impactTimer:ReturnType<typeof setTimeout>|undefined;
   private pendingImpacts:SolvedImpact[]=[];
   private lastImpactAt=-Infinity;
-  private dust:HTMLElement|undefined;
+  private dust:SVGSVGElement|undefined;
   private pending: PendingDrop | undefined;
   private hovered: HTMLElement|null=null;
   private lastFeedbackCommand: string | undefined;
@@ -264,7 +264,7 @@ export class BoardView {
     for(const key of impact.squares){
       for(const face of this.squareFaces.get(key)??[]){
         // Transform is separate from the tile's individual translate/scale used at placement.
-        this.solvedMotion.animate(face,[{transform:'none'},{transform:`translateY(1px) scale(${scale})`,offset:.36},{transform:'none'}],
+        this.solvedMotion.animate(face,[{transform:'none'},{transform:`scale(${scale})`,offset:.36},{transform:'none'}],
           {duration:105+Math.round(45*impact.mass),easing:'ease-out'});
       }
     }
@@ -278,47 +278,47 @@ export class BoardView {
     const lastImpact=this.pendingImpacts.reduce((previous,impact)=>Math.max(impact.at,previous+impactSpacingMs),this.lastImpactAt);
     const delay=Math.max(0,Math.ceil(lastImpact+impactSettleMs-performance.now()));
     this.victoryMotion.animate(this.board,[
-      {'--win-y':'0px','--win-x':'0px','--win-scale':'1',offset:0},
-      {'--win-y':'-11px','--win-x':'0px','--win-scale':'1.03',offset:.34,easing:'ease-in'},
-      {'--win-y':'0px','--win-x':'0px','--win-scale':'1',offset:.6},
-      {'--win-y':'2px','--win-x':'-2px','--win-scale':'.99',offset:.66},
-      {'--win-y':'-1px','--win-x':'1px','--win-scale':'1',offset:.78},
-      {'--win-y':'0px','--win-x':'0px','--win-scale':'1',offset:1},
-    ],{duration:350,delay,easing:'linear'});
-    return delay+210;
+      {transform:'translateY(0)',offset:0},
+      {transform:'translateY(-9px)',offset:.34,easing:'ease-in'},
+      {transform:'translateY(0)',offset:.65},
+      {transform:'translateY(1px)',offset:.76},
+      {transform:'translateY(0)',offset:1},
+    ],{duration:300,delay,easing:'linear'});
+    return delay+195;
   }
 
   landVictory():void {
     if(this.reduced()||this.attempt.status!=='won')return;
-    this.dust=document.createElement('div');
-    this.dust.className='board-impact';
-    this.dust.setAttribute('aria-hidden','true');
-    this.board.append(this.dust);
-    const edges=[...this.squarePaint.values()].filter(paint=>paint.parentElement?.dataset.edges?.includes('bottom'));
-    for(let i=0;i<8&&edges.length;i++){
-      const square=edges[Math.floor(i*edges.length/8)]!.parentElement!;
-      const mote=document.createElement('i');
-      mote.style.setProperty('--impact-x',String(Number(square.style.gridColumn)-.7+(i%3)*.23));
-      mote.style.setProperty('--impact-y',square.style.gridRow);
-      this.dust.append(mote);
-      this.victoryMotion.animate(mote,[
-        {transform:'translate(0,0) scale(.55)',opacity:.27},
-        {transform:`translate(${(i%4-1.5)*9}px,${-8-(i%3)*4}px) scale(1.3)`,opacity:0},
-      ],{duration:290+i*12,easing:'ease-out'});
-    }
     const ns='http://www.w3.org/2000/svg';
-    for(let i=0;i<4&&edges.length;i++){
-      const square=edges[Math.floor(i*edges.length/4)]!.parentElement!;
-      const svg=document.createElementNS(ns,'svg');
-      svg.setAttribute('viewBox','0 0 20 18');
-      svg.style.setProperty('--impact-x',String(Number(square.style.gridColumn)-.5));
-      svg.style.setProperty('--impact-y',square.style.gridRow);
-      const path=document.createElementNS(ns,'path');
-      path.setAttribute('d',i%2?'M13 0 9 5l1 4-6 5m6-5 6 3':'M5 0 9 5l-1 5 7 6m-7-6-5 2');
-      svg.append(path);
-      this.dust.append(svg);
-      this.victoryMotion.animate(svg,[{opacity:.3},{opacity:0}],{duration:420,easing:'ease-out'});
+    const effect=document.createElementNS(ns,'svg');
+    effect.classList.add('board-impact');
+    effect.setAttribute('viewBox',`0 0 ${this.puzzle.width*100} ${this.puzzle.height*100}`);
+    effect.setAttribute('aria-hidden','true');
+    const dust=document.createElementNS(ns,'g');
+    const cracks=document.createElementNS(ns,'g');
+    dust.classList.add('impact-dust');
+    cracks.classList.add('impact-cracks');
+    const bottom=[...this.squarePaint.values()].map(paint=>paint.parentElement!)
+      .filter(square=>square.dataset.edges?.includes('bottom'));
+    const edges=bottom.filter(square=>square.style.gridRow===String(this.puzzle.height));
+    for(let i=0;i<Math.min(4,edges.length);i++){
+      const square=edges[Math.floor(i*edges.length/Math.min(4,edges.length))]!;
+      const x=(Number(square.style.gridColumn)-.5)*100;
+      const y=Number(square.style.gridRow)*100-13;
+      const crack=document.createElementNS(ns,'path');
+      crack.setAttribute('d',`M${x-23} ${y-9}l14 4 8-9 9 10 14-5m-23 4 3 9m6-13 8-9`);
+      cracks.append(crack);
+      for(const [dx,dy,radius] of [[-24,-6,5],[-8,-18,3],[13,-12,4],[27,-20,3]] as const){
+        const mote=document.createElementNS(ns,'circle');
+        mote.setAttribute('cx',String(x+dx));mote.setAttribute('cy',String(y+dy));mote.setAttribute('r',String(radius));
+        dust.append(mote);
+      }
     }
+    effect.append(cracks,dust);
+    this.board.append(effect);
+    this.dust=effect;
+    this.victoryMotion.animate(cracks,[{opacity:.88},{opacity:.73,offset:.34},{opacity:0}],{duration:560,easing:'ease-out'});
+    this.victoryMotion.animate(dust,[{opacity:.75,translate:'0 0'},{opacity:0,translate:'0 -9px'}],{duration:360,easing:'ease-out'});
   }
 
   finishVictory():void {this.cancelSolved();this.endVictory();}

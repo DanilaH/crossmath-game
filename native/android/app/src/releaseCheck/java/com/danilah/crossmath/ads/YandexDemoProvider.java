@@ -73,7 +73,7 @@ public final class YandexDemoProvider implements CrossmathAdProvider {
   if(disposed||activity==null||initialized)return;
   if(PROCESS_INIT.ready()){finishInitialization();return;}
   long token=PROCESS_INIT.begin(now());if(token<0)return;
-  main.postDelayed(()->{if(PROCESS_INIT.expired(token,now()))trace("sdk.initialize callback missing; unavailable until process restart");},30000);
+  main.postDelayed(()->{if(PROCESS_INIT.expired(token,now()))trace("sdk.initialize slow; callback still pending");},30000);
   try{
    // Fixed data restrictions for the separately packaged, closed demo variant.
    YandexAds.setUserConsent(false);

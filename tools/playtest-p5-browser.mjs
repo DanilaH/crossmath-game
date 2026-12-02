@@ -19,6 +19,11 @@ async function prices(page,amount,currency){
     assert.equal(await price.locator('img.icon-'+currency).count(),1);
   }
 }
+const windowPaint=page=>page.evaluate(()=>window.rc30.windowPaint.at(-1));
+const waitWindowPaint=(page,previous,same)=>page.waitForFunction(({previous,same})=>{
+  const paint=window.rc30.windowPaint.at(-1);
+  return paint&&((paint.top===previous.top&&paint.bottom===previous.bottom)===same);
+},{previous,same});
 const dimensions=page=>page.locator('#help-dialog').evaluate(dialog=>{
   const box=dialog.getBoundingClientRect(),content=dialog.querySelector('#help-content');
   const reachable=id=>{
@@ -36,7 +41,12 @@ try {
       const {page,context}=await episode(browser,host.url,seed,{width,height,banner:true,protocol:4,config:{commerce:true}});
       try{
         await page.waitForFunction(()=>innerHeight<480||window.rc30.journal().calls.some(call=>call.format==='banner'&&call.visible));
+        await page.waitForFunction(()=>window.rc30.windowPaint.length>0);
+        const desk=await windowPaint(page);
         await tap(page,'#help');
+        await waitWindowPaint(page,desk,false);
+        assert.notEqual((await windowPaint(page)).top,desk.top);
+        assert.notEqual((await windowPaint(page)).bottom,desk.bottom);
         await paid(page);
         await prices(page,60,'coin');
         const box=await dimensions(page);
@@ -46,6 +56,7 @@ try {
         assert.equal((await save(page)).attempt.hintsUsed,0);
         if(width===390&&language==='ru')await page.screenshot({path:`${out}/hint-${theme}.png`});
         await tap(page,'#close-help');
+        await waitWindowPaint(page,desk,true);
         assert.equal((await save(page)).profile.coins,seed.profile.coins);
         await tap(page,'#help');
         await paid(page);
@@ -60,6 +71,32 @@ try {
         views.push({width,height,language,theme,box});
       }finally {await context.close();}
     }
+  }
+
+  {
+    const seed=createSave('p5-tabs','2026-12-02T00:00:00Z','UTC','first');
+    seed.meta.screen='home';
+    const {page,context}=await episode(browser,host.url,seed,{width:390,height:844,banner:true,protocol:4,config:{commerce:true}});
+    try{
+      await page.waitForFunction(()=>innerHeight<844&&window.rc30.windowPaint.length>0);
+      const geometry=()=>page.evaluate(()=>['screen-header','hub','root-tabs'].map(id=>{
+        const {x,y,width,height}=document.getElementById(id).getBoundingClientRect();
+        return [x,y,width,height];
+      }));
+      const home=await geometry();
+      for(const screen of ['calendar','modes','profile','home']){
+        await tap(page,'#tab-'+screen);
+        await page.waitForFunction(screen=>document.getElementById('hub').dataset.screen===screen,screen);
+        assert.deepEqual(await geometry(),home,'The app frame should stay put on '+screen);
+      }
+      const desk=await windowPaint(page);
+      await tap(page,'#pause');
+      await waitWindowPaint(page,desk,false);
+      assert.notEqual((await windowPaint(page)).top,desk.top);
+      assert.notEqual((await windowPaint(page)).bottom,desk.bottom);
+      await tap(page,'#resume');
+      await waitWindowPaint(page,desk,true);
+    }finally{await context.close();}
   }
 
   for(const late of [false,true]){
@@ -149,11 +186,22 @@ try {
         document.addEventListener('crossmath-result-cue',event=>trace.cues.push({...event.detail,at:performance.now()}));
         const board=document.getElementById('board'),result=document.getElementById('result');
         const capture=()=>{
+          for(const node of board.querySelectorAll('.given,.op')){
+            if(!node.getAnimations().length)continue;
+            const {left,top,width,height}=node.getBoundingClientRect();
+            const root=board.getBoundingClientRect(),style=getComputedStyle(node);
+            const expectedX=root.left+(parseFloat(style.left)||0),expectedY=root.top+(parseFloat(style.top)||0);
+            if(Math.abs(left+width/2-expectedX)>1||Math.abs(top+height/2-expectedY)>1)trace.offCenter=true;
+          }
           const paint=[...board.querySelectorAll('.board-paint')].map(node=>+getComputedStyle(node).opacity);
           const compressed=cell=>board.querySelector(`[data-cell="${cell}"] .tile`)?.getAnimations().some(
-            animation=>animation.effect.getKeyframes().some(frame=>frame.transform?.includes('translateY(1px)')));
-          trace.frames.push({at:performance.now(),stage:result.dataset.stage,paint,lift:parseFloat(getComputedStyle(board).getPropertyValue('--win-y')),
-            leftPressed:compressed(3),rightPressed:compressed(4),dust:board.querySelectorAll('.board-impact i').length,cracks:board.querySelectorAll('.board-impact svg').length});
+            animation=>animation.effect.getKeyframes().some(frame=>frame.transform?.startsWith('scale(')));
+          trace.frames.push({at:performance.now(),stage:result.dataset.stage,paint,lift:new DOMMatrix(getComputedStyle(board).transform).m42,
+            leftPressed:compressed(3),rightPressed:compressed(4),
+            dustOpacity:+getComputedStyle(board.querySelector('.impact-dust')??board).opacity,
+            crackOpacity:+getComputedStyle(board.querySelector('.impact-cracks')??board).opacity,
+            dust:board.querySelectorAll('.impact-dust circle').length,
+            cracks:board.querySelectorAll('.impact-cracks path').length});
           if(trace.frames.length<300)requestAnimationFrame(capture);
         };
         requestAnimationFrame(capture);
@@ -174,8 +222,9 @@ try {
       const trace=await page.evaluate(()=>({...window.p5Visual,haptics:window.rc30.haptics}));
       const wave=trace.frames.filter(frame=>frame.paint.some(opacity=>opacity>0&&opacity<1));
       const air=trace.frames.filter(frame=>frame.lift<-3);
-      const impact=trace.frames.find(frame=>frame.dust===8&&frame.cracks===4);
-      assert.ok(wave.length&&air.length&&impact,'Paint, lift, dust and cracks are rendered');
+      const impact=trace.frames.find(frame=>frame.dust>0&&frame.cracks>0&&frame.dustOpacity>.3&&frame.crackOpacity>.5&&frame.stage==='board-win');
+      assert.ok(wave.length&&air.length&&impact,'Paint, lift, and visible dust and cracks before the result overlay');
+      assert.equal(trace.offCenter,undefined,'Compressed givens and operators stay centered');
       assert.ok(wave[0].at<air[0].at&&air[0].at<impact.at);
       assert.equal(trace.cues.filter(cue=>cue.key==='board-win').length,1);
       assert.equal(trace.audio.filter(cue=>cue.key==='stone'&&cue.scheduled).length,bridge?3:2);

@@ -521,7 +521,17 @@ def seeded_banner():
         creative_ready()
         capture("external-return", True)
         assert game_foreground(), "Game window did not recover from Android Settings"
+    open_help();capture("help-dim",False);return_from_help();creative_ready()
+    capture("field-undimmed",True)
     click("^Пауза$");wait("^Продолжить$");capture("pause", False)
+    for name in ("field-undimmed","help-dim","pause"):
+        with Image.open(out/(name+".png")) as source:
+            rgb=source.convert("RGB")
+            report.setdefault("modalInsetPixels",{})[name]=[rgb.getpixel((3,50)),rgb.getpixel((3,2350))]
+    base=report["modalInsetPixels"]["field-undimmed"]
+    for name in ("help-dim","pause"):
+        dim=report["modalInsetPixels"][name]
+        assert all(sum(before)-sum(after)>18 for before,after in zip(base,dim)), f"{name} did not dim both native insets"
     click("Настройки");click("Т[её]мная тема");click("^Продолжить$")
     creative_ready()
     capture("field-dark", True)

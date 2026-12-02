@@ -213,7 +213,7 @@ export class ResultPresentation {
       return;
     }
     const landingAt=this.board.lift();
-    const plan=resultPlan(p,labels.length,landingAt+45),transfers:Transfer[]=[];
+    const plan=resultPlan(p,labels.length,landingAt+170),transfers:Transfer[]=[];
     for(const [index,kind] of (['coins','xp'] as const).entries()){
       const transfer=plan[kind],stage=plan.stages.find(stage=>stage.name===kind);
       if(transfer&&stage)transfers.push({kind,plan:transfer,start:stage.start,to:center(bounds[index]!),flights:undefined,arrived:0});
@@ -244,15 +244,9 @@ export class ResultPresentation {
     if(stage.name==='entrance'){
       $('result').style.visibility='';
       this.focus(a.projection.id);
-      this.motion.animate($('result-dim'),[{opacity:0},{opacity:1}],{duration:230,easing:easeOut});
-      for(const id of ['result-surface','result-body']){
-        this.motion.animate($(id),[{scale:'.96',translate:'0 8px',opacity:0},{scale:'1',translate:'0 0',opacity:1}],{duration:230,easing:easeOut});
-      }
-      // The footer fades in place so the first visible tap is already valid.
-      this.motion.animate($('result-actions'),[{opacity:0},{opacity:1}],{duration:160,easing:easeOut});
-      for(const [index,id] of ['result-coins-tile','result-xp-tile'].entries()){
-        const tile=$(id);
-        if(!tile.hidden)this.motion.animate(tile,[{opacity:0},{opacity:1}],{duration:145,delay:35*index,fill:'backwards',easing:easeOut});
+      const entrance={duration:210,delay:28,fill:'backwards',easing:easeOut} as const;
+      for(const layer of [$('result-dim'),document.querySelector('.result-card')]){
+        this.motion.animate(layer,[{opacity:0},{opacity:1}],entrance);
       }
     }else if(stage.name==='league'){
       this.leagueLabels(a.projection.receipt.league,a.language,true);

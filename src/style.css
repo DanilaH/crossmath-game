@@ -9,7 +9,7 @@ header,.buttons{display:flex;align-items:center;justify-content:space-between;ga
 .control{min-height:48px;padding:7px 11px;border:0;background:transparent;color:var(--soft);font-size:14px;font-weight:600}
 .boardpad{position:relative;overflow:hidden;isolation:isolate}.board-scroll{position:relative;width:100%;display:grid;justify-items:safe center;align-items:safe center;z-index:1}
 .board{width:calc((var(--w) - 1)*var(--step) + var(--hit));height:calc((var(--h) - 1)*var(--step) + var(--hit));position:relative;isolation:isolate;flex:none}
-.part{position:absolute;left:calc(var(--x)*var(--step) + var(--hit)/2);top:calc(var(--y)*var(--step) + var(--hit)/2);transform:translate(-50%,-50%);display:grid;place-items:center}
+.part{position:absolute;left:calc(var(--x)*var(--step) + var(--hit)/2);top:calc(var(--y)*var(--step) + var(--hit)/2);translate:-50% -50%;display:grid;place-items:center}
 .cell{width:var(--hit);height:var(--hit);padding:0;min-height:0;touch-action:none}.cell:disabled{opacity:1}
 .tile,.given{display:grid;place-items:center;width:var(--board-face);height:var(--board-face);line-height:1}.cell.empty .tile::after{content:"";border-radius:50%}
 .op{pointer-events:none;width:calc(var(--step)*.65);height:calc(var(--step)*.65)}.op.right::after{content:'✓';position:absolute;font-size:10px;font-weight:800}

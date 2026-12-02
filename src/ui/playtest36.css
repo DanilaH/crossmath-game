@@ -164,9 +164,10 @@ body.in-hub { height:100dvh; overflow:hidden; }
 html body.in-hub #shell {
   display:grid;
   grid-template:52px minmax(0,1fr) auto / minmax(0,1fr);
+  row-gap:8px !important;
   height:100%;
   min-height:0;
-  padding-bottom:0;
+  padding-bottom:0 !important;
 }
 html body.in-hub #shell > #screen-header { position:relative; top:0; grid-row:1; }
 body.in-hub #shell > #hub {

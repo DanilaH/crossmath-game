@@ -186,19 +186,6 @@ html[data-host="browser"] body.in-play #shell {
   pointer-events: none;
 }
 
-@property --win-x { syntax:'<length>'; inherits:true; initial-value:0px; }
-@property --win-y { syntax:'<length>'; inherits:true; initial-value:0px; }
-@property --win-scale { syntax:'<number>'; inherits:true; initial-value:1; }
-
-.board[data-victory] .board-surface {
-  transform: translate(var(--win-x),var(--win-y)) scale(var(--win-scale));
-}
-.board[data-victory] :is(.given,.op,.tile) {
-  transform: translate(var(--win-x),var(--win-y)) scale(var(--win-scale));
-  transform-origin: calc(50% + ((var(--w) - 1) / 2 - var(--x)) * var(--step))
-    calc(50% + ((var(--h) - 1) / 2 - var(--y)) * var(--step));
-}
-
 .board-square {
   position:relative;
   background:
@@ -226,15 +213,18 @@ html[data-host="browser"] body.in-play #shell {
 }
 body.dark .board-paint { --solved-wash:#b9cbb1; }
 .board-paint.solved { opacity:1; }
-.board-impact { position:absolute; inset:var(--board-inset); pointer-events:none; z-index:3; }
-.board-impact :is(i,svg) {
+.board-impact {
   position:absolute;
-  left:calc(var(--impact-x) * var(--step));
-  top:calc(var(--impact-y) * var(--step));
-  opacity:0;
+  inset:var(--board-inset);
+  width:calc(100% - 2 * var(--board-inset));
+  height:calc(100% - 2 * var(--board-inset));
+  pointer-events:none;
+  z-index:3;
 }
-.board-impact i { width:5px; height:4px; margin-top:-2px; border-radius:45%; background:#8c806b; }
-.board-impact svg { width:20px; height:18px; fill:none; stroke:var(--play-board-edge); stroke-width:1.1; }
+.impact-dust { fill:#9d7950; opacity:0; }
+.impact-cracks { fill:none; stroke:#576748; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; opacity:0; }
+body.dark .impact-dust { fill:#efc897; }
+body.dark .impact-cracks { stroke:#354935; }
 
 .equation-line {
   position: absolute;

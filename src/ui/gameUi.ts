@@ -82,11 +82,12 @@ export class GameUi {
   private clock:ReturnType<typeof setInterval>;private timer:ReturnType<typeof setInterval>;private retryAction:(()=>void)|null=null;
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
     this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),scope=>{if(scope==='availability')this.renderAds();else if(scope==='geometry')this.board.resize();else this.render();}):undefined;
-    if(product.demoCommerce&&this.ads){
-      this.bannerObserver=new MutationObserver(this.refreshForeground);
-      this.bannerObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
-      document.addEventListener('visibilitychange',this.refreshForeground);
-    }
+    this.bannerObserver=new MutationObserver(records=>{
+      if(records.some(record=>record.target instanceof HTMLDialogElement))this.refreshForeground();
+      if(records.some(record=>record.target instanceof HTMLDialogElement||record.target===$('result')))this.syncWindowPaint();
+    });
+    this.bannerObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open','data-stage']});
+    if(product.demoCommerce&&this.ads)document.addEventListener('visibilitychange',this.refreshForeground);
     this.feedback=new Feedback(()=>session.state.settings);
     this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
     if(product.demoCommerce){
@@ -828,6 +829,19 @@ export class GameUi {
       measurement.input(save,available);
     });
   }
+  private syncWindowPaint():void {
+    if(this.disposed)return;
+    const {settings,meta}=this.session.state;
+    const modal=[...document.querySelectorAll('dialog:modal')].at(-1)??null;
+    const result=$('result');
+    const showsResult=meta.screen==='play'&&!result.hidden&&result.style.visibility!=='hidden';
+    const dark=settings.theme==='dark',home=meta.screen==='home',hasTabs=!$('root-tabs').hidden;
+    const key=JSON.stringify([dark,home,hasTabs,modal?.id,showsResult]);
+    if(this.renderedWindowKey===key)return;
+    this.renderedWindowKey=key;
+    paintAndroidDesk(dark,home,hasTabs,modal,showsResult);
+  }
+
   private syncBanner():void {
     if(!this.ads||this.disposed)return;
     const {attempt,meta}=this.session.state;
@@ -929,12 +943,6 @@ export class GameUi {
     $('home').setAttribute('aria-label',playing||insideAlbum||insideLeague?this.t('Назад','Back'):this.t('Crossmath — на главную','Crossmath — Home'));
     const tabBar=$('root-tabs');
     tabBar.hidden=playing||s.meta.screen==='album';
-    const home=s.meta.screen==='home';
-    const windowKey=`${workshop}:${home}:${!tabBar.hidden}`;
-    if(this.renderedWindowKey!==windowKey){
-      this.renderedWindowKey=windowKey;
-      paintAndroidDesk(workshop,home,!tabBar.hidden);
-    }
     for(const screen of rootScreens) {
       const tab=$<HTMLButtonElement>(`tab-${screen}`);
       tab.disabled=this.busy||this.session.writing||this.saveFailed;
@@ -1063,6 +1071,7 @@ export class GameUi {
     // Measure after lives, labels, dialogs and native banner acknowledgement have settled.
     if(playing)this.board.resize();
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
+    this.syncWindowPaint();
   }
   onBack():boolean{if(this.resultPresentation.skipOpening())return true;if(this.resources?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
   dispose():void{this.disposed=true;this.cancelHelpPreparation();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}

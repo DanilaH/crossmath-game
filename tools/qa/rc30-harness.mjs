@@ -63,7 +63,7 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
   }
   const emit=(event,value)=>{for(const e of listeners.values())if(e.event===event)e.callback(value);};
   const receipt=r=>({id:r.id,profileId:r.profileId,outcome:r.outcome});
-  const c=window.rc30={journal:read,config:control,live:null,events:[],haptics:[],
+  const c=window.rc30={journal:read,config:control,live:null,events:[],haptics:[],windowPaint:[],
    nativeEvent:emit,
    fullscreenListeners:()=>[...listeners.values()].filter(e=>['fullscreenOpened','fullscreenClosed'].includes(e.event)).length,
    terminal(result='shown',evidence){
@@ -89,11 +89,12 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
   function status(){return {protocolVersion:protocol,rewarded:!control().offline,interstitial:!control().offline,banner:!control().offline,rewardKinds:['hint','continue',...(control().commerce?['win-bonus','store-hint','store-coin']:[])]};}
   const methods=['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner',...(config.commerce?['setInlineBanner']:[])];
   window.androidBridge={};window.Capacitor={
-   PluginHeaders:[{name:'CrossmathHaptics',methods:['configure','pulse'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathAds',methods:[...methods.map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]},
+   PluginHeaders:[{name:'CrossmathWindow',methods:[{name:'paintDesk',rtype:'promise'}]},{name:'CrossmathHaptics',methods:['configure','pulse'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathAds',methods:[...methods.map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]},
     {name:'GameStorage',methods:['get','set','remove','list','compareAndSet'].map(name=>({name,rtype:'promise'}))},
     {name:'App',methods:[{name:'addListener'},{name:'removeListener'},...['getState','minimizeApp'].map(name=>({name,rtype:'promise'}))]}],
    nativeCallback(plugin,method,options,callback){const id=String(++serial);if(method==='addListener')listeners.set(id,{event:options.eventName,callback});if(method==='removeListener')listeners.delete(options.callbackId);return id;},
    async nativePromise(plugin,method,options){
+    if(plugin==='CrossmathWindow'){c.windowPaint.push(options);return;}
     if(plugin==='CrossmathHaptics'){c.haptics.push({method,options,at:performance.now()});return {accepted:true};}
     if(plugin==='GameStorage'){
      if(method==='compareAndSet'){for(const [key,value] of Object.entries(options.expected))if(localStorage.getItem(key)!==value)return {applied:false};for(const entry of options.puts)localStorage.setItem(entry.key,entry.value);for(const key of options.remove)localStorage.removeItem(key);return {applied:true};}
