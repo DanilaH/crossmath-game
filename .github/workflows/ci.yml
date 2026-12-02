@@ -1,65 +1,26 @@
-name: Verify the Star Race CI 698 touch trace on the original APK
+name: Stop the duplicate Star Race build
 on:
   push:
     branches: [qa/star-race-698-touch]
-permissions:
-  contents: read
-  actions: read
+permissions: {}
 jobs:
-  pt45-packaged:
+  cancel-duplicate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 2
+    permissions:
+      actions: write
     env:
-      CI_SOURCE_REVISION: 00e979227943b6b038490b63786ee0e22bf2b943
-      APK_SHA: d3250d3b99526b4180b6c0f6d889f859850530b4acb5a90c68ab820749b67065
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ env.CI_SOURCE_REVISION }}
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-      - uses: actions/checkout@v6
-        with:
-          repository: DanilaH/mini-games-kit
-          ref: b1bf2026eda7dd68a5ccbc883946191e03d235af
-          path: .test-output/kit
-          token: ${{ secrets.KIT_READ_TOKEN }}
-          persist-credentials: false
-      - name: Pack exact private runtime
-        working-directory: .test-output/kit
+      - name: Confirm and cancel only the duplicated full CI run on the QA branch
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build
-          npm pack --ignore-scripts --pack-destination ..
-      - name: Install Crossmath dependencies without persistent credentials
-        run: |
-          node tools/use-ci-kit.mjs .test-output/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
-          npm install --no-audit --no-fund
-          npx playwright install chromium
-      - uses: actions/download-artifact@v4
-        with:
-          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
-          run-id: 46885992393
-          github-token: ${{ github.token }}
-          path: .test-output/ci-698-apk
-      - name: Validate source and digest, then test the exact packaged web
-        run: |
-          python3 - <<'PY'
-          import json, os, runpy
-          from pathlib import Path
-          extract = runpy.run_path("tools/qa/p4-visual-payload.py")["extract"]
-          proof = extract(Path(".test-output/ci-698-apk"), Path("dist"), os.environ["CI_SOURCE_REVISION"], os.environ["APK_SHA"])
-          output = Path(".test-output/playtest45")
-          output.mkdir(parents=True, exist_ok=True)
-          (output / "source-apk.json").write_text(json.dumps(proof, indent=2) + "\n")
-          PY
-          for run in 1 2 3; do
-            node tools/playtest45-browser.mjs || exit $?
-            cp .test-output/playtest45/after.json ".test-output/playtest45/after-run-$run.json"
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: crossmath-ci-698-pt45-touch
-          path: .test-output/playtest45/
+          project=DanilaH/crossmath-game
+          duplicate=46900814074
+          run=$(gh api "repos/$project/actions/runs/$duplicate")
+          jq -e --argjson id "$duplicate" '
+            .id == $id and .head_branch == "qa/star-race-698-touch" and
+            .head_sha == "00e979227943b6b038490b63786ee0e22bf2b943" and .event == "push"
+          ' <<< "$run" > /dev/null
+          if [[ $(jq -r '.status' <<< "$run") != completed ]]; then
+            gh run cancel "$duplicate" --repo "$project"
+          fi
