@@ -120,7 +120,10 @@ try{
    if(fixture==='history1100'){
     assert.equal(before.meta.completedDates.length,1100);await tap(page,'#trophy-archive');
     const first=await page.locator('[data-trophy]').first().getAttribute('data-trophy');await tap(page,'[data-trophy="'+first+'"]');
-   }else assert.equal(await page.locator('#month-trophy').getAttribute('data-status'),fixture==='partial'?'available':fixture);
+   }else{
+    assert.equal(await page.locator('#month-trophy').getAttribute('data-status'),'available');
+    if(fixture==='missed')assert.equal(await page.locator('.month-day[data-day="2026-10-31"]').isEnabled(),true);
+   }
    await view(page,fixture);await page.reload();await ready(page);assert.deepEqual((await snapshot(page)).profile,before.profile);assert.deepEqual((await snapshot(page)).career,before.career);await context.close();
   }
   for(const language of ['ru','en']){

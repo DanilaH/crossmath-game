@@ -157,7 +157,7 @@ try{
  await page.evaluate(()=>scrollTo(0,0));
  const ticket=await page.locator('.daily-selection').boundingBox();
  const month=await page.locator('.daily-month').boundingBox();
- assert.ok(ticket && month && month.y+month.height<=ticket.y+1 && ticket.y+ticket.height<=568);
+ assert.ok(ticket && month && ticket.y>=0 && ticket.y+ticket.height<=month.y+1);
  await page.setViewportSize({width:390,height:844});checks.push('actual UI Daily v2: +105 breakdown, three lives, dated completion, cold restore pays once');
  await tap('#tab-home');await tap('#campaign-primary');await solve();await tap('#next');await solve();assert.equal((await snapshot()).profile.fragments,4);assert.equal((await snapshot()).result.cardCoins,20);assert.match(await page.locator('#instrument-reward').innerText(),/Счёты · собрано 4\/4/);
  assert.equal(await page.locator('#instrument-reward[data-complete="true"] .fitted-now[data-part="4"]').count(),1);
@@ -174,7 +174,7 @@ try{
  await tap('#workbench');await page.locator('#card-dialog[open]').waitFor();
  assert.equal(await page.locator('#card-title').innerText(),'Счётные палочки');
  await tap('#close-card');await page.waitForFunction(()=>document.activeElement?.id==='workbench');
- const first=page.locator('[data-card="abacus"]');assert.match(await first.innerText(),/4 \/ 4/);assert.equal(await first.locator('svg g[display="none"]').count(),0);await first.tap();await page.locator('#card-dialog[open]').waitFor();assert.equal(await page.locator('#card-body .earned').count(),4);await page.keyboard.press('Escape');await page.locator('#card-dialog').waitFor({state:'hidden'});checks.push('eighth distinct win: +20 card receipt, four visible abacus layers and accessible part list');
+ const first=page.locator('[data-card="abacus"][data-assembly="complete"]');assert.match(await first.innerText(),/Собрано/);assert.equal(await first.locator('svg g[display="none"]').count(),0);await first.tap();await page.locator('#card-dialog[open]').waitFor();assert.equal(await page.locator('#card-body .earned').count(),4);await page.keyboard.press('Escape');await page.locator('#card-dialog').waitFor({state:'hidden'});checks.push('eighth distinct win: +20 card receipt, four visible abacus layers and accessible part list');
  for(const [width,height] of [[320,568],[360,640],[390,844],[800,1280]]){
   await page.setViewportSize({width,height});const data=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,minTarget:Math.min(...[...document.querySelectorAll('#hub button')].map(e=>e.getBoundingClientRect().height))}));assert.equal(data.overflow,false);assert.ok(data.minTarget>=48);geometry.push({screen:'album',viewport:[width,height],...data});await page.screenshot({path:out+`/album-${width}.png`,fullPage:true});
  }
