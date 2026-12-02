@@ -52,9 +52,12 @@ try {
  const tap=async(page,selector)=>{
   const point=await page.locator(selector).evaluate(node=>{
    const r=node.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
-   return {x,y,hit:node.contains(document.elementFromPoint(x,y))};
+   const top=document.elementFromPoint(x,y);
+   const scroller=node.closest('#help-content');
+   return {x,y,hit:node.contains(top),top:top?.outerHTML.slice(0,250),
+    scroll:scroller?[scroller.scrollTop,scroller.scrollHeight,scroller.clientHeight]:null};
   });
-  assert.ok(point.hit,selector+' is reachable by touch');
+  assert.ok(point.hit,selector+' is reachable by touch '+JSON.stringify(point));
   await page.touchscreen.tap(point.x,point.y);
  };
  const scratch=await browser.newContext(contextOptions(390,844));
@@ -154,6 +157,7 @@ try {
  await tap(page,'#board [data-cell="0"]');
  await tap(page,'#help');await page.locator(before?'#reveal:enabled':'#help-dialog [data-help-kind="reveal"]:enabled').waitFor();
  if(before){await tap(page,'#reveal');await page.locator('#apply-help:enabled').waitFor();}
+ else await page.locator('#apply-help:enabled').waitFor();
  assert.deepEqual((await save(page)).attempt.placements,revealSeed.attempt.placements);
  await page.screenshot({path:resolve(out,'reveal-preview.png')});
  await tap(page,before?'#apply-help':'#help-dialog [data-help-kind="reveal"]:enabled');

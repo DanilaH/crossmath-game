@@ -1,0 +1,91 @@
+name: Crossmath browser regression confirmation on APK from CI 717
+on:
+  push:
+    branches: [qa/rc62-exact-717]
+    paths: [.github/workflows/rc62-web-exact.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  web-confirmation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Require read-only access to the private pinned kit
+        env:
+          KIT_READ_TOKEN: ${{ secrets.KIT_READ_TOKEN }}
+        run: |
+          if [ -z "$KIT_READ_TOKEN" ]; then
+            echo '::error::Configure KIT_READ_TOKEN with read-only Contents access to DanilaH/mini-games-kit. No production signing or ad credentials are required for this check.'
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          repository: DanilaH/mini-games-kit
+          ref: b1bf2026eda7dd68a5ccbc883946191e03d235af
+          path: .test-output/kit
+          token: ${{ secrets.KIT_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Pack exact private kit checkout
+        working-directory: .test-output/kit
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npm pack --ignore-scripts --pack-destination ..
+      - name: Install without persisting a repository credential
+        run: |
+          node tools/use-ci-kit.mjs .test-output/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
+          npm install --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          path: .ci-native
+          run-id: 46948214106
+          github-token: ${{ github.token }}
+      - name: Verify and extract the exact packaged web files
+        run: |
+          git diff --exit-code 643b0bc9cc7e334cd2ed33c6173aadcf2999cee4 -- src android package.json package-lock.json android-project.json
+          apk="$(find .ci-native -name app-releaseCheck.apk -print -quit)"
+          printf '%s  %s\n' 6b87dd0116050ab0dc971b81ad4a4250ee6dccc0c79021245d2e96a521a91830 "$apk" | sha256sum -c -
+          python3 - "$apk" <<'PYTHON'
+          import pathlib, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              prefix = 'assets/public/'
+              for entry in archive.namelist():
+                  if entry.startswith(prefix) and not entry.endswith('/'):
+                      dest = pathlib.Path('dist') / entry[len(prefix):]
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(archive.read(entry))
+          PYTHON
+      - name: Install browser and visual test dependencies
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Repeat the five failing checks on their original build profiles
+        run: |
+          npx vite build --outDir .test-output/standard --emptyOutDir
+          status=0
+          check() { echo "::group::$*"; "$@" || status=1; echo '::endgroup::'; }
+          check env CORE00_WEB=.test-output/standard node tools/core00-browser.mjs
+          check node tools/generated-daily-browser.mjs
+          check env UX61_VIDEO=1 node tools/ux61-browser.mjs
+          check node tools/browser-smoke.mjs
+          check env META18_MODE=release-candidate META18_ECONOMY_OUT=.test-output/rc62-qa-economy node tools/meta18-economy.mjs
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crossmath-rc62-exact-717-web-retest
+          path: |
+            .test-output/core00/
+            .test-output/rc62-qa-economy/independent.json
+            .test-output/rc62-qa-economy/report.json
+            .test-output/ui/
+            .test-output/ux61/
+            .test-output/rc30-hit-failure.png

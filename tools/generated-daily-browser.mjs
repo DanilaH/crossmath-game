@@ -78,12 +78,14 @@ try {
     const face=page.locator('[data-cell="'+cell+'"] .tile');
     await page.evaluate(()=>document.fonts.ready);
     assert.equal(await face.textContent(),String(value));
-    assert(await face.evaluate(node=>{
+    await page.waitForFunction(selector=>{
+      const node=document.querySelector(selector);
+      if(!node)return false;
       const range=document.createRange(),outer=node.getBoundingClientRect();
       range.selectNodeContents(node);
       const inner=range.getBoundingClientRect();
-      return inner.left>=outer.left&&inner.right<=outer.right;
-    }));
+      return inner.width>0&&inner.left>=outer.left&&inner.right<=outer.right;
+    },'[data-cell="'+cell+'"] .tile');
     const attempt=(await save(page)).attempt;
     assert.equal(attempt.lives,before.attempt.lives);
     await page.reload();

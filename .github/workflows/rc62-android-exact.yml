@@ -2,6 +2,7 @@ name: Crossmath Android confirmation on APK from CI 717
 on:
   push:
     branches: [qa/rc62-exact-717]
+    paths: [tools/playtest52-android.py]
 permissions:
   contents: read
   actions: read

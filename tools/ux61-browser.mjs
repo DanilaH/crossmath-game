@@ -63,11 +63,24 @@ async function swipeBoard(page,context){
  const r=await page.locator('.board-scroll').boundingBox();
  const session=await context.newCDPSession(page);
  const x=r.x+r.width-8,y=r.y+r.height-12;
- await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
- for(let offset=12;offset<=84;offset+=12)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-offset}]});
- await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- await frames(page);
- await session.detach();
+ const distance=Math.min(r.height-24,160);
+ try {
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  for(let step=1;step<=8;step++){
+   await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-distance*step/8}]});
+   await page.evaluate(()=>new Promise(requestAnimationFrame));
+  }
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await frames(page);
+ }finally{await session.detach();}
+}
+async function exposeCells(page,context,cells){
+ let metrics=await boardMetrics(page);
+ for(let swipe=0;swipe<3&&cells.some(cell=>metrics.missing.includes(cell));swipe++){
+  await swipeBoard(page,context);
+  metrics=await boardMetrics(page);
+ }
+ assert(cells.every(cell=>!metrics.missing.includes(cell)),JSON.stringify(metrics));
 }
 const center=async locator=>{
  const r=await locator.boundingBox();
@@ -82,6 +95,7 @@ async function bottomCells(page,context,cells){
   const chip=await page.locator('#tray [data-token]:not([hidden])').first().getAttribute('data-token');
   const source=`[data-token="${chip}"]`;
   await tap(page,source);
+  await exposeCells(page,context,[id]);
   await tap(page,target);
   assert((await exposed()).includes(id));
   await tap(page,target);
@@ -139,6 +153,7 @@ try {
       }
       if(size[1]===430&&!banner)await shot(page,key+'-scrolled');
       if(name==='after'&&size[1]===430&&!banner){
+       await exposeCells(page,context,first.missing);
        await bottomCells(page,context,first.missing);
        row.tapDragReturnUndo=first.missing;
        row.resizeCancelled=true;
