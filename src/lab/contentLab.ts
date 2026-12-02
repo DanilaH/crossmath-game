@@ -12,10 +12,15 @@ import {Feedback} from '../ui/feedback';
 import {acceptedFeedback} from '../ui/playFeedback';
 import type {MoveFeedback} from '../ui/playFeedback';
 import type {Settings} from '../app/model';
-import {labBanks} from './contentBank';
-import type {LabBank} from './contentBank';
+import {labBanks as standardBanks} from './contentBank';
+import rawWideBoards from '../../docs/experiments/wide-arithmetic/boards.json';
+import {parseWideLabPuzzle} from './widePuzzle';
 
 const node=(id:string)=>document.getElementById(id)!;
+const wideBoards=rawWideBoards.map(parseWideLabPuzzle);
+const labBanks={...standardBanks,wideExpert:wideBoards.filter(p=>p.bucket==='hell-short'),
+ wideDaily:wideBoards.filter(p=>p.bucket==='daily')};
+type LabBank=keyof typeof labBanks;
 const banks=Object.keys(labBanks) as LabBank[];
 interface LabState {version:1;bank:LabBank;index:number;attempt:Attempt;settings:Settings}
 const puzzle=(state:LabState)=>labBanks[state.bank][state.index]!;
@@ -41,12 +46,18 @@ controls.className='content-lab-controls';
 controls.innerHTML='<select id="lab-bank" aria-label="Банк"></select><button id="lab-prev" type="button">‹</button><button id="lab-next" type="button">›</button>';
 for(const bank of banks){
  const option=document.createElement('option');
- option.value=bank;option.textContent=bank==='easy9'?'Easy Short · 9×9':'Контроль · 7×7';
+ option.value=bank;
  controls.querySelector('select')!.append(option);
 }
 controls.id='level';node('level').replaceWith(controls);
 const board=new BoardView(node('board'),node('tray'),node('note'),feedback,()=>busy||blocked,
  ()=>state.settings.reducedMotion,command,()=>state.settings.language);
+const ghost=node('ghost');
+new MutationObserver(()=>{
+ const threeDigits=/^\d{3}$/.test(ghost.textContent??'');
+ ghost.classList.toggle('three-digit',threeDigits);
+ if(threeDigits)ghost.style.setProperty('--three-digit-size',((parseFloat(ghost.style.width)-2)*.49)+'px');
+}).observe(ghost,{childList:true});
 async function commit(next:LabState,move?:MoveFeedback){
  if(busy)return;
  busy=true;render();
@@ -69,7 +80,8 @@ function render(move?:MoveFeedback){
  node('level').hidden=false;
  for(const option of controls.querySelectorAll('option')){
   const bank=option.value as LabBank;
-  option.textContent=({easy9:'Easy 9×9',control7:'Easy 7×7',daily:'Daily',ops:'× ÷'}[bank])+
+  option.textContent=({easy9:'Easy 9×9',control7:'Easy 7×7',daily:'Daily',ops:'× ÷',
+   wideExpert:t('Ультрахард','Ultra Hard'),wideDaily:t('Большой Daily','Large Daily')}[bank])+
    (bank===state.bank?' · '+(state.index+1)+'/'+labBanks[bank].length:'');
  }
  node('play-screen').classList.toggle('is-solving',state.attempt.status==='playing');
@@ -90,6 +102,9 @@ function render(move?:MoveFeedback){
  node('next').textContent=t('Следующее поле','Next board');
  (node('next') as HTMLButtonElement).disabled=busy||state.index===labBanks[state.bank].length-1;
  board.update(p,state.attempt,move);
+ for(const face of node('board').querySelectorAll('.given,.tile')){
+  face.classList.toggle('three-digit',/^\d{3}$/.test(face.textContent??''));
+ }
  requestAnimationFrame(board.resize);
 }
 function select(bank:LabBank,index:number){

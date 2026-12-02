@@ -1,3 +1,7 @@
 .content-lab-controls { display:grid; grid-template-columns:minmax(0,1fr) 48px 48px; align-items:center; gap:4px; flex:none; }
 .content-lab-controls select { min-width:0; height:48px; background:var(--desk); border:1px solid var(--play-line); border-radius:7px; font:600 .85rem Rubik,system-ui,sans-serif; }
 .content-lab-controls button { font-size:1.5rem; color:var(--action-ink); }
+#board :is(.tile,.given).three-digit {
+  font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .49));
+}
+.ghost.three-digit { font-size: var(--three-digit-size) !important; }

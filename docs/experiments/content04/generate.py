@@ -97,13 +97,22 @@ def equation_key(row):
         a,b=b,a
     return op,a,b,c
 
-def assign(lines,cap,allow_one,rng,targets,target_max,equation_frequency):
+def assign(lines,cap,allow_one,rng,targets,target_max,equation_frequency,*,seeded=None,ordinary_cap=None):
     coords=sorted({p for l in lines for p in l[::2]})
     known={rng.choice(coords):1} if allow_one else {}
-    counts=Counter(known.values());ops=Counter();symbols={};catalog=rows_by_op(cap)
+    ops=Counter();symbols={};catalog=rows_by_op(cap)
     degree=Counter(p for l in lines for p in l[::2]);visits=0
     repeat_cap=max(2,math.ceil(len(coords)*.12))
     used_equations=set()
+    for line,row in (seeded or {}).items():
+        op=row[3]
+        if ops[op]>=targets[op] or any(p in known and known[p]!=v for p,v in zip(line[::2],row[:3])):
+            return None
+        key=equation_key(row)
+        if key in used_equations:return None
+        known.update(zip(line[::2],row[:3]))
+        ops[op]+=1;symbols[line]=op;used_equations.add(key)
+    counts=Counter(known.values())
     def walk(remaining,maximum):
         nonlocal visits
         visits+=1
@@ -118,6 +127,9 @@ def assign(lines,cap,allow_one,rng,targets,target_max,equation_frequency):
             possible=[]
             for row in candidates:
                 if any(row[i]!=v for i,v in fixed):continue
+                if ordinary_cap is not None and (any(row[i]>ordinary_cap for i in new)
+                    or op=='*' and min(row[:2])>=11):
+                    continue
                 if any(row[i]==1 for i in new):continue # explicit 0/1-board quota
                 if equation_key(row) in used_equations:continue
                 c=Counter(row[i] for i in new)
@@ -150,7 +162,8 @@ def assign(lines,cap,allow_one,rng,targets,target_max,equation_frequency):
             counts.subtract(vals);ops[op]-=1;del symbols[line]
             if visits>650:break
         return False
-    return (known,symbols,visits) if walk(lines,max(known.values(),default=0)) else None
+    unresolved=[line for line in lines if line not in symbols]
+    return (known,symbols,visits) if walk(unresolved,max(known.values(),default=0)) else None
 
 def summarize(ps,answers):
     vals=[v for p in ps for v in answers[p['puzzleId']]['answer']]
