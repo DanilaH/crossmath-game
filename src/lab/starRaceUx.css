@@ -66,3 +66,16 @@ body.in-hub #hub{overflow:auto;min-height:0}
 .race-detail-row span{overflow-wrap:anywhere}
 #result-meta .result-meta-row #race-result-action,#result-meta .result-meta-row #race-offer{color:var(--reward-ink);border-color:var(--reward-edge);background:var(--reward-wash);white-space:normal}
 @media(max-width:340px){#race-strip{grid-template-columns:86px minmax(0,1fr);gap:4px;padding-inline:5px}.race-lane{grid-template-columns:35px minmax(0,1fr) 16px;gap:3px}.race-twins .hub-button{padding-inline:4px}.race-tile-copy{font-size:12px}.race-tile-copy small{font-size:10px}.race-match-slot .league-avatar,.race-placeholder{width:50px;height:50px}}
+
+/* UX2.1: a tall readable scoreboard; compact status-only strip with details on existing tool. */
+#race-strip{height:58px;min-height:58px;max-height:58px;grid-template-columns:minmax(92px,30%) minmax(0,1fr);gap:8px;padding:5px 8px}
+.race-strip-info{grid-template-rows:12px 20px 12px}.race-kicker,#race-place{font-size:11px}#race-score{font-size:18px}
+.race-tracks{grid-template-rows:repeat(3,14px);gap:1px}.race-lane{height:14px;font-size:11px;grid-template-columns:minmax(48px,69px) minmax(0,1fr) 22px}.race-track{height:6px}.race-marker{width:9px;height:9px}
+.race-runner-name{display:flex;align-items:center;gap:3px}.race-runner-name .league-avatar{width:13px;height:13px;flex-basis:13px;border-width:1px}.race-name-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#race-strip:disabled{opacity:1;cursor:default;pointer-events:none}
+@media(max-height:700px){
+ #race-strip{height:20px;min-height:20px;max-height:20px;grid-template-columns:112px minmax(0,1fr);padding:1px 6px;gap:7px;border-radius:6px}
+ .race-strip-info{display:flex;align-items:center;gap:6px}.race-kicker{display:none}#race-score{font-size:12px}#race-place{font-size:10px}
+ .race-tracks{grid-template-rows:repeat(3,4px);gap:1px}.race-lane{height:4px;grid-template-columns:1fr;gap:0}.race-runner-name,.race-runner-points{display:none}.race-track{height:3px}.race-marker{width:6px;height:6px}.race-lane[data-runner="0"] .race-marker{border-radius:1px;transform:translate(-50%,-50%) rotate(45deg)}
+ #race-other-progress{white-space:normal}
+}

@@ -10,11 +10,11 @@ Modes | Discover | optional competition tile beneath normal routes | open same a
 First/return invitation | Try optional event | one existing result meta slot; suppressed in collision fixture | Next stays primary
 Admission | Know risk | 3 award podium, price, sample weights, offline and absence notice | explicit join or not now
 Matching | Anticipation | own avatars/nicknames, strength and two timed reveals; cancel no debit | start after ready frame
-Playing | Compare progress | top fixed 46px strip replaces status row, three aligned tracks, text place and own score; details on tap | ordinary board/tray/tool input unchanged
+Playing | Compare progress | top fixed 58px readable strip for tall screen; 20px status-only compact strip at ≤700px, details via existing lower progress tool; no full labels on compact, own score/place and three tracks; no new tool slot | ordinary board/tray/tool input unchanged
 Correct example | Earn | after real accepted arithmetic transition, 1 packet ★+N from actual equation to own marker (~300ms); existing wave/stone remains; combine crossings; score update at arrival, no wait for flight | next move immediately
 Near finish/overturn | Tension | quiet one-shot near-finish accent, progress/position updated; no layout shift | keep solving
 First finish | Climax/defeat | terminal top strip, stronger pulse and optional coin flight to wallet; preserved board and normal rewards | no modal takeover; explicit details/rematch
-Normal field result | Continue | one compact race row or existing rare summary, no second mandatory modal; worst-case League/daily/goals/video/rare fixture | Next pinned
+Normal field result | Continue | terminal outcome in existing result subtitle + existing rare summary prioritized above other metadata; compact collision groups League/goals/daily into one on-demand row, Next pinned; no second mandatory modal | Next pinned
 Home/background/settings | Continuity | opponents wall-clock preplanned progress; freeze first terminal result; missed flights suppressed | resume same in-memory board; no extra fee
 Forced ad | Fairness | simulated pause only; production durable handling open | return to board
 

@@ -55,6 +55,8 @@ try{
   await scenario(page,'solve');await page.waitForFunction(()=>window.__raceUxLab.snapshot().race?.outcome?.place===1);
   await page.waitForFunction(()=>window.__raceUxLab.snapshot().showResult===true);
   await scenario(page,'collision');await settle(page);await shot(page,width+'-collision');
+  assert((await page.locator('#result-subtitle').textContent()).includes('Гонка выиграна'),'terminal race should be visible in result hero');
+  const rare=await page.locator('#result-awards-open').boundingBox();assert(rare&&await page.locator('#result-awards-open').evaluate(e=>{const r=e.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===e;}),'race result directly accessible before auto-scroll');
   const next=await page.locator('#next').boundingBox();
   assert(next&&next.y>=0&&next.y+next.height<=height-49,'Next must fit above simulated banner');
   assert.equal(await page.locator('#next').evaluate(e=>{const r=e.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===e;}),true,'Next not intercepted');
@@ -71,7 +73,7 @@ try{
  await page.locator('#race-home').tap();await page.locator('#race-join').tap();await page.locator('#race-cancel').tap();await page.waitForFunction(()=>!window.__raceUxLab.snapshot().open);
  assert.equal((await snap(page)).freeUsed,false);assert.equal((await snap(page)).wallet,186);
  await join(page);await scenario(page,'nearLoss');await page.waitForFunction(()=>window.__raceUxLab.snapshot().race?.outcome);
- const paidBefore=(await snap(page)).wallet;await page.locator('#race-strip').tap();await page.locator('#race-rematch').tap();await page.locator('#race-join').tap();
+ const paidBefore=(await snap(page)).wallet;await page.locator('#play-goals').tap();await page.locator('#race-compact-detail').tap();await page.locator('#race-rematch').tap();await page.locator('#race-join').tap();
  const old=(await snap(page)).race.id;await page.waitForFunction(id=>window.__raceUxLab.snapshot().race?.id!==id,old).catch(async()=>{throw Error('rematch timeout')});
  assert.equal((await snap(page)).wallet,paidBefore-20);
  await scenario(page,'ad');const pauseBefore=await snap(page);await page.waitForTimeout(700);await page.locator('#race-close').tap();

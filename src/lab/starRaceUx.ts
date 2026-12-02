@@ -64,6 +64,7 @@ const activeFlights=new Map<HTMLElement,Animation>(),solved=new Set<string>();
 const setText=(n:HTMLElement,value:string)=>{if(n.textContent!==value)n.textContent=value;};
 const showRaceStrip=()=>Boolean(race&&(!race.outcome||terminalBoardId===attempt.id))&&!hideRace;
 const showTerminal=()=>Boolean(race?.outcome&&terminalBoardId===attempt.id);
+const compact=()=>matchMedia('(max-height:700px)').matches;
 const target=30,fee=20;
 const prizeFor=(place:number)=>place===1?50:place===2?20:0;
 const now=()=> (adPauseAt??Date.now())+offset-adPaused;
@@ -103,13 +104,13 @@ function makeBots():[Bot,Bot]{
 }
 function cancelFlights(){motion.cancelAll();for(const a of activeFlights.values())a.cancel();activeFlights.clear();flights.replaceChildren();starFlights=[];pendingGain=0;pendingPrize=0;if(race?.outcome)presentedTerminal=race.id;}
 function paintRace(){
- const r=race,show=showRaceStrip()&&scene==='play';strip.hidden=!show;
+ const r=race,show=showRaceStrip()&&scene==='play';strip.hidden=!show;strip.disabled=compact();strip.tabIndex=compact()?-1:0;
  if(!r){$('race-tracks').replaceChildren();return;}
  const key=r.id+':'+settings.language;
  if(lastPaintKey!==key){lastPaintKey=key;$('race-tracks').replaceChildren();
   for(let i=0;i<3;i++){
    const lane=el('span','race-lane');lane.dataset.runner=String(i);
-   const name=el('span','race-runner-name',i===0?t('Вы','You'):r.bots[i-1]!.name);name.title=name.textContent!;
+   const runner=i===0?t('Вы','You'):r.bots[i-1]!.name;const name=el('span','race-runner-name');name.title=runner;name.append(leagueAvatar(i===0?'self':'bot',i===0?0:r.bots[i-1]!.avatar),el('span','race-name-text',runner));
    const track=el('span','race-track');track.append(el('span','race-fill'),el('span','race-marker'));
    lane.append(name,track,el('span','race-runner-points'));$('race-tracks').append(lane);
   }
@@ -118,9 +119,9 @@ function paintRace(){
  const p=terminal?r.outcome!.place:place([shownScore,r.scores[1],r.scores[2]]);
  strip.dataset.status=terminal?(p===1?'won':'lost'):'active';
  strip.dataset.danger=String(!terminal&&Math.max(r.scores[1],r.scores[2])>=r.target-5);
- setText($('race-kicker'),terminal?(p===1?t('Победа!','Victory!'):t('Гонка окончена','Race finished')):modeText()+' · '+tierText());
- setText($('race-score'),terminal?(r.outcome!.prize?'+'+r.outcome!.prize+' '+t('монет','coins'):t('Без приза','No prize')):'★ '+shownScore+'/'+r.target);
- setText($('race-place'),t(p+'-е место','Place '+p));
+ setText($('race-kicker'),terminal?(p===1?t('Победа!','Victory!'):t('Гонка окончена','Race finished')):t('Гонка','Race')+' · '+tierText());
+ setText($('race-score'),terminal?(r.outcome!.prize?'+'+r.outcome!.prize+' ●':t('Без приза','No prize')):'★ '+shownScore+'/'+r.target);
+ setText($('race-place'),compact()?t(p+'-е','P'+p):t(p+'-е место','Place '+p));
  const values=[shownScore,r.scores[1],r.scores[2]];
  for(const [i,lane] of Array.from($('race-tracks').children).entries()){
   const v=Math.min(100,values[i]!/r.target*100)+'%';if((lane as HTMLElement).style.getPropertyValue('--progress')!==v)(lane as HTMLElement).style.setProperty('--progress',v);
@@ -216,7 +217,7 @@ function renderHome(){
   const twins=el('div','race-twins');
   const league=button('',()=>open(t('Лига','League'),p=>line(p,t('4-е место · тестовые данные','Place 4 · test data'))),false,'race-league');league.append(menuIcon('rank'),el('span','race-tile-copy',t('Лига','League')));league.querySelector('span')!.append(el('small','',t('4-е место','Place 4')));
   const raceEntry=button('',detail,false,'race-home');raceEntry.classList.add('race-home-tile');raceEntry.append(el('span','race-star-icon','★'),el('span','race-tile-copy',t('Гонка звёзд','Star Race')));
-  raceEntry.querySelector('.race-tile-copy')!.append(el('small','',freeUsed?t('Участвовать','Join'):t('Первый вход 0','First entry free')));
+  raceEntry.querySelector('.race-tile-copy')!.append(el('small','',freeUsed?t('Участвовать','Join'):t('Бесплатно','First entry free')));
   twins.append(league,raceEntry);stage.append(twins);hub.append(stage);
   const goals=button(t('Задания дня · 1/3','Daily goals · 1/3'),()=>open(t('Задания дня','Daily goals'),p=>line(p,t('1 из 3 · тест','1 of 3 · test'))),false,'home-goals');goals.className='goals-entry';hub.append(goals);
   const quick=el('div','home-quick');for(const [label,cls,icon,sub] of [[t('Задача дня','Daily'),'quick-daily','calendar',t('Сегодня','Today')],[t('Мастерская','Workshop'),'quick-workshop','workshop','2/4']] as const){const b=button('',()=>open(label,p=>line(p,t('Макет раздела','Section fixture'))));b.classList.add(cls);const art=menuIcon(icon);art.classList.add('race-quick-art');const copy=el('span','quick-copy');copy.append(el('strong','',label),el('span','quick-status',sub));b.append(art,copy);quick.append(b);}hub.append(quick);
@@ -311,16 +312,17 @@ function startRace(roster:[Bot,Bot]){
 }
 function paintResult(){
  $('result').hidden=!showResult||scene!=='play';$('result').dataset.stage='settled';if(!showResult)return;
- $('result-title').textContent=t('Отлично!','Well done!');$('result-subtitle').textContent=t('Поле решено','Board solved')+' · '+tierText();
+ $('result-title').textContent=t('Отлично!','Well done!');$('result-subtitle').textContent=showTerminal()&&race?.outcome?(race.outcome.place===1?t('Гонка выиграна!','Race won!'):t('Гонка: '+race.outcome.place+'-е место','Race: place '+race.outcome.place))+' · '+t('Поле решено','Board solved'):t('Поле решено','Board solved')+' · '+tierText();
  $('result-coins-value').textContent='+'+resultBase;$('result-coins-label').textContent=t('монет','coins');$('result-xp-value').textContent='+'+resultBase;
  $('next').textContent=t('Следующее поле','Next board');$('result-main').textContent=t('На главную','Home');$('result-replay').textContent=t('Повторить','Replay');
- $('result-league-open').hidden=!collision;$('league-result').textContent=t('Лига · +2 очка · 4-е место','League · +2 · place 4');
+ $('result-league-open').hidden=!collision||compact();const gain=el('span','',t('Лига · +2 очка','League · +2'));gain.id='result-league-gain';const leaguePlace=el('span','',t('4-е место','Place 4'));leaguePlace.id='result-league-place';$('league-result').replaceChildren(leagueAvatar('self',0),gain,leaguePlace);
  const panel=$('result-meta');panel.replaceChildren();const cluster=el('div','result-meta-row');
- if(collision)cluster.append(button(t('Задания 2/3','Goals 2/3'),()=>open(t('Задания','Goals'),p=>line(p,t('Тестовые данные','Test data')))),button(t('Задача дня','Daily'),()=>open(t('Задача дня','Daily'),p=>line(p,t('Тестовые данные','Test data')))));
+ if(collision&&compact())cluster.append(button(t('Лига · задания дня','League · Daily goals'),()=>open(t('Прогресс','Progress'),p=>{line(p,t('Лига · 4-е место · +2 очка','League · place 4 · +2'));line(p,t('Задания дня · 2/3','Daily goals · 2/3'));line(p,t('Задача дня доступна','Daily challenge available'));}),false,'race-other-progress'));
+ else if(collision)cluster.append(button(t('Задания 2/3','Goals 2/3'),()=>open(t('Задания','Goals'),p=>line(p,t('Тестовые данные','Test data')))),button(t('Задача дня','Daily'),()=>open(t('Задача дня','Daily'),p=>line(p,t('Тестовые данные','Test data')))));
  if(race&&!race.outcome)cluster.append(button('★ '+scoreText(race),detail,false,'race-result-action'));
  if(!race&&offerDue&&!collision)cluster.append(button(t('★ Первая гонка бесплатно','★ First race free'),admission,false,'race-offer'));
  panel.append(cluster);panel.hidden=!cluster.childElementCount;
- $('result-rare').hidden=!collision&&!showTerminal();
+ const rare=$('result-rare');rare.hidden=!collision&&!showTerminal();if(showTerminal())$('result-league-open').before(rare);else panel.after(rare);
  $('result-awards-open').textContent=showTerminal()&&race?.outcome?(race.outcome.place===1?t('★ Победа в гонке','★ Race won'):t('★ Гонка завершена','★ Race finished'))+(collision?t(' · ещё 3 награды',' · 3 more rewards'):''):t('Новые награды · 3','New rewards · 3');
  ad.hidden=!collision;ad.textContent=t('▷ Утроить монеты · макет','▷ Triple coins · fixture');
 }
@@ -330,7 +332,7 @@ function render(move?:MoveFeedback){
  $('hub').hidden=scene==='play';$('play-screen').hidden=scene!=='play';$('root-tabs').hidden=scene==='play';$('play-screen').classList.add('is-solving');
  $('rank-label').textContent=t('Ранг 4','Rank 4');$('xp-value').textContent='42 / 100';$('xp').style.setProperty('--xp','42%');$('wallet-value').textContent=String(wallet-pendingPrize);
  const onStrip=showRaceStrip();$('level').hidden=onStrip;$('level').textContent=mode==='campaign'?t('Поле 24','Board 24'):t('Свободная игра','Free Play');$('play-context').hidden=onStrip;$('play-context').textContent=tierText();
- $('play-goals').hidden=showResult;$('play-goals-progress').textContent=t('Зад. 1/3','Goals 1/3');
+ $('play-goals').hidden=showResult;$('play-goals-progress').textContent=compact()&&showRaceStrip()?t('Гонка','Race'):t('Зад. 1/3','Goals 1/3');$('play-goals').setAttribute('aria-label',compact()&&showRaceStrip()?t('Гонка и задания дня','Race and daily goals'):t('Задания дня','Daily goals'));
  for(const id of ['tab-home','tab-calendar','tab-modes','tab-profile']){const tab=$(id);const active=({home:'tab-home',modes:'tab-modes',daily:'tab-calendar',profile:'tab-profile',play:''})[scene]===id;if(active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');}
  for(const id of ['sort','help','return'])$<HTMLButtonElement>(id).disabled=blocked();
  $<HTMLButtonElement>('undo').disabled=!attempt.history.length||blocked();
@@ -355,7 +357,7 @@ function win(){
  const id=attempt.id;if(lastResultId!==id){lastResultId=id;const first=!solved.has(puzzle.puzzleId);resultBase=first?({easy:10,standard:15,hard:20,expert:25})[tier]:0;solved.add(puzzle.puzzleId);wallet+=resultBase;if(first){completed++;ordinaryWins++;if(!race&&ordinaryWins%3===0)offerDue=true;}}
  const g=epoch;animating=true;const delay=settings.reducedMotion?0:board.beginVictory();
  setTimeout(()=>{if(g!==epoch)return;board.landVictory();cue('board-win');},delay);
- setTimeout(()=>{if(g!==epoch)return;animating=false;showResult=true;cancelFlights();render();},Math.max(delay+120,pendingGain>0?460:0));
+ setTimeout(()=>{if(g!==epoch)return;animating=false;showResult=true;render();},Math.max(delay+120,pendingGain>0?460:0));
 }
 function fixtureStart(){
  if(race&&!race.outcome)return;
@@ -399,9 +401,9 @@ function lab(){
 $('wallet-icon').replaceChildren(menuIcon('coin'));$('rank-icon').replaceChildren(menuIcon('rank'));$('result-coins-icon').replaceChildren(menuIcon('coin'));
 for(const [id,icon] of [['tab-home','campaign'],['tab-calendar','calendar'],['tab-modes','modes'],['tab-profile','profile']] as const)$(id).prepend(menuIcon(icon));
 btn('home',()=>{cancelFlights();scene='home';render();});btn('result-main',()=>{cancelFlights();scene='home';render();});btn('pause',lab);btn('rank',()=>open(t('Ранг','Rank'),p=>line(p,'42 / 100 XP')));
-btn('race-strip',detail);btn('play-goals',()=>open(t('Задания дня','Daily goals'),p=>line(p,'1 / 3')));
+btn('race-strip',detail);btn('play-goals',()=>{if(compact()&&showRaceStrip()){open(t('Прогресс','Progress'),p=>{p.append(button(t('Гонка звёзд','Star Race'),detail,true,'race-compact-detail'));line(p,t('Задания дня · 1/3','Daily goals · 1/3'));});return;}open(t('Задания дня','Daily goals'),p=>line(p,'1 / 3'));});
 btn('result-league-open',()=>open(t('Лига','League'),p=>line(p,t('4-е место · тест','Place 4 · test'))));
-btn('result-awards-open',()=>{if(showTerminal()){detail();return;}open(t('Новые награды','New rewards'),p=>line(p,t('Деталь мастерской, ранг, достижение — тестовая очередь.','Workshop, rank, achievement — test queue.')));});
+btn('result-awards-open',()=>{if(showTerminal()&&!collision){detail();return;}open(t('Новые награды','New rewards'),p=>{if(showTerminal())p.append(button(t('Итог гонки','Race result'),detail,true));line(p,t('Деталь мастерской, ранг, достижение — тестовая очередь.','Workshop, rank, achievement — test queue.'));});});
 btn('win-rv-bonus',()=>scenario('ad'));btn('next',()=>{newBoard();scene='play';render();});btn('result-replay',()=>{epoch++;cancelFlights();board.finishVictory();attempt=createAttempt(puzzle,crypto.randomUUID(),mode);showResult=false;animating=false;render();});
 btn('undo',()=>command({type:'Undo'}));btn('sort',()=>command({type:'SortTray'}));btn('return',()=>board.returnSelected());
 btn('help',()=>open(t('Подсказка · макет','Hint · fixture'),p=>{
@@ -410,6 +412,7 @@ btn('help',()=>open(t('Подсказка · макет','Hint · fixture'),p=>{
  }));
 for(const [id,s] of [['tab-home','home'],['tab-calendar','daily'],['tab-modes','modes'],['tab-profile','profile']] as const)btn(id,()=>{cancelFlights();scene=s;render();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelFlights();board.finishVictory();feedback.setActive(false);if(dialog.open&&dialog.dataset.kind==='matching'){matchEpoch++;close();}}else{advance();render();}});
+window.addEventListener('resize',()=>{if(!board.hasGesture)render();});
 window.setInterval(()=>{advance();},200);
 Object.assign(window,{__raceUxLab:{scenario, snapshot:()=>({scene,mode,tier,puzzle:puzzle.puzzleId,attempt:structuredClone(attempt),race:race?{...race,credited:[...race.credited]}:null,wallet,freeUsed,completed,showResult,dialog:dialog.dataset.kind,open:dialog.open,terminal:lastTerminalId,flights:starFlights.length}), version:'UX2'}});
 $('startup').hidden=true;document.documentElement.dataset.state='ready';render();
