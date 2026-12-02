@@ -177,7 +177,7 @@ try {
       placements:{3:'t3',4:'t1'},boardRevision:2});
     Object.assign(seed.settings,{language,theme});
     const video=process.env.P5_RECORD==='1'?out:undefined;
-    const {page,context}=await episode(browser,host.url,seed,{width,height,banner:true,protocol:4,config:{commerce:true},video});
+    const {page,context}=await episode(browser,host.url,seed,{width,height,banner:true,protocol:4,config:{commerce:true},video,realPerformance:true});
     try{
       await page.emulateMedia({reducedMotion:'no-preference'});
       if(forcedOverflow){
@@ -189,14 +189,38 @@ try {
         window.addEventListener('crossmath-feedback',event=>trace.audio.push({...event.detail,at:performance.now()}));
         document.addEventListener('crossmath-result-cue',event=>trace.cues.push({...event.detail,at:performance.now()}));
         const board=document.getElementById('board'),result=document.getElementById('result');
+        const directions={top:[0,-1],right:[1,0],bottom:[0,1],left:[-1,0]};
         const capture=()=>{
           const style=getComputedStyle(board),matrix=new DOMMatrix(style.transform),root=board.getBoundingClientRect();
           const celebrating=board.hasAttribute('data-victory');
+          const effect=document.querySelector('.board-impact');
+          const dust=effect?.querySelector('.impact-dust'),cracks=effect?.querySelector('.impact-cracks');
+          const dustOpacity=dust?+getComputedStyle(dust).opacity:0;
+          const crackOpacity=cracks?+getComputedStyle(cracks).opacity:0;
+          const clouds={};
           if(celebrating){
             const scroll=board.closest('.board-scroll'),bounds=(scroll.hasAttribute('data-victory-bleed')?scroll.closest('.play-area'):scroll).getBoundingClientRect();
             if(scroll.hasAttribute('data-victory-bleed'))trace.bleeds=true;
-            if(root.top<Math.max(0,bounds.top)-1||root.bottom>Math.min(innerHeight,bounds.bottom)+1||
-              root.left<Math.max(0,bounds.left)-1||root.right>Math.min(innerWidth,bounds.right)+1)trace.clipped=true;
+            const clipped=box=>box.top<Math.max(0,bounds.top)-1||box.bottom>Math.min(innerHeight,bounds.bottom)+1||
+              box.left<Math.max(0,bounds.left)-1||box.right>Math.min(innerWidth,bounds.right)+1;
+            if(clipped(root))trace.clipped=true;
+            const visibleEffects=[
+              ...(crackOpacity>.1?cracks.querySelectorAll('path'):[]),
+              ...(dustOpacity>.1?effect.querySelectorAll('.impact-cloud,.impact-dust circle'):[]),
+            ];
+            if(visibleEffects.length){
+              const tiles=[...board.querySelectorAll('.board-square')].map(tile=>tile.getBoundingClientRect());
+              for(const shape of visibleEffects){
+                const box=shape.getBoundingClientRect();
+                if(clipped(box))trace.effectClipped=true;
+                const tile=tiles.find(tile=>box.left<tile.right-.5&&box.right>tile.left+.5&&box.top<tile.bottom-.5&&box.bottom>tile.top+.5);
+                if(tile&&!trace.effectInside)trace.effectInside={edge:shape.closest('[data-edge]').dataset.edge,shape:shape.outerHTML,box:box.toJSON(),tile:tile.toJSON(),scale:matrix.a};
+                if(shape.classList.contains('impact-cloud')){
+                  const edge=shape.closest('[data-edge]').dataset.edge,[dx,dy]=directions[edge];
+                  clouds[edge]=((box.left+box.right)*dx+(box.top+box.bottom)*dy)/2;
+                }
+              }
+            }
           }
           for(const node of board.querySelectorAll('.given,.op')){
             if(!node.getAnimations().length)continue;
@@ -211,10 +235,9 @@ try {
             shadow:!!document.querySelector('.board-victory-shadow'),
             recessed:[...board.querySelectorAll('.board-recess')].some(recess=>recess.getAnimations().length&&+getComputedStyle(recess).opacity>.3),
             leftPressed:compressed(3),rightPressed:compressed(4),
-            dustOpacity:+getComputedStyle(board.querySelector('.impact-dust')??board).opacity,
-            crackOpacity:+getComputedStyle(board.querySelector('.impact-cracks')??board).opacity,
-            dust:board.querySelectorAll('.impact-dust circle').length,
-            cracks:[...new Set([...board.querySelectorAll('.impact-cracks path')].map(path=>path.dataset.edge))]});
+            dustOpacity,crackOpacity,clouds,
+            dust:effect?.querySelectorAll('.impact-dust circle').length??0,
+            cracks:[...new Set([...cracks?.querySelectorAll('path')??[]].map(path=>path.dataset.edge))]});
           if(trace.frames.length<300)requestAnimationFrame(capture);
         };
         requestAnimationFrame(capture);
@@ -239,10 +262,16 @@ try {
       const air=flight.filter(frame=>frame.scale>ground*1.035);
       assert.ok(flight.every(frame=>Math.abs(frame.scale-frame.scaleY)<.001&&Math.abs(frame.y-flight[0].y)<.1),'Flat lift keeps one board center and one scale');
       assert.equal(trace.clipped,undefined,'Victory stays inside all clipping bounds');
+      assert.equal(trace.effectClipped,undefined,'Dust and cracks have room beyond the board rim');
+      assert.equal(trace.effectInside,undefined,'The impact shapes stay outside all board cells');
       assert.equal(!!trace.bleeds,!forcedOverflow,'Only a board that fits can paint outside its scrollport');
       assert.ok(trace.frames.some(frame=>frame.recessed),'A fixed socket lights its inset at contact');
       const impact=trace.frames.find(frame=>frame.dust>0&&frame.cracks.length===4&&frame.dustOpacity>.3&&frame.crackOpacity>.5&&frame.stage==='board-win');
       assert.ok(wave.length&&air.length&&impact,'Paint, lift, and visible dust and cracks before the result overlay');
+      for(const edge of ['top','right','bottom','left']){
+        const positions=trace.frames.map(frame=>frame.clouds[edge]).filter(Number.isFinite);
+        assert.ok(positions.at(-1)-positions[0]>1,`Dust moves away from the ${edge} edge`);
+      }
       assert.equal(trace.offCenter,undefined,'Compressed givens and operators stay centered');
       assert.ok(wave[0].at<air[0].at&&air[0].at<impact.at);
       assert.equal(trace.cues.filter(cue=>cue.key==='board-win').length,1);

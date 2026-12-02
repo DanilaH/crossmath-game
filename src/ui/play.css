@@ -235,16 +235,15 @@ body.dark .board-paint { --solved-wash:#b9cbb1; }
 }
 .board-impact {
   position:absolute;
-  inset:var(--board-inset);
-  width:calc(100% - 2 * var(--board-inset));
-  height:calc(100% - 2 * var(--board-inset));
+  overflow:visible;
   pointer-events:none;
   z-index:3;
 }
-.impact-dust { fill:#9d7950; opacity:0; transform-box:view-box; transform-origin:center; }
-.impact-cracks { fill:none; stroke:#576748; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; opacity:0; }
+.impact-dust { fill:#9d7950; opacity:0; }
+.impact-cloud { fill-opacity:.42; }
+.impact-cracks { fill:none; stroke:#576748; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; opacity:0; }
 body.dark .impact-dust { fill:#efc897; }
-body.dark .impact-cracks { stroke:#354935; }
+body.dark .impact-cracks { stroke:#a5b099; }
 
 .equation-line {
   position: absolute;

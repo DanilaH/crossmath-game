@@ -23,6 +23,7 @@ const impactSettleMs=105;
 const victoryDurationMs=330;
 const victoryContact=.65;
 const victoryLift=1.065;
+const victoryEffectReach=.54;
 const svgNamespace='http://www.w3.org/2000/svg';
 
 type Source={kind:'token'|'cell';id:string};
@@ -61,7 +62,7 @@ export class BoardView {
   private impactTimer:ReturnType<typeof setTimeout>|undefined;
   private pendingImpacts:SolvedImpact[]=[];
   private lastImpactAt=-Infinity;
-  private victoryImpact:{effect:SVGSVGElement;dust:SVGGElement;cracks:SVGGElement}|undefined;
+  private victoryImpact:{effect:SVGSVGElement;puffs:SVGGElement[];cracks:SVGGElement}|undefined;
   private victoryShadow:SVGSVGElement|undefined;
   private pending: PendingDrop | undefined;
   private hovered: HTMLElement|null=null;
@@ -295,13 +296,17 @@ export class BoardView {
     const clip=clipRect(corridor,this.visibleBounds());
     if(!clip||!board.width||!board.height)return delay;
 
-    // An overhead lift grows uniformly around the slab's center. Fit its biggest
-    // pose inside the available clip, including boards that needed scrolling.
-    const fit=Math.min((clip.right-clip.left-6)/board.width,(clip.bottom-clip.top-6)/board.height);
+    // Reserve enough space for both the raised slab and the dust beyond its rim.
+    const step=parseFloat(this.board.style.getPropertyValue('--step'));
+    const inset=(parseFloat(this.board.style.getPropertyValue('--hit'))-step)/2;
+    const bleed=Math.max(0,step*victoryEffectReach-inset)*2;
+    const effectWidth=Math.max(board.width*victoryLift,board.width+bleed);
+    const effectHeight=Math.max(board.height*victoryLift,board.height+bleed);
+    const fit=Math.min((clip.right-clip.left-6)/effectWidth,(clip.bottom-clip.top-6)/effectHeight);
     if(fit<=0)return delay;
-    const ground=Math.min(1,fit/victoryLift);
+    const ground=Math.min(1,fit);
     const peak=ground*victoryLift;
-    const halfWidth=board.width*peak/2+3,halfHeight=board.height*peak/2+3;
+    const halfWidth=effectWidth*ground/2+3,halfHeight=effectHeight*ground/2+3;
     const centerX=board.left+board.width/2,centerY=board.top+board.height/2;
     const x=Math.max(clip.left+halfWidth,Math.min(centerX,clip.right-halfWidth))-centerX;
     const y=Math.max(clip.top+halfHeight,Math.min(centerY,clip.bottom-halfHeight))-centerY;
@@ -309,7 +314,7 @@ export class BoardView {
     this.board.dataset.victory='';
     if(fitsScroll)this.boardScroll.dataset.victoryBleed='';
     this.board.style.setProperty('--victory-rest',pose(ground));
-    this.prepareVictoryImpact();
+    this.prepareVictoryImpact(step,inset,pose(ground));
     this.victoryMotion.animate(this.board,[
       {transform:pose(ground),offset:0,easing:'ease-out'},
       {transform:pose(ground*.985),offset:.12,easing:'ease-out'},
@@ -351,51 +356,78 @@ export class BoardView {
     ],{duration:victoryDurationMs,delay,fill:'backwards'});
   }
 
-  private prepareVictoryImpact():void {
+  private prepareVictoryImpact(step:number,inset:number,pose:string):void {
     const effect=document.createElementNS(svgNamespace,'svg');
     effect.classList.add('board-impact');
+    Object.assign(effect.style,{
+      left:`${this.board.offsetLeft+inset}px`,top:`${this.board.offsetTop+inset}px`,
+      width:`${this.puzzle.width*step}px`,height:`${this.puzzle.height*step}px`,transform:pose,
+    });
     effect.setAttribute('viewBox',`0 0 ${this.puzzle.width*100} ${this.puzzle.height*100}`);
     effect.setAttribute('aria-hidden','true');
-    const dust=document.createElementNS(svgNamespace,'g');
     const cracks=document.createElementNS(svgNamespace,'g');
-    dust.classList.add('impact-dust');
+    const puffs:SVGGElement[]=[];
     cracks.classList.add('impact-cracks');
-    const squares=Array.from(this.squarePaint.values(),paint=>paint.parentElement!);
+    const squares=Array.from(this.squarePaint.values(),paint=>{
+      const square=paint.parentElement!;
+      return {x:Number(square.style.gridColumn)-.5,y:Number(square.style.gridRow)-.5};
+    });
     const edges=[['top',0,-1,180],['right',1,0,270],['bottom',0,1,0],['left',-1,0,90]] as const;
     for(const [side,dx,dy,angle] of edges){
-      const edge=squares.filter(square=>square.dataset.edges?.split(' ').includes(side))
-        .sort((a,b)=>Number(dx?a.style.gridRow:a.style.gridColumn)-Number(dx?b.style.gridRow:b.style.gridColumn));
+      const outermost=Math.max(...squares.map(square=>square.x*dx+square.y*dy));
+      const edge=squares.filter(square=>square.x*dx+square.y*dy===outermost)
+        .sort((a,b)=>dx?a.y-b.y:a.x-b.x);
       const count=Math.min(2,edge.length);
       for(let i=0;i<count;i++){
         const square=edge[Math.floor((i+.5)*edge.length/count)]!;
-        const x=(Number(square.style.gridColumn)-.5)*100+dx*35;
-        const y=(Number(square.style.gridRow)-.5)*100+dy*35;
+        const x=square.x*100+dx*56;
+        const y=square.y*100+dy*56;
         const anchor=`translate(${x} ${y}) rotate(${angle})`;
         const crack=document.createElementNS(svgNamespace,'path');
         crack.dataset.edge=side;
         crack.setAttribute('transform',anchor);
-        crack.setAttribute('d','M-23 -7l14 4 8-9 9 10 14-5m-23 4 3 9m6-13 8-9');
+        crack.setAttribute('pathLength','1');
+        crack.setAttribute('d','M-10 1l5 5 10 4 3 8 13 5-2 7M-5 6l-8 5-8-2-6 7M8 18l-5 7-8 3-2 5');
         cracks.append(crack);
+        const source=document.createElementNS(svgNamespace,'g');
+        source.dataset.edge=side;
+        source.setAttribute('transform',anchor);
         const puff=document.createElementNS(svgNamespace,'g');
-        puff.setAttribute('transform',anchor);
-        for(const [cx,cy,radius] of [[-24,-5,5],[-8,-18,3],[13,-12,4],[27,-20,3]] as const){
+        puff.classList.add('impact-dust');
+        const cloud=document.createElementNS(svgNamespace,'path');
+        cloud.classList.add('impact-cloud');
+        cloud.setAttribute('d','M-25 10q0-6 8-5 2-5 9-3t9 4q6-4 11 1 8-2 11 4 2 7-10 8-9 4-18 1-8 2-14-2-6 0-6-8Z');
+        puff.append(cloud);
+        for(const [cx,cy,radius] of [[-30,12,3],[-12,24,2],[15,13,3],[28,18,2]] as const){
           const mote=document.createElementNS(svgNamespace,'circle');
           mote.setAttribute('cx',String(cx));mote.setAttribute('cy',String(cy));mote.setAttribute('r',String(radius));
           puff.append(mote);
         }
-        dust.append(puff);
+        source.append(puff);
+        effect.append(source);
+        puffs.push(puff);
       }
     }
-    effect.append(cracks,dust);
-    this.board.append(effect);
-    this.victoryImpact={effect,dust,cracks};
+    effect.prepend(cracks);
+    this.board.after(effect);
+    this.victoryImpact={effect,puffs,cracks};
   }
 
   landVictory():void {
     if(this.reduced()||this.attempt.status!=='won'||!this.victoryImpact)return;
-    const {dust,cracks}=this.victoryImpact;
-    this.victoryMotion.animate(cracks,[{opacity:.83},{opacity:.7,offset:.34},{opacity:0}],{duration:540,easing:'ease-out'});
-    this.victoryMotion.animate(dust,[{opacity:.75,transform:'scale(.98)'},{opacity:0,transform:'scale(1.035)'}],{duration:360,easing:'ease-out'});
+    const {puffs,cracks}=this.victoryImpact;
+    this.victoryMotion.animate(cracks,[
+      {opacity:.85,strokeDashoffset:'1'},
+      {opacity:.8,strokeDashoffset:'0',offset:.18},
+      {opacity:0,strokeDashoffset:'0'},
+    ],{duration:520,easing:'ease-out'});
+    for(const puff of puffs){
+      this.victoryMotion.animate(puff,[
+        {opacity:.85,transform:'translateY(0px)'},
+        {opacity:.65,transform:'translateY(10px)',offset:.26},
+        {opacity:0,transform:'translateY(21px)'},
+      ],{duration:375,easing:'ease-out'});
+    }
   }
 
   finishVictory():void {this.cancelSolved();this.endVictory();}
