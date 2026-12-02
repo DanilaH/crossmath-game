@@ -35,6 +35,7 @@ export interface Completion {
   relaxGoalProgress?: number;
   campaignFinished?: boolean;
   dailyTrophyMonth?: string;
+  dailyStreakCount?: number;
   trackGoal?: TrackGoalReceipt;
   workshop?: WorkshopReceipt;
   interstitialRequested?: true;
@@ -216,6 +217,7 @@ export function decodeSave(input: unknown): Save {
     if(result.discoveryOffers!==undefined&&(!Array.isArray(result.discoveryOffers)||result.discoveryOffers.length>discoveryKeys.length
       ||new Set(result.discoveryOffers).size!==result.discoveryOffers.length||result.discoveryOffers.some(key=>!discoveryKeys.includes(key))))fail();
     if (result.interstitialRequested !== undefined && result.interstitialRequested !== true) fail();
+    if (result.dailyStreakCount!==undefined&&(!nonnegative(result.dailyStreakCount)||result.dailyStreakCount===0))fail();
     if (result.workshop !== undefined) {
       const {workshop, collectionFragments: total, fragments} = result;
       if (!workshop || !nonnegative(workshop.from) || !nonnegative(workshop.to) ||

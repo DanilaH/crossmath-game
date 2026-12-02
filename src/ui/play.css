@@ -487,6 +487,7 @@ body.dark .impact-cracks { stroke:#a5b099; }
 
 .tools button {
   display: grid;
+  height: 48px;
   align-content: center;
   justify-items: center;
   gap: 1px;
@@ -499,6 +500,7 @@ body.dark .impact-cracks { stroke:#a5b099; }
   font-weight: 730;
   overflow-wrap: anywhere;
 }
+.tools button > span { white-space:nowrap; overflow-wrap:normal; }
 
 @media (max-width: 360px) {
   body.in-play:has(#play-screen.is-solving) #level {

@@ -1,6 +1,7 @@
 package com.danilah.crossmath;
 
 import android.util.AtomicFile;
+import android.content.Context;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.*;
@@ -14,13 +15,22 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name="GameStorage")
 public class GameStoragePlugin extends Plugin {
     static final ExecutorService IO=Executors.newSingleThreadExecutor();
-    private File directory(){return new File(getContext().getNoBackupFilesDir(),"game-state-v1");}
+    private static final String PRIMARY="crossmath.save.v1";
+    private static File directory(Context context){return new File(context.getNoBackupFilesDir(),"game-state-v1");}
+    private File directory(){return directory(getContext());}
     private AtomicFile file(String key){StorageBatch.key(key);return new AtomicFile(new File(directory(),key+".json"));}
+    private static String read(AtomicFile file)throws IOException {
+        try{return new String(file.readFully(),StandardCharsets.UTF_8);}
+        catch(FileNotFoundException absent){if(file.getBaseFile().exists()||new File(file.getBaseFile()+".bak").exists())throw absent;return null;}
+    }
+    static String readPrimary(Context context)throws Exception{
+        File directory=directory(context);
+        if(!directory.isDirectory())return null;
+        return StorageBatch.locked(directory,()->read(new AtomicFile(new File(directory,PRIMARY+".json"))));
+    }
     private final StorageBatch.Values values=new StorageBatch.Values(){
         public String read(String key) throws Exception {
-            AtomicFile file=file(key);
-            try{return new String(file.readFully(),StandardCharsets.UTF_8);}
-            catch(FileNotFoundException absent){if(file.getBaseFile().exists()||new File(file.getBaseFile()+".bak").exists())throw absent;return null;}
+            return GameStoragePlugin.read(file(key));
         }
         public void write(String key,String value) throws Exception {
             if(value==null)throw new IllegalArgumentException("Missing value");
@@ -61,6 +71,7 @@ public class GameStoragePlugin extends Plugin {
             for(int i=0;i<entries.length();i++){JSONObject entry=entries.getJSONObject(i);puts.put(entry.getString("key"),entry.getString("value"));}
             List<String> remove=new ArrayList<>();for(int i=0;i<deletes.length();i++)remove.add(deletes.getString(i));
             boolean applied=StorageBatch.apply(directory(),values,expected,puts,remove);JSObject result=new JSObject();result.put("applied",applied);call.resolve(result);
+            if(applied&&puts.containsKey(PRIMARY))DailyReminder.primaryChanged(getContext(),expected.get(PRIMARY),puts.get(PRIMARY));
         }catch(Exception error){call.reject("Storage transaction failed");}
     });}
 }

@@ -1,11 +1,12 @@
 import type {AtomicStorage,StorageEntry} from './atomicStorage';
 import type {Save} from './model';
+import {dailyReminderProjection} from '../meta/dailyEngagement';
 
 export const PAGE_PREFIX='crossmath.save.v1.page.';
 export const INLINE_BYTES=128*1024;
 const PAGE_BYTES=64*1024,FANOUT=64,FORMAT='crossmath.pages.v1';
 const utf8=new TextEncoder(),text=new TextDecoder('utf-8',{fatal:true});
-interface Manifest {storageFormat:typeof FORMAT;schemaVersion:4;root:string;codec:'gzip'|'utf8';rawBytes:number;storedBytes:number;revision:number;profileId:string}
+interface Manifest {storageFormat:typeof FORMAT;schemaVersion:4;root:string;codec:'gzip'|'utf8';rawBytes:number;storedBytes:number;revision:number;profileId:string;dailyReminder?:ReturnType<typeof dailyReminderProjection>}
 type Node={data:string}|{children:string[]};
 export interface SavePlan {raw:string;entries:StorageEntry[]}
 export class SaveReadUnavailable extends Error {constructor(cause:unknown){super('Save page read unavailable',{cause});}}
@@ -30,7 +31,8 @@ export async function planSave(save:Save):Promise<SavePlan> {
   let level:string[]=[];
   for(let offset=0;offset<packed.length;offset+=PAGE_BYTES)level.push(await add({data:base64(packed.subarray(offset,offset+PAGE_BYTES))}));
   while(level.length>1){const parents:string[]=[];for(let i=0;i<level.length;i+=FANOUT)parents.push(await add({children:level.slice(i,i+FANOUT)}));level=parents;}
-  const m:Manifest={storageFormat:FORMAT,schemaVersion:4,root:level[0]!,codec,rawBytes:bytes.length,storedBytes:packed.length,revision:save.revision,profileId:save.profile.id};
+  const reminder=dailyReminderProjection(save);
+  const m:Manifest={storageFormat:FORMAT,schemaVersion:4,root:level[0]!,codec,rawBytes:bytes.length,storedBytes:packed.length,revision:save.revision,profileId:save.profile.id,...(reminder?{dailyReminder:reminder}:{})};
   return {raw:JSON.stringify(m),entries:[...entries].map(([key,value])=>({key,value}))};
 }
 async function walk(m:Manifest,storage:AtomicStorage,collect:(key:string,node:Node)=>void):Promise<void>{

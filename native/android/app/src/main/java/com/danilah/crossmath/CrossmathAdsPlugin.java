@@ -34,7 +34,9 @@ public class CrossmathAdsPlugin extends Plugin {
     private int inlineBaseWidth,inlineBaseHeight;
     private String inlineRejection;
 
-    private Show current;
+    private static volatile CrossmathAdsPlugin foregroundOwner;
+    private volatile Show current;
+    static boolean fullscreenInProgress(){CrossmathAdsPlugin owner=foregroundOwner;return owner!=null&&owner.current!=null;}
     private ViewTreeObserver.OnWindowFocusChangeListener focus;
     private final ViewTreeObserver.OnPreDrawListener imeObserver=()->{
         WindowInsetsCompat insets=ViewCompat.getRootWindowInsets(getActivity().getWindow().getDecorView());
@@ -50,6 +52,7 @@ public class CrossmathAdsPlugin extends Plugin {
     // Deliberate SDK integration point. Changing this requires owner approval + native acceptance.
     protected CrossmathAdProvider createProvider(){return AdProviderFactory.create(getContext(),GameStoragePlugin.IO,main);}
     @Override public void load(){
+        foregroundOwner=this;
         provider=createProvider();
         focus=hasFocus->{if(hasFocus)refreshProvider();reconcileBanner();};bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);
         bridge.getWebView().getViewTreeObserver().addOnPreDrawListener(imeObserver);
@@ -332,6 +335,7 @@ public class CrossmathAdsPlugin extends Plugin {
     @Override protected void handleOnPause(){foreground=false;reconcileBanner();if(current!=null&&!current.lease.opened())finish(current,"cancelled");}
     @Override protected void handleOnResume(){foreground=true;refreshProvider();reconcileBanner();statusChanged();}
     @Override protected void handleOnDestroy(){
+        if(foregroundOwner==this)foregroundOwner=null;
         disposed=true;foreground=false;hideInline();
         if(current!=null){Show show=current;current=null;show.lease.finish();resolve(show.call,"cancelled");}
         ViewTreeObserver observer=bridge.getWebView().getViewTreeObserver();

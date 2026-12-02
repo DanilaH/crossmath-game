@@ -116,9 +116,11 @@ jobs:
           check node tools/playtest-p5-browser.mjs
           check node tools/playtest40-browser.mjs
           check node tools/playtest41-browser.mjs
-          check npx vitest run --mode release-candidate tests/playtest42.test.ts --reporter=default --reporter=json --outputFile=.test-output/playtest42/unit.json
+          check npx vitest run --mode release-candidate tests/playtest42.test.ts tests/playtest59-review.test.ts tests/playtest59-daily.test.ts --reporter=default --reporter=json --outputFile=.test-output/playtest42/unit.json
           check node tools/playtest42-browser.mjs
           check node tools/playtest42-contract.mjs
+          check node tools/playtest59-analytics-browser.mjs
+          check node tools/playtest59-daily-browser.mjs
           check node tools/playtest43-preflight.mjs
           check node tools/playtest44-browser.mjs
           check node tools/playtest45-browser.mjs
@@ -333,6 +335,13 @@ jobs:
             .test-output/playtest43/
             .test-output/playtest52-fixture/
             .test-output/p4-upgrade/
+      - name: Compile the isolated RuStore review provider
+        if: inputs.scope != 'android-bundle'
+        run: ./gradlew --no-daemon compileReleaseCheckJavaWithJavac
+        working-directory: native/android
+        env:
+          CROSSMATH_RUSTORE_REVIEW_QA: '1'
+          ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
 
   p4-web:
     if: inputs.scope == 'full' || inputs.scope == ''

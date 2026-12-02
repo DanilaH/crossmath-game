@@ -85,7 +85,8 @@ function render(move?:MoveFeedback){
  node('result').hidden=state.attempt.status!=='won';
  node('result-title').textContent=t('Поле решено','Board solved');
  node('result-main').hidden=true;
- node('result-details').hidden=true;
+ node('result-meta').hidden=true;
+ node('result-replay').hidden=true;
  node('next').textContent=t('Следующее поле','Next board');
  (node('next') as HTMLButtonElement).disabled=busy||state.index===labBanks[state.bank].length-1;
  board.update(p,state.attempt,move);
@@ -116,7 +117,8 @@ node('help').onclick=()=>{
  const assignment=prepared.assignments[0]!;
  const equations=assignment.evidence.map(e=>equationText(p,state.attempt,e.equationIndex));
  node('help-description').textContent=t('Число ','Number ')+assignment.value+' · '+equations.join(' · ');
- node('help-cost').textContent=t('Лаборатория · без списания','Laboratory · no charge');
+ node('help-action').textContent=t('Применить подсказку','Apply hint');
+ node('help-price').textContent=t('Без списания','No charge');
  node('reveal').hidden=true;node('ad-hint').hidden=true;
  (node('apply-help') as HTMLButtonElement).disabled=false;
  (node('help-dialog') as HTMLDialogElement).showModal();

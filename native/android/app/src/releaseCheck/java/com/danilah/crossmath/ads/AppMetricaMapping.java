@@ -1,11 +1,19 @@
 package com.danilah.crossmath.ads;
-import java.util.Map;
+import android.content.Context;
+import com.danilah.crossmath.BuildConfig;
 import io.appmetrica.analytics.AppMetrica;
-/** Compile-only exact8.6 API mapping. No caller can obtain or invoke the SDK reporter here.
- * Later activation/consent/key handling requires a separately reviewed implementation. */
+import io.appmetrica.analytics.AppMetricaConfig;
+
+/** Only the explicitly provisioned internal test APK can activate this adapter. */
 public final class AppMetricaMapping {
- private interface Reporter {void report(String name,Map<String,Object> fields);}
- @SuppressWarnings("unused") private static final Reporter SDK_API=AppMetrica::reportEvent;
  private AppMetricaMapping(){}
- public static ProductAnalytics disabled(){return ProductAnalytics.DISABLED;}
+
+ public static ProductAnalytics connect(Context context){
+  if(BuildConfig.INTERNAL_ANALYTICS_KEY.isEmpty())return ProductAnalytics.DISABLED;
+  var configuration=AppMetricaConfig.newConfigBuilder(BuildConfig.INTERNAL_ANALYTICS_KEY)
+      .withLocationTracking(false).withAppOpenTrackingEnabled(false).withCrashReporting(false)
+      .withAdvIdentifiersTracking(false).build();
+  AppMetrica.activate(context.getApplicationContext(),configuration);
+  return (name,fields)->{AppMetrica.reportEvent(name,fields);return true;};
+ }
 }

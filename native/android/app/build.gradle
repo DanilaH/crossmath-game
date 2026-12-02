@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 def cfg=new groovy.json.JsonSlurper().parse(rootProject.file('../../android-project.json'))
+def analyticsTest=System.getenv('CROSSMATH_INTERNAL_ANALYTICS_TEST')=='1'
+def reviewQa=System.getenv('CROSSMATH_RUSTORE_REVIEW_QA')=='1'
+def analyticsKey=analyticsTest?System.getenv('CROSSMATH_TEST_APPMETRICA_KEY'):''
+if(analyticsTest && !(analyticsKey ==~ /[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}/)) {
+ throw new GradleException('An AppMetrica key for the isolated internal test application is required')
+}
 android {
  namespace cfg.appId
  compileSdk rootProject.ext.compileSdkVersion
@@ -12,22 +18,32 @@ android {
  buildTypes {
   debug { manifestPlaceholders=[hostAppLabel:'@string/app_preview_name'];applicationIdSuffix '.playtest';if(System.getenv('ANDROID_PREVIEW_KEYSTORE'))signingConfig signingConfigs.preview }
   release { debuggable false;minifyEnabled true;shrinkResources true;signingConfig signingConfigs.production;proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),'proguard-rules.pro' }
-  releaseCheck { initWith release;manifestPlaceholders=[hostAppLabel:'@string/app_check_name'];applicationIdSuffix '.releasecheck';signingConfig System.getenv('ANDROID_PREVIEW_KEYSTORE')?signingConfigs.preview:signingConfigs.debug;matchingFallbacks=['release'] }
+  releaseCheck { initWith release;manifestPlaceholders=[hostAppLabel:'@string/app_check_name'];applicationIdSuffix '.releasecheck';signingConfig System.getenv('ANDROID_PREVIEW_KEYSTORE')?signingConfigs.preview:signingConfigs.debug;matchingFallbacks=['release'];buildConfigField 'String','INTERNAL_ANALYTICS_KEY','"'+analyticsKey+'"' }
+ }
+ sourceSets {
+  debug.java.srcDir('src/reviewOff/java')
+  release.java.srcDir('src/reviewOff/java')
+  releaseCheck.java.srcDir(reviewQa?'src/reviewRuStore/java':'src/reviewOff/java')
  }
 }
 dependencyLocking { lockAllConfigurations() }
 repositories {
  maven { url='https://ads.maven.yandex.net/';content { includeGroup 'com.yandex.android';includeGroupByRegex 'com\\.yandex\\.ads(\\..*)?' } }
+ if(reviewQa)maven { url='https://nexus-external.rustore.ru/repository/maven-rustore-exposed'; content {includeGroupByRegex 'ru\\.rustore\\..*'} }
  flatDir { dirs '../capacitor-cordova-android-plugins/src/main/libs','libs' } }
 dependencies {
  releaseCheckImplementation 'com.yandex.android:mobileads:8.7.0'
  releaseCheckImplementation 'io.appmetrica.analytics:analytics:8.6.0'
+ if(reviewQa)releaseCheckImplementation 'ru.rustore.sdk:review:10.5.2'
  implementation project(':capacitor-android')
  implementation project(':capacitor-cordova-android-plugins')
  implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
  implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
  implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
  testImplementation "junit:junit:$junitVersion"
+}
+if(reviewQa)configurations.configureEach {
+ if(name.startsWith('releaseCheck'))resolutionStrategy.deactivateDependencyLocking()
 }
 apply from: 'capacitor.build.gradle'
 tasks.configureEach { task ->

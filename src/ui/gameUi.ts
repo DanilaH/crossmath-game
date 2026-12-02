@@ -13,6 +13,10 @@ import {leagueAvatar} from './leagueView';
 import {toolIcon} from './toolIcon';
 import {leagueEnabled} from '../meta/league';
 import { AdsController } from '../platform/ads';
+import {androidReview} from '../platform/androidReview';
+import {androidReminder} from '../platform/androidReminder';
+import type {DailyReminderChoice} from '../meta/dailyEngagement';
+import type {AndroidReview} from '../platform/androidReview';
 import type { AdsProvider } from '../platform/ads';
 import { winBonusCandidate, winBonusOffer } from '../platform/winBonus';
 import { dailyName, localize, localizeDocument, missingCoinsLabel, quantity, trackName } from './locale';
@@ -47,6 +51,11 @@ interface Replacement { operation: OpenOperation; triggerId: string; recovery: b
 export class GameUi {
   private disposed=false;
   private readonly ads:AdsController|undefined;
+  private readonly review:AndroidReview|undefined;
+  private readonly reminders=androidReminder();
+  private detachReminder:()=>void=()=>{};
+  private pendingDailyOpen=false;
+  private externalReviewAt=-Infinity;
   private notice:'recovered'|'unavailable'|undefined;
   private replacement: Replacement | undefined;
   private renderedLanguage?: Language;
@@ -81,6 +90,7 @@ export class GameUi {
   private helpError='';
   private clock:ReturnType<typeof setInterval>;private timer:ReturnType<typeof setInterval>;private retryAction:(()=>void)|null=null;
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
+    this.review=androidReview(session,()=>this.reviewSafe(),value=>{this.blocker('review',value);$('shell').inert=value;});
     this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),scope=>{if(scope==='availability')this.renderAds();else if(scope==='geometry')this.board.resize();else this.render();}):undefined;
     this.bannerObserver=new MutationObserver(records=>{
       if(records.some(record=>record.target instanceof HTMLDialogElement))this.refreshForeground();
@@ -107,6 +117,7 @@ export class GameUi {
       {lift:()=>this.board.beginVictory(),land:()=>this.board.landVictory(),clear:()=>this.board.finishVictory()});
     this.meta=new MetaView($('hub'),{
       openResultLeague:()=>this.openResultLeague(),
+      ...(this.reminders?{reminderChoice:choice=>this.chooseDailyReminder(choice)}:{}),
       joinLeague:()=>{this.run(async()=>({committed:await session.enterLeague()}));},
       navigate:(screen,history,today)=>this.navigate(screen,history,today),campaign:()=>this.open((_,time)=>session.openCampaign(time),'campaign'),
       trophy:month=>this.run(async time=>({committed:await session.navigate('calendar',time,month)}),()=>{this.leaveModal();window.scrollTo(0,0);requestAnimationFrame(()=>$('month-trophy')?.focus({preventScroll:true}));}),
@@ -477,7 +488,47 @@ export class GameUi {
     this.nextTransition.tryRun(this.nextResultKey(),allowed,resolve=>{
       this.cancelWaitingNext=undefined;resolve(true);
     });
+    this.flushDailyOpen();
   };
+
+  private connectReminders():void {
+    if(!this.reminders)return;
+    const open=()=>{if(!this.disposed){
+      const save=this.session.state;
+      this.session.measurements.emit(save,'reminder_open',save.meta.effectiveDay,{},'daily',null);
+      this.pendingDailyOpen=true;this.flushDailyOpen();
+    }};
+    void this.reminders.addListener('dailyOpen',open).then(handle=>{
+      const remove=()=>{void handle.remove().catch(()=>undefined);};
+      if(this.disposed)remove();else this.detachReminder=remove;
+    }).catch(()=>undefined);
+    void this.reminders.initialEntry().then(value=>{if(value.open)open();}).catch(()=>undefined);
+  }
+
+  private flushDailyOpen():void {
+    if(!this.pendingDailyOpen||!this.ready||this.disposed||this.busy||this.session.writing||this.saveFailed||document.hidden
+      ||this.activityReasons.some(reason=>reason!=='navigation')||document.querySelector('dialog[open]')||this.board.hasGesture||this.board.hasPendingDrop)return;
+    this.pendingDailyOpen=false;
+    const {meta,attempt}=this.session.state;
+    const open=()=>{if(this.session.state.meta.screen==='calendar')this.selectDay(this.session.state.meta.effectiveDay);else this.navigate('calendar',false,true);};
+    if(meta.screen==='play'&&attempt.status==='playing'&&(attempt.mode!=='daily'||attempt.dayKey!==meta.effectiveDay))this.meta.confirmDailyOpen(open);
+    else open();
+  }
+
+  private chooseDailyReminder(choice:DailyReminderChoice):void {
+    if(!this.reminders||this.activityReasons.some(reason=>reason!=='navigation')||document.hidden||this.saveFailed||document.querySelector('dialog[open]'))return;
+    let confirmed=false;
+    this.run(async()=>({committed:confirmed=await this.session.chooseDailyReminder(choice)}),()=>{
+      if(!confirmed||this.disposed)return;
+      const save=this.session.state,day=save.meta.effectiveDay;
+      this.session.measurements.emit(save,'reminder_choice',day,{choice},'daily',null);
+      if(choice!=='enabled'||document.hidden||this.activityReasons.some(reason=>reason!=='navigation'))return;
+      this.blocker('notification-permission',true);
+      void this.reminders!.requestPermission().then(({granted})=>{
+        if(!this.disposed&&typeof granted==='boolean')this.session.measurements.emit(save,'reminder_permission_status',day,{granted},'daily',null);
+      }).catch(()=>undefined).finally(()=>{if(!this.disposed)this.blocker('notification-permission',false);});
+    });
+  }
   private reduced():boolean{return this.session.state.settings.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;}
   private renderTime():void {
     const remaining=document.getElementById('league-remaining'),league=this.session.state.league;
@@ -495,15 +546,21 @@ export class GameUi {
     text(node,this.t("Время", "Time")+" "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"));
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
-  setReady():void{this.ready=true;this.feedback.prewarm();this.ads?.start();this.syncNavigation();this.tick();this.render();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
-  feedbackReasons(reasons:readonly string[]):void{this.activityReasons=reasons;this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r)))this.buttonFeel.suspend();if(product.demoCommerce)this.refreshForeground();}
+  setReady():void{this.ready=true;this.feedback.prewarm();this.ads?.start();void this.review?.connect();this.syncNavigation();this.tick();this.render();this.connectReminders();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
+  feedbackReasons(reasons:readonly string[]):void{if([...reasons,...this.activityReasons].some(reason=>reason==='ad'||reason==='notification-permission'||reason==='review'))this.externalReviewAt=performance.now();this.activityReasons=reasons;this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r)))this.buttonFeel.suspend();if(product.demoCommerce)this.refreshForeground();}
+  private reviewSafe():boolean{
+    const {meta,attempt,result}=this.session.state;
+    return this.ready&&!this.disposed&&!this.blocked&&!this.busy&&!this.session.writing&&!this.saveFailed&&!document.hidden
+      && meta.screen==='play'&&attempt.status==='won'&&result?.attemptId===attempt.id&&$('result').dataset.stage==='settled'
+      && !document.querySelector('dialog[open]')&&performance.now()-this.externalReviewAt>=30_000;
+  }
   activityChanged(blocked:boolean):void{this.tick();this.blocked=blocked;this.tick();if(blocked){this.board.suspend();this.finishReadouts();this.moveFeedback=undefined;this.freshRewardId=undefined;this.stopStart();queueMicrotask(()=>this.checkpoint());}this.render();}
   private checkpoint():void{
     if(this.busy||this.board.hasGesture||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;
     this.run(async time=>({committed:await this.session.checkpoint(time)}),undefined,undefined,false,'checkpoint');
   }
   private run(operation:(elapsed:number)=>Promise<{committed:boolean}>,after:()=>void=()=>{},onFailure?:(error:unknown)=>void,userIntent=true,background?:'checkpoint'|'calendar'):void{
-    if(this.busy||this.session.writing)return;
+    if(this.busy||this.session.writing||this.activityReasons.some(reason=>reason==='review'||reason==='notification-permission'))return;
     const acknowledge=userIntent?this.buttonFeel.defer():undefined;
     const recovering=this.saveFailed;
     if(!background)this.finishReadouts();
@@ -563,6 +620,8 @@ export class GameUi {
     if(!move||this.disposed)return;
     if(move.cue==='win'){
       this.victory=victoryFeedback(before,this.session.state);
+      const result=this.session.state.result;
+      if(result&&result.id!==before.result?.id)this.review?.won(result.id);
       Object.assign(move.detail,this.victory?.detail);
       if(!this.blocked){this.freshRewardId=this.victory?.id;this.resultPresentation.prepare(before,this.session.state,this.victory?.quests??[]);}
     }
@@ -810,6 +869,7 @@ export class GameUi {
     });
   }
   showRecoveryNotice():void {this.notice='recovered';this.render();}
+  analyticsReady():void {this.ads?.watchMeasurements();this.measurePresented();}
   private measurementFrame:number|undefined;
   private measurePresented():void {
     const measurement=this.session.measurements;
@@ -850,7 +910,7 @@ export class GameUi {
       : !this.blocked&&meta.screen==='play'&&attempt.status==='playing';
     this.ads.updateBanner(this.ready&&!this.saveFailed&&visible);
   }
-  private readonly refreshResultAds=()=>this.renderAds();
+  private readonly refreshResultAds=()=>{this.renderAds();this.review?.consider();};
   private renderAds():void {
     if(this.disposed)return;const s=this.session.state,a=s.attempt;
     this.resources?.render();
@@ -1029,7 +1089,7 @@ export class GameUi {
       $('result-subtitle').textContent=campaignStatus==='complete'?this.t('Кампания завершена','Campaign completed')
         :campaignStatus==='replay'?this.t(`Поле ${level} решено повторно`,`Board ${level} solved again`)
         :endless?this.t('Этап пройден','Stage cleared')
-        :a.mode==='daily'?(formattedDate??this.t('Задача дня решена','Daily challenge solved'))
+        :a.mode==='daily'?(s.result?.dailyStreakCount?this.t(`Задача дня · серия ${quantity(this.language,s.result.dailyStreakCount,'day')}`,`Daily · ${s.result.dailyStreakCount}-day streak`):(formattedDate??this.t('Задача дня решена','Daily challenge solved')))
         :a.mode==='campaign'?this.t(`Поле ${level} пройдено`,`Board ${level} complete`):product.candidate&&a.mode==='free'?`${this.t('Поле решено','Board solved')} · ${band}`:this.t('Поле решено','Board solved');
       const nextPosition=s.profile.campaignCursor+1;
       next.textContent = a.mode === 'daily' ? this.t('В календарь', 'Back to calendar')
@@ -1071,8 +1131,10 @@ export class GameUi {
     // Measure after lives, labels, dialogs and native banner acknowledgement have settled.
     if(playing)this.board.resize();
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
+    this.review?.consider();
     this.syncWindowPaint();
+    if(this.pendingDailyOpen)queueMicrotask(()=>this.flushDailyOpen());
   }
   onBack():boolean{if(this.resultPresentation.skipOpening())return true;if(this.resources?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;this.cancelHelpPreparation();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  dispose():void{this.disposed=true;this.review?.dispose();this.detachReminder();$('shell').inert=false;this.cancelHelpPreparation();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

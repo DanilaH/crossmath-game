@@ -40,7 +40,7 @@ body #result #next[data-next-difficulty="expert"] { background:var(--campaign-ex
 #game-choice[data-choice="difficulty"] [data-difficulty="expert"] .menu-icon { color:var(--campaign-expert-ink); }
 
 #play-screen.is-solving .tools:has(#play-goals:not([hidden])) {
-  grid-template-columns:minmax(0,1fr) minmax(0,1.38fr) repeat(3,minmax(0,1fr));
+  grid-template-columns:repeat(5,minmax(max-content,1fr));
 }
 #play-screen.is-solving #play-goals { color:var(--action-ink); }
 #play-goals .menu-icon { width:21px; height:21px; }

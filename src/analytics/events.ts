@@ -2,6 +2,7 @@ import type { Save, HelpReceipt } from '../app/model';
 import type { Attempt, BoardAction } from '../core/types';
 import { getPuzzle } from '../content/catalog';
 import type { RewardKind } from '../platform/adState';
+import type {ReviewStatus} from '../platform/androidReview';
 import { versionCode } from '../../android-project.json';
 import { version } from '../../package.json';
 
@@ -10,6 +11,10 @@ type Summary={reason:'completed'|'left'|'parked'|'restarted';activeSeconds:numbe
 type AdFormat='rewarded'|'interstitial'|'banner';
 export interface EventParams {
  first_playable_open:Record<string,never>;
+ conscious_play_day:Record<string,never>;
+ review_request:Record<string,never>; review_flow:{phase:'prepare'|'launch';status:ReviewStatus};
+ daily_streak_extended:{count:number;best:number};
+ reminder_choice:{choice:'enabled'|'declined'}; reminder_permission_status:{granted:boolean}; reminder_open:Record<string,never>;
  puzzle_started_by_player:{entry:'new'|'preissued'};
  puzzle_resumed_by_player:Record<string,never>;
  puzzle_first_action:{activeSeconds:number;latencyMs:number|null};
@@ -42,7 +47,8 @@ export type MeasurementCause=
  |{type:'navigate';screen:string;resultAction:'home'|'next'}|{type:'restart'}|{type:'join-league'}|{type:'reward';id:string;coins:number;credits:number;lives:number};
 
 const fields:{[K in EventName]:readonly (keyof EventParams[K])[]}={
- first_playable_open:[],puzzle_started_by_player:['entry'],puzzle_resumed_by_player:[],puzzle_first_action:['activeSeconds','latencyMs'],puzzle_completed:['first','activeSeconds','assisted','coins','xp'],
+ first_playable_open:[],conscious_play_day:[],review_request:[],review_flow:['phase','status'],puzzle_started_by_player:['entry'],puzzle_resumed_by_player:[],puzzle_first_action:['activeSeconds','latencyMs'],puzzle_completed:['first','activeSeconds','assisted','coins','xp'],
+ daily_streak_extended:['count','best'],reminder_choice:['choice'],reminder_permission_status:['granted'],reminder_open:[],
  puzzle_summary:['reason','activeSeconds','coverage','mistakes','undo','explain','reveal'],puzzle_left:['destination'],puzzle_parked:['destination'],puzzle_restarted:[],
  help_requested:['kind','quoteCoins','quoteCredits','balanceCoins','balanceCredits','available'],help_outcome:['kind','outcome','stage','coinsDebited','creditsDebited'],reward_settled:['kind','target','coins','credits','lives'],
  daily_offered:['surface','day'],daily_started:['day'],daily_completed:['day'],quest_set_issued:['issue'],quest_set_replaced:['slot'],quest_set_completed:[],league_joined:[],league_points_applied:['points'],rank_up:['from','to'],workshop_part_earned:['count'],instrument_earned:['count','coins'],achievement_earned:['achievement'],result_action:['action'],album_opened:[],
@@ -56,8 +62,7 @@ interface Counts {complete:boolean;mistakes:number;undo:number;explain:number;re
 const pristine=(a:Attempt)=>a.boardRevision===0&&a.elapsedPlaying===0&&a.commandIds.length===0&&a.history.length===0&&Object.keys(a.placements).length===0&&a.hintsUsed===0&&!a.assisted;
 const hash=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('crossmath.measure.v1:'+value)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 
-/** App-owned candidate. Shipped constructor has no sink: no collection, hashing, queue or delivery.
- * Only QA passes an in-process sink. No persistence, activation, network or economic authority. */
+/** App-owned, bounded observation. Default builds have no sink. Never holds economic authority. */
 export class Measurements {
  private readonly attempts=new Map<string,Counts>();
  private readonly seen=new Set<string>();
@@ -113,6 +118,7 @@ export class Measurements {
   if(resumed)this.emit(save,'puzzle_resumed_by_player',`${a.id}:${save.meta.effectiveDay}:${save.revision}:${visit}`,{},source);
   else if(!c.started)this.emit(save,'puzzle_started_by_player',a.id,{entry},source);
   c.started=true;c.source=source;if(a.mode==='daily')this.emit(save,'daily_started',a.id,{day:a.dayKey!},source);
+  this.emit(save,'conscious_play_day',save.meta.effectiveDay,{},source);
  }
  private summary(save:Save,a:Attempt,reason:Summary['reason'],key:string):void {
   const c=this.counts(a);this.emit(save,'puzzle_summary',key,{reason,activeSeconds:a.elapsedPlaying,coverage:c.complete?'complete':'unavailable',mistakes:c.complete?c.mistakes:null,undo:c.complete?c.undo:null,explain:c.complete?c.explain:null,reveal:c.complete?c.reveal:null},c.source,a);
@@ -124,6 +130,7 @@ export class Measurements {
    const a=after.attempt,b=before.attempt;
    if(cause.type==='command'||cause.type==='help'&&cause.receipt.outcome==='applied'){
     const c=this.counts(b);if(!c.started)this.start({...after,attempt:b},'first-action','preissued',!pristine(b));
+    this.emit(after,'conscious_play_day',after.meta.effectiveDay,{},c.source);
     if(!c.first){c.first=true;if(c.complete)this.emit(after,'puzzle_first_action',b.id,{activeSeconds:a.elapsedPlaying,latencyMs:c.presentedAt===null?null:Math.round(Math.max(0,performance.now()-c.presentedAt))},c.source);}
     if(cause.type==='command'){if(cause.wrong)c.mistakes++;if(cause.action==='Undo')c.undo++;}
     else c[cause.receipt.kind]++;
@@ -156,6 +163,7 @@ export class Measurements {
     this.emit(after,'puzzle_completed',r.id,{first:r.first,activeSeconds:r.elapsedPlaying,assisted:a.assisted,coins:r.coins,xp:r.xp});
     this.summary(after,a,'completed',r.id);
     if(a.mode==='daily'&&a.dayKey)this.emit(after,'daily_completed',r.id,{day:a.dayKey});
+    if(r.dailyStreakCount&&after.meta.dailyStreak)this.emit(after,'daily_streak_extended',r.id,{count:r.dailyStreakCount,best:after.meta.dailyStreak.best},'daily');
     if(r.league?.points)this.emit(after,'league_points_applied',r.id,{points:r.league.points});
     if(r.rankUps)this.emit(after,'rank_up',r.id,{from:before.profile.rank,to:after.profile.rank});
     if(r.fragments)this.emit(after,'workshop_part_earned',r.id,{count:r.fragments});

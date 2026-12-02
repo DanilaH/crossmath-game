@@ -11,6 +11,7 @@ import { createStorage } from './app/storage';
 import { createSave } from './app/model';
 import { SaveRepository } from './app/saveRepository';
 import { GameSession } from './app/session';
+import { connectAndroidAnalytics } from './analytics/android';
 import { GameUi } from './ui/gameUi';
 import { showStartupRecovery } from './ui/startupRecovery';
 import { WorkshopScene, PRESENTABLE } from './game/WorkshopScene';
@@ -55,6 +56,9 @@ try{
   const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(resize);observer?.observe(root);window.addEventListener('resize',resize);
   await frame;startup.mark('firstFrame');game.loop.sleep();cover.hidden=true;await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
   startup.mark('ready');document.documentElement.dataset.state='ready';platform.activity.setGameplayDesired(true);ui.setReady();
+  void connectAndroidAnalytics().then(measurement=>{
+    if(alive&&measurement){session.measurements=measurement;ui?.analyticsReady();}
+  });
   if(repository.recoveredBackup)ui.showRecoveryNotice();
   if(import.meta.env.DEV){const{installDebug}=await import('./app/debug');if(alive)removeDebug=installDebug(()=>startup.snapshot({toReady:['start','ready'],toFrame:['start','firstFrame']}));}
   const destroy=(event:PageTransitionEvent)=>{if(event.persisted)return;alive=false;window.removeEventListener('pagehide',destroy);window.removeEventListener('resize',resize);observer?.disconnect();blocked();feedbackReasons();removeDebug();ui?.dispose();platform.destroy();destroyRenderer(game);};window.addEventListener('pagehide',destroy);

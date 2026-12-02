@@ -39,6 +39,9 @@ public class MainActivity extends BridgeActivity {
     SplashScreen.installSplashScreen(this);
     registerPlugin(GameStoragePlugin.class);
     registerPlugin(CrossmathAdsPlugin.class);
+    registerPlugin(CrossmathAnalyticsPlugin.class);
+    registerPlugin(CrossmathReviewPlugin.class);
+    registerPlugin(CrossmathReminderPlugin.class);
     registerPlugin(CrossmathHapticsPlugin.class);
     registerPlugin(CrossmathWindowPlugin.class);
     super.onCreate(savedInstanceState);
@@ -67,6 +70,9 @@ public class MainActivity extends BridgeActivity {
     repairAppearance();
     restoreImmersive();
   }
+
+  @Override public void onStart(){super.onStart();DailyReminder.visible(true);}
+  @Override public void onStop(){DailyReminder.visible(false);super.onStop();}
 
   @Override public void onConfigurationChanged(Configuration configuration) {
     super.onConfigurationChanged(configuration);

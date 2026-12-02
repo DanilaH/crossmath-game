@@ -14,7 +14,7 @@ import {leagueEntry,leagueView} from './leagueView';
 import {LeagueMotion} from './leagueMotion';
 import { challengeUnlockWins, freeTracks } from '../content/rotation';
 import type { FreeTrack } from '../content/rotation';
-import { availableUnlockModes, dailyName, localize, trackName, unlockAnnouncement } from './locale';
+import { availableUnlockModes, dailyName, localize, quantity, trackName, unlockAnnouncement } from './locale';
 import type { Language } from './locale';
 import { config, getPuzzle } from '../content/catalog';
 import { campaignContinuation, dailyDayAvailable, selectedDailyDay, storedSlot } from '../app/session';
@@ -22,6 +22,8 @@ import { goals } from '../meta/missions';
 import { activeTrackGoal, trackGoalDefinitions } from '../meta/trackGoals';
 import type { TrackGoalId } from '../meta/trackGoals';
 import { calendarDayIndex, canResumeDaily, dailyArchiveStart, dateAvailable, dayFromIndex, profileDay } from '../meta/calendar';
+import {dailyStreakView} from '../meta/dailyEngagement';
+import type {DailyReminderChoice} from '../meta/dailyEngagement';
 import { trophyMonthStatus } from '../meta/monthlyTrophy';
 import type { Completion, Save } from '../app/model';
 import { rankThreshold } from '../app/model';
@@ -99,7 +101,7 @@ export function nextFragmentText(save:Save):string {
   const remaining=workshopTarget(save.profile.solvedIds.length,save.profile.fragments)?.remaining;
   return localize(save.settings.language,`Новых полей до детали: ${remaining??0}`,`New boards until next part: ${remaining??0}`);
 }
-interface Actions { openResultLeague:()=>void; joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; discover:()=>Promise<void>; blocking:(blocked:boolean)=>void }
+interface Actions { openResultLeague:()=>void; joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; discover:()=>Promise<void>; blocking:(blocked:boolean)=>void; reminderChoice?:(choice:DailyReminderChoice)=>void }
 const partsEN = [
   ['Frame','Rods','Left beads','Right beads'],
   ['Tray','Units','Fives','Tens'],
@@ -848,7 +850,53 @@ export class MetaView {
     if(trophyMonth){
       const back=this.button(this.t('К сегодняшней задаче','Back to today'),()=>this.actions.selectDay(save.meta.effectiveDay),'daily-today');
       this.root.append(back);
-    }else this.root.append(this.dailyBoard(save,selected),this.goalsEntry(save,'calendar-goals'));
+    }else {
+      this.root.append(this.dailyBoard(save,selected));
+      if(save.profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins)this.root.append(this.streakEntry(save));
+      if(this.actions.reminderChoice&&save.meta.dailyReminder===undefined&&save.meta.dailyStreak?.since===save.meta.effectiveDay
+        && selected===save.meta.effectiveDay){
+        const offer=el('section','hub-panel daily-reminder-offer');
+        const choose=(choice:DailyReminderChoice)=>()=>this.actions.reminderChoice?.(choice);
+        offer.append(el('p','',this.t('Напомнить завтра, если задача ещё не решена?','Get a reminder tomorrow if the Daily is still unsolved?')),
+          this.button(this.t('Разрешить уведомления','Allow notifications'),choose('enabled'),'daily-reminder-allow',true),
+          this.button(this.t('Не сейчас','Not now'),choose('declined'),'daily-reminder-decline'));
+        this.root.append(offer);
+      }
+      this.root.append(this.goalsEntry(save,'calendar-goals'));
+    }
+  }
+
+  private streakEntry(save:Save):HTMLButtonElement {
+    const streak=dailyStreakView(save),id='daily-streak';
+    const dayCount=(n:number)=>quantity(this.language,n,'day');
+    const button=this.button('',()=>{
+      const body=document.getElementById('card-body')!,records=el('div','daily-streak-records');
+      document.getElementById('card-title')!.textContent=this.t('Серия задач дня','Daily streak');
+      document.getElementById('close-card')!.textContent=this.t('Готово','Done');
+      for(const [label,count] of [[this.t('Сейчас','Current'),streak.count],[this.t('Рекорд','Best'),streak.best]] as const){
+        const record=el('div','profile-record');record.append(el('span','',label),el('strong','',dayCount(count)));records.append(record);
+      }
+      body.replaceChildren(records,el('p','',this.t('Решайте задачу в её день, чтобы продолжить серию.','Solve each Daily on its date to keep the streak.')));
+      if(!streak.count&&streak.best)body.append(el('p','muted',this.t('Серия прервалась. Рекорд сохранён.','Your streak ended. Your best is saved.')));
+      if(save.meta.dailyStreak){
+        const since=this.dateLabel(save.meta.dailyStreak.since);
+        body.append(el('p','muted',this.t(`Учёт с ${since}`,`Tracking since ${since}`)));
+      }
+      this.showCard(id);
+    },id);
+    const chevron=el('span','','›');chevron.setAttribute('aria-hidden','true');
+    button.append(el('span','',streak.count?this.t(`Серия · ${dayCount(streak.count)}`,`Streak · ${dayCount(streak.count)}`):this.t('Серия задач дня','Daily streak')),chevron);
+    button.setAttribute('aria-haspopup','dialog');
+    return button;
+  }
+
+  confirmDailyOpen(open:()=>void):void {
+    const body=document.getElementById('card-body')!;
+    document.getElementById('card-title')!.textContent=this.t('Вернуться к задаче дня','Return to Daily');
+    document.getElementById('close-card')!.textContent=this.t('Оставить партию','Keep playing');
+    body.replaceChildren(el('p','',this.t('У вас открыта другая партия.','You have another puzzle open.')),
+      this.button(this.t('Открыть День','Open Daily'),()=>{this.closeCard();open();},'open-daily-notification'));
+    this.showCard('level');
   }
   private album(save: Save): void {
     const total = save.profile.fragments;
@@ -993,7 +1041,9 @@ export class MetaView {
     workshop.append(this.arrow());
     workshop.disabled=this.disabled||p.solvedIds.length<config.collection.fragmentWinThresholds[0]!;
     if(workshop.disabled&&!this.disabled)workshop.setAttribute('aria-label',this.t('Мастерская','Workshop')+' · '+this.unlockText(config.collection.fragmentWinThresholds[0]!));
-    this.root.append(overview,workshop);
+    this.root.append(overview);
+    if(save.profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins)this.root.append(this.streakEntry(save));
+    this.root.append(workshop);
     const archive=this.calendarArchiveButton(save);if(archive)this.root.append(archive);
 
     const stats = el('details','hub-panel profile-details');

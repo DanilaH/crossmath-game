@@ -128,7 +128,18 @@ export class AdsController {
   start():void {
     if(this.started||this.disposed)return;
     this.started=true;
-    if(this.session.measurements.enabled){
+    this.watchMeasurements();
+    this.subscribe(Promise.resolve().then(()=>this.provider.watchAvailability(status=>{
+      if(this.disposed)return;
+      this.statusVersion++;
+      this.acceptAvailability(status);
+    })));
+    this.subscribe(Promise.resolve().then(()=>this.provider.watchRewards(event=>this.receive(event))));
+    this.refresh();
+  }
+
+  watchMeasurements():void {
+    if(!this.disposed&&this.started&&this.session.measurements.enabled&&!this.diagnosticEpoch){
       this.diagnosticEpoch=crypto.randomUUID();
       if(this.provider.watchDiagnostics)this.subscribe(Promise.resolve().then(()=>this.provider.watchDiagnostics!(event=>{
         if(this.disposed)return;const m=this.session.measurements,key=`${this.diagnosticEpoch}:${event.operation}:${event.phase}`,format=event.format;
@@ -138,13 +149,6 @@ export class AdsController {
         else if(event.phase==='reward_callback')m.ad(this.session.state,'ad_reward_callback',key,{outcome:'earned',evidence:'sdk'});
       })));
     }
-    this.subscribe(Promise.resolve().then(()=>this.provider.watchAvailability(status=>{
-      if(this.disposed)return;
-      this.statusVersion++;
-      this.acceptAvailability(status);
-    })));
-    this.subscribe(Promise.resolve().then(()=>this.provider.watchRewards(event=>this.receive(event))));
-    this.refresh();
   }
 
   private subscribe(subscription:Promise<Unsubscribe>):void {

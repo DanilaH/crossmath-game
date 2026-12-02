@@ -42,3 +42,9 @@ summary:focus-visible { outline:3px solid var(--action-ink); outline-offset:2px;
 }
 #life-icons { display:inline-flex; align-items:center; gap:1px; }
 #life-icons .menu-icon { width:16px; height:16px; }
+
+#daily-streak { display:flex; justify-content:space-between; align-items:center; min-height:48px; }
+.daily-streak-records { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
+.daily-streak-records .profile-record { padding:8px; }
+.daily-reminder-offer { padding:10px; gap:6px; }
+.daily-reminder-offer button { min-height:44px; }

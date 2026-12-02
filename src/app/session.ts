@@ -1,4 +1,6 @@
 import {matchesLeagueResult} from '../meta/leagueOrigin';
+import {recentPlaySeconds,recordReviewSession,reviewEligible,reviewMayPrepare} from '../platform/reviewPolicy';
+import type {DailyReminderChoice} from '../meta/dailyEngagement';
 import type {LeagueResultReturn} from '../meta/leagueOrigin';
 import {discoveryAvailable} from '../meta/discovery';
 import type {DiscoveryKey} from '../meta/discovery';
@@ -143,7 +145,34 @@ export class GameSession {
       if(settleInterstitial(next,resultId,outcome))await this.persist(next,0);
     });
   }
-  constructor(public state: Save, private readonly repository: SaveRepository, private readonly id:()=>string,private readonly now:()=>string=()=>new Date().toISOString(),readonly measurements:Measurements=disabledMeasurements) {}
+  constructor(public state: Save, private readonly repository: SaveRepository, private readonly id:()=>string,private readonly now:()=>string=()=>new Date().toISOString(),public measurements:Measurements=disabledMeasurements) {}
+  reviewProcess:string|undefined;
+  private reviewAction:{attemptId:string;at:number}|undefined;
+
+  async chooseDailyReminder(choice:DailyReminderChoice):Promise<boolean>{
+    if(this.busy||this.state.meta.screen!=='calendar'||this.state.meta.dailyStreak?.since!==this.state.meta.effectiveDay||this.state.meta.dailyReminder!==undefined)return false;
+    this.busy=true;
+    try{const next=structuredClone(this.state);next.meta.dailyReminder=choice;await this.persist(next,0);return true;}
+    finally{this.finishWrite();}
+  }
+
+  async updateReview(resultId:string,phase:'prepare'|'launch'|'cancel'|'exists',at:number):Promise<boolean> {
+    const state=this.state,progress=state.meta.review;
+    if(this.busy||!this.reviewProcess||!progress)return false;
+    if((phase==='prepare'||phase==='launch')&&(state.result?.id!==resultId||state.meta.screen!=='play'||state.attempt.status!=='won'))return false;
+    if(phase==='prepare'&&!reviewMayPrepare(state,at)||phase==='launch'&&!reviewEligible(state,at)
+       ||phase==='cancel'&&progress.launches.at(-1)!==at||phase==='exists'&&progress.done)return false;
+    this.busy=true;
+    try{
+      const next=structuredClone(state),review=next.meta.review!;
+      if(phase==='prepare')review.prepareAt=at;
+      else if(phase==='launch')review.launches.push(at);
+      else if(phase==='cancel')review.launches.pop();
+      else review.done=true;
+      await this.persist(next,0);
+      return true;
+    }finally{this.finishWrite();}
+  }
   async restore(adoptCampaign=false): Promise<void> {
     if(adoptCampaign&&!this.state.campaignPlan){
       const next=structuredClone(this.state);
@@ -179,6 +208,10 @@ export class GameSession {
   private async persist(next: Save, elapsed: number, cause:MeasurementCause={type:'system'}): Promise<void> {
     next.attempt.elapsedPlaying+=Math.max(0,elapsed);
     recordTime(next,this.state.attempt.mode,elapsed);
+    const lastAction=this.reviewAction;
+    if(this.reviewProcess&&lastAction?.attemptId===this.state.attempt.id&&this.state.attempt.status==='playing'){
+      recordReviewSession(next,this.reviewProcess,recentPlaySeconds(lastAction.at,performance.now(),elapsed));
+    }
     const timestamp=this.now();refreshDay(next,timestamp);next=settleCompletion(next,timestamp);
     const medal=leagueEnabled&&next.meta.screen==='league'?next.league?.history.at(-1):undefined;
     const revealId=medal?.presented===false?medal.id:undefined;
@@ -186,6 +219,9 @@ export class GameSession {
     next.revision=this.state.revision+1;
     const before=this.state;
     this.state=await this.repository.commit(this.state,next);
+    if(this.reviewProcess&&(cause.type==='command'||cause.type==='help'&&cause.receipt.outcome==='applied')){
+      this.reviewAction={attemptId:this.state.attempt.id,at:performance.now()};
+    }
     this.measurements.committed(before,this.state,cause,elapsed);
     if(revealId)this.leagueMedalRevealId=revealId;
   }

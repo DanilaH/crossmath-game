@@ -42,6 +42,12 @@ try {
       try{
         await page.waitForFunction(()=>innerHeight<480||window.rc30.journal().calls.some(call=>call.format==='banner'&&call.visible));
         await page.waitForFunction(()=>window.rc30.windowPaint.length>0);
+        const helpFits=await page.locator('#help > span').evaluate(label=>{
+          const line=document.createRange();line.selectNodeContents(label);
+          const text=line.getBoundingClientRect(),button=label.parentElement.getBoundingClientRect();
+          return line.getClientRects().length===1&&text.left>=button.left-.5&&text.right<=button.right+.5;
+        });
+        assert.ok(helpFits,`Hint label fits on one line (${width}×${height}, ${language}, ${theme})`);
         const desk=await windowPaint(page);
         await tap(page,'#help');
         await waitWindowPaint(page,desk,false);

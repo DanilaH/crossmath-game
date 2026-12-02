@@ -13,6 +13,12 @@ export default defineConfig(({mode})=>{
   return {
     define:{__CROSSMATH_LEAGUE__:JSON.stringify(profile.league),__CROSSMATH_ADDITIONAL_BANK__:JSON.stringify(profile.additionalBank)},
     base:'./',build:{target:'es2022',sourcemap:false,...(lab?{rollupOptions:{input:['index.html','content-lab.html']}}:{})},resolve:{dedupe:['phaser']},
-    plugins:[{name:'android-build-channel',generateBundle(){this.emitFile({type:'asset',fileName:'native-build.json',source:JSON.stringify(stamp)});}}],
+    plugins:[{
+      name:'content-lab-shell',
+      transformIndexHtml:{order:'pre',handler(html,context){
+        if(!lab||!context.path.endsWith('/content-lab.html'))return html;
+        return readFileSync(new URL('./index.html',import.meta.url),'utf8').replace('/src/main.ts','/src/lab/entry.ts');
+      }},
+    },{name:'android-build-channel',generateBundle(){this.emitFile({type:'asset',fileName:'native-build.json',source:JSON.stringify(stamp)});}}],
   };
 });

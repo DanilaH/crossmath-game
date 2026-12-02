@@ -1,5 +1,7 @@
 import type {LeagueResultReturn} from './leagueOrigin';
 import type {DiscoveryState} from './discovery';
+import type {ReviewProgress} from '../platform/reviewPolicy';
+import type {DailyReminderChoice,SavedDailyStreak} from './dailyEngagement';
 import type { FreeTrack } from '../content/rotation';
 import type { Attempt, Difficulty, Mode } from '../core/types';
 import type { Completion } from '../app/model';
@@ -32,4 +34,7 @@ export interface MetaState {
   freeIssuance?: FreeIssuance;
   freeTierIssuance?:FreeTierIssuance;
   discovery?:DiscoveryState;
+  review?:ReviewProgress;
+  dailyStreak?:SavedDailyStreak;
+  dailyReminder?:DailyReminderChoice;
 }

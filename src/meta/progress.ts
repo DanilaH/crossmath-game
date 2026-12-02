@@ -1,4 +1,6 @@
 import {matchesLeagueResult} from './leagueOrigin';
+import {validateReviewProgress} from '../platform/reviewPolicy';
+import {settleDailyStreak,validateDailyEngagement} from './dailyEngagement';
 import {discoveryKeys} from './discovery';
 import { rootScreens } from './types';
 import { config, getPuzzle } from '../content/catalog';
@@ -21,6 +23,7 @@ export function refreshDay(save:Save,now:string):void {
 export function settleDailyAndQuests(save:Save,receipt:Completion,now:string):void {
   const meta=save.meta,a=save.attempt;receipt.dailyCoins=0;receipt.taskCoins=0;receipt.setCoins=0;
   if(a.mode==='daily'&&a.dayKey&&!meta.completedDates.includes(a.dayKey)){
+    settleDailyStreak(save,receipt,now);
     meta.completedDates.push(a.dayKey);
     receipt.dailyCoins=config.dailyBonusCoins;
     settleMonthlyTrophy(save,receipt,a.dayKey,now);
@@ -62,6 +65,8 @@ export function validateMeta(save:Save):void {
   for(const list of [m.completedDates,m.contributedIds,m.slotReceipts,m.setReceipts])if(!Array.isArray(list)||list.some(x=>typeof x!=='string')||new Set(list).size!==list.length)throw Error('Corrupt meta ledger');
   if(m.completedDates.some(d=>!isCalendarDay(d))||m.setReceipts.some(d=>!isCalendarDay(d)))throw Error('Corrupt meta dates');
   validateMonthlyTrophies(save);
+  validateReviewProgress(m.review);
+  validateDailyEngagement(save);
   const goalIds = m.relaxGoalIds;
   if (goalIds !== undefined && (!Array.isArray(goalIds) || goalIds.length > relaxGoalTarget || new Set(goalIds).size !== goalIds.length ||
     goalIds.some(id => typeof id !== 'string' || !save.profile.solvedIds.includes(id) || getPuzzle(id).difficulty !== 'easy'))) throw Error('Corrupt Relax goal');
