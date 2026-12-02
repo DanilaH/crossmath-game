@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      CI_00e979227943b6b038490b63786ee0e22bf2b943: SOURCE_REVISION
+      CI_SOURCE_REVISION: 00e979227943b6b038490b63786ee0e22bf2b943
       APK_SHA: d3250d3b99526b4180b6c0f6d889f859850530b4acb5a90c68ab820749b67065
     steps:
       - uses: actions/checkout@v6
