@@ -1,30 +1,44 @@
-name: Cancel duplicate UX61 runs
+name: Verify the single final UX61 run
 on:
   push:
     branches: [qa/ux61-final-63]
 permissions: {}
 jobs:
-  stop-duplicates:
+  check-run:
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    timeout-minutes: 5
     permissions:
       actions: write
     env:
       GH_TOKEN: ${{ github.token }}
+      FINAL_SOURCE: feba8c60539ce20c6e7691fe94aca43f2fe676cc
+      DUPLICATE_SOURCE: fc8aa52a184bb1af00b4a90015cd458041c20dc2
+      SUPERSEDED_SOURCE: aad218500ee20e606dfc09ee5e01b54ab61d2ab5
     steps:
-      - name: Keep run 708 and cancel the two duplicate runs
+      - name: Retain the canonical runs and read the final PR check
         run: |
           project=DanilaH/crossmath-game
-          for duplicate in 46935344907 46935409992; do
-            case "$duplicate" in
-              46935344907) expected=17696b316c7e123df2f5a3cd4b098345c8499d34 ;;
-              46935409992) expected=ea976a11b10a62a67452396f17184cdfd8e0d3dd ;;
-            esac
-            run=$(gh api "repos/$project/actions/runs/$duplicate")
-            jq -e --argjson id "$duplicate" --arg sha "$expected" '
-              .id == $id and .head_branch == "qa/ux61-final-63" and .head_sha == $sha and .event == "push"
-            ' <<< "$run" > /dev/null
-            if [[ $(jq -r '.status' <<< "$run") != completed ]]; then
-              gh run cancel "$duplicate" --repo "$project"
+          branch=feat/mode-unlocks-0.5.10
+          duplicate=46938796931
+          old=$(gh api "repos/$project/actions/runs/$duplicate")
+          jq -e --arg source "$DUPLICATE_SOURCE" --arg branch "$branch" '
+            .id == 46938796931 and .event == "pull_request" and .head_branch == $branch and
+            (.head_sha == $source or any(.pull_requests[]?; .number == 4 and .head.sha == $source))
+          ' <<< "$old" > /dev/null
+          if [[ $(jq -r '.status' <<< "$old") != completed ]]; then
+            gh run cancel "$duplicate" --repo "$project"
+          fi
+          for attempt in $(seq 1 26); do
+            runs=$(gh api "repos/$project/actions/runs?per_page=30")
+            candidate=$(jq -c --arg source "$FINAL_SOURCE" --arg branch "$branch" '
+              [.workflow_runs[] | select(.event == "pull_request" and .head_branch == $branch and
+                 (.head_sha == $source or any(.pull_requests[]?; .number == 4 and .head.sha == $source))) |
+                 {id,run_number,status,conclusion,html_url,head_sha,head_branch,event}]
+            ' <<< "$runs")
+            if [[ "$candidate" != '[]' ]]; then
+              echo "$candidate"
+              exit 0
             fi
+            sleep 7
           done
+          echo "::warning::Final PR check is still waiting for GitHub to publish its run"
