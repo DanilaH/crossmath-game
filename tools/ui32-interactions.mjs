@@ -69,7 +69,7 @@ try{
    for(const id of ['restart-warning','restart-no','restart-yes'])await visible(page,'#'+id);
    await page.screenshot({path:out+'/'+key+'-restart.png'});await back(page);assert.equal(await page.locator('#pause-dialog').isVisible(),true);assert.equal(await page.locator('#restart-confirm').isVisible(),false);
    await back(page);assert.equal(await page.locator('#pause-dialog').isVisible(),false);assert.deepEqual((await snapshot(page)).attempt.placements,before.attempt.placements);
-   await tap(page,'#help');await tap(page,'#explain');for(const id of ['help-title','close-help','apply-help'])await visible(page,'#'+id);
+   await tap(page,'#help');for(const id of ['help-title','close-help','apply-help'])await visible(page,'#'+id);
    await back(page);const inputTiming=await page.evaluate(()=>window.ux32Input);await page.reload();await page.locator('html[data-state=ready]').waitFor();assert.deepEqual((await snapshot(page)).attempt.trayOrder,sorted.attempt.trayOrder);
    results.push({key,status:'PASS',originBack:['home','profile'],archiveDay:day,sortDuration:140,sortUndo:true,reducedMotion:true,restartBack:true,helpTitle:true,pollingStable:true,inputTiming});
   }catch(error){await page.screenshot({path:out+'/'+key+'-failure.png'});console.error(key,await page.evaluate(()=>({state:document.documentElement.dataset.state,text:document.body.innerText.slice(0,1800)})));throw error;}finally{const video=page.video();await context.close();if(video)await video.saveAs(out+'/'+key+'-1x.webm');}

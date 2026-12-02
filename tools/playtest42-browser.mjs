@@ -31,8 +31,8 @@ try{
  await page.evaluate(()=>window.rc30.background(false));await page.waitForTimeout(60);await page.evaluate(()=>window.rc30.background(true));await page.waitForTimeout(60);assert.equal((await events()).filter(e=>e.name==='puzzle_left').length,0);
  await tap(page,'#home');await wait('puzzle_left');await tap(page,'#continue-game');await wait('puzzle_resumed_by_player');
  await tap(page,'#pause');await tap(page,'#restart');await tap(page,'#restart-yes');await wait('puzzle_restarted');
- await tap(page,'#help');await tap(page,'#reveal');await wait('help_requested');await tap(page,'#apply-help');await wait('help_outcome');
- assert.ok((await events()).some(e=>e.name==='help_outcome'&&e.params.outcome==='applied'&&e.params.coinsDebited===60));rows.push({case:'source harness actual Next/auto-background/explicit Home/resume/restart/quote/apply; no background abandonment',status:'PASS',events:await events()});
+ await tap(page,'#help');await tap(page,'#help-dialog [data-help-kind="reveal"]:enabled');await wait('help_requested');await wait('help_outcome');
+ assert.ok((await events()).some(e=>e.name==='help_outcome'&&e.params.outcome==='applied'&&e.params.coinsDebited===60));rows.push({case:'source harness actual Next/auto-background/explicit Home/resume/restart/direct reveal; no background abandonment',status:'PASS',events:await events()});
  await tap(page,'#help');await tap(page,'#ad-hint');await page.waitForFunction(()=>!!window.rc30.live);await wait('ad_admitted');assert.equal((await events()).filter(e=>e.name==='ad_shown').length,0);assert.equal((await events()).filter(e=>e.name==='ad_impression').length,0);
  await page.evaluate(()=>{const operation=window.rc30.live.options.presentationId;for(const phase of ['shown','impression','reward_callback'])window.rc30.nativeEvent('adDiagnostic',{format:'rewarded',phase,operation,outcome:phase==='reward_callback'?'earned':'none'});window.rc30.finish('earned');});
  await wait('ad_reward_settled');await wait('ad_terminal');assert.equal((await events()).filter(e=>e.name==='ad_return_to_input').length,0,'Help modal still blocks input');await tap(page,'#close-help');await wait('ad_return_to_input');

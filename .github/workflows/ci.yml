@@ -113,6 +113,7 @@ jobs:
           PT38_RESULT_CAPTURE=1 check node tools/playtest37-browser.mjs
           check node tools/playtest38-browser.mjs
           check node tools/playtest39-browser.mjs
+          check node tools/playtest-p5-browser.mjs
           check node tools/playtest40-browser.mjs
           check node tools/playtest41-browser.mjs
           check npx vitest run --mode release-candidate tests/playtest42.test.ts --reporter=default --reporter=json --outputFile=.test-output/playtest42/unit.json

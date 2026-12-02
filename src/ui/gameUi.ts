@@ -75,9 +75,10 @@ export class GameUi {
   private wasActive=false;private lastTime=performance.now();private elapsed=0;
   private explanation:ExplainPreparation|null=null;
   private revealPlan:HintPlan|null=null;
-  private helpKind:'explain'|'reveal'='explain';
   private helpSnapshot:ExplainPreparation['snapshot']|undefined;
-  private helpOperation='';
+  private helpTarget:number|undefined;
+  private helpFrame:number|undefined;
+  private helpError='';
   private clock:ReturnType<typeof setInterval>;private timer:ReturnType<typeof setInterval>;private retryAction:(()=>void)|null=null;
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
     this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),scope=>{if(scope==='availability')this.renderAds();else if(scope==='geometry')this.board.resize();else this.render();}):undefined;
@@ -99,8 +100,10 @@ export class GameUi {
       for(const node of [wallet,settings])node.onclick=()=>{if(this.ready&&!this.busy&&!session.writing&&!this.saveFailed)this.resources?.open(node);};
       wallet.onkeydown=event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();wallet.click();}};
     }
-    this.resultPresentation=new ResultPresentation(()=>session.state,(key,generation)=>this.feedback.resultCue(key,generation),active=>this.feedback.cancelPresentation(active));
     this.board=new BoardView($('board'),$('tray'),$('note'),this.feedback,()=>this.busy||session.writing||this.blocked||this.saveFailed||!this.ready,()=>this.reduced(),(action,metadata)=>this.command(action,metadata),()=>this.language);
+    this.resultPresentation=new ResultPresentation(()=>session.state,
+      (key,generation,landing)=>this.feedback.resultCue(key,generation,landing),active=>this.feedback.cancelPresentation(active),
+      {lift:()=>this.board.beginVictory(),land:()=>this.board.landVictory(),clear:()=>this.board.finishVictory()});
     this.meta=new MetaView($('hub'),{
       openResultLeague:()=>this.openResultLeague(),
       joinLeague:()=>{this.run(async()=>({committed:await session.enterLeague()}));},
@@ -131,7 +134,6 @@ export class GameUi {
     $('avatar-open').onclick=()=>this.openAvatar();
     $('avatar-close').onclick=()=>this.closeAvatar();
     $<HTMLDialogElement>('avatar-dialog').oncancel=e=>{e.preventDefault();this.closeAvatar();};
-    $('help-title').insertBefore(menuIcon('hint'),$('help-title').firstChild);
 
     $('submit').onclick=()=>this.command({type:'SubmitEndless'});
     $('end-run').onclick=()=>this.requestEndRun();
@@ -152,7 +154,15 @@ export class GameUi {
     for(const id of ['retry-daily','result-replay'])$(id).onclick=()=>this.run(async()=>({committed:await session.restart()}),()=>{this.board.clearSelection();window.scrollTo(0,0);});
     $('undo').onclick=()=>this.command({type:'Undo'});$('sort').onclick=()=>this.command({type:'SortTray'});$('return').onclick=()=>this.board.returnSelected();
     $('pause').onclick=()=>this.openPause();$('resume').onclick=()=>this.resume();$('help').onclick=()=>this.openHelp();$('close-help').onclick=()=>this.closeHelp();
-    $('explain').onclick=()=>this.chooseHelp('explain');$('reveal').onclick=()=>this.chooseHelp('reveal');$('apply-help').onclick=()=>this.applyHelp();
+    $('apply-help').onclick=()=>this.applyHelp(false);$('reveal').onclick=()=>this.applyHelp(true);
+    for(const [id,icon] of [['help-coins','coin'],['help-credits','hint']] as const){
+      const value=document.createElement('span');
+      value.dataset.amount='';
+      $(id).append(menuIcon(icon),value);
+    }
+    const price=document.createElement('span');
+    price.dataset.amount='';
+    $('help-price').append(menuIcon('coin'),price);
     $('ad-hint').onclick=()=>this.run(time=>this.ads!.reward('hint',time));
     $('ad-continue').onclick=()=>this.run(time=>this.ads!.reward('continue',time));
     if(winBonusCandidate){
@@ -197,8 +207,9 @@ export class GameUi {
     helpDialog.addEventListener('cancel',e=>{e.preventDefault();this.closeHelp();});
     helpDialog.addEventListener('close',()=>{
       if (!helpDialog.open) {
+        this.cancelHelpPreparation();
         this.helpSnapshot=undefined;
-        this.clearHelpSelection();
+        this.revealPlan=null;
       }
     });
     for(const [id,key] of [['sound','sound'],['vibration','vibration'],['theme','theme'],['reduced','reducedMotion'],['timer-visible','timerVisible']] as const){$<HTMLInputElement>(id).onchange=()=>{if(this.busy||session.writing){this.render();return;}const input=$<HTMLInputElement>(id);const value=key==='theme'?(input.checked?'dark':'light'):input.checked;if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,value===false);this.run(async time=>{try{await session.update({[key]:value} as Partial<Settings>,session.state.attempt.userPaused,time);return {committed:true};}finally{if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,false);}});};}
@@ -625,160 +636,170 @@ export class GameUi {
   }
 
   private openHelp(): void {
-    if (this.busy || this.session.writing || this.saveFailed || this.session.state.attempt.status !== 'playing') return;
+    const dialog=$<HTMLDialogElement>('help-dialog');
+    if (dialog.open||this.busy||this.session.writing||this.saveFailed||this.session.state.attempt.status!=='playing') return;
+    this.helpSnapshot=undefined;
+    this.helpTarget=this.board.selectedCell();
+    this.helpError='';
     this.board.cancel();
     this.tick();
-    this.helpSnapshot = undefined;
-    this.updateHelpPrice();
     this.blocker('modal',true);
-    $<HTMLDialogElement>('help-dialog').showModal();
-    $('help-content').scrollTop = 0;
-  }
-
-  private clearHelpSelection(): void {
-    this.explanation = null;
-    this.revealPlan = null;
-    const description = $('help-description');
-    description.hidden = true;
-    description.textContent = '';
-    for (const id of ['explain','reveal']) {
-      $(id).classList.remove('chosen');
-      $(id).setAttribute('aria-pressed','false');
-    }
-  }
-
-  private get helpPlan(): HintPlan|null {
-    if (this.helpKind === 'reveal') return this.revealPlan;
-    return this.explanation?.outcome === 'ready' ? this.explanation.plan : null;
-  }
-
-  private syncHelpSnapshot(): void {
-    const {attempt} = this.session.state;
-    if (this.helpSnapshot?.attemptId !== attempt.id || this.helpSnapshot.puzzleId !== attempt.puzzleId
-      || this.helpSnapshot.boardRevision !== attempt.boardRevision) {
-      this.clearHelpSelection();
-      this.helpSnapshot = {attemptId:attempt.id, puzzleId:attempt.puzzleId, boardRevision:attempt.boardRevision};
-      this.helpOperation = crypto.randomUUID();
-    }
-  }
-
-  private updateHelpPrice(): void {
-    this.syncHelpSnapshot();
-    const {profile, attempt, career} = this.session.state;
-    const { coins, hintCredits } = profile;
-    const {costCredits, costCoins, missingCoins} = hintPayment(profile);
-    const balance = quantity(this.language, coins, 'coin');
-    const credits = quantity(this.language, hintCredits, 'credit');
-    const price = costCredits ? quantity(this.language, costCredits, 'credit') : quantity(this.language, costCoins, 'coin');
-    $('help-cost').textContent = this.t(`Стоимость ${price} · У вас ${balance} и ${credits}`, `Cost ${price} · Balance ${balance} and ${credits}`);
-    const shortage = $('help-shortage');
-    shortage.hidden = missingCoins === 0;
-    shortage.textContent = missingCoins > 0 ? missingCoinsLabel(this.language, missingCoins) : '';
-    const impact = $('help-impact');
-    impact.hidden = attempt.mode !== 'endless' || career.run?.assisted === true;
-    impact.textContent = impact.hidden ? '' : this.t('Этот забег попадёт в рекорды с помощью', 'This run will count toward assisted records');
-    const apply = $<HTMLButtonElement>('apply-help');
-    const plan = this.helpPlan;
-    apply.disabled = this.busy || !plan || missingCoins > 0;
-    apply.textContent = plan && !missingCoins ? this.t(`Применить · ${price}`, `Apply · ${price}`) : this.t('Применить', 'Apply');
-  }
-
-  private chooseHelp(kind:'explain'|'reveal'):void{
-    this.syncHelpSnapshot();
-    this.helpKind=kind;
-    this.explanation=kind==='explain' ? this.session.prepareExplanation() : null;
-    this.revealPlan=kind==='reveal' ? this.session.prepareHelp('reveal',this.board.selectedCell()) : null;
-    for (const choice of ['explain','reveal']) {
-      $(choice).classList.toggle('chosen',choice===kind);
-      $(choice).setAttribute('aria-pressed',String(choice===kind));
-    }
-    const description = $('help-description');
-    description.hidden = false;
-    description.textContent = this.explanation ? this.explanationDescription(this.explanation) : this.revealPlan
-      ? this.t('Покажем правильное число. Мешающие неверные фишки вернутся в лоток.', 'Reveal the correct number. Any pieces in the way go back to the tray.')
-      : this.t('Сейчас нет доказуемого хода из этой расстановки. Можно исправить гипотезу или отдельно показать число.', 'No step can be proved from this layout. Change a placement or reveal a number.');
+    dialog.showModal();
+    navigationFocus($('close-help'));
+    $('help-content').scrollTop=0;
     this.updateHelpPrice();
-    const quote=hintPayment(this.session.state.profile);
-    this.session.measurements.helpRequested(this.session.state,kind,this.helpOperation,quote.costCoins,quote.costCredits,!!this.helpPlan&&quote.missingCoins===0);
-    if(!this.helpPlan||quote.missingCoins>0)this.session.measurements.emit(this.session.state,'help_outcome',this.helpOperation+':'+kind+':quote',{kind,outcome:!this.helpPlan?'no_step':'insufficient_resource',stage:'quote',coinsDebited:0,creditsDebited:0},'help');
-    description.scrollIntoView({block:'nearest'});
   }
 
-  private explanationDescription(result: ExplainPreparation): string {
-    switch (result.outcome) {
-      case 'ready':
-        return this.t('Применим доказуемый ход и покажем, как его получить из равенств и лотка.', 'Place a number and see why it follows from the equations and the tray.');
-      case 'incompatible_position':
-      case 'no_supported_step':
-        if (this.session.state.attempt.mode === 'endless') {
-          return this.t('Сейчас не удалось подготовить объяснение. Можно продолжить решать или отдельно выбрать «Показать число».', 'An explanation is not available right now. Keep playing, or choose “Reveal a number” separately.');
-        }
-        return result.outcome === 'incompatible_position'
-          ? this.t('С текущей расстановкой поле нельзя завершить. Вернитесь к полю и проверьте поставленные числа.', 'The board cannot be completed with these placements. Go back to the board and review the numbers you placed.')
-          : this.t('Для этой расстановки пока нет готового объяснения. Можно продолжить решать или отдельно выбрать «Показать число».', 'There is no explanation available for this layout yet. Keep playing, or choose “Reveal a number” separately.');
-      case 'budget_exhausted':
-        return this.t('Проверка хода не завершилась. Можно продолжить решать или отдельно выбрать «Показать число».', 'The move check did not finish. Keep playing, or choose “Reveal a number” separately.');
-      case 'unavailable':
-        return this.t('Объяснение сейчас недоступно.', 'An explanation is currently unavailable.');
+  private helpMatches(snapshot:ExplainPreparation['snapshot']|undefined):boolean {
+    const {attempt}=this.session.state;
+    return snapshot?.attemptId===attempt.id&&snapshot.puzzleId===attempt.puzzleId&&snapshot.boardRevision===attempt.boardRevision;
+  }
+
+  private cancelHelpPreparation():void {
+    if(this.helpFrame!==undefined)cancelAnimationFrame(this.helpFrame);
+    this.helpFrame=undefined;
+  }
+
+  private prepareHelpSheet():void {
+    if(this.helpMatches(this.helpSnapshot))return;
+    this.cancelHelpPreparation();
+    const {id:attemptId,puzzleId,boardRevision}=this.session.state.attempt;
+    const snapshot={attemptId,puzzleId,boardRevision};
+    this.helpSnapshot=snapshot;
+    this.revealPlan=this.session.prepareHelp('reveal',this.helpTarget);
+    if(this.helpMatches(this.explanation?.snapshot))return;
+    this.explanation=null;
+    // Let the sheet paint before running the solver's bounded proof search.
+    this.helpFrame=requestAnimationFrame(()=>{
+      this.helpFrame=requestAnimationFrame(()=>{
+        this.helpFrame=undefined;
+        if(this.disposed||!$<HTMLDialogElement>('help-dialog').open||this.helpSnapshot!==snapshot||!this.helpMatches(snapshot))return;
+        this.explanation=this.session.prepareExplanation();
+        this.updateHelpPrice();
+      });
+    });
+  }
+
+  private updateHelpPrice():void {
+    this.prepareHelpSheet();
+    const {profile,attempt,career}=this.session.state;
+    const {costCredits,costCoins,missingCoins}=hintPayment(profile);
+    for(const [id,amount,label] of [
+      ['help-coins',profile.coins,quantity(this.language,profile.coins,'coin')],
+      ['help-credits',profile.hintCredits,quantity(this.language,profile.hintCredits,'credit')],
+      ['help-price',costCredits||costCoins,costCredits?quantity(this.language,costCredits,'credit'):quantity(this.language,costCoins,'coin')],
+    ] as const){
+      text($(id).querySelector('[data-amount]')!,String(amount));
+      attr($(id),'aria-label',label);
     }
+    const icon=$('help-price').querySelector('img')!;
+    const currency=costCredits?'hint':'coin';
+    if(!icon.classList.contains('icon-'+currency))icon.replaceWith(menuIcon(currency));
+    const shortage=$('help-shortage');
+    shortage.hidden=!missingCoins;
+    text(shortage,missingCoins?missingCoinsLabel(this.language,missingCoins):'');
+    const impact=$('help-impact');
+    impact.hidden=attempt.mode!=='endless'||career.run?.assisted===true;
+    text(impact,impact.hidden?'':this.t('Забег попадёт в рекорды с помощью','This run will count toward assisted records'));
+
+    const outcome=this.explanation?.outcome;
+    const neutral=attempt.mode==='endless';
+    const fallback=!neutral&&outcome!==undefined&&outcome!=='ready';
+    const primary=$<HTMLButtonElement>('apply-help');
+    const secondary=$<HTMLButtonElement>('reveal');
+    const unavailable=this.busy||this.session.writing||this.saveFailed||missingCoins>0;
+    primary.dataset.helpKind=fallback?'reveal':'explain';
+    primary.disabled=unavailable||!(fallback?this.revealPlan:outcome==='ready');
+    secondary.hidden=fallback;
+    secondary.disabled=unavailable||fallback||!neutral&&!this.revealPlan;
+    const dialog=$<HTMLDialogElement>('help-dialog');
+    dialog.classList.toggle('help-short',missingCoins>0);
+    attr(secondary,'aria-label',this.t('Поставить число без объяснения','Place a number without explaining')
+      +' · '+$('help-price').getAttribute('aria-label'));
+    text($('help-action'),fallback?this.t('Поставить правильное число','Place the correct number'):this.t('Подсказать ход','Suggest a move'));
+    const description=this.helpError||(!outcome?this.t('Ищем ход…','Looking for a move…')
+      :outcome==='ready'?this.t('Поставим число и покажем почему','Place a number and see why')
+      :neutral?this.t('Нет доступной подсказки','No hint available')
+      :outcome==='incompatible_position'?this.t('Проверьте числа на поле','Check the numbers on the board')
+      :this.revealPlan?this.t('Не нашли объяснение','No explanation found'):this.t('Нет доступной подсказки','No hint available'));
+    text($('help-description'),description);
+    const count=neutral?0:this.revealPlan?.returns.length??0;
+    $('help-warning').hidden=!count;
+    text($('help-warning'),count?this.t(
+      count===1?'При раскрытии одна фишка вернётся в лоток.':`При раскрытии фишки вернутся в лоток (${count}).`,
+      count===1?'Revealing returns one tile to the tray.':`Revealing returns ${count} tiles to the tray.`,
+    ):'');
   }
 
-  private closeHelp():void{if(this.busy)return;this.ads?.dismissRewardStatus('hint');$<HTMLDialogElement>('help-dialog').close();this.blocker('modal',false);}
-  private showAppliedExplanation(puzzle: Puzzle, plan: HintPlan): void {
-    const assignment = plan.assignments[0]!, {value} = assignment;
-    if (plan.kind === 'explain' && plan.proof) {
-      const equations = plan.proof.steps.flatMap(step => step.type === 'equation' ? [step.equationIndex] : []);
-      const reversed = [...plan.proof.steps].reverse();
-      const rejection = reversed.find(step => step.type === 'exclude');
-      if (rejection) {
-        const cell = puzzle.cells.find(cell => cell.id === rejection.cellId)!;
-        const {contradiction} = rejection;
-        const reason = contradiction.type === 'equation'
-          ? this.t('выделенное равенство не сойдётся', 'the highlighted equation cannot work')
-          : this.t(`число фишек «${contradiction.value}» не совпадёт с числом клеток для них`, `the number of ${contradiction.value} tiles will not match the cells for them`);
-        const support = contradiction.type === 'equation' ? [contradiction.equationIndex]
-          : rejection.reductions.flatMap(step => step.type === 'equation' ? [step.equationIndex] : []).slice(-2);
-        this.board.explain(this.t(
-          `Если поставить ${rejection.value} в строку ${cell.y+1}, столбец ${cell.x+1}, ${reason}. Здесь остаётся ${value}.`,
-          `Trying ${rejection.value} at row ${cell.y+1}, column ${cell.x+1} means ${reason}. This cell must be ${value}.`,
-        ),support);
-      } else {
-        const inventory = reversed.find(step => step.type === 'inventory');
-        const text = inventory ? this.t(
-          `Равенства и количество фишек с числом ${inventory.value} исключают другие варианты. Здесь остаётся ${value}.`,
-          `The equations and the number of ${inventory.value} tiles rule out the other choices. This cell must be ${value}.`,
-        ) : this.t(
-          `По выделенным равенствам в этой клетке остаётся только ${value}.`,
-          `Checking the highlighted equations leaves only ${value} for this cell.`,
-        );
-        const direct = equations.filter(index => puzzle.equations[index]!.cells.includes(assignment.cellId));
-        this.board.explain(text,[...new Set([...direct,...equations.slice(-2)])].slice(0,3));
-      }
+  private closeHelp():void {
+    if(this.busy)return;
+    this.cancelHelpPreparation();
+    this.ads?.dismissRewardStatus('hint');
+    $<HTMLDialogElement>('help-dialog').close();
+    this.blocker('modal',false);
+  }
+
+  private showAppliedExplanation(puzzle:Puzzle,plan:HintPlan):void {
+    const {cellId,value,evidence:assignmentEvidence}=plan.assignments[0]!;
+    const evidence=assignmentEvidence.map(e=>e.equationIndex);
+    if(plan.kind==='reveal'){
+      this.board.explain(this.t('Число поставлено','Number placed'),[],cellId);
       return;
     }
-    const evidence = assignment.evidence.map(e => e.equationIndex);
-    const candidateSets=assignment.evidence.map(e=>'{'+e.candidates.join(', ')+'}').join(this.t(' и ', ' and '));
-    const expression=equationText(puzzle,this.session.state.attempt,evidence[0] ?? 0);
-    const text=plan.kind==='reveal'
-      ?this.t(`Показано число ${value}.`,`Revealed ${value}.`)+(plan.returns.length?this.t(' Мешающие фишки возвращены в лоток.', ' Conflicting pieces returned to the tray.'):'')
-      :plan.rule==='intersection'
-        ?this.t(`Общая клетка: ${candidateSets}. В обоих наборах есть только ${value}.`,`Shared cell: ${candidateSets}. Only ${value} appears in both sets.`)
-        :this.t(`${expression}. Подходящее число — ${value}.`,`${expression}. The missing number is ${value}.`);
-    this.board.explain(text,evidence);
+    if(plan.proof){
+      const support=plan.proof.steps.flatMap(step=>step.type==='equation'?[step.equationIndex]
+        :step.type==='exclude'?step.reductions.flatMap(reduction=>reduction.type==='equation'?[reduction.equationIndex]:[]):[]);
+      const rejection=[...plan.proof.steps].reverse().find(step=>step.type==='exclude');
+      const inventory=[...plan.proof.steps].reverse().find(step=>step.type==='inventory');
+      const contradiction=rejection?.contradiction;
+      const direct=support.filter(index=>puzzle.equations[index]!.cells.includes(cellId));
+      const shown=[...new Set(contradiction?.type==='equation'?[contradiction.equationIndex]:[...direct,...support.slice(-2)])].slice(0,3);
+      const rejectedCell=rejection?puzzle.cells.find(cell=>cell.id===rejection.cellId):undefined;
+      const details=contradiction?.type==='equation'&&rejectedCell
+        ?this.t(`Если поставить ${rejection!.value} в строку ${rejectedCell.y+1}, столбец ${rejectedCell.x+1}, выделенное равенство не сойдётся.`,
+          `Using ${rejection!.value} at row ${rejectedCell.y+1}, column ${rejectedCell.x+1} makes the highlighted equation impossible.`)
+        :contradiction?.type==='inventory'||inventory
+          ?this.t('Равенства и количество фишек исключают другие варианты.','The equations and the number of available tiles rule out the other choices.')
+          :this.t('Проверка выделенных равенств исключает другие варианты.','Checking the highlighted equations rules out the other choices.');
+      this.board.explain(this.t(`Здесь подходит только ${value}`,`Only ${value} fits here`),shown,cellId,details);
+      return;
+    }
+    const message=plan.rule==='intersection'
+      ? this.t(`В обоих примерах подходит только ${value}`,`Only ${value} fits both equations`)
+      : equationText(puzzle,this.session.state.attempt,evidence[0]??0);
+    this.board.explain(message,evidence,cellId);
   }
 
-  private applyHelp():void{
-    if(this.busy)return;
-    this.updateHelpPrice();
-    const plan=this.helpPlan,snapshot=this.helpSnapshot,operation=this.helpOperation;
-    if(!plan||!snapshot||hintPayment(this.session.state.profile).missingCoins>0)return;let applied=false;
+  private applyHelp(reveal:boolean):void {
+    if(this.busy||this.session.writing||this.saveFailed||!$<HTMLDialogElement>('help-dialog').open||!this.helpMatches(this.helpSnapshot))return;
+    const action=$<HTMLButtonElement>(reveal?'reveal':'apply-help');
+    if(action.disabled)return;
+    const prepared=this.explanation;
+    const plan=action.dataset.helpKind==='reveal'?this.revealPlan:prepared?.outcome==='ready'?prepared.plan:null;
+    if(!plan){
+      this.helpError=this.t('Нет доступной подсказки','No hint available');
+      this.updateHelpPrice();
+      return;
+    }
+    if(hintPayment(this.session.state.profile).missingCoins>0)return;
+    const operation=crypto.randomUUID();
+    let applied=false;
     let before=this.session.state;
-    this.run(async time=>{before=this.session.state;const revision=before.revision,result=await this.session.help(plan.kind,operation,snapshot.boardRevision,plan,time);applied=result.outcome==='applied';
-      if(!applied)$('help-description').textContent=result.outcome==='insufficient_resource'?this.t("Не хватает монет. Продолжать решать и начинать поле заново можно бесплатно.", "You need more coins for help. Keep playing or restart for free."):this.t("Поле изменилось или этот ход больше недоступен. Закройте помощь и попробуйте снова.", "The board changed or this move is no longer available. Close Help and try again.");return {committed:this.session.state.revision!==revision};
-    },()=>{if(!applied)return;
+    this.run(async time=>{
+      before=this.session.state;
+      const result=await this.session.help(plan.kind,operation,plan.boardRevision,plan,time);
+      applied=result.outcome==='applied';
+      if(!applied)this.helpError=result.outcome==='insufficient_resource'
+        ?this.t('Не хватает монет','You need more coins')
+        :this.t('Ход недоступен. Проверьте поле.','This move is unavailable. Check the board.');
+      return {committed:this.session.state.revision!==before.revision};
+    },()=>{
+      if(!applied)return;
       const attempt=this.session.state.attempt;
       const puzzle=getPuzzle(attempt.puzzleId);
-      this.ads?.dismissRewardStatus('hint');$<HTMLDialogElement>('help-dialog').close();this.blocker('modal',false);this.board.update(puzzle,attempt);
+      this.ads?.dismissRewardStatus('hint');
+      $<HTMLDialogElement>('help-dialog').close();
+      this.blocker('modal',false);
       this.showAppliedExplanation(puzzle,plan);
       this.presentMove(acceptedFeedback({type:'Help',cellId:plan.assignments[0]!.cellId},operation,before.attempt,attempt,'applied',
         attempt.status==='won'?'win':attempt.mode==='endless'?'place':'right'),before);
@@ -818,24 +839,25 @@ export class GameUi {
     this.resources?.render();
     this.syncBanner();
     for(const [id,kind,ru,en] of [
-      ['ad-hint','hint','Кредит подсказки за видео','Watch for one hint credit'],
+      ['ad-hint','hint','+1 подсказка за видео','+1 hint for watching'],
       ['ad-continue','continue','Ещё одна жизнь за видео','Watch for one extra life'],
     ] as const){
       const button=$<HTMLButtonElement>(id);
-      text(button,this.t(ru,en));
+      const label=kind==='hint'?$('ad-hint-label'):button;
+      text(label,this.t(ru,en));
       const eligible=s.meta.screen==='play'&&(kind==='hint'?a.status==='playing':a.mode==='daily'&&a.status==='out-of-lives'&&!s.ads.continued[a.id]);
       const available=this.ads?.rewardAvailable(kind)??false;
       button.hidden=!available&&!(product.demoCommerce&&eligible&&this.ads);
       button.disabled=!available||this.busy||this.session.writing||this.saveFailed;
-      if(product.demoCommerce&&eligible&&!available)text(button,this.t(ru+' · недоступно сейчас',en+' · currently unavailable'));
+      if(product.demoCommerce&&eligible&&!available)text(label,this.t(ru+' · недоступно',en+' · unavailable'));
     }
     if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
     const adStatus=$('ad-hint-status'),rewardStatus=this.ads?.rewardStatus('hint');
     adStatus.hidden=!rewardStatus;
-    adStatus.textContent=rewardStatus==='earned'?this.t('Кредит подсказки сохранён.','Your hint credit is saved.')
-      :rewardStatus==='pending'?this.t('Проверяем результат видео. Партия сохранена.','Checking the video result. Your board is saved.')
+    adStatus.textContent=rewardStatus==='earned'?this.t('Подсказка получена.','Hint received.')
+      :rewardStatus==='pending'?this.t('Проверяем награду.','Checking your reward.')
       :rewardStatus==='cancelled'?this.t('Видео закрыто без награды.','The video closed without a reward.')
-      :rewardStatus?this.t('Видео сейчас недоступно. Попробуйте позже.','Video is unavailable. Please try again later.'):'';
+      :rewardStatus?this.t('Видео недоступно.','Video is unavailable.'):'';
     if(winBonusCandidate){
       const button=$<HTMLButtonElement>('win-rv-bonus'),offer=winBonusOffer(s);
       const claimed=product.demoCommerce&&Object.values(s.ads.requests).find(entry=>entry.settlement==='earned'&&entry.request.win?.resultId===s.result?.id&&entry.request.win);
@@ -1025,7 +1047,7 @@ export class GameUi {
     // Keep the native input's pending intent while persistence owns the writer.
     // The settled render adopts durable state, including reverting a failed change.
     for(const [id,key] of [['sound','sound'],['vibration','vibration'],['theme','theme'],['reduced','reducedMotion'],['timer-visible','timerVisible']] as const){const input=$<HTMLInputElement>(id);if(!this.busy)input.checked=key==='theme'?settings.theme==='dark':settings[key];input.disabled=this.busy;}
-    for(const id of ['resume','restart','restart-yes','restart-no','explain','reveal','close-help','end-run-no','end-run-yes','avatar-close'])$<HTMLButtonElement>(id).disabled=this.busy;
+    for(const id of ['resume','restart','restart-yes','restart-no','close-help','end-run-no','end-run-yes','avatar-close'])$<HTMLButtonElement>(id).disabled=this.busy;
     $<HTMLButtonElement>('restart').disabled=this.busy||s.meta.screen!=='play'||!this.session.canRestart();for(const id of ['home','home-from-pause','pause'])$<HTMLButtonElement>(id).disabled=this.busy||this.saveFailed;
     for (const id of ['keep-board','replace-board']) $<HTMLButtonElement>(id).disabled = this.busy || !!this.replacement?.recovery;
     for(const choice of $('avatar-grid').querySelectorAll<HTMLButtonElement>('button'))choice.disabled=this.busy||this.session.writing;
@@ -1039,6 +1061,6 @@ export class GameUi {
     if(playing)this.board.resize();
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
   }
-  onBack():boolean{if(this.resources?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  onBack():boolean{if(this.resultPresentation.skipOpening())return true;if(this.resources?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
+  dispose():void{this.disposed=true;this.cancelHelpPreparation();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

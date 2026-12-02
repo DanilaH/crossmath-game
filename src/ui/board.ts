@@ -3,13 +3,15 @@ import { conflictText, localize, operatorGlyph } from './locale';
 import type { Language } from './locale';
 import { OwnedDomMotion,installTouchActivation } from '@danilah/mini-games-kit/feel';
 import { cellValue, evaluate, tokenValue } from '../core/types';
-import type { Attempt, BoardAction, Puzzle } from '../core/types';
+import type { Attempt, BoardAction, EquationState, Puzzle } from '../core/types';
 import type { Feedback } from './feedback';
 import { moveIsCurrent } from './playFeedback';
 import type { MoveFeedback } from './playFeedback';
 import {clampDragCenter,clipRect,contains,resolveDragTarget,trayDragCenter,trayPickup} from './dragTarget';
 import type {DragCell,Point,Rect,TrayPickup} from './dragTarget';
 import {equationTints} from './equationTint';
+import {paintMs,solvedTopology,squareKey} from './solvedTopology';
+import type {SolvedWave} from './solvedTopology';
 
 type Source={kind:'token'|'cell';id:string};
 type Target=Source|{kind:'return';id:string};
@@ -36,6 +38,16 @@ export class BoardView {
   private readonly motion=new OwnedDomMotion();private readonly cells=new Map<number,HTMLElement>();private signs:HTMLElement[][]=[];
   private readonly cellEquations=new Map<number,number[]>();
   private equationLines: HTMLElement[] = [];
+  private readonly solvedMotion=new OwnedDomMotion();
+  private readonly victoryMotion=new OwnedDomMotion();
+  private topology!:ReturnType<typeof solvedTopology>;
+  private painted=new Set<string>();
+  private evaluated:readonly EquationState[]=[];
+  private readonly squarePaint=new Map<string,HTMLElement>();
+  private readonly squareFaces=new Map<string,HTMLElement[]>();
+  private impactTimer:ReturnType<typeof setTimeout>|undefined;
+  private waveEnd=0;
+  private dust:HTMLElement|undefined;
   private pending: PendingDrop | undefined;
   private hovered: HTMLElement|null=null;
   private lastFeedbackCommand: string | undefined;
@@ -43,6 +55,10 @@ export class BoardView {
   private freshErrors: number[] = [];
   private preferredAxis: 'row' | 'column' | undefined;
   private explanation='';private supportIndices:number[]=[];
+  private hintedCell:number|undefined;
+  private proofDetail='';
+  private readonly why=document.querySelector<HTMLButtonElement>('#hint-why')!;
+  private readonly proof=document.querySelector<HTMLElement>('#hint-proof')!;
   private tutorialTimer:ReturnType<typeof setTimeout>|null=null;private tutorialShown=false;
   private readonly boardScroll: HTMLElement;
   private readonly playArea: HTMLElement;
@@ -57,12 +73,16 @@ export class BoardView {
   constructor(private readonly board:HTMLElement,private readonly tray:HTMLElement,private readonly note:HTMLElement,private readonly feedback:Feedback,
     private readonly disabled:()=>boolean,private readonly reduced:()=>boolean,
     private readonly action:(command:BoardAction,metadata:{commandId:string;expectedRevision:number})=>void,private readonly language:()=>Language){
+    this.why.onclick=()=>{
+      this.proof.hidden=!this.proof.hidden;
+      this.why.setAttribute('aria-expanded',String(!this.proof.hidden));
+    };
     this.boardScroll = board.closest<HTMLElement>('.board-scroll')!;
     this.playArea = board.closest<HTMLElement>('.play-area')!;
     this.tools = this.playArea.querySelector<HTMLElement>('.tools')!;
     this.disposeToolTouch=installTouchActivation(this.tools,{resolveButton:target=>target instanceof Element?target.closest<HTMLButtonElement>('button'):null});
     this.boardSize = new ResizeObserver(this.resize);
-    for (const element of [this.playArea, this.boardScroll, this.board, this.note, this.trayViewport, this.tools]) {
+    for (const element of [this.playArea, this.boardScroll, this.board, this.note.parentElement!, this.trayViewport, this.tools]) {
       this.boardSize.observe(element);
     }
     this.tray.addEventListener('scroll', this.updateTrayButtons);
@@ -77,6 +97,7 @@ export class BoardView {
   get hasPendingDrop():boolean{return this.pending!==undefined;}
   update(puzzle: Puzzle, attempt: Attempt, move?: MoveFeedback): void {
     const before = this.attempt;
+    const previousStates=this.evaluated;
     const sorting=move?.cue==='sort'&&moveIsCurrent(move,attempt)&&this.lastFeedbackCommand!==move.commandId;
     const positions=sorting&&!this.reduced()?new Map([...this.tray.querySelectorAll<HTMLElement>('[data-token]:not([hidden])')].map(e=>[e.dataset.token!,e.getBoundingClientRect()])):undefined;
     if(sorting||this.reduced())this.sortMotion.cancelAll();
@@ -88,18 +109,19 @@ export class BoardView {
       this.lastFeedbackCommand = undefined;
       this.cancel();
       this.selected = null;
-      this.explanation = '';
-      this.supportIndices = [];
+      this.clearExplanation();
       this.tutorialShown = false;
       this.freshErrors = [];
       this.preferredAxis = undefined;
       this.build();
     }
     const moved = !changed && before.boardRevision !== attempt.boardRevision;
+    if(changed||moved||before.status!==attempt.status)this.evaluated=this.equationStates(attempt);
     if (moved && attempt.mode !== 'endless') {
-      this.freshErrors = evaluate(puzzle, attempt).flatMap((state, index) =>
+      this.freshErrors = this.evaluated.flatMap((state, index) =>
         state === 'invalid' && expressionSignature(puzzle,before,index) !== expressionSignature(puzzle,attempt,index) ? [index] : []);
     }
+    if(changed||moved&&(!move||this.disabled()))this.applySolved(this.topology.painted(this.evaluated));
     this.render();
     if(sorting)this.tray.scrollTop=0;
     if(move?.cue==='return'&&moveIsCurrent(move,attempt)&&this.lastFeedbackCommand!==move.commandId){
@@ -123,40 +145,23 @@ export class BoardView {
       ],{duration:140,easing:'cubic-bezier(.2,.7,.3,1)'},{fromCurrent:'replace'});
     }
 
-    const scored = move.cue === 'win' || attempt.mode !== 'endless' && (move.cue === 'right' || move.cue === 'wrong');
-    const previous = scored ? evaluate(puzzle, move.before) : [];
-    const current = scored ? evaluate(puzzle, attempt) : [];
-
     const placements = move.cell === undefined ? [] : puzzle.cells.filter(cell => {
       const token = attempt.placements[cell.id];
       return token !== undefined && token !== move.before.placements[cell.id];
     });
-    const axes = current.flatMap((state, index) => {
-      if (state !== 'valid' || (previous[index] === 'valid' && attempt.mode !== 'endless')) return [];
-      const eq = puzzle.equations[index]!;
-      const origin = placements.find(cell => cell.id === move.cell && eq.cells.includes(cell.id))
-        ?? placements.find(cell => eq.cells.includes(cell.id));
-      return [{index, origin}];
-    });
+    const beforeStates=before.boardRevision===move.before.boardRevision&&before.status===move.before.status
+      ?previousStates:this.equationStates(move.before);
+    const afterStates=this.evaluated;
+    const affected=[...(move.cell===undefined?[]:[move.cell]),...placements.map(cell=>cell.id)];
+    const wave=move.cue==='undo'||move.cue==='return'||move.cue==='sort'
+      ?undefined:this.topology.wave(beforeStates,afterStates,affected);
+    this.applySolved(this.topology.painted(afterStates),wave);
     let contacted = false;
     const atContact = () => {
       if (contacted || !moveIsCurrent(move,this.attempt)) return;
       contacted = true;
-      // Victory phrase is owned by the committed-result coordinator; landing is physical only.
-      this.feedback.cue(move.cue==='win'?'place':move.cue, move.cue==='win'?{contact:move.detail.contact??'wood'}:axes.length > 1 ? {...move.detail,double:true} : move.detail);
-      if (this.reduced()) return;
-      for (const {index, origin} of axes) {
-        const line = this.equationLines[index]!;
-        const row = line.dataset.axis === 'row';
-        const coordinate = row ? 'x' : 'y';
-        const position = origin ? origin[coordinate] - Number(line.style.getPropertyValue('--' + coordinate)) : 2;
-        line.style.setProperty('--origin', String(position));
-        this.motion.animate(line, [
-          {scale: row ? '.03 1' : '1 .03', opacity: .98},
-          {scale: '1', opacity: .93, offset: .64},
-          {scale: '1', opacity: 0},
-        ], {duration: 230, easing: 'ease-out'});
-      }
+      const contact=move.cue==='win'||move.cue==='right'&&wave?.components.length?'place':move.cue;
+      this.feedback.cue(contact,move.detail);
     };
     const confirmedDrop=landing?.commandId===move.commandId&&landing.revision===move.before.boardRevision?landing:undefined;
     if(confirmedDrop)atContact();
@@ -187,9 +192,125 @@ export class BoardView {
     }
     if (!animatingContact) atContact();
   }
+  private equationStates(attempt:Attempt) {
+    return attempt.mode==='endless'&&attempt.status!=='won'?[]:evaluate(this.puzzle,attempt);
+  }
+
+  private cancelSolved():void {
+    this.solvedMotion.cancelAll();
+    if(this.impactTimer!==undefined)clearTimeout(this.impactTimer);
+    this.impactTimer=undefined;
+    this.waveEnd=0;
+  }
+
+  private applySolved(painted:Set<string>,wave?:SolvedWave):void {
+    this.cancelSolved();
+    const active=!this.reduced()&&!this.disabled();
+    for(const [key,paint] of this.squarePaint){
+      const before=this.painted.has(key),after=painted.has(key);
+      if(before===after)continue;
+      paint.classList.toggle('solved',after);
+      if(active&&(!after||wave?.steps.has(key))){
+        this.solvedMotion.animate(paint,[{opacity:before?1:0},{opacity:after?1:0}],
+          {duration:after?paintMs:150,delay:wave?.steps.get(key)??0,fill:'backwards',easing:'ease-out'});
+      }
+    }
+    this.painted=painted;
+    if(!wave?.components.length||!active)return;
+    const impacts=[...wave.components].sort((a,b)=>a.endsAt-b.endsAt||b.mass-a.mass);
+    const began=performance.now();
+    this.waveEnd=began+impacts.at(-1)!.endsAt+105;
+    let lastSound=-Infinity;
+    const settle=()=>{
+      this.impactTimer=undefined;
+      if(this.reduced()||this.disabled())return;
+      const now=performance.now()-began;
+      while(impacts.length&&impacts[0]!.endsAt<=now){
+        const impact=impacts.shift()!;
+        const scale=.96-.06*impact.mass;
+        for(const key of impact.squares){
+          for(const face of this.squareFaces.get(key)??[]){
+            // Transform is separate from the tile's individual translate/scale used at placement.
+            this.solvedMotion.animate(face,[{transform:'none'},{transform:`translateY(1px) scale(${scale})`,offset:.36},{transform:'none'}],
+              {duration:105+Math.round(45*impact.mass),easing:'ease-out'});
+          }
+        }
+        if(now-lastSound>=85){
+          lastSound=now;
+          this.feedback.stoneContact(impact.mass);
+        }
+      }
+      if(impacts.length)this.impactTimer=setTimeout(settle,Math.max(1,impacts[0]!.endsAt-now));
+    };
+    this.impactTimer=setTimeout(settle,impacts[0]!.endsAt);
+  }
+
+  beginVictory():number {
+    this.endVictory();
+    this.board.dataset.victory='';
+    const delay=Math.max(0, Math.ceil(this.waveEnd-performance.now()));
+    this.victoryMotion.animate(this.board,[
+      {'--win-y':'0px','--win-x':'0px','--win-scale':'1',offset:0},
+      {'--win-y':'-11px','--win-x':'0px','--win-scale':'1.03',offset:.34,easing:'ease-in'},
+      {'--win-y':'0px','--win-x':'0px','--win-scale':'1',offset:.6},
+      {'--win-y':'2px','--win-x':'-2px','--win-scale':'.99',offset:.66},
+      {'--win-y':'-1px','--win-x':'1px','--win-scale':'1',offset:.78},
+      {'--win-y':'0px','--win-x':'0px','--win-scale':'1',offset:1},
+    ],{duration:350,delay,easing:'linear'});
+    return delay+210;
+  }
+
+  landVictory():void {
+    if(this.reduced()||this.attempt.status!=='won')return;
+    this.dust=document.createElement('div');
+    this.dust.className='board-impact';
+    this.dust.setAttribute('aria-hidden','true');
+    this.board.append(this.dust);
+    const edges=[...this.squarePaint.values()].filter(paint=>paint.parentElement?.dataset.edges?.includes('bottom'));
+    for(let i=0;i<8&&edges.length;i++){
+      const square=edges[Math.floor(i*edges.length/8)]!.parentElement!;
+      const mote=document.createElement('i');
+      mote.style.setProperty('--impact-x',String(Number(square.style.gridColumn)-.7+(i%3)*.23));
+      mote.style.setProperty('--impact-y',square.style.gridRow);
+      this.dust.append(mote);
+      this.victoryMotion.animate(mote,[
+        {transform:'translate(0,0) scale(.55)',opacity:.27},
+        {transform:`translate(${(i%4-1.5)*9}px,${-8-(i%3)*4}px) scale(1.3)`,opacity:0},
+      ],{duration:290+i*12,easing:'ease-out'});
+    }
+    const ns='http://www.w3.org/2000/svg';
+    for(let i=0;i<4&&edges.length;i++){
+      const square=edges[Math.floor(i*edges.length/4)]!.parentElement!;
+      const svg=document.createElementNS(ns,'svg');
+      svg.setAttribute('viewBox','0 0 20 18');
+      svg.style.setProperty('--impact-x',String(Number(square.style.gridColumn)-.5));
+      svg.style.setProperty('--impact-y',square.style.gridRow);
+      const path=document.createElementNS(ns,'path');
+      path.setAttribute('d',i%2?'M13 0 9 5l1 4-6 5m6-5 6 3':'M5 0 9 5l-1 5 7 6m-7-6-5 2');
+      svg.append(path);
+      this.dust.append(svg);
+      this.victoryMotion.animate(svg,[{opacity:.3},{opacity:0}],{duration:420,easing:'ease-out'});
+    }
+  }
+
+  finishVictory():void {this.cancelSolved();this.endVictory();}
+
+  private endVictory():void {
+    delete this.board.dataset.victory;
+    this.victoryMotion.cancelAll();
+    this.dust?.remove();
+    this.dust=undefined;
+  }
+
   private part(tag:string,className:string,x:number,y:number):HTMLElement{const e=document.createElement(tag);e.className='part '+className;e.style.setProperty('--x',String(x));e.style.setProperty('--y',String(y));return e;}
   private build(): void {
     this.motion.cancelAll();
+    this.cancelSolved();
+    this.endVictory();
+    this.painted.clear();
+    this.squarePaint.clear();
+    this.squareFaces.clear();
+    this.topology=solvedTopology(this.puzzle);
     this.playArea.classList.toggle('has-tall-board', this.puzzle.height >= 11);
     this.board.replaceChildren();
     this.tray.replaceChildren();
@@ -201,8 +322,14 @@ export class BoardView {
     this.equationLines = [];
 
     const squares = new Map<string, [number, number]>();
-    const key = (x: number, y: number) => `${x},${y}`;
-    const addSquare = (x: number, y: number) => squares.set(key(x, y), [x, y]);
+    const key = squareKey;
+    const addSquare = (x:number,y:number,face:HTMLElement)=>{
+      const at=key(x,y);
+      squares.set(at,[x,y]);
+      const faces=this.squareFaces.get(at)??[];
+      faces.push(face);
+      this.squareFaces.set(at,faces);
+    };
 
     for (const cell of this.puzzle.cells) {
       const fixed = cell.given !== undefined;
@@ -217,7 +344,7 @@ export class BoardView {
         tile.className = 'tile';
         node.append(tile);
       }
-      addSquare(cell.x, cell.y);
+      addSquare(cell.x,cell.y,fixed?node:node.firstElementChild as HTMLElement);
       this.cells.set(cell.id, node);
       this.board.append(node);
     }
@@ -246,7 +373,7 @@ export class BoardView {
         const sign = this.part('span', 'op', x, y);
         sign.textContent = i === 0 ? operatorGlyph[eq.op] : '=';
         sign.setAttribute('aria-hidden', 'true');
-        addSquare(x, y);
+        addSquare(x,y,sign);
         this.board.append(sign);
         signs.push(sign);
       }
@@ -268,6 +395,11 @@ export class BoardView {
         .filter(([, dx, dy]) => !squares.has(key(x + dx, y + dy)))
         .map(([side]) => side)
         .join(' ');
+      const paint=document.createElement('span');
+      paint.className='board-paint';
+      square.append(paint);
+      this.squarePaint.set(key(x,y),paint);
+      this.squareFaces.get(key(x,y))!.push(square);
       surface.append(square);
     }
     this.board.prepend(surface, ...this.equationLines);
@@ -333,7 +465,7 @@ export class BoardView {
 
   render():void{
     const p=this.puzzle,a=this.attempt;if(!p)return;
-    const states=evaluate(p,a),conceal=a.mode==='endless'&&a.status!=='won',tints=equationTints(p,a);
+    const states=this.evaluated,conceal=a.mode==='endless'&&a.status!=='won',tints=equationTints(p,a,states);
     const equations=p.equations.map((_,i)=>equationText(p,a,i));
     const descriptions=equations.map((relation,i)=>!conceal&&states[i]==='invalid'?relation.replace(' = ',' ≠ '):relation);
     const bad=new Set<number>(),linked=new Set<number>();
@@ -383,6 +515,8 @@ export class BoardView {
     this.board.classList.toggle('first-move', showGuide);
     this.tray.classList.toggle('first-move', showGuide);
     this.note.classList.toggle('problem', wrong >= 0 && !this.explanation);
+    this.why.hidden=!this.proofDetail||a.status!=='playing';
+    if(this.proof.textContent!==this.proofDetail)this.proof.textContent=this.proofDetail;
     let note = this.explanation
       || (wrong >= 0 ? conflictText(this.language(), this.equationLines[wrong]!.dataset.axis === 'row', equations[wrong]!)
         : focused !== undefined ? (this.cellEquations.get(focused)?.map(i=>equations[i]).join(' · ')??'')
@@ -431,10 +565,27 @@ export class BoardView {
     const animation=this.motion.animate(ghost,[{translate:'0 0',opacity:0,offset:0},{translate:'0 0',opacity:.7,offset:.15},{translate:`${dx}px ${dy}px`,opacity:.7,offset:.8},{translate:`${dx}px ${dy}px`,opacity:0,offset:1}],{duration:1100,easing:'ease-in-out'},{onFinish:()=>ghost.remove()});
     animation?.addEventListener('cancel',()=>ghost.remove(),{once:true});
   }
-  explain(text:string,indices:number[]):void{this.explanation=text;this.supportIndices=indices;this.render();}
+  private clearExplanation():void {
+    if(this.hintedCell!==undefined)this.cells.get(this.hintedCell)?.classList.remove('hint-target');
+    this.hintedCell=undefined;
+    this.explanation='';
+    this.supportIndices=[];
+    this.proofDetail='';
+    this.proof.hidden=true;
+    this.why.setAttribute('aria-expanded','false');
+  }
+  explain(text:string,indices:number[],cellId:number,detail=''):void {
+    this.clearExplanation();
+    this.selected=null;
+    this.explanation=text;
+    this.supportIndices=indices;
+    this.hintedCell=cellId;
+    this.proofDetail=detail;
+    this.cells.get(cellId)?.classList.add('hint-target');
+  }
   selectedCell():number|undefined{return this.selected?.kind==='cell'?Number(this.selected.id):undefined;}
   returnSelected():void{if(this.selected?.kind==='cell')this.dispatch({type:'ReturnToTray',cellId:Number(this.selected.id)});}
-  clearSelection(render=true):void{this.selected=null;this.explanation='';this.supportIndices=[];if(render)this.render();}
+  clearSelection(render=true):void{this.selected=null;this.clearExplanation();if(render)this.render();}
   private source(el:Element|null):Source|null{const e=el?.closest<HTMLElement>('[data-cell],[data-token]');if(!e||e.hidden||(e as HTMLButtonElement).disabled)return null;return e.dataset.cell!==undefined?{kind:'cell',id:e.dataset.cell}:{kind:'token',id:e.dataset.token!};}
   private visibleBounds():Rect{return {left:0,top:0,right:innerWidth,bottom:innerHeight};}
   private measureDrag():DragGeometry|null{
@@ -491,7 +642,7 @@ export class BoardView {
     g.target=board&&(held!==undefined||contains(board,center))?resolveDragTarget(center,cells,blocked,pitch,g.target,held):undefined;
     return g.target===undefined?null:{kind:'cell',id:String(g.target)};
   }
-  private dispatch(action:BoardAction,metadata?:{commandId:string;expectedRevision:number}):void{this.selected=null;this.explanation='';this.supportIndices=[];this.action(action,metadata??{commandId:crypto.randomUUID(),expectedRevision:this.attempt.boardRevision});}
+  private dispatch(action:BoardAction,metadata?:{commandId:string;expectedRevision:number}):void{this.selected=null;this.clearExplanation();this.action(action,metadata??{commandId:crypto.randomUUID(),expectedRevision:this.attempt.boardRevision});}
   private transfer(source:Source,target:Target,metadata:{commandId:string;expectedRevision:number}):void{
     if(target.kind==='return'){if(source.kind==='cell')this.dispatch({type:'ReturnToTray',cellId:Number(source.id)},metadata);return;}
     if(target.kind!=='cell')return;
@@ -508,7 +659,7 @@ export class BoardView {
       const links = this.puzzle.equations.flatMap((eq,index) => eq.cells.includes(Number(source.id)) ? [this.equationLines[index]!.dataset.axis] : []);
       if (links.length === 1) this.preferredAxis = links[0] as 'row' | 'column';
     }
-    this.selected=source;this.explanation='';this.supportIndices=[];
+    this.selected=source;this.clearExplanation();
     this.feedback.cue('pick',this.movable(source) ? {grasp:true} : undefined);
     this.render();
   }
@@ -628,7 +779,7 @@ export class BoardView {
     this.ghost.classList.remove('pending-drop');
   }
   cancel=():void=>{this.sortMotion.cancelAll();this.stopTutorial();this.stopGesture();};
-  suspend():void {this.clearPending();this.cancel();this.motion.cancelAll();}
+  suspend():void {this.clearPending();this.cancel();this.motion.cancelAll();this.cancelSolved();this.endVictory();}
   private pointerCancel=(e:PointerEvent):void=>{if(this.gesture?.pointer===e.pointerId)this.cancel();};
   private scroll=():void=>{if(this.gesture)this.cancel();};
   private windowResize=():void=>{this.suspend();this.resize();};
@@ -668,7 +819,7 @@ export class BoardView {
     if (this.playArea.parentElement!.classList.contains('is-solving')) {
       const gap = parseFloat(getComputedStyle(this.playArea).rowGap);
       const toolsMargin = parseFloat(getComputedStyle(this.tools).marginTop);
-      const height = this.playArea.clientHeight - this.note.offsetHeight - this.trayViewport.offsetHeight
+      const height = this.playArea.clientHeight - this.note.parentElement!.offsetHeight - this.trayViewport.offsetHeight
         - this.tools.offsetHeight - toolsMargin - 3 * gap;
       if ((p.width - 1) * step + hit > width || (p.height - 1) * step + hit > height) {
         // Packed cells use non-overlapping targets and the same pitch on both axes.

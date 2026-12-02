@@ -22,9 +22,9 @@ try{
  for(const [id,language,theme] of [['cm-own-03-001','ru','light'],['cm-own-03-020','en','dark'],['cm-own-03-041','ru','dark'],['cm-own-03-090','en','light']]){
   const s=seed(id,language,theme),p=getPuzzle(id),target=p.cells.find(c=>c.given===undefined),before=s.profile.coins;
   const {page,context}=await episode(browser,host.url,s,{height:568,video:id==='cm-own-03-001'?out:undefined});page.on('pageerror',e=>errors.push(e.message));
-  await tap(page,`#board [data-cell="${target.id}"]`);await tap(page,'#help');await tap(page,'#reveal');await page.locator('#apply-help:enabled').waitFor();
+  await tap(page,`#board [data-cell="${target.id}"]`);await tap(page,'#help');await page.locator('#help-dialog [data-help-kind="reveal"]:enabled').waitFor();
   assert.deepEqual((await snapshot(page)).attempt.placements,{});await page.screenshot({path:`${out}/${id}-preview.png`});
-  await tap(page,'#apply-help');await page.locator('#help-dialog').waitFor({state:'hidden'});await page.locator('#help:enabled').waitFor();
+  await tap(page,'#help-dialog [data-help-kind="reveal"]:enabled');await page.locator('#help-dialog').waitFor({state:'hidden'});await page.locator('#help:enabled').waitFor();
   const paid=await snapshot(page);assert.equal(paid.profile.coins,before-60);assert.equal(Object.keys(paid.helpReceipts).length,1);assert.equal(Object.keys(paid.attempt.placements).length,1);const token=paid.attempt.placements[target.id];assert.equal(p.tray[Number(token.slice(1))],answers[id].answer[target.id]);
   await page.screenshot({path:`${out}/${id}-applied.png`});await page.reload();await ready(page);assert.deepEqual((await snapshot(page)).attempt,paid.attempt);assert.equal((await snapshot(page)).profile.coins,before-60);
   await tap(page,'#undo');const undo=await snapshot(page);assert.deepEqual(undo.attempt.placements,{});assert.equal(undo.profile.coins,before-60);assert.equal(undo.attempt.hintsUsed,1);

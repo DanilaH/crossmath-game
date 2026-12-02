@@ -115,14 +115,6 @@ html[data-host="browser"] body.in-play #shell {
   flex: none;
 }
 
-body.in-play:has(#help-dialog[open]) #play-screen.is-solving .boardpad {
-  margin-block-start: 0;
-}
-
-body.in-play:has(#help-dialog[open]) .play-area {
-  justify-content: start;
-}
-
 .play-stats {
   display: none;
 }
@@ -194,7 +186,21 @@ body.in-play:has(#help-dialog[open]) .play-area {
   pointer-events: none;
 }
 
+@property --win-x { syntax:'<length>'; inherits:true; initial-value:0px; }
+@property --win-y { syntax:'<length>'; inherits:true; initial-value:0px; }
+@property --win-scale { syntax:'<number>'; inherits:true; initial-value:1; }
+
+.board[data-victory] .board-surface {
+  transform: translate(var(--win-x),var(--win-y)) scale(var(--win-scale));
+}
+.board[data-victory] :is(.given,.op,.tile) {
+  transform: translate(var(--win-x),var(--win-y)) scale(var(--win-scale));
+  transform-origin: calc(50% + ((var(--w) - 1) / 2 - var(--x)) * var(--step))
+    calc(50% + ((var(--h) - 1) / 2 - var(--y)) * var(--step));
+}
+
 .board-square {
+  position:relative;
   background:
     repeating-linear-gradient(12deg, var(--paper-fiber) 0 1px, transparent 1px 6px),
     var(--play-board);
@@ -210,6 +216,25 @@ body.in-play:has(#help-dialog[open]) .play-area {
 .board-square[data-edges~="top"][data-edges~="right"] { border-top-right-radius: 4px; }
 .board-square[data-edges~="bottom"][data-edges~="left"] { border-bottom-left-radius: 4px; }
 .board-square[data-edges~="bottom"][data-edges~="right"] { border-bottom-right-radius: 4px; }
+
+.board-paint {
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  opacity:0;
+  background:repeating-linear-gradient(12deg,var(--paper-fiber) 0 1px,transparent 1px 6px),var(--solved-wash,#bfd3b3);
+}
+body.dark .board-paint { --solved-wash:#b9cbb1; }
+.board-paint.solved { opacity:1; }
+.board-impact { position:absolute; inset:var(--board-inset); pointer-events:none; z-index:3; }
+.board-impact :is(i,svg) {
+  position:absolute;
+  left:calc(var(--impact-x) * var(--step));
+  top:calc(var(--impact-y) * var(--step));
+  opacity:0;
+}
+.board-impact i { width:5px; height:4px; margin-top:-2px; border-radius:45%; background:#8c806b; }
+.board-impact svg { width:20px; height:18px; fill:none; stroke:var(--play-board-edge); stroke-width:1.1; }
 
 .equation-line {
   position: absolute;
@@ -878,19 +903,23 @@ body.calm #board :is(.given,.cell,.tile) { transition:none; }
 .in-hub #pause-dialog #settings-options { border: 0; }
 
 #help-dialog {
-  width: min(100% - 16px, 510px);
+  width: min(100% - 24px, 510px);
   max-width: none;
-  max-height: min(82svh, max(56svh, 15rem));
+  max-height: min(82svh, 360px);
   margin: auto auto 8px;
+  padding: 4px 12px 6px;
   color: var(--play-ink);
 }
-
-#help-dialog[open] {
+#help-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.help-header, .help-wallet, .help-wallet > span, .help-price {
   display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  align-items: center;
+  gap: 5px;
 }
-
+.help-wallet { margin-inline-start: auto; gap: 8px; font-size: .82rem; white-space: nowrap; }
+.help-wallet img, .help-price img { width: 17px; height: 17px; object-fit: contain; }
+#close-help { display:grid; place-items:center; flex:none; width:48px; min-height:48px; padding:0; }
+#close-help svg, #ad-hint svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; }
 #help-content {
   min-height: 0;
   margin-inline: -4px;
@@ -898,30 +927,37 @@ body.calm #board :is(.given,.cell,.tile) { transition:none; }
   overflow-y: auto;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-
+#help-content > :not([hidden]) { flex: none; }
 html[data-host="browser"] #help-dialog { margin-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
-#help-dialog h2 { margin-bottom: 8px; font-size: 1.15rem; }
-#help-dialog .help-choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.25rem), 1fr));
-  gap: 6px;
+.in-play #help-title { margin: 0; font-size: 1.13rem; }
+#apply-help { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:48px; text-align:start; padding-inline:12px; }
+.help-price { background:var(--desk); color:var(--play-ink); border-radius:7px; padding:3px 6px; flex:none; }
+#help-dialog :is(#help-description,#help-shortage,#help-impact,#help-warning,#ad-hint-status) {
+  font-size:.8rem;
+  line-height:1.2;
+  margin:0;
 }
-
-#help-dialog .help-choices button {
-  padding: 6px;
-  border: 1px solid var(--play-line);
-  border-radius: 8px;
+#help-description { text-align:center; }
+.in-play #help-shortage { color:var(--play-bad); font-weight:700; }
+#help-dialog :is(#reveal,#ad-hint) {
+  min-height:44px;
+  padding:4px 6px;
+  font-size:.83rem;
+  color:var(--action-ink);
 }
-#help-dialog .help-choices .chosen {
-  background: var(--action-wash);
-  border-color: var(--action-ink);
-}
-#help-dialog :is(#help-cost, #help-description, #help-shortage, #help-impact) { font-size: .86rem; margin: 7px 0 0; }
-#help-dialog #help-shortage { color: var(--play-bad); font-weight: 700; }
-#help-dialog #help-impact { color: var(--play-ink); font-weight: 650; }
-#help-dialog .buttons { flex: none; margin-top: 6px; justify-content: space-between; }
-#help-dialog .primary { padding-inline: 10px; }
+#help-dialog #ad-hint:not([hidden]) { margin:0; display:flex; align-items:center; justify-content:center; gap:6px; }
+#help-dialog #ad-hint:disabled { color:var(--play-muted); }
+#help-dialog.help-short #ad-hint { order:-1; background:var(--action-wash); }
+#help-dialog.help-short #help-shortage { order:-2; }
+#board-note { position:relative; }
+#hint-why { position:relative; margin-inline-start:6px; padding:2px 4px; min-height:0; color:var(--action-ink); text-decoration:underline; }
+#hint-why::before { content:''; position:absolute; inset:-9px -4px; }
+#hint-proof { position:absolute; z-index:3; top:100%; left:50%; transform:translateX(-50%); width:max-content; margin:4px 0 0; max-width:min(85vw,420px); padding:8px; border:1px solid var(--play-line); border-radius:8px; background:var(--desk); }
+#board .hint-target .tile { box-shadow:inset 0 0 0 2px var(--eq-green); }
 
 @media (min-height: 780px) { .traybox { --tray-rows: 4; } }
 

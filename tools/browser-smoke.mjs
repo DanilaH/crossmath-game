@@ -100,7 +100,7 @@ try{
    await page.reload();await page.locator('html[data-state=ready]').waitFor();assert.deepEqual((await snapshot()).attempt.placements,exact);checks.push('field 7: distinct fives, atomic swap, exact undo and cold restore');
   }
   if(p.puzzleId==='cm-own-01-010'){
-   const before=await snapshot();await tap('#help');await tap('#explain');await tap('#apply-help');await idle();const helped=await snapshot();assert.equal(helped.profile.coins,before.profile.coins-60);assert.equal(helped.attempt.assisted,true);assert.equal(helped.attempt.hintsUsed,1);assert.match(await page.locator('#note').innerText(),/4, 5.*4, 6/);
+   const before=await snapshot();await tap('#help');await page.locator('#apply-help:enabled').waitFor();await tap('#apply-help');await idle();const helped=await snapshot();assert.equal(helped.profile.coins,before.profile.coins-60);assert.equal(helped.attempt.assisted,true);assert.equal(helped.attempt.hintsUsed,1);assert.match(await page.locator('#note').innerText(),/подходит только 4/i);
    await tap('#undo');await idle();assert.equal((await snapshot()).profile.coins,helped.profile.coins);assert.equal((await snapshot()).attempt.assisted,true);checks.push('field 10: intersection explanation, one charge, undo preserves payment');
   }
   if(position===11)await verifyViewport(12);
@@ -186,7 +186,7 @@ try{
  }),1);
  await page.touchscreen.tap(helpButton.x+helpButton.width/2,helpButton.y+helpButton.height/2);
  await page.locator('#help-dialog[open]').waitFor();
- await tap('#explain');
+
  assert.equal(await page.locator('#help-content').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
  for(const selector of ['#close-help','#apply-help']){
   const {x,y}=await center(selector);

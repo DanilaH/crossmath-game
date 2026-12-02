@@ -92,7 +92,7 @@ try{
   await arrange(page,'reject');
   await tap(page,'#help');
   await expectCalls(page,events=[...events,hideError]);
-  await tap(page,'#explain');
+
   await expectCalls(page,events);
   await page.clock.runFor(2000);
   await expectCalls(page,events=[...events,hidden]);

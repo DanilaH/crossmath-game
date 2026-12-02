@@ -88,7 +88,7 @@ try{
  for(const [width,height] of [[320,480],[320,568],[390,844]])for(const language of ['ru','en'])for(const theme of ['light','dark']){
   const seed=structuredClone(fixtures.new);seed.settings={...seed.settings,language,theme};seed.meta.screen='play';
   const {context,page}=await episode(seed,{width,height},{reduce:true});
-  await tap(page,'#help');await tap(page,'#explain');await page.locator('#ad-hint:visible').waitFor();await view(page,`${width}-${height}-${language}-${theme}-help-offer`);
+  await tap(page,'#help');await page.locator('#ad-hint:visible').waitFor();await view(page,`${width}-${height}-${language}-${theme}-help-offer`);
   const before=await save(page);await tap(page,'#ad-hint');await page.waitForFunction(()=>window.adsProtocolTest.open);
   assert.equal((await save(page)).profile.hintCredits,before.profile.hintCredits);
   await page.evaluate(()=>window.adsProtocolTest.finish('earned'));
@@ -112,7 +112,7 @@ try{
  // No-fill resolves only a failed receipt, keeps normal paid help free from ad gating.
  {
   const seed=structuredClone(fixtures.new);seed.meta.screen='play';const {context,page}=await episode(seed,{width:320,height:568});
-  await tap(page,'#help');await tap(page,'#explain');await page.evaluate(()=>window.adsProtocolTest.mode='no-fill');await tap(page,'#ad-hint');
+  await tap(page,'#help');await page.evaluate(()=>window.adsProtocolTest.mode='no-fill');await tap(page,'#ad-hint');
   await page.waitForFunction(()=>Object.values(JSON.parse(localStorage.getItem('crossmath.save.v1')).ads.requests).some(r=>r.settlement==='failed'));
   const failed=await save(page);assert.equal(failed.profile.hintCredits,0);assert.equal(failed.profile.coins,120);
   assert.equal(await page.locator('#ad-hint:visible').count(),demoCommerce?1:0);if(demoCommerce)assert.equal(await page.locator('#ad-hint').isDisabled(),true);await tap(page,'#apply-help');await page.locator('#result:visible').waitFor();assert.equal((await save(page)).profile.coins,70);
@@ -198,7 +198,7 @@ try{
  if(process.env.MON27_RECORD==='1'){
   const seed=structuredClone(fixtures.new);seed.meta.screen='play';
   const {context,page}=await episode(seed,{width:390,height:844},{video:true});
-  await page.waitForTimeout(650);await tap(page,'#help');await tap(page,'#explain');await page.waitForTimeout(600);await tap(page,'#ad-hint');
+  await page.waitForTimeout(650);await tap(page,'#help');await page.waitForTimeout(600);await tap(page,'#ad-hint');
   await page.waitForFunction(()=>window.adsProtocolTest.open);await page.waitForTimeout(800);await page.evaluate(()=>window.adsProtocolTest.finish('earned'));
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('crossmath.save.v1')).profile.hintCredits===1);await page.waitForTimeout(850);await tap(page,'#apply-help');
   await page.locator('#result:visible').waitFor();await page.waitForTimeout(1800);const path=await page.video().path();await context.close();await rename(path,out+'/help-credit-1x.webm');recordings.push({file:'help-credit-1x.webm',fixture:'new',transport:'scripted native, actual JS bridge',audio:false,speed:1});

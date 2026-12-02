@@ -58,6 +58,7 @@ interface Active {
   coins:number;
   labels:string[];
   awardIndex:number;
+  landingAt:number;
 }
 
 /** Owns the visual projection of a committed receipt. */
@@ -77,7 +78,8 @@ export class ResultPresentation {
   private rankDecorations:HTMLElement[]=[];
   private language:Language='ru';
 
-  constructor(private readonly state:()=>Save,private readonly cue:(key:ResultCue,generation:number)=>void,private readonly cancelCue:(active:boolean)=>void){
+  constructor(private readonly state:()=>Save,private readonly cue:(key:ResultCue,generation:number,landing?:boolean)=>void,private readonly cancelCue:(active:boolean)=>void,
+    private readonly board:{lift:()=>number;land:()=>void;clear:()=>void}){
     for(const id of ['screen-header','xp','wallet-icon','result-body','result-actions'])this.layoutObserver.observe($(id));
     window.addEventListener('resize',this.updateLayout);
     document.addEventListener('visibilitychange',this.visibility);
@@ -210,25 +212,25 @@ export class ResultPresentation {
       this.focus(p.id);
       return;
     }
-    const plan=resultPlan(p,labels.length),transfers:Transfer[]=[];
+    const landingAt=this.board.lift();
+    const plan=resultPlan(p,labels.length,landingAt+45),transfers:Transfer[]=[];
     for(const [index,kind] of (['coins','xp'] as const).entries()){
       const transfer=plan[kind],stage=plan.stages.find(stage=>stage.name===kind);
       if(transfer&&stage)transfers.push({kind,plan:transfer,start:stage.start,to:center(bounds[index]!),flights:undefined,arrived:0});
     }
     const coins=p.coinOrigin??p.after.coins,xp=p.before.xp;
     this.active={projection:p,language,plan,began:performance.now(),stage:undefined,nextStage:0,events:new Set(),
-      bounds,transfers,coins,xp:{part:0,used:0,shown:xp,target:xp,from:xp,changed:0,fullAt:undefined},labels,awardIndex:-1};
+      bounds,transfers,coins,xp:{part:0,used:0,shown:xp,target:xp,from:xp,changed:0,fullAt:undefined},labels,awardIndex:-1,landingAt};
     this.leagueLabels(p.receipt.league,language,!plan.stages.some(s=>s.name==='league'));
     const rare=$('result-rare');
     rare.classList.toggle('result-unrevealed',labels.length>0);
     rare.inert=labels.length>0;
     $('result').style.visibility='hidden';
-    this.motion.animate($('board'),[{filter:'brightness(1)'},{filter:'brightness(1.065)',offset:.42},{filter:'brightness(1)'}],{duration:150,easing:easeOut});
     this.step(this.active.began,++this.generation);
   }
 
-  private sendCue(key:ResultCue):void {
-    this.cue(key,this.generation);
+  private sendCue(key:ResultCue,landing=false):void {
+    this.cue(key,this.generation,landing);
     $('result').dispatchEvent(new CustomEvent('crossmath-result-cue',{bubbles:true,detail:Object.freeze({key,generation:this.generation})}));
   }
 
@@ -380,7 +382,11 @@ export class ResultPresentation {
     if(!a||generation!==this.generation||this.disposed)return;
     const t=Math.max(0,now-a.began);
     if(t>=a.plan.duration){this.finish(true);return;}
-    if(t>=140)this.emit(a,'board-win');
+    if(t>=a.landingAt&&!a.events.has('board-win')){
+      this.board.land();
+      a.events.add('board-win');
+      this.sendCue('board-win',true);
+    }
     while(a.plan.stages[a.nextStage]&&a.plan.stages[a.nextStage]!.start<=t)this.enter(a,a.plan.stages[a.nextStage++]!);
     for(const transfer of a.transfers)this.flightFrame(a,transfer,t);
     this.xpFrame(a,t);
@@ -390,6 +396,7 @@ export class ResultPresentation {
 
   finish(natural=false,reason='interrupted'):void {
     const owner=this.active?.projection??this.pending,endedGeneration=this.generation;
+    if(owner)this.board.clear();
     ++this.generation;
     if(this.frame!==undefined)cancelAnimationFrame(this.frame);
     this.frame=undefined;
@@ -411,13 +418,19 @@ export class ResultPresentation {
         this.render(s,s.settings.language);
         this.leagueLabels(s.result.league,s.settings.language,true);
         if(s.result.id===owner.id){
-          if((natural||reason==='layout-changed')&&!document.hidden)this.focus(s.result.id);
+          if((natural||reason==='layout-changed'||reason==='skipped')&&!document.hidden)this.focus(s.result.id);
           else this.focused=s.result.id;
         }
       }
       $('result').dispatchEvent(new CustomEvent('crossmath-result-end',{bubbles:true,detail:Object.freeze({generation:endedGeneration,reason:natural?'complete':reason})}));
     }
     if(!natural)this.cancelCue(Boolean(owner));
+  }
+
+  skipOpening():boolean {
+    if(!this.active||this.active.stage?.name!=='board-win')return false;
+    this.finish(false,'skipped');
+    return true;
   }
 
   dispose():void {

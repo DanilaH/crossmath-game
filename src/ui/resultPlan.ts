@@ -71,7 +71,7 @@ export function xpProjection(projection:ResultProjection,ratio:number,continuous
   return {rank:part.rank,xp:continuous?xp:Math.floor(xp)};
 }
 
-export function resultPlan(p:ResultProjection,awards=Number(p.rare)) {
+export function resultPlan(p:ResultProjection,awards=Number(p.rare),boardMs=150) {
   const stages:{name:ResultStage;start:number;end:number}[]=[];
   let cursor=0;
   const add=(name:ResultStage,duration:number,start=cursor)=>{
@@ -82,12 +82,12 @@ export function resultPlan(p:ResultProjection,awards=Number(p.rare)) {
     minDurationMs:duration,maxDurationMs:duration,maxVisualTokens:tokens,maxAudioEvents:1,
     flightBaseMs:flight,maxFlightDurationMs:flight,flightPerVisualTokenMs:0,
   });
-  add('board-win',150);
+  add('board-win',boardMs);
   add('entrance',230);
   const coins=p.receipt.coins>0&&p.coinOrigin!==undefined?transfer(p.receipt.coins,8,540,265):undefined;
   if(coins)add('coins',coins.durationMs);
   const xp=p.xpSegments.length?transfer(p.receipt.xp,4,420,210):undefined;
-  if(xp)add('xp',p.after.rank>p.before.rank?1280:540,coins?720:410);
+  if(xp)add('xp',p.after.rank>p.before.rank?1280:540,(coins?720:410)+boardMs-150);
   if(p.league&&(p.receipt.league?.points??0)>0)add('league',300);
   if(awards)add('award',Math.min(awards+1,4)*200);
   return {stages,coins,xp,duration:cursor};

@@ -77,7 +77,7 @@ try{
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await frame(page);
   await page.locator('#help-dialog[open]').waitFor();const opened=await save(page);
   assert.deepEqual(opened.helpReceipts,before.helpReceipts);assert.equal(opened.profile.coins,before.profile.coins);assert.equal(opened.profile.hintCredits,before.profile.hintCredits);assert.deepEqual(opened.attempt.placements,before.attempt.placements);assert.equal(opened.attempt.hintsUsed,0);
-  await tap(page,'#explain');await tap(page,'#apply-help');await page.locator('#help-dialog').waitFor({state:'hidden'});
+  await tap(page,'#apply-help');await page.locator('#help-dialog').waitFor({state:'hidden'});
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('crossmath.save.v1')).attempt.hintsUsed===1);
   const applied=await save(page);assert.equal(Object.keys(applied.helpReceipts).length,1);assert.equal(applied.attempt.boardRevision,before.attempt.boardRevision+1);assert.equal(applied.profile.coins,before.profile.coins-60);assert.equal(applied.attempt.hintsUsed,1);
   await page.reload();await ready(page);assert.deepEqual((await save(page)).helpReceipts,applied.helpReceipts);assert.equal((await save(page)).profile.coins,applied.profile.coins);

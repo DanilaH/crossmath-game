@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {chromium} from '@playwright/test';
+import {createServer} from 'vite';
+import {serve,episode,tap,save} from './qa/rc30-harness.mjs';
+
+const out='.test-output/playtest-p5';
+await mkdir(out,{recursive:true});
+const model=await createServer({mode:'release-candidate',server:{middlewareMode:true,watch:null},appType:'custom'});
+const {createSave}=await model.ssrLoadModule('/src/app/model.ts');
+const host=await serve(),browser=await chromium.launch(),views=[];
+const finished=page=>page.locator('#result[data-stage=settled]:visible').waitFor();
+const paid=page=>page.locator('#apply-help:enabled').waitFor();
+const dimensions=page=>page.locator('#help-dialog').evaluate(dialog=>{
+  const box=dialog.getBoundingClientRect(),content=dialog.querySelector('#help-content');
+  const reachable=id=>{
+    const element=document.getElementById(id),r=element.getBoundingClientRect();
+    return r.height>=44&&r.y>=0&&r.bottom<=innerHeight&&element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+  };
+  return {width:box.width,height:box.height,view:[innerWidth,innerHeight],scroll:content.scrollHeight-content.clientHeight,
+    close:reachable('close-help'),primary:reachable('apply-help'),reveal:reachable('reveal')};
+});
+try {
+  for(const [width,height] of [[320,480],[360,640],[390,844],[412,915]]){
+    for(const language of ['ru','en'])for(const theme of ['light','dark']){
+      const seed=createSave('p5-'+language,'2026-12-02T00:00:00Z','UTC','first');
+      Object.assign(seed.settings,{language,theme,sound:false,vibration:false});
+      const {page,context}=await episode(browser,host.url,seed,{width,height,banner:true,protocol:4,config:{commerce:true}});
+      try{
+        await page.waitForFunction(()=>innerHeight<480||window.rc30.journal().calls.some(call=>call.format==='banner'&&call.visible));
+        await tap(page,'#help');
+        await paid(page);
+        const box=await dimensions(page);
+        assert.ok(box.close&&box.primary&&box.reveal,JSON.stringify(box));
+        assert.equal(box.scroll,0);
+        assert.ok(box.height<=228,JSON.stringify(box));
+        assert.equal((await save(page)).attempt.hintsUsed,0);
+        if(width===390&&language==='ru')await page.screenshot({path:`${out}/hint-${theme}.png`});
+        await tap(page,'#close-help');
+        assert.equal((await save(page)).profile.coins,seed.profile.coins);
+        await tap(page,'#help');
+        await paid(page);
+        await page.locator('#apply-help').evaluate(button=>{button.click();button.click();});
+        await finished(page);
+        const after=await save(page),receipts=Object.values(after.helpReceipts);
+        assert.equal(receipts.length,1);
+        assert.equal(receipts[0].kind,'explain');
+        assert.equal(receipts[0].costCoins,60);
+        assert.ok(await page.locator('#board .hint-target').count());
+        assert.equal(after.profile.coins,seed.profile.coins-60+after.result.coins);
+        views.push({width,height,language,theme,box});
+      }finally {await context.close();}
+    }
+  }
+
+  for(const late of [false,true]){
+    const seed=createSave('p5-video-'+late,'2026-12-02T00:00:00Z','UTC','first');
+    seed.profile.coins=20;
+    const {page,context}=await episode(browser,host.url,seed,{width:320,height:480,banner:true,protocol:4,config:{commerce:true}});
+    try{
+      await tap(page,'#help');
+      assert.equal(await page.locator('#apply-help').isDisabled(),true);
+      await tap(page,'#ad-hint');
+      await page.waitForFunction(()=>window.rc30.live);
+      await page.evaluate(late=>{
+        const id=window.rc30.live.options.id;
+        window.rc30.finish(late?null:'earned');
+        if(late)setTimeout(()=>window.rc30.lateEarn(id),80);
+      },late);
+      await paid(page);
+      const earned=await save(page);
+      assert.equal(earned.profile.hintCredits,1);
+      assert.equal(earned.profile.coins,20);
+      assert.equal(earned.attempt.hintsUsed,0);
+      await tap(page,'#apply-help');
+      await finished(page);
+      const applied=await save(page);
+      assert.equal(applied.profile.hintCredits,0);
+      assert.equal(Object.values(applied.helpReceipts)[0].costCredits,1);
+      assert.equal(applied.profile.coins,20+applied.result.coins);
+    }finally{await context.close();}
+  }
+
+  const formats=[[390,844,'ru','light'],[320,480,'en','dark']];
+  const victory=[];
+  for(const [width,height,language,theme] of formats){
+    const seed=createSave('p5-victory','2026-12-02T00:00:00Z','UTC','first');
+    const bridge=width===390;
+    if(bridge)Object.assign(seed.attempt,{puzzleId:'cm-own-01-013',trayOrder:['t0','t1','t2','t3'],
+      placements:{3:'t3',4:'t1'},boardRevision:2});
+    Object.assign(seed.settings,{language,theme});
+    const video=process.env.P5_RECORD==='1'?out:undefined;
+    const {page,context}=await episode(browser,host.url,seed,{width,height,banner:true,protocol:4,config:{commerce:true},video});
+    try{
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.evaluate(()=>{
+        const trace=window.p5Visual={frames:[],audio:[],cues:[]};
+        window.addEventListener('crossmath-feedback',event=>trace.audio.push({...event.detail,at:performance.now()}));
+        document.addEventListener('crossmath-result-cue',event=>trace.cues.push({...event.detail,at:performance.now()}));
+        const board=document.getElementById('board'),result=document.getElementById('result');
+        const capture=()=>{
+          const paint=[...board.querySelectorAll('.board-paint')].map(node=>+getComputedStyle(node).opacity);
+          const compressed=cell=>board.querySelector(`[data-cell="${cell}"] .tile`)?.getAnimations().some(
+            animation=>animation.effect.getKeyframes().some(frame=>frame.transform?.includes('translateY(1px)')));
+          trace.frames.push({at:performance.now(),stage:result.dataset.stage,paint,lift:parseFloat(getComputedStyle(board).getPropertyValue('--win-y')),
+            leftPressed:compressed(3),rightPressed:compressed(4),dust:board.querySelectorAll('.board-impact i').length,cracks:board.querySelectorAll('.board-impact svg').length});
+          if(trace.frames.length<300)requestAnimationFrame(capture);
+        };
+        requestAnimationFrame(capture);
+      });
+      if(video)await page.waitForTimeout(300);
+      if(bridge){
+        assert.equal(await page.locator('.board-paint.solved').count(),5);
+        await tap(page,'[data-token="t0"]');await tap(page,'[data-cell="0"]');
+        await page.waitForFunction(()=>window.p5Visual.frames.some(frame=>frame.leftPressed));
+        assert.equal(await page.locator('.board-paint.solved').count(),10);
+        assert.equal(await page.evaluate(()=>window.p5Visual.frames.some(frame=>frame.rightPressed)),false);
+        if(video)await page.waitForTimeout(150);
+        await tap(page,'[data-token="t2"]');await tap(page,'[data-cell="1"]');
+      }else{
+        await tap(page,'[data-token="t0"]');await tap(page,'[data-cell="2"]');
+      }
+      await finished(page);
+      const trace=await page.evaluate(()=>({...window.p5Visual,haptics:window.rc30.haptics}));
+      const wave=trace.frames.filter(frame=>frame.paint.some(opacity=>opacity>0&&opacity<1));
+      const air=trace.frames.filter(frame=>frame.lift<-3);
+      const impact=trace.frames.find(frame=>frame.dust===8&&frame.cracks===4);
+      assert.ok(wave.length&&air.length&&impact,'Paint, lift, dust and cracks are rendered');
+      assert.ok(wave[0].at<air[0].at&&air[0].at<impact.at);
+      assert.equal(trace.cues.filter(cue=>cue.key==='board-win').length,1);
+      assert.equal(trace.audio.filter(cue=>cue.key==='stone'&&cue.scheduled).length,bridge?3:2);
+      if(bridge)assert.ok(trace.frames.some(frame=>frame.leftPressed&&frame.rightPressed),'The final bridge compresses both islands');
+      assert.ok(trace.haptics.some(entry=>entry.method==='pulse'&&entry.options.priority===2));
+      assert.equal(await page.locator('.board-impact').count(),0);
+      const after=await save(page);
+      await page.reload();await finished(page);
+      assert.deepEqual((await save(page)).result,after.result);
+      assert.equal(await page.locator('.board-impact').count(),0);
+      victory.push({width,height,language,theme,waveAt:wave[0].at,airAt:air[0].at,impactAt:impact.at,
+        stages:trace.cues,frames:trace.frames,audio:trace.audio,haptics:trace.haptics});
+    }finally {
+      const recording=page.video();
+      await context.close();
+      if(recording)await recording.saveAs(`${out}/win-${width}x${height}.webm`);
+    }
+  }
+  await writeFile(out+'/report.json',JSON.stringify({views,victory},null,2)+'\n');
+  console.log(`P5 browser PASS · ${views.length} hint layouts, 2 rewarded orders, ${victory.length} rendered victory sequences`);
+}finally{
+  await browser.close();
+  host.close();
+  await model.close();
+}

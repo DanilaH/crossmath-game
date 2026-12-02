@@ -15,7 +15,7 @@ export function vibrationFor(kind: Cue, detail: CueDetail): number | number[] | 
   default:return undefined;
  }
 }
-const keys=['ui','pick','wood0','wood1','wood2','swap','right','right-contact','right-double','right-swap','wrong','wrong-contact','wrong-swap','return','sort','undo','start','win','coin','xp','rank','league','award'] as const;
+const keys=['ui','pick','wood0','wood1','wood2','swap','right','right-contact','right-double','right-swap','wrong','wrong-contact','wrong-swap','return','sort','undo','start','stone','win','coin','xp','rank','league','award'] as const;
 type Sample=typeof keys[number];
 const soft=new Set(['user','modal','navigation','replace','resources','privacy']);
 export function feedbackEligibility(reasons:readonly string[]):{ui:boolean;gameplay:boolean}{
@@ -63,11 +63,17 @@ export class Feedback {
   this.play(key,'gameplay',kind==='pick'?'select':kind==='win'?'celebration':'contact',kind==='pick'?.17:kind==='win'?.32:kind==='wrong'&&detail.lifeLost?.29:.27);
   const pattern=vibrationFor(kind,detail);if(pattern!==undefined)this.haptics.pulse(pattern,'gameplay',kind==='pick'?0:kind==='win'?2:1);
  }
- resultCue(key:ResultCue,generation:number):void {
+ stoneContact(mass:number):void {
+  const weight=Math.min(1,Math.max(0,mass));
+  this.play('stone','gameplay','contact',.14+.13*weight);
+  this.haptics.pulse(Math.round(8+17*weight),'gameplay',1);
+ }
+ resultCue(key:ResultCue,generation:number,landing=false):void {
   if(generation<this.resultGeneration)return;
   if(generation>this.resultGeneration){this.audio.cancel();this.haptics.cancel();this.resultKeys.clear();this.resultGeneration=generation;}
   if(this.resultKeys.has(key))return;this.resultKeys.add(key);
   const sample:Sample=({'board-win':'win','coin-arrival':'coin','xp-fill':'xp','rank-up':'rank','league-rise':'league',award:'award'} as const)[key];
+  if(key==='board-win'&&landing)this.play('stone','gameplay','contact',.32);
   this.play(sample,'gameplay','celebration',key==='board-win'||key==='rank-up'?.32:.27);
   this.haptics.pulse(key==='rank-up'?[12,29,12,29,16]:key==='board-win'?[12,35,16]:key==='coin-arrival'?7:10,'gameplay',key==='rank-up'||key==='board-win'?2:1,key==='coin-arrival');
  }

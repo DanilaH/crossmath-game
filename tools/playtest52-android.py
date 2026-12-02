@@ -313,7 +313,7 @@ def seeded_rewarded():
     creative_ready()
     capture("resources-return",True)
     open_help()
-    click("Кредит подсказки за видео")
+    click(r"Кредит подсказки за видео|\+1 подсказка за видео")
     report["rewarded"]={"shown":observe(r"rewarded.shown placement=hint",25)}
     if not report["rewarded"]["shown"]:
         raise Inconclusive("SDK did not show a hint video")
@@ -533,10 +533,10 @@ def seeded_banner():
 
 def open_help():
     click("^Помощь$")
-    wait("^К полю$")
+    wait(r"^(К полю|Вернуться к полю)$")
 
 def return_from_help():
-    click("^К полю$")
+    click(r"^(К полю|Вернуться к полю)$")
     wait("^Помощь$")
 
 def solve(level):
@@ -877,7 +877,7 @@ try:
             pass
         click("^Продолжить$");capture("settings-return",True)
         open_help()
-        click("Кредит подсказки за видео")
+        click(r"Кредит подсказки за видео|\+1 подсказка за видео")
         if observe("rewarded.shown placement=hint",25):
             capture("rewarded-demo",False)
             closed=sdk_close("hint")

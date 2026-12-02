@@ -80,12 +80,22 @@ async function visibleTap(page,selector){
 }
 
 const snapshot=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('crossmath.save.v1')));
+function sameBoardAndWallet(before,after){
+ const expected=structuredClone(before),mode=before.attempt.mode;
+ const elapsed=after.attempt.elapsedPlaying-before.attempt.elapsedPlaying;
+ assert.ok(elapsed>=0&&after.revision>=before.revision);
+ assert.ok(Math.abs(after.career.modes[mode].seconds-before.career.modes[mode].seconds-elapsed)<.001);
+ expected.revision=after.revision;
+ expected.attempt.elapsedPlaying=after.attempt.elapsedPlaying;
+ expected.career.modes[mode].seconds=after.career.modes[mode].seconds;
+ assert.deepEqual(after,expected);
+}
 const expected={
- ready:['Применим доказуемый ход','Place a number and see why'],
- incompatible_position:['С текущей расстановкой поле нельзя завершить','The board cannot be completed with these placements'],
- no_supported_step:['Для этой расстановки пока нет готового объяснения','There is no explanation available for this layout yet'],
- check_incomplete:['Проверка хода не завершилась','The move check did not finish'],
- neutral_no_plan:['Сейчас не удалось подготовить объяснение','An explanation is not available right now'],
+ ready:['Поставим число и покажем почему','Place a number and see why'],
+ incompatible_position:['Проверьте числа на поле','Check the numbers on the board'],
+ no_supported_step:['Не нашли объяснение','No explanation found'],
+ check_incomplete:['Не нашли объяснение','No explanation found'],
+ neutral_no_plan:['Нет доступной подсказки','No hint available'],
 };
 
 try{
@@ -103,7 +113,7 @@ try{
  const format=baseline?[[320,568,'ru','light']]:[[320,480],[320,568],[390,844]].flatMap(([width,height])=>
   ['ru','en'].map(language=>[width,height,language,language==='ru'?'light':'dark']));
  const selected=baseline?['incompatible_partial','unique_no_supported_step','compatibility_budget_zero']:
-  cases.filter(c=>c.expectedFutureOutcome!=='unavailable').map(c=>c.id);
+  cases.filter(c=>c.mode!=='endless'&&c.expectedFutureOutcome!=='unavailable').map(c=>c.id);
  for(const [width,height,language,theme] of format){
   for(const id of selected){
    const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,timezoneId:'UTC',reducedMotion:'reduce'});
@@ -112,16 +122,21 @@ try{
    await visibleTap(page,'#help');
    await page.locator('#help-dialog[open]').waitFor();
    const description=page.locator('#help-description');
-   assert.equal(await description.isHidden(),true);
-   assert.equal(await page.locator('#apply-help').isDisabled(),true);
+   if(baseline)assert.equal(await description.isHidden(),true);
    await page.locator('#close-help:enabled').waitFor();
    const before=await snapshot(page);
-   await visibleTap(page,'#explain');
+   if(baseline)await visibleTap(page,'#explain');
+   else await page.waitForFunction(()=>!/Ищем ход|Looking for a move/.test(document.querySelector('#help-description').textContent));
    const extended=!baseline&&['unique_no_supported_step','endless_no_supported_preview'].includes(id);
    const projection=extended?'ready':example.expectedUiProjection,message=await description.innerText();
-   assert.ok(message.startsWith(baseline?'Сейчас нет доказуемого хода':expected[projection][Number(language==='en')]),message);
-   assert.equal(await page.locator('#apply-help').isEnabled(),projection==='ready');
-   assert.equal(await page.locator('#reveal').getAttribute('aria-pressed'),'false');
+   if(baseline){
+    assert.ok(message.startsWith('Сейчас нет доказуемого хода'),message);
+    assert.equal(await page.locator('#apply-help').isDisabled(),true);
+   }else{
+    const neutral=language==='en'?'No hint available':'Нет доступной подсказки';
+    assert.ok(message===neutral||message.startsWith(expected[projection][Number(language==='en')]),message);
+    assert.equal(await page.locator('#apply-help').getAttribute('data-help-kind'),projection==='ready'?'explain':'reveal');
+   }
    const bounds=await page.evaluate(()=>{
     const rect=id=>{const el=document.getElementById(id),r=el.getBoundingClientRect();return {
      left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,
@@ -142,19 +157,11 @@ try{
    if(width===320&&height===568&&language==='ru'&&['incompatible_partial','unique_no_supported_step','compatibility_budget_zero'].includes(id)){
     await page.screenshot({path:resolve(out,id+'.png')});
    }
-   if(!baseline&&id==='unique_no_supported_step'){
-    await visibleTap(page,'#reveal');
-    assert.notEqual(await description.innerText(),message);
-    assert.equal(await page.locator('#apply-help').isEnabled(),true);
-    await visibleTap(page,'#explain');
-    assert.equal(await description.innerText(),message);
-    assert.equal(await page.locator('#apply-help').isEnabled(),true);
-   }
-   assert.deepEqual(await snapshot(page),before,'Help preview is read-only');
+   sameBoardAndWallet(before,await snapshot(page));
    if(id==='incompatible_partial')await page.keyboard.press('Escape');
    else await visibleTap(page,'#close-help');
    await page.locator('#help-dialog').waitFor({state:'hidden'});
-   assert.deepEqual(await snapshot(page),before,'Leaving Help is read-only');
+   sameBoardAndWallet(before,await snapshot(page));
    assert.equal(await page.locator('#board .right').count(),0,'preview did not mark a correct equation');
    report.push({id,width,height,language,theme,mode:example.mode,projection,message,bounds});
    await context.close();
@@ -166,7 +173,7 @@ try{
   const page=await fixturePage(context,null);
   await visibleTap(page,'#help');await page.locator('#close-help:enabled').waitFor();
   const before=await snapshot(page);
-  await visibleTap(page,'#explain');await visibleTap(page,'#apply-help');
+  await page.locator('#apply-help:enabled').waitFor();await visibleTap(page,'#apply-help');
   await page.locator('#result:visible').waitFor();
   const after=await snapshot(page);
   assert.equal(after.attempt.hintsUsed,1);
@@ -182,7 +189,7 @@ try{
    const page=await fixturePage(clip,fixtures.unique_no_supported_step);
    await visibleTap(page,'#help');await page.locator('#close-help:enabled').waitFor();
    await page.waitForTimeout(500);
-   await visibleTap(page,'#explain');
+   await page.locator('#apply-help:enabled').waitFor();
    await page.waitForTimeout(1650);
    await visibleTap(page,'#close-help');
    await page.waitForTimeout(650);

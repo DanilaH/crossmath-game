@@ -45,7 +45,6 @@ body.calm #hub > * { animation:none; }
 .token-face { display:block; pointer-events:none; }
 
 body.dark #root-tabs .menu-icon { filter:brightness(1.8) saturate(.85); }
-#help-dialog:has(#help-description:not([hidden])) { max-height:82svh; }
 /* Move the whole mint/amber face, never its final-layout button hit area. */
 #tray .token { position:relative; display:grid; place-items:stretch; padding:0; border:0; background:transparent; box-shadow:none; }
 #tray .token-face {

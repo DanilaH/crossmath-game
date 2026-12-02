@@ -101,7 +101,7 @@ try{
    await view(p,key+'-play',capture);await tap(p,'#pause');await view(p,key+'-pause',capture);
    await tap(p,'#settings-options summary');await view(p,key+'-settings',capture);
    await tap(p,'#restart');await view(p,key+'-restart',capture);await assertInView(p,['#restart-warning','#restart-no','#restart-yes']);await tap(p,'#restart-no');await tap(p,'#resume');
-   await tap(p,'#help');await tap(p,'#explain');await view(p,key+'-help',capture);await assertInView(p,['#help-title','#close-help','#apply-help']);await tap(p,'#close-help');
+   await tap(p,'#help');await view(p,key+'-help',capture);await assertInView(p,['#help-title','#close-help','#apply-help']);await tap(p,'#close-help');
   }catch(e){failures.push({key,step:'navigation',error:String(e).slice(0,900)});try{await p.screenshot({path:out+'/'+key+'-failure.png'});}catch{}}
   finally{await context.close();}
  }
@@ -114,7 +114,7 @@ try{
    const val=id=>puzzle.tray[Number(id.slice(1))];
    probes.push({name:key+'-sort',before:before.attempt.trayOrder.map(val),after:after.attempt.trayOrder.map(val),revision:after.attempt.boardRevision-before.attempt.boardRevision});
    await view(p,key+'-sorted',false);await tap(p,'#undo');await view(p,key+'-undo',false);
-   await tap(p,'#help');await tap(p,'#explain');await view(p,key+'-help',true);
+   await tap(p,'#help');await view(p,key+'-help',true);
   }catch(e){failures.push({key,error:String(e).slice(0,900)});}finally{await context.close();}
  }
  for(const [w,h] of sizes)for(const [lang,theme] of [['ru','light'],['en','dark']])for(const fixture of ['maximum','after-228','trophy-result']){
@@ -127,7 +127,7 @@ try{
  // Continuous normal-motion browser recording; seeded actual game state, real tap events.
  {
   const {context,p}=await episode(homeSeed(),390,844,'ru','light',true);
-  try{await p.waitForTimeout(300);await tap(p,'#new-game');await p.waitForTimeout(300);await tap(p,'#game-choice-close');await tap(p,'#home-league-open');await tap(p,'#league-join');await p.waitForTimeout(350);await tap(p,'#tab-home');await tap(p,'#continue-game');await p.waitForTimeout(350);await tap(p,'#sort');await p.waitForTimeout(400);await tap(p,'#help');await tap(p,'#explain');await p.waitForTimeout(400);await tap(p,'#close-help');await tap(p,'#home');await p.waitForTimeout(300);}
+  try{await p.waitForTimeout(300);await tap(p,'#new-game');await p.waitForTimeout(300);await tap(p,'#game-choice-close');await tap(p,'#home-league-open');await tap(p,'#league-join');await p.waitForTimeout(350);await tap(p,'#tab-home');await tap(p,'#continue-game');await p.waitForTimeout(350);await tap(p,'#sort');await p.waitForTimeout(400);await tap(p,'#help');await p.waitForTimeout(400);await tap(p,'#close-help');await tap(p,'#home');await p.waitForTimeout(300);}
   catch(e){failures.push({key:'recording',error:String(e).slice(0,900)});}
   const v=p.video();await context.close();await v?.saveAs(out+'/navigation-1x.webm');
  }

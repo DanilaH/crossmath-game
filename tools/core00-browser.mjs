@@ -151,11 +151,11 @@ try {
  const page=await open(context,revealSeed);
  await page.waitForSelector('#help:enabled');
  await tap(page,'#board [data-cell="0"]');
- await tap(page,'#help');await page.locator('#reveal:enabled').waitFor();
- await tap(page,'#reveal');await page.locator('#apply-help:enabled').waitFor();
+ await tap(page,'#help');await page.locator(before?'#reveal:enabled':'#help-dialog [data-help-kind="reveal"]:enabled').waitFor();
+ if(before){await tap(page,'#reveal');await page.locator('#apply-help:enabled').waitFor();}
  assert.deepEqual((await save(page)).attempt.placements,revealSeed.attempt.placements);
  await page.screenshot({path:resolve(out,'reveal-preview.png')});
- await tap(page,'#apply-help');
+ await tap(page,before?'#apply-help':'#help-dialog [data-help-kind="reveal"]:enabled');
  await page.locator('#help-dialog').waitFor({state:'hidden'});await page.locator('#help:enabled').waitFor();
  const applied=await save(page);
  assert.equal(applied.profile.coins,60);

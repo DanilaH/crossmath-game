@@ -78,7 +78,7 @@ async function helpReady(page){
  await page.locator('#help-dialog[open]').waitFor();
  // The Help transition flushes elapsed play time before the next accepted action.
  await page.clock.runFor(100);
- await page.locator('#explain:enabled').waitFor();
+ await page.waitForFunction(()=>!/Ищем ход|Looking for a move/.test(document.getElementById('help-description').textContent));
 }
 async function boardLayout(page){
  // Wait for the game and its fonts to finish layout without scrolling a locator into view.
@@ -115,8 +115,8 @@ async function boardLayout(page){
 const mobile=(width,height)=>({viewport:{width,height},hasTouch:true,isMobile:true,
  timezoneId:'UTC',reducedMotion:'reduce'});
 const proofWords = {
- ru:{propagation:/Равенства|выделенным равенствам/,contradiction:/Если поставить/},
- en:{propagation:/equations/,contradiction:/Trying/},
+ ru:{propagation:/Здесь подходит только/,contradiction:/Здесь подходит только/},
+ en:{propagation:/Only .* fits here/,contradiction:/Only .* fits here/},
 };
 const details=[];
 try{
@@ -133,11 +133,11 @@ try{
   await tap(page,'#help');
   await helpReady(page);
   const before=await save(page);
-  await tap(page,'#explain');await page.locator('#apply-help:enabled').waitFor();
+  await page.locator('#apply-help:enabled').waitFor();
   unchangedExceptCheckpoint(before,await save(page));
   await tap(page,'#close-help');await page.locator('#help-dialog').waitFor({state:'hidden'});
   unchangedExceptCheckpoint(before,await save(page));
-  await tap(page,'#help');await helpReady(page);await tap(page,'#explain');
+  await tap(page,'#help');await helpReady(page);
   const ready=await save(page);
   // A second click on the same control must not apply the certificate twice.
   await page.locator('#apply-help').evaluate(button=>{button.click();button.click();});
@@ -151,6 +151,10 @@ try{
   assert.ok(after.attempt.placements[fixture.cellId]);
   assert.match(message,proofWords[language][fixture.rule]);
   assert.match(message,new RegExp(String(fixture.value)));
+  assert.equal(await page.locator('.hint-target').getAttribute('data-cell'),String(fixture.cellId));
+  await tap(page,'#hint-why');
+  assert.ok((await page.locator('#hint-proof').innerText()).length>0);
+  await tap(page,'#hint-why');
   const geometry=await page.evaluate(()=>{
    const note=document.querySelector('#note'),r=note.getBoundingClientRect(),tool=document.querySelector('#help').getBoundingClientRect();
    return {font:getComputedStyle(document.documentElement).fontSize,width:document.documentElement.scrollWidth,
@@ -190,7 +194,7 @@ try{
  }
 
  const poor=await browser.newContext(mobile(320,480)),cost=await load(poor,fixtures[1],'ru',59);
- await tap(cost,'#help');await helpReady(cost);await tap(cost,'#explain');
+ await tap(cost,'#help');await helpReady(cost);
  assert.equal(await cost.locator('#apply-help').isDisabled(),true);
  assert.equal((await save(cost)).profile.coins,59);
  assert.equal(Object.keys((await save(cost)).helpReceipts).length,0);
@@ -213,7 +217,7 @@ try{
    const page=await load(context,{id:endlessId,contentVersion:puzzle.contentVersion,rulesetVersion:puzzle.rulesetVersion,
     trayOrder,placements:position,mode:'endless',boardRevision:trayOrder.length});
    await tap(page,'#help');await helpReady(page);
-   const before=await save(page);await tap(page,'#explain');
+   const before=await save(page);
    endlessMessages.push(await page.locator('#help-description').innerText());
    assert.equal(await page.locator('#apply-help').isDisabled(),true);
    unchangedExceptCheckpoint(before,await save(page));
@@ -223,7 +227,7 @@ try{
    await context.close();
   }
   assert.equal(endlessMessages[0],endlessMessages[1]);
-  assert.match(endlessMessages[0],/^Сейчас не удалось подготовить объяснение/);
+  assert.match(endlessMessages[0],/^Нет доступной подсказки/);
  }
 
  if(process.env.HELP_BROWSER_RECORD==='1'){
@@ -231,7 +235,7 @@ try{
   const context=await browser.newContext({...mobile(size.width,size.height),recordVideo:{dir:out,size}});
   const page=await load(context,fixtures[1]);await boardLayout(page);await page.waitForTimeout(600);
   await tap(page,'#help');await helpReady(page);
-  await page.waitForTimeout(400);await tap(page,'#explain');await page.waitForTimeout(750);
+  await page.waitForTimeout(400);await page.waitForTimeout(750);
   await tap(page,'#apply-help');await page.locator('#help-dialog').waitFor({state:'hidden'});
   await boardLayout(page);
   await page.waitForTimeout(1875);

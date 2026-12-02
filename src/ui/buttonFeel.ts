@@ -1,6 +1,6 @@
 import {OwnedDomMotion} from '@danilah/mini-games-kit/feel';
 interface Intent {node:HTMLElement;deferred:boolean;done:boolean;before:string;generation:number}
-const semantic=new Set(['sort','undo','return','submit','apply-help','next','result-replay','retry','reload','replace-reload','ad-continue','ad-coins','ad-hint','win-bonus']);
+const semantic=new Set(['sort','undo','return','submit','apply-help','reveal','next','result-replay','retry','reload','replace-reload','ad-continue','ad-coins','ad-hint','win-bonus']);
 /** Capture intent only. The existing click fence and handlers retain activation ownership. */
 export class ButtonFeel {
  private motion=new OwnedDomMotion();private intent:Intent|undefined;private generation=0;
