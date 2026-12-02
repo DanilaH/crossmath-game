@@ -159,7 +159,13 @@ export class GameUi {
     for (const screen of rootScreens) {
       const tab=$(`tab-${screen}`);
       tab.prepend(menuIcon(tabIcons[screen]));
-      tab.onclick=()=>this.navigate(screen);
+      tab.onclick=()=>{
+        if(screen==='home'){
+          this.tabScroll.delete('home');
+          if(session.state.meta.screen==='home')$('hub').scrollTop=0;
+        }
+        this.navigate(screen);
+      };
     }
     for (const [id,name] of [['undo','undo'],['sort','sort'],['return','return-to-tray'],['help','hint']] as const) {
       $(id).querySelector('svg')?.replaceWith(name==='hint'?menuIcon(name):toolIcon(name));

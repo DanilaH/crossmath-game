@@ -37,7 +37,13 @@ const dimensions=page=>page.evaluate(()=>{
   const box=id=>rect(document.getElementById(id));
   const hit=id=>{const el=document.getElementById(id),r=rect(el);return r.height>=44
     && r.top>=0&&r.bottom<=innerHeight+1&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));};
-  return {pitch:parseFloat(document.getElementById('board').style.getPropertyValue('--step')),viewport:[innerWidth,innerHeight],
+  const chip=document.getElementById('race-strip'),bounds=chip.getBoundingClientRect();
+  const clipped=[...chip.querySelectorAll('.race-strip-copy > :not(.race-meter)')].some(label=>{
+    const range=document.createRange();range.selectNodeContents(label);
+    const text=range.getBoundingClientRect();
+    return !chip.hidden&&(text.x<bounds.x||text.right>bounds.right);
+  });
+  return {clipped,pitch:parseFloat(document.getElementById('board').style.getPropertyValue('--step')),viewport:[innerWidth,innerHeight],
     gap:box('race-shelf').top-box('screen-header').bottom,reach:[hit('play-goals'),hit('race-strip'),hit('help')],
     row:[...document.querySelectorAll('#play-screen .tools button')].filter(node=>!node.hidden).map(node=>node.id),
     board:[box('board').x,box('board').y,box('board').width,box('board').height]};
@@ -76,6 +82,7 @@ try {
         assert.ok(after.pitch>=19,JSON.stringify(after));
         assert.ok(after.gap>=4,JSON.stringify(after));
         assert.ok(after.reach.every(Boolean),JSON.stringify(after));
+        assert.equal(after.clipped,false,JSON.stringify(after));
         assert.deepEqual(after.row,['undo','sort','return','help']);
         assert.equal(await page.locator('#race-shelf .race-runner').count(),0);
         await tap(page,'#play-goals');

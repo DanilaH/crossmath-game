@@ -1,4 +1,5 @@
 #race-shelf, .race-center { display:contents; }
+#race-shelf:not([data-unlocked="true"]) > #race-goals-slot { display:none; }
 #race-shelf[data-unlocked="true"] {
   display:grid;
   flex:none;
@@ -150,7 +151,9 @@ body.dark #race-notice:is([data-kind="drop"],[data-kind="loss"],[data-kind="near
   #play-screen:has(#race-shelf[data-unlocked="true"]).is-solving .play-area { gap:0; }
 }
 @media(max-width:345px) {
-  #race-strip .race-star { font-size:19px; }
+  #race-strip { gap:2px; padding-inline:3px; }
+  #race-strip .race-star { font-size:17px; }
+  #race-strip:not([data-status="live"]) #race-score { font-size:10px; }
   .race-twins .quick-copy strong, .race-tile-copy strong { font-size:12px; }
 }
 @media(prefers-reduced-motion:reduce) { .race-meter i { transition:none; } }

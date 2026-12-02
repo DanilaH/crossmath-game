@@ -83,6 +83,7 @@ export class StarRaceView {
   private finishReceipt:string|undefined;
   private motionAttempt:string|undefined;
   private heldPrize=0;
+  private prizeOrigin:DOMRect|undefined;
   private ordinaryReceipt:string|undefined;
   private confirmedWallet:number|undefined;
   private holdScore:number|undefined;
@@ -337,7 +338,8 @@ export class StarRaceView {
       this.confirmedWallet=this.save.profile.coins-result.prize;
       node('wallet-value').textContent=hudNumber(this.confirmedWallet,this.save.settings.language);
     }
-    const from=this.chip.getBoundingClientRect();
+    const from=this.prizeOrigin??this.chip.getBoundingClientRect();
+    this.prizeOrigin=undefined;
     this.fly(`+${result.prize} ◉`,from.x+from.width/2,from.y+from.height/2,node('wallet-icon'),380,0,()=>{
       if(!this.ordinaryReceipt)node('wallet-value').textContent=hudNumber(this.save.profile.coins,this.save.settings.language);
       this.heldPrize=0;
@@ -367,6 +369,7 @@ export class StarRaceView {
       this.finishReceipt=result.id;
       this.ordinaryReceipt=this.save.result?.id;
       this.heldPrize=result.prize;
+      this.prizeOrigin=this.chip.getBoundingClientRect();
     }
     this.fly(`+${gain.stars}★`,origin.x,origin.y,this.chip,300,105,()=>{
       this.pending--;
@@ -405,6 +408,7 @@ export class StarRaceView {
     const wallet=node('wallet-value');
     if(this.confirmedWallet!==undefined)wallet.textContent=hudNumber(this.save.profile.coins,this.save.settings.language);
     this.heldPrize=0;
+    this.prizeOrigin=undefined;
     this.confirmedWallet=this.ordinaryReceipt=undefined;
     this.holdScore=undefined;this.pending=0;this.motionAttempt=undefined;this.deferredNotice=undefined;
     this.notice.hidden=true;this.noticePriority=0;clearTimeout(this.noticeTimer);
