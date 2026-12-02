@@ -5,7 +5,7 @@ const base=JSON.parse(await readFile('docs/acceptance/monetization27/BASELINE.js
 const sha=data=>createHash('sha256').update(data).digest('hex');
 // #34 explicitly authorizes these exact input/Sort/tint changes over 0.5.31.
 // Reverse only their frozen spans, then retain every older MON27/UI32/RC check.
-const p1Scopes=['playtest36','playtest37','playtest38','playtest39','playtest41','playtest42','playtest44','playtest45','playtest46','playtest47','playtest48','playtest49','playtest50','playtest51','playtest51-fix','playtest51-toolbar','playtest52','playtest53','playtest54','playtest55','p4-final','p5-final','p5-phone','p5-depth','playtest59'];
+const p1Scopes=['playtest36','playtest37','playtest38','playtest39','playtest41','playtest42','playtest44','playtest45','playtest46','playtest47','playtest48','playtest49','playtest50','playtest51','playtest51-fix','playtest51-toolbar','playtest52','playtest53','playtest54','playtest55','p4-final','p5-final','p5-phone','p5-depth','playtest59','star-race'];
 const p1Changes=await Promise.all(p1Scopes.map(async scope=>JSON.parse(await readFile(`docs/acceptance/${scope}/authorized-source-changes.json`,'utf8'))));
 const retired=new Set(p1Changes.flat().filter(edit=>edit.removed).map(edit=>edit.path));
 async function current(path){
@@ -91,6 +91,17 @@ for(const {path,sha256,removeOnly} of base.onlyCandidateModeFlag){
  assert.equal(sha(text.replace(removeOnly,'')),sha256,path+' product availability flags only; algorithms immutable');
 }
 const ledger=JSON.parse(await readFile('docs/porting/ADOPTION_LEDGER.json','utf8'));
-assert.equal(sha(JSON.stringify(ledger.features.map(f=>[f.id,f.status,f.comparison]))),base.sourceProjectionSha256);
+const raceLedgerEdits=JSON.parse(await readFile('docs/acceptance/star-race/authorized-ledger-projection.json','utf8'));
+const pending=new Map(raceLedgerEdits.map(edit=>[edit.id,edit]));
+assert.equal(pending.size,raceLedgerEdits.length,'Only unique Race source IDs may change');
+const ledgerProjection=ledger.features.map(feature=>{
+ const observed=[feature.status,feature.comparison],approved=pending.get(feature.id);
+ if(!approved)return [feature.id,...observed];
+ assert.deepEqual(observed,approved.after,feature.id+' exact authorized Race comparison');
+ pending.delete(feature.id);
+ return [feature.id,...approved.before];
+});
+assert.equal(pending.size,0,'Every approved Race source ID is present');
+assert.equal(sha(JSON.stringify(ledgerProjection)),base.sourceProjectionSha256);
 assert.equal(ledger.features.length,base.sourceIDs);assert.deepEqual(ledger.sourceInventory,base.sourceInventory);
 console.log('MON27 invariant hashes PASS · '+base.unchanged.length+' contracts (exact files + calendar decoder / exact RC-02 layout block), '+base.onlyCandidateModeFlag.length+' flag-only files, '+base.sourceIDs+' reference IDs');
