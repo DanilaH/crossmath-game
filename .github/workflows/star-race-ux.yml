@@ -43,8 +43,8 @@ jobs:
         run: |
           test -d .test-output/star-race-ux/evidence || exit 0
           command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-          video=$(find .test-output/star-race-ux/evidence -name '*.webm' 2>/dev/null | head -1 || true)
-          if [ -n "$video" ]; then ffmpeg -y -i "$video" -vf 'fps=12,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer' -loop 0 .test-output/star-race-ux/evidence/race-flow.gif -loglevel error; fi
+          video=.test-output/star-race-ux/evidence/ux3-feel.webm
+          if [ -f "$video" ]; then ffmpeg -threads 1 -filter_complex_threads 1 -y -i "$video" -vf 'fps=10,scale=390:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer' -loop 0 .test-output/star-race-ux/evidence/race-flow.gif -loglevel error; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

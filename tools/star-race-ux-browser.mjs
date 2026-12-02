@@ -15,7 +15,7 @@ const metrics=page=>page.evaluate(()=>{const b=document.getElementById('board'),
 async function openLab(width,height,record=false){
  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,hasTouch:true,isMobile:true,...(record?{recordVideo:{dir:evidence,size:{width,height}}}:{})});
  const page=await context.newPage();page.on('pageerror',e=>report.errors.push(e.message));await page.goto('http://127.0.0.1:4178/star-race-ux.html');
- await page.waitForFunction(()=>window.__raceUxLab?.version==='UX2');
+ await page.waitForFunction(()=>window.__raceUxLab?.version==='UX3');
  return {page,context};
 }
 async function join(page,record=false){
@@ -38,10 +38,15 @@ try{
   const {page,context}=await openLab(width,height,width===390);
   await shot(page,width+'-home');
   await page.locator('#continue-game').tap();await settle(page);
-  const baseline=await metrics(page);await shot(page,width+'-baseline');
+  await scenario(page,'baseline');await settle(page);const baseline=await metrics(page);await shot(page,width+'-baseline');await scenario(page,'baseline');await settle(page);
   await page.locator('#home').tap();await join(page,width===390);
   const start=await snap(page);assert.equal(start.wallet,186);assert.equal(start.freeUsed,true);
   const hud=await metrics(page);await shot(page,width+'-race');
+  for(const id of ['play-goals','race-strip']){const rect=await page.locator('#'+id).boundingBox();assert(rect&&rect.height>=44&&rect.width>=44,'meta touch target '+id);}
+  assert.equal(await page.locator('.tools button').count(),4);
+  assert.equal(await page.locator('#race-tracks').count(),0);
+  await page.locator('#play-goals').tap();assert.equal(await page.locator('.meta-goal-detail').count(),3);await page.locator('#race-close').tap();
+  await page.locator('#race-strip').tap();assert.equal(await page.locator('.race-detail-row').count(),3);await shot(page,width+'-detail');await page.locator('#race-continue').tap();
   await tapMove(page,'t1',4);await settle(page);
   const first=await snap(page);assert.equal(first.race.scores[0],1,'single original unknown');
   await page.locator('#undo').tap();await page.waitForFunction(()=>window.__raceUxLab.snapshot().attempt.placements[4]===undefined);
@@ -73,7 +78,7 @@ try{
  await page.locator('#race-home').tap();await page.locator('#race-join').tap();await page.locator('#race-cancel').tap();await page.waitForFunction(()=>!window.__raceUxLab.snapshot().open);
  assert.equal((await snap(page)).freeUsed,false);assert.equal((await snap(page)).wallet,186);
  await join(page);await scenario(page,'nearLoss');await page.waitForFunction(()=>window.__raceUxLab.snapshot().race?.outcome);
- const paidBefore=(await snap(page)).wallet;await page.locator('#play-goals').tap();await page.locator('#race-compact-detail').tap();await page.locator('#race-rematch').tap();await page.locator('#race-join').tap();
+ const paidBefore=(await snap(page)).wallet;await page.locator('#race-strip').tap();await page.locator('#race-rematch').tap();await page.locator('#race-join').tap();
  const old=(await snap(page)).race.id;await page.waitForFunction(id=>window.__raceUxLab.snapshot().race?.id!==id,old).catch(async()=>{throw Error('rematch timeout')});
  assert.equal((await snap(page)).wallet,paidBefore-20);
  await scenario(page,'ad');const pauseBefore=await snap(page);await page.waitForTimeout(700);await page.locator('#race-close').tap();
@@ -84,11 +89,26 @@ try{
  await scenario(page,'reduced');await shot(page,'reduced-return');
  report.cases.push('cancel/free flag, paid rematch, simulated ad pause, wall clock catchup, no duplicate reward, reduced motion');
  await context.close();
+ // Separate short actual-motion recording with deterministic test schedule and real accepted touch moves.
+ const demo=await openLab(390,844,true);const dp=demo.page;
+ await dp.locator('#continue-game').tap();await scenario(dp,'leadDemo');await dp.waitForTimeout(160);
+ const stable=await metrics(dp);
+ await tapMove(dp,'t1',4);await dp.waitForFunction(()=>window.__raceUxLab.snapshot().notice.includes('Вы первый'));await shot(dp,'event-first');
+ await dp.waitForFunction(()=>window.__raceUxLab.snapshot().notice.includes('Вас обогнали'));await shot(dp,'event-overtaken');
+ await tapMove(dp,'t0',0);await tapMove(dp,'t2',1);
+ await dp.waitForFunction(()=>window.__raceUxLab.snapshot().notice.includes('Снова первый'));await shot(dp,'event-regain');
+ const after=await metrics(dp);assert(Math.abs(after.board.y-stable.board.y)<1&&Math.abs(after.face-stable.face)<.01,'no layout movement from notifications');
+ await dp.waitForTimeout(1450);
+ await dp.locator('#race-strip').tap();await shot(dp,'event-details');await dp.waitForTimeout(1000);await dp.locator('#race-continue').tap();
+ await scenario(dp,'nearWin');await dp.waitForTimeout(250);await tapMove(dp,'t3',3);
+ await dp.waitForFunction(()=>window.__raceUxLab.snapshot().race?.outcome?.place===1);await dp.waitForTimeout(1200);await shot(dp,'event-finish');
+ const video=dp.video();await demo.context.close();if(video)await video.saveAs(evidence+'/ux3-feel.webm');
+ report.cases.push('UX3 real accepted touches: own stars, first lead, overtaken, regained, terminal, fixed layout, independent dialogs');
  // Portable file is a convenience artifact, verify no dev server needed.
  const portable=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
  portable.on('pageerror',e=>report.errors.push(e.message));
  await portable.goto('file://'+resolve(out+'/Star-Race-UX2.html'));
- await portable.waitForFunction(()=>window.__raceUxLab?.version==='UX2');
+ await portable.waitForFunction(()=>window.__raceUxLab?.version==='UX3');
  await portable.locator('#continue-game').tap();assert(await portable.locator('#board').isVisible());await portable.close();report.portable=true;
  assert.deepEqual(report.errors,[]);report.status='PASS';
 }catch(e){report.status='FAIL';report.error=String(e);throw e;}finally{await browser.close();await writeFile(out+'/report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));}
