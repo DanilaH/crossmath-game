@@ -10,9 +10,11 @@ const {createSave,decodeSave,rankThreshold}=await modules.ssrLoadModule('/src/ap
 const {GameSession}=await modules.ssrLoadModule('/src/app/session.ts');
 const {SaveRepository}=await modules.ssrLoadModule('/src/app/saveRepository.ts');
 const {getPuzzle}=await modules.ssrLoadModule('/src/content/catalog.ts');
+const {campaignRoute}=await modules.ssrLoadModule('/src/content/campaign47.ts');
+const {createAttempt}=await modules.ssrLoadModule('/src/core/engine.ts');
 const fixtures=JSON.parse(await readFile('.test-output/meta18/fixtures.json','utf8')).fixtures;
 const rich=JSON.parse(await readFile('.test-output/league22/rich-wins.json','utf8'));
-const answers={...JSON.parse(await readFile('docs/spec/product/content_v09/author_solutions.json','utf8')),...JSON.parse(await readFile('docs/spec/product/content_v2/author_solutions.json','utf8'))};
+const answers={...JSON.parse(await readFile('docs/spec/product/content_v09/author_solutions.json','utf8')),...JSON.parse(await readFile('docs/spec/product/content_v2/author_solutions.json','utf8')),...JSON.parse(await readFile('src/content/expansionAnswers.json','utf8'))};
 const map=JSON.parse(await readFile('docs/acceptance/release29/content-map.json','utf8')),extra=JSON.parse(await readFile('docs/experiments/content03/author_solutions.json','utf8'));for(const row of map)answers[row.product]=extra[row.source];
 let serial=0;
 async function sessionFor(seed,now=seed.meta.effectiveDay+'T12:00:00Z'){
@@ -42,9 +44,14 @@ for(let n=0;n<30&&!fullSet;n++){
 }
 assert.ok(fullSet,'Actual last quest claims the full-set receipt');
 const finishSession=await sessionFor({...structuredClone(fixtures['after-228']),meta:{...structuredClone(fixtures['after-228'].meta),screen:'play'}});
-if(finishSession.state.result)await finishSession.next();
-while(finishSession.state.profile.campaignCursor<239){await win(finishSession);await finishSession.next();}
-const campaignFinish={...await nearSession(finishSession),now:finishSession.state.meta.effectiveDay+'T12:00:00Z'};
+await finishSession.restore(true,true);
+const finishSeed=structuredClone(finishSession.state),finishRoute=campaignRoute(finishSeed);
+assert.equal(finishRoute.length,600);
+finishSeed.profile.campaignCursor=finishRoute.length-1;
+finishSeed.profile.solvedIds=[...new Set([...finishSeed.profile.solvedIds,...finishRoute.slice(0,-1)])];
+finishSeed.attempt=createAttempt(getPuzzle(finishRoute.at(-1)), 'p37-campaign-finish');
+finishSeed.result=null;
+const campaignFinish=await near(finishSeed);
 const repeatSession=await sessionFor(first.seed);await repeatSession.command(first.last,0);await repeatSession.restart();const repeat={...await nearSession(repeatSession),now:first.now};
 const daily=await near(fixtures['trophy-before']),archived=await near(fixtures['past-trophy-before']);
 const instrument=await near(rich.find(r=>r.milestone===228).save);

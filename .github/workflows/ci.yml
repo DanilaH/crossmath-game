@@ -80,6 +80,12 @@ jobs:
       - run: node tools/league22-guru-model.mjs
       - run: node tools/meta18-economy.mjs
       - run: npm run content:verify
+      - name: Reproduce the published Campaign and Free expansion from accepted boards
+        run: |
+          python3 -B docs/experiments/content04/generate.py --expansion
+          CONTENT04_PILOT=1 npx vitest run --mode release-candidate tests/content04-pilot.test.ts tests/content04-expansion.test.ts
+          python3 -B docs/experiments/content04/route.py --install
+          git diff --exit-code -- src/content/expansionBoards.json src/content/expansionAnswers.json src/content/expansionCampaign.json
       - name: Verify the isolated content candidate
         run: |
           python3 docs/experiments/content03/verify.py
@@ -132,6 +138,7 @@ jobs:
           check node tools/playtest47-migration.mjs
           check node tools/playtest47-browser.mjs
           check node tools/playtest48-browser.mjs
+          check node tools/content04-browser.mjs
           check node tools/playtest49-league.mjs
           check node tools/playtest49-browser.mjs
           check node tools/playtest51-browser.mjs

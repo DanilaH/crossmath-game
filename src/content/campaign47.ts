@@ -14,9 +14,12 @@ const tierQueues:Readonly<Record<Difficulty,readonly (readonly [string,number,st
 const tiers=canonical.map(id=>getPuzzle(id).difficulty);
 const heavy=(tier:Difficulty|undefined):boolean=>tier==='hard'||tier==='expert';
 
-export function campaignRoute(save:Save):readonly string[] {
+export function previousCampaignRoute(save:Save):readonly string[] {
   const plan=save.campaignPlan;
   return plan&&'ids' in plan?plan.ids:campaignSequence(save.contentVersion);
+}
+export function campaignRoute(save:Save):readonly string[] {
+  return save.campaignExpansion?.ids??previousCampaignRoute(save);
 }
 export function campaignLevel(save:Save,id:string):number {
   return campaignRoute(save).indexOf(id)+1 || getPuzzle(id).campaignPosition;

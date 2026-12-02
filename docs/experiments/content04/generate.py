@@ -19,7 +19,8 @@ GROUPS=['easy','standard','hard','expert','daily']
 STRATA={'easy':{'short':20,'full':80},'standard':{'short':30,'full':20},
         'hard':{'short':20,'full':60},'expert':{'short':20,'mid':15,'large':15},
         'daily':{'direct':16,'other':24}}
-TARGET={g:sum(q.values()) for g,q in STRATA.items()}
+EXPANSION_STRATA={'easy':{'short':40,'full':160},'standard':{'short':95,'full':65},
+                 'hard':{'short':30,'full':160},'expert':{'short':40,'mid':55,'large':55}}
 CAP={'easy':30,'standard':40,'hard':50,'expert':80,'daily':50}
 OLD=[p for name in BANKS for p in json.loads((ROOT/name).read_text())]
 ANS={k:v for name in ANSWERS for k,v in json.loads((ROOT/name).read_text()).items()}
@@ -171,20 +172,23 @@ def summarize(ps,answers):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--out',type=Path,default=ROOT/'.test-output/content04')
+    parser.add_argument('--expansion',action='store_true',help='generate the 700-field Campaign and Free pack')
     args=parser.parse_args();args.out.mkdir(parents=True,exist_ok=True)
+    strata=EXPANSION_STRATA if args.expansion else STRATA
+    target={g:sum(q.values()) for g,q in strata.items()}
     assert len(OLD)==len(BY_ID)==605
     assert set(BY_ID)==set(ANS)
     old_shapes={shape(p) for p in OLD};old_masks={mask(p) for p in OLD}
     masks=set(old_masks);numbers={numeric(p,ANS[p['puzzleId']]['answer']) for p in OLD}
-    out=[];answers={};records={};report={'seed':SEED,'source':'0.5.55 @14da569b','baseline':{},'generation':{},'target':TARGET,'strata':STRATA}
-    for g in GROUPS:
+    out=[];answers={};records={};report={'seed':SEED,'source':'0.5.55 @14da569b','baseline':{},'generation':{},'target':target,'strata':strata}
+    for g in strata:
         rng=random.Random(SEED+GROUPS.index(g)*1009)
         controls=[p for p in OLD if group(p)==g and p['puzzleId'] not in FTUE and len(p['equations'])>= (4 if g in ('easy','standard') else 5)]
         # Sample the existing structural bands, not an imported donor board. Prefer new geometry and masks.
         usage=Counter();reject=Counter();group_items=[];new_shape_count=0
         equation_frequency=Counter()
         report['baseline'][g]=summarize([p for p in OLD if group(p)==g],ANS)
-        for band,wanted in STRATA[g].items():
+        for band,wanted in strata[g].items():
             templates=defaultdict(list)
             for p in controls:
                 if stratum(p)==band:templates[shape(p)].append(p)
@@ -206,13 +210,15 @@ def main():
                     want_direct=old_peel[1]==0
                     if attempts%2==1 and n>=5:
                         bound=max(size,9 if g in ('easy','standard','hard') else 11)
+                        if args.expansion and g in ('standard','hard'):
+                            bound=max(bound,11)
                         lines=geometry_lab.geometry(bound,n,rng)
                         if not lines:lines=old_lines
                     else:lines=old_lines
                     coords=sorted({p for l in lines for p in l[::2]});pins=[set(l[::2]) for l in lines]
                     if len(coords)<holes:reject['geometry_cells']+=1;continue
                     signature=canonical(coords)
-                    if usage[signature]>=max(6,math.ceil(TARGET[g]/12)):
+                    if usage[signature]>=max(6,math.ceil(target[g]/12)):
                         reject['shape_concentration']+=1;continue
                     for _ in range(140):
                         hidden=set(rng.sample(coords,holes))
@@ -238,9 +244,13 @@ def main():
                     except RuntimeError:reject['solver_budget']+=1;continue
                     if unique!=1:reject['nonunique']+=1;continue
                     bucket='daily' if g=='daily' else template.get('bucket') or {'easy':'easy-short','standard':'normal-short','hard':'hard-short','expert':'expert-short'}[g]
-                    id=f'cm-own-03-{91+len(out):03}'
-                    assert len(out)<909,'candidate namespace exceeded'
-                    board.update(puzzleId=id,contentVersion=3,rulesetVersion='cm-integer-1',difficulty=template['difficulty'],
+                    if args.expansion:
+                        assert len(out)<9999,'expansion namespace exceeded'
+                        id=f'cm-own-04-{1+len(out):04}'
+                    else:
+                        assert len(out)<909,'candidate namespace exceeded'
+                        id=f'cm-own-03-{91+len(out):03}'
+                    board.update(puzzleId=id,contentVersion=4 if args.expansion else 3,rulesetVersion='cm-integer-1',difficulty=template['difficulty'],
                         bucket=bucket,campaignPosition=1,decisionTags=['content04-candidate','numeric-diversity'])
                     out.append(board);group_items.append(board);answers[id]={'answer':answer}
                     records[id]={'group':g,'stratum':band,'template':template['puzzleId'],'one':allow_one,'directClass':want_direct,'initial':initial,
@@ -256,6 +266,6 @@ def main():
         raw=(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n').encode()
         (args.out/name).write_bytes(raw);report[name+'Sha256']=hashlib.sha256(raw).hexdigest()
     (args.out/'generation.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
-    print(json.dumps({'generated':len(out),'groups':{g:report['generation'][g]['candidates']['fields'] for g in GROUPS}}),flush=True)
+    print(json.dumps({'generated':len(out),'groups':{g:report['generation'][g]['candidates']['fields'] for g in strata}}),flush=True)
 
 if __name__=='__main__':main()

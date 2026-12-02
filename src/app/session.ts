@@ -10,7 +10,8 @@ import type {DiscoveryKey} from '../meta/discovery';
 import type {Attempt} from '../core/types';
 import {freeTierOffer,issueFreeTier,tierFreePolicy} from '../content/freeTiers';
 import {product} from '../product/releaseProfile';
-import {buildCampaignPlan,campaignRoute,plannedPuzzle} from '../content/campaign47';
+import {buildCampaignPlan,campaignRoute,plannedPuzzle,previousCampaignRoute} from '../content/campaign47';
+import {buildCampaignExpansion} from '../content/campaignExpansion';
 import { disabledMeasurements } from '../analytics/events';
 import type { Measurements, MeasurementCause, EntrySource } from '../analytics/events';
 import {joinLeague,leagueEnabled,leagueUpdateDue} from '../meta/league';
@@ -245,14 +246,20 @@ export class GameSession {
       return true;
     }finally{this.finishWrite();}
   }
-  async restore(adoptCampaign=false): Promise<void> {
+  async restore(adoptCampaign=false,expandCampaign=false): Promise<void> {
     this.restoredRaceId??=this.state.meta.starRace?.entry?.id;
-    if(adoptCampaign&&!this.state.campaignPlan){
+    if(adoptCampaign&&!this.state.campaignPlan||expandCampaign&&!this.state.campaignExpansion){
       const next=structuredClone(this.state);
-      next.campaignPlan=buildCampaignPlan(next);
-      this.busy=true;
-      try{await this.persist(next,0);}finally{this.finishWrite();}
-      if(endlessEnabled||this.state.meta.activeSlot!=='endless'){this.measureRaceRestore();return;}
+      if(adoptCampaign&&!next.campaignPlan)next.campaignPlan=buildCampaignPlan(next);
+      if(expandCampaign&&!next.campaignExpansion){
+        const expanded=buildCampaignExpansion(next,previousCampaignRoute(next));
+        if(expanded)next.campaignExpansion=expanded;
+      }
+      if(!this.state.campaignPlan&&next.campaignPlan||!this.state.campaignExpansion&&next.campaignExpansion){
+        this.busy=true;
+        try{await this.persist(next,0);}finally{this.finishWrite();}
+        if(endlessEnabled||this.state.meta.activeSlot!=='endless'){this.measureRaceRestore();return;}
+      }
     }
     if (endlessEnabled || this.state.meta.activeSlot !== 'endless') {
       if(!adoptCampaign||!this.state.meta.quests||this.hasDayChange()||this.hasLeagueUpdate())await this.refreshDay();

@@ -16,7 +16,22 @@ interface TrackIssuance { version: 2; since: number; issued: Record<string, Issu
 export type FreeIssuance = Partial<Record<FreeTrack, TrackIssuance>>;
 
 const shapes = new WeakMap<Puzzle, string>();
+const numberMix = new WeakMap<Puzzle, {ones:number; group:string}>();
 const shapeWindow = 3;
+const numberWindow = 19;
+
+export function puzzleOnes(puzzle:Puzzle):number {
+  return numericMix(puzzle).ones;
+}
+
+function numericMix(puzzle:Puzzle):{ones:number;group:string} {
+  const cached=numberMix.get(puzzle);
+  if(cached)return cached;
+  const ones=puzzle.tray.filter(n=>n===1).length+puzzle.cells.filter(c=>c.given===1).length;
+  const mix={ones,group:`${puzzle.contentVersion===4?'expansion':'original'}:${Math.min(2,ones)}`};
+  numberMix.set(puzzle,mix);
+  return mix;
+}
 
 /** Canonical numeric-cell locations modulo translation, rotation and reflection. */
 export function boardShape(puzzle: Puzzle): string {
@@ -44,9 +59,17 @@ export function selectPilotPuzzle(
   const eligible = unsolved.length ? unsolved : pool;
   const count = (puzzle:Puzzle)=>issued[puzzle.puzzleId]?.count ?? 0;
   const seenShapes = new Map<string,number>();
+  const recentNumbers=new Map<string,number>();
+  let recentCount=0;
   for (const [id,entry] of Object.entries(issued)) {
-    const shape=boardShape(getPuzzle(id));
+    const puzzle=getPuzzle(id);
+    const shape=boardShape(puzzle);
     seenShapes.set(shape,Math.max(seenShapes.get(shape)??-1,entry.lastIndex));
+    if(exactTier&&entry.lastIndex>=index-numberWindow&&entry.lastIndex<index){
+      const {group}=numericMix(puzzle);
+      recentNumbers.set(group,(recentNumbers.get(group)??0)+1);
+      recentCount++;
+    }
   }
   const lastShape = (puzzle:Puzzle)=>seenShapes.get(boardShape(puzzle)) ?? -Infinity;
   const freshShapes=exactTier?eligible.filter(puzzle=>index-lastShape(puzzle)>2):[];
@@ -63,7 +86,17 @@ export function selectPilotPuzzle(
   }
   const size = (puzzle:Puzzle)=>frequency.get(boardShape(puzzle))!;
   const last = (puzzle:Puzzle)=>issued[puzzle.puzzleId]?.lastIndex ?? -1;
-  return candidates.sort((a,b)=>size(b)-size(a) || last(a)-last(b) || (exactTier?0:b.campaignPosition-a.campaignPosition) ||
+  const stock=new Map<string,number>();
+  if(exactTier)for(const puzzle of eligible){
+    const {group}=numericMix(puzzle);
+    stock.set(group,(stock.get(group)??0)+1);
+  }
+  const missing=(puzzle:Puzzle):number=>{
+    if(!exactTier)return 0;
+    const {group}=numericMix(puzzle);
+    return (recentCount+1)*(stock.get(group)??0)/eligible.length-(recentNumbers.get(group)??0);
+  };
+  return candidates.sort((a,b)=>missing(b)-missing(a) || size(b)-size(a) || last(a)-last(b) || (exactTier?0:b.campaignPosition-a.campaignPosition) ||
     (a.puzzleId < b.puzzleId ? -1 : Number(a.puzzleId > b.puzzleId)))[0];
 }
 

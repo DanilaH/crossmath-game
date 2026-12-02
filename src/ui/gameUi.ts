@@ -1060,7 +1060,7 @@ export class GameUi {
     $('pause').setAttribute('aria-label', pauseLabel);
     const band=difficultyLabel(p.difficulty,this.language);
     const level=campaignLevel(s,p.puzzleId);
-    const planned=s.campaignPlan&&'ids' in s.campaignPlan;
+    const planned=!!s.campaignExpansion||s.campaignPlan&&'ids' in s.campaignPlan;
     const run = s.career.run;
     $('level').textContent = a.mode === 'daily' ? dailyName(this.language)
       : a.mode === 'free' ? a.freeTrack&&!product.candidate ? trackName(this.language, a.freeTrack) : this.t('Свободная игра', 'Free Play')

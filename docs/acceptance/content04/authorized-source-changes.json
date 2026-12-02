@@ -1,0 +1,181 @@
+[
+  {
+    "path": "android-project.json",
+    "beforeSha256": "ee18a355841d9cde5818b03a850e55a06822dc199d5586b967ff70f73cbe36f7",
+    "afterSha256": "1c70aaa61348c22410ceaa3de0192f21ca84780841c01069f08a0668a8b5269c",
+    "changes": [
+      {
+        "before": "{\n  \"schema\": 1,\n  \"appId\": \"com.danilah.crossmath\",\n  \"versionName\": \"0.5.56\",\n  \"versionCode\": 61,\n  \"orientation\": \"portrait\",\n  \"certificateSha256\": null,\n  \"releaseExcludedPaths\": [\n",
+        "after": "{\n  \"schema\": 1,\n  \"appId\": \"com.danilah.crossmath\",\n  \"versionName\": \"0.5.57\",\n  \"versionCode\": 62,\n  \"orientation\": \"portrait\",\n  \"certificateSha256\": null,\n  \"releaseExcludedPaths\": [\n"
+      }
+    ]
+  },
+  {
+    "path": "package-lock.json",
+    "beforeSha256": "330e00475f5412116427a8b23fd00d2dfa7b02d318ffa92ae08267285fc60eea",
+    "afterSha256": "4f15826760476976668b61d46b30542604ea4d79a988c645279c1687a9e5f5c7",
+    "changes": [
+      {
+        "before": "{\n  \"name\": \"crossmath-game\",\n  \"version\": \"0.5.56\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"crossmath-game\",\n      \"version\": \"0.5.56\",\n      \"dependencies\": {\n        \"@capacitor/android\": \"8.6.0\",\n        \"@capacitor/app\": \"8.1.2\",\n",
+        "after": "{\n  \"name\": \"crossmath-game\",\n  \"version\": \"0.5.57\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"crossmath-game\",\n      \"version\": \"0.5.57\",\n      \"dependencies\": {\n        \"@capacitor/android\": \"8.6.0\",\n        \"@capacitor/app\": \"8.1.2\",\n"
+      }
+    ]
+  },
+  {
+    "path": "package.json",
+    "beforeSha256": "bbae82c8a22e8a634f54b038b82056e6a711eb88a84a442d4734c6b9d9989f7f",
+    "afterSha256": "4d5b58f9ddc71511f558ce248978e42b5257bf63e21db29b54ef5e8b917bb18c",
+    "changes": [
+      {
+        "before": "{\n  \"name\": \"crossmath-game\",\n  \"version\": \"0.5.56\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"engines\": {\n",
+        "after": "{\n  \"name\": \"crossmath-game\",\n  \"version\": \"0.5.57\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"engines\": {\n"
+      }
+    ]
+  },
+  {
+    "path": "src/app/model.ts",
+    "beforeSha256": "de2579eead649ae156f2c61b3746c08c406bd16fccc16f67874134abe6eeb3a3",
+    "afterSha256": "376cfe3a09ab662fe406c13010c21ed987159e375bcd52ec0bd44a7ed8a6d476",
+    "changes": [
+      {
+        "before": "import type {DiscoveryKey} from '../meta/discovery';\nimport {product} from '../product/releaseProfile';\nimport {validateTierAttempt,validateTierJournal} from '../content/freeTiers';\nimport {campaignRoute,validateCampaignPlan} from '../content/campaign47';\nimport type {Campaign47Plan} from '../content/campaign47';\nimport {advanceLeague,joinLeague,leagueEnabled,leagueRows,recordLeagueWin,validateLeague} from '../meta/league';\nimport type {LeagueState} from '../meta/league';\nimport { bucketTurn, challengeUnlockWins, isFreeTrack } from '../content/rotation';\n",
+        "after": "import type {DiscoveryKey} from '../meta/discovery';\nimport {product} from '../product/releaseProfile';\nimport {validateTierAttempt,validateTierJournal} from '../content/freeTiers';\nimport {campaignRoute,previousCampaignRoute,validateCampaignPlan} from '../content/campaign47';\nimport type {Campaign47Plan} from '../content/campaign47';\nimport {validExpansion} from '../content/campaignExpansion';\nimport type {CampaignExpansion} from '../content/campaignExpansion';\nimport {advanceLeague,joinLeague,leagueEnabled,leagueRows,recordLeagueWin,validateLeague} from '../meta/league';\nimport type {LeagueState} from '../meta/league';\nimport { bucketTurn, challengeUnlockWins, isFreeTrack } from '../content/rotation';\n"
+      },
+      {
+        "before": "export interface Save {\n  schemaVersion: 4; revision: number; contentVersion: ContentVersion; balanceVersion: string;\n  campaignPlan?: Campaign47Plan;\n  profile: { id: string; createdAt: string; timeZone: string; coins: number; hintCredits: number;\n    rank: number; xp: number; solvedIds: string[]; campaignCursor: number; fragments: number; paidCardIds: string[] };\n  settings: Settings; attempt: Attempt; result: Completion | null; helpReceipts: Record<string,HelpReceipt>;\n",
+        "after": "export interface Save {\n  schemaVersion: 4; revision: number; contentVersion: ContentVersion; balanceVersion: string;\n  campaignPlan?: Campaign47Plan;\n  campaignExpansion?: CampaignExpansion;\n  profile: { id: string; createdAt: string; timeZone: string; coins: number; hintCredits: number;\n    rank: number; xp: number; solvedIds: string[]; campaignCursor: number; fragments: number; paidCardIds: string[] };\n  settings: Settings; attempt: Attempt; result: Completion | null; helpReceipts: Record<string,HelpReceipt>;\n"
+      },
+      {
+        "before": "  const p=s.profile,a=s.attempt;\n  if (typeof p.id !== 'string' || !p.id || typeof p.createdAt !== 'string' || !Number.isFinite(Date.parse(p.createdAt)) || typeof p.timeZone !== 'string') return fail();\n  try { new Intl.DateTimeFormat('en',{timeZone:p.timeZone}); } catch { return fail(); }\n  if (![p.coins,p.hintCredits,p.xp,p.rank,p.campaignCursor,p.fragments].every(nonnegative) || p.rank<1 || p.xp>=rankThreshold(p.rank) || p.campaignCursor>240 || p.fragments>48) return fail();\n  if (!Array.isArray(p.solvedIds) || new Set(p.solvedIds).size!==p.solvedIds.length || !Array.isArray(p.paidCardIds) || new Set(p.paidCardIds).size!==p.paidCardIds.length || p.paidCardIds.some(id=>!config.cards.some(c=>c.id===id))) return fail();\n  try { for (const id of p.solvedIds) getPuzzle(id); } catch { return fail(); }\n  if (!['light','dark'].includes(s.settings.theme) || !['ru','en'].includes(s.settings.language) || !['sound','vibration','reducedMotion','timerVisible'].every(k=>typeof s.settings[k as keyof Settings]==='boolean')) return fail();\n",
+        "after": "  const p=s.profile,a=s.attempt;\n  if (typeof p.id !== 'string' || !p.id || typeof p.createdAt !== 'string' || !Number.isFinite(Date.parse(p.createdAt)) || typeof p.timeZone !== 'string') return fail();\n  try { new Intl.DateTimeFormat('en',{timeZone:p.timeZone}); } catch { return fail(); }\n  if (![p.coins,p.hintCredits,p.xp,p.rank,p.campaignCursor,p.fragments].every(nonnegative) || p.rank<1 || p.xp>=rankThreshold(p.rank) || p.fragments>48) return fail();\n  if (!Array.isArray(p.solvedIds) || new Set(p.solvedIds).size!==p.solvedIds.length || !Array.isArray(p.paidCardIds) || new Set(p.paidCardIds).size!==p.paidCardIds.length || p.paidCardIds.some(id=>!config.cards.some(c=>c.id===id))) return fail();\n  try { for (const id of p.solvedIds) getPuzzle(id); } catch { return fail(); }\n  if (!['light','dark'].includes(s.settings.theme) || !['ru','en'].includes(s.settings.language) || !['sound','vibration','reducedMotion','timerVisible'].every(k=>typeof s.settings[k as keyof Settings]==='boolean')) return fail();\n"
+      },
+      {
+        "before": "  if(s.settings.avatarIndex!==undefined && (!Number.isInteger(s.settings.avatarIndex)||s.settings.avatarIndex<0||s.settings.avatarIndex>15))delete s.settings.avatarIndex;\n  validateMeta(s);\n  validateRace(s);\n  if(!validateCampaignPlan(s))return fail();\n  if(s.meta.freeProgress && ![s.meta.freeProgress.relax,s.meta.freeProgress.challenge].every(nonnegative)) return fail();\n  validateFreeIssuance(s.meta);\n  if(!validateTierJournal(s.meta))return fail();\n",
+        "after": "  if(s.settings.avatarIndex!==undefined && (!Number.isInteger(s.settings.avatarIndex)||s.settings.avatarIndex<0||s.settings.avatarIndex>15))delete s.settings.avatarIndex;\n  validateMeta(s);\n  validateRace(s);\n  if(!validateCampaignPlan(s)||!validExpansion(s,previousCampaignRoute(s))||p.campaignCursor>campaignRoute(s).length)return fail();\n  if(s.meta.freeProgress && ![s.meta.freeProgress.relax,s.meta.freeProgress.challenge].every(nonnegative)) return fail();\n  validateFreeIssuance(s.meta);\n  if(!validateTierJournal(s.meta))return fail();\n"
+      },
+      {
+        "before": "  if (a.status==='won' && (!isSolved(puzzle,a) || !result || result.attemptId!==a.id || result.puzzleId!==a.puzzleId || result.id!==`win:${a.id}` || !p.solvedIds.includes(a.puzzleId))) return fail();\n  if (a.status!=='won' && result!==null) return fail();\n  if (result) validateReceipt(result,slot);\n  if (result?.campaignFinished !== undefined && (typeof result.campaignFinished!=='boolean' || a.mode!=='campaign' ||\n    p.campaignCursor!==campaignRoute(s).length || result.campaignFinished && campaignRoute(s).at(-1)!==a.puzzleId)) fail();\n  if (result?.dailyTrophyMonth !== undefined) {\n    if (a.mode !== 'daily' || !a.dayKey) return fail();\n    validateDailyTrophyReceipt(result,a.dayKey);\n",
+        "after": "  if (a.status==='won' && (!isSolved(puzzle,a) || !result || result.attemptId!==a.id || result.puzzleId!==a.puzzleId || result.id!==`win:${a.id}` || !p.solvedIds.includes(a.puzzleId))) return fail();\n  if (a.status!=='won' && result!==null) return fail();\n  if (result) validateReceipt(result,slot);\n  if(result?.campaignFinished!==undefined){\n    const route=campaignRoute(s),previous=previousCampaignRoute(s);\n    const currentEnd=p.campaignCursor===route.length&&(!result.campaignFinished||route.at(-1)===a.puzzleId);\n    // A completed legacy campaign can retain its result while the expanded route continues.\n    const previousEnd=s.campaignExpansion?.frozenPrefix===previous.length&&p.campaignCursor>=previous.length\n      &&(result.campaignFinished?previous.at(-1)===a.puzzleId:previous.includes(a.puzzleId));\n    if(typeof result.campaignFinished!=='boolean'||a.mode!=='campaign'||!currentEnd&&!previousEnd)fail();\n  }\n  if (result?.dailyTrophyMonth !== undefined) {\n    if (a.mode !== 'daily' || !a.dayKey) return fail();\n    validateDailyTrophyReceipt(result,a.dayKey);\n"
+      }
+    ]
+  },
+  {
+    "path": "src/app/session.ts",
+    "beforeSha256": "2e51611bd1f255f8db0339ed2b7b6ded4c3ed36196079688c3fea4e58bfad8c3",
+    "afterSha256": "5c04d083f3ad2c80b2e4d53ded4864a26697979c35b29ec7684a60c31ba16d5c",
+    "changes": [
+      {
+        "before": "import type {Attempt} from '../core/types';\nimport {freeTierOffer,issueFreeTier,tierFreePolicy} from '../content/freeTiers';\nimport {product} from '../product/releaseProfile';\nimport {buildCampaignPlan,campaignRoute,plannedPuzzle} from '../content/campaign47';\nimport { disabledMeasurements } from '../analytics/events';\nimport type { Measurements, MeasurementCause, EntrySource } from '../analytics/events';\nimport {joinLeague,leagueEnabled,leagueUpdateDue} from '../meta/league';\n",
+        "after": "import type {Attempt} from '../core/types';\nimport {freeTierOffer,issueFreeTier,tierFreePolicy} from '../content/freeTiers';\nimport {product} from '../product/releaseProfile';\nimport {buildCampaignPlan,campaignRoute,plannedPuzzle,previousCampaignRoute} from '../content/campaign47';\nimport {buildCampaignExpansion} from '../content/campaignExpansion';\nimport { disabledMeasurements } from '../analytics/events';\nimport type { Measurements, MeasurementCause, EntrySource } from '../analytics/events';\nimport {joinLeague,leagueEnabled,leagueUpdateDue} from '../meta/league';\n"
+      },
+      {
+        "before": "      return true;\n    }finally{this.finishWrite();}\n  }\n  async restore(adoptCampaign=false): Promise<void> {\n    this.restoredRaceId??=this.state.meta.starRace?.entry?.id;\n    if(adoptCampaign&&!this.state.campaignPlan){\n      const next=structuredClone(this.state);\n      next.campaignPlan=buildCampaignPlan(next);\n      this.busy=true;\n      try{await this.persist(next,0);}finally{this.finishWrite();}\n      if(endlessEnabled||this.state.meta.activeSlot!=='endless'){this.measureRaceRestore();return;}\n    }\n    if (endlessEnabled || this.state.meta.activeSlot !== 'endless') {\n      if(!adoptCampaign||!this.state.meta.quests||this.hasDayChange()||this.hasLeagueUpdate())await this.refreshDay();\n",
+        "after": "      return true;\n    }finally{this.finishWrite();}\n  }\n  async restore(adoptCampaign=false,expandCampaign=false): Promise<void> {\n    this.restoredRaceId??=this.state.meta.starRace?.entry?.id;\n    if(adoptCampaign&&!this.state.campaignPlan||expandCampaign&&!this.state.campaignExpansion){\n      const next=structuredClone(this.state);\n      if(adoptCampaign&&!next.campaignPlan)next.campaignPlan=buildCampaignPlan(next);\n      if(expandCampaign&&!next.campaignExpansion){\n        const expanded=buildCampaignExpansion(next,previousCampaignRoute(next));\n        if(expanded)next.campaignExpansion=expanded;\n      }\n      if(!this.state.campaignPlan&&next.campaignPlan||!this.state.campaignExpansion&&next.campaignExpansion){\n        this.busy=true;\n        try{await this.persist(next,0);}finally{this.finishWrite();}\n        if(endlessEnabled||this.state.meta.activeSlot!=='endless'){this.measureRaceRestore();return;}\n      }\n    }\n    if (endlessEnabled || this.state.meta.activeSlot !== 'endless') {\n      if(!adoptCampaign||!this.state.meta.quests||this.hasDayChange()||this.hasLeagueUpdate())await this.refreshDay();\n"
+      }
+    ]
+  },
+  {
+    "path": "src/content/campaign47.ts",
+    "beforeSha256": "a351160c6819c8ef9838bd870eb4803cbd33f4c37efaa2be571cc6e40ca8a65a",
+    "afterSha256": "0ba1962560c7b6dbbfc099c9615413498c7e29bf1d151011d0a700ab7438afdd",
+    "changes": [
+      {
+        "before": "const tiers=canonical.map(id=>getPuzzle(id).difficulty);\nconst heavy=(tier:Difficulty|undefined):boolean=>tier==='hard'||tier==='expert';\n\nexport function campaignRoute(save:Save):readonly string[] {\n  const plan=save.campaignPlan;\n  return plan&&'ids' in plan?plan.ids:campaignSequence(save.contentVersion);\n}\nexport function campaignLevel(save:Save,id:string):number {\n  return campaignRoute(save).indexOf(id)+1 || getPuzzle(id).campaignPosition;\n",
+        "after": "const tiers=canonical.map(id=>getPuzzle(id).difficulty);\nconst heavy=(tier:Difficulty|undefined):boolean=>tier==='hard'||tier==='expert';\n\nexport function previousCampaignRoute(save:Save):readonly string[] {\n  const plan=save.campaignPlan;\n  return plan&&'ids' in plan?plan.ids:campaignSequence(save.contentVersion);\n}\nexport function campaignRoute(save:Save):readonly string[] {\n  return save.campaignExpansion?.ids??previousCampaignRoute(save);\n}\nexport function campaignLevel(save:Save,id:string):number {\n  return campaignRoute(save).indexOf(id)+1 || getPuzzle(id).campaignPosition;\n"
+      }
+    ]
+  },
+  {
+    "path": "src/content/catalog.ts",
+    "beforeSha256": "76fd7caee2ca456227b7c6285603c84ec0eeadbfa2d2c0363c9484bc492e5b63",
+    "afterSha256": "2cb44281a501b581b6526f5b9802fa979892d7d294bf545f26a6897a06efab22",
+    "changes": [
+      {
+        "before": "import additionalRaw from './additionalBoards.json';\nimport tunedBoards from '../../docs/spec/product/content_v2/boards.json';\nimport { bankIndex, buckets, bucketTurn } from './rotation';\nimport type { ContentVersion, FreeTrack } from './rotation';\n",
+        "after": "import additionalRaw from './additionalBoards.json';\nimport expansionRaw from './expansionBoards.json';\nimport tunedBoards from '../../docs/spec/product/content_v2/boards.json';\nimport { bankIndex, buckets, bucketTurn } from './rotation';\nimport type { ContentVersion, FreeTrack } from './rotation';\n"
+      },
+      {
+        "before": "export const referenceBoards: readonly Puzzle[] = deepFreeze(newBank);\nexport const additionalBoards:readonly Puzzle[]=deepFreeze(additionalRaw.map(parsePuzzle));\nif(additionalBoards.length!==90||new Set(additionalBoards.map(p=>p.puzzleId)).size!==90)throw Error('Incomplete additional bank');\nconst byId = new Map([...boards, ...referenceBoards,...additionalBoards].map(puzzle => [puzzle.puzzleId, puzzle]));\nconst latestCampaign = deepFreeze(tunedCampaign);\nexport const campaignSequence = (version: ContentVersion): readonly string[] => version === 'content-v2' ? latestCampaign : routes.campaignSequence;\nexport const freeTrackPuzzle = (track: FreeTrack, index: number): Puzzle => trackPuzzle(track, index);\n",
+        "after": "export const referenceBoards: readonly Puzzle[] = deepFreeze(newBank);\nexport const additionalBoards:readonly Puzzle[]=deepFreeze(additionalRaw.map(parsePuzzle));\nif(additionalBoards.length!==90||new Set(additionalBoards.map(p=>p.puzzleId)).size!==90)throw Error('Incomplete additional bank');\nexport const expansionBoards:readonly Puzzle[]=deepFreeze(expansionRaw.map(parsePuzzle));\nconst byId = new Map([...boards,...referenceBoards,...additionalBoards,...expansionBoards].map(puzzle => [puzzle.puzzleId, puzzle]));\nif(expansionBoards.length!==700||expansionBoards.some(p=>p.contentVersion!==4||p.bucket==='daily')||byId.size!==1305)throw Error('Incomplete expansion bank');\nconst latestCampaign = deepFreeze(tunedCampaign);\nexport const campaignSequence = (version: ContentVersion): readonly string[] => version === 'content-v2' ? latestCampaign : routes.campaignSequence;\nexport const freeTrackPuzzle = (track: FreeTrack, index: number): Puzzle => trackPuzzle(track, index);\n"
+      }
+    ]
+  },
+  {
+    "path": "src/content/freeIssuance.ts",
+    "beforeSha256": "55ffc9eb7e78d8a6e0237d142d3c691c64d12a566387b1098bdd07226dfc1190",
+    "afterSha256": "1d0c922f3f0c12df2229f49b9ec9c418c9bb8e17c4244e64554a4835b43dc737",
+    "changes": [
+      {
+        "before": "export type FreeIssuance = Partial<Record<FreeTrack, TrackIssuance>>;\n\nconst shapes = new WeakMap<Puzzle, string>();\nconst shapeWindow = 3;\n\n/** Canonical numeric-cell locations modulo translation, rotation and reflection. */\nexport function boardShape(puzzle: Puzzle): string {\n",
+        "after": "export type FreeIssuance = Partial<Record<FreeTrack, TrackIssuance>>;\n\nconst shapes = new WeakMap<Puzzle, string>();\nconst numberMix = new WeakMap<Puzzle, {ones:number; group:string}>();\nconst shapeWindow = 3;\nconst numberWindow = 19;\n\nexport function puzzleOnes(puzzle:Puzzle):number {\n  return numericMix(puzzle).ones;\n}\n\nfunction numericMix(puzzle:Puzzle):{ones:number;group:string} {\n  const cached=numberMix.get(puzzle);\n  if(cached)return cached;\n  const ones=puzzle.tray.filter(n=>n===1).length+puzzle.cells.filter(c=>c.given===1).length;\n  const mix={ones,group:`${puzzle.contentVersion===4?'expansion':'original'}:${Math.min(2,ones)}`};\n  numberMix.set(puzzle,mix);\n  return mix;\n}\n\n/** Canonical numeric-cell locations modulo translation, rotation and reflection. */\nexport function boardShape(puzzle: Puzzle): string {\n"
+      },
+      {
+        "before": "  const eligible = unsolved.length ? unsolved : pool;\n  const count = (puzzle:Puzzle)=>issued[puzzle.puzzleId]?.count ?? 0;\n  const seenShapes = new Map<string,number>();\n  for (const [id,entry] of Object.entries(issued)) {\n    const shape=boardShape(getPuzzle(id));\n    seenShapes.set(shape,Math.max(seenShapes.get(shape)??-1,entry.lastIndex));\n  }\n  const lastShape = (puzzle:Puzzle)=>seenShapes.get(boardShape(puzzle)) ?? -Infinity;\n  const freshShapes=exactTier?eligible.filter(puzzle=>index-lastShape(puzzle)>2):[];\n",
+        "after": "  const eligible = unsolved.length ? unsolved : pool;\n  const count = (puzzle:Puzzle)=>issued[puzzle.puzzleId]?.count ?? 0;\n  const seenShapes = new Map<string,number>();\n  const recentNumbers=new Map<string,number>();\n  let recentCount=0;\n  for (const [id,entry] of Object.entries(issued)) {\n    const puzzle=getPuzzle(id);\n    const shape=boardShape(puzzle);\n    seenShapes.set(shape,Math.max(seenShapes.get(shape)??-1,entry.lastIndex));\n    if(exactTier&&entry.lastIndex>=index-numberWindow&&entry.lastIndex<index){\n      const {group}=numericMix(puzzle);\n      recentNumbers.set(group,(recentNumbers.get(group)??0)+1);\n      recentCount++;\n    }\n  }\n  const lastShape = (puzzle:Puzzle)=>seenShapes.get(boardShape(puzzle)) ?? -Infinity;\n  const freshShapes=exactTier?eligible.filter(puzzle=>index-lastShape(puzzle)>2):[];\n"
+      },
+      {
+        "before": "  }\n  const size = (puzzle:Puzzle)=>frequency.get(boardShape(puzzle))!;\n  const last = (puzzle:Puzzle)=>issued[puzzle.puzzleId]?.lastIndex ?? -1;\n  return candidates.sort((a,b)=>size(b)-size(a) || last(a)-last(b) || (exactTier?0:b.campaignPosition-a.campaignPosition) ||\n    (a.puzzleId < b.puzzleId ? -1 : Number(a.puzzleId > b.puzzleId)))[0];\n}\n\n",
+        "after": "  }\n  const size = (puzzle:Puzzle)=>frequency.get(boardShape(puzzle))!;\n  const last = (puzzle:Puzzle)=>issued[puzzle.puzzleId]?.lastIndex ?? -1;\n  const stock=new Map<string,number>();\n  if(exactTier)for(const puzzle of eligible){\n    const {group}=numericMix(puzzle);\n    stock.set(group,(stock.get(group)??0)+1);\n  }\n  const missing=(puzzle:Puzzle):number=>{\n    if(!exactTier)return 0;\n    const {group}=numericMix(puzzle);\n    return (recentCount+1)*(stock.get(group)??0)/eligible.length-(recentNumbers.get(group)??0);\n  };\n  return candidates.sort((a,b)=>missing(b)-missing(a) || size(b)-size(a) || last(a)-last(b) || (exactTier?0:b.campaignPosition-a.campaignPosition) ||\n    (a.puzzleId < b.puzzleId ? -1 : Number(a.puzzleId > b.puzzleId)))[0];\n}\n\n"
+      }
+    ]
+  },
+  {
+    "path": "src/content/freeTiers.ts",
+    "beforeSha256": "931761ef321f283a6159cbeec2601dca60a17984178fcdceb2c7d94fa250a018",
+    "afterSha256": "5b5ff71303a0ec83e746e2fff9c87a8c7f3dcb482b44bf08f3184bbfc7370b1e",
+    "changes": [
+      {
+        "before": "import type {Save} from '../app/model';\nimport type {Attempt,Difficulty} from '../core/types';\nimport type {MetaState,Offer} from '../meta/types';\nimport {boards,referenceBoards,additionalBoards,getPuzzle,config,routes} from './catalog';\nimport {selectPilotPuzzle} from './freeIssuance';\n\nexport const freeTiers=['easy','standard','hard','expert'] as const;\nexport const tierFreePolicy='tier-v1' as const;\nconst ftue=new Set(routes.campaignSequence.slice(0,5));\nconst pools=Object.fromEntries(freeTiers.map(tier=>[tier,[...boards,...referenceBoards,...additionalBoards]\n  .filter(p=>p.difficulty===tier&&p.bucket!=='daily'&&!ftue.has(p.puzzleId))\n  .sort((a,b)=>a.puzzleId.localeCompare(b.puzzleId))]));\nconst poolIds=Object.fromEntries(freeTiers.map(tier=>[tier,new Set(pools[tier]!.map(p=>p.puzzleId))]));\n",
+        "after": "import type {Save} from '../app/model';\nimport type {Attempt,Difficulty} from '../core/types';\nimport type {MetaState,Offer} from '../meta/types';\nimport {boards,referenceBoards,additionalBoards,expansionBoards,getPuzzle,config,routes} from './catalog';\nimport {selectPilotPuzzle} from './freeIssuance';\n\nexport const freeTiers=['easy','standard','hard','expert'] as const;\nexport const tierFreePolicy='tier-v1' as const;\nconst ftue=new Set(routes.campaignSequence.slice(0,5));\nconst pools=Object.fromEntries(freeTiers.map(tier=>[tier,[...boards,...referenceBoards,...additionalBoards,...expansionBoards]\n  .filter(p=>p.difficulty===tier&&p.bucket!=='daily'&&!ftue.has(p.puzzleId))\n  .sort((a,b)=>a.puzzleId.localeCompare(b.puzzleId))]));\nconst poolIds=Object.fromEntries(freeTiers.map(tier=>[tier,new Set(pools[tier]!.map(p=>p.puzzleId))]));\n"
+      },
+      {
+        "before": "\nexport function freeTierOffer(save:Save,tier:Difficulty):Offer|undefined {\n  if(save.profile.solvedIds.length<config.unlockProposal.freePlayAfterNewWins)return;\n  const history=save.meta.freeTierIssuance?.tiers[tier];\n  const id=selectPilotPuzzle(pools[tier]!,save.profile.solvedIds,history?.nextIndex??0,history?.issued??{},true)?.puzzleId;\n  return id?{mode:'free',puzzleId:id,freeTier:tier}:undefined;\n",
+        "after": "\nexport function freeTierOffer(save:Save,tier:Difficulty):Offer|undefined {\n  if(save.profile.solvedIds.length<config.unlockProposal.freePlayAfterNewWins)return;\n  const quest=save.meta.quests;\n  if(save.campaignExpansion&&quest?.slots.some(slot=>!slot.paid)){\n    const witness=quest.witness.find(offer=>offer.mode==='free'&&offer.freeTier===tier&&poolIds[tier]!.has(offer.puzzleId)\n      &&!save.meta.contributedIds.includes(offer.puzzleId)&&!offer.requiresSolved?.some(id=>!save.profile.solvedIds.includes(id)));\n    if(witness)return witness;\n  }\n  const history=save.meta.freeTierIssuance?.tiers[tier];\n  const id=selectPilotPuzzle(pools[tier]!,save.profile.solvedIds,history?.nextIndex??0,history?.issued??{},true)?.puzzleId;\n  return id?{mode:'free',puzzleId:id,freeTier:tier}:undefined;\n"
+      }
+    ]
+  },
+  {
+    "path": "src/content/validator.ts",
+    "beforeSha256": "a67f968662e5c99509cc2797d678637dad4fcfc98fdafba7596888f0985c7d27",
+    "afterSha256": "1edcc80bd90507fcfafe44b363db8ea9afc1ac67952cbcd291e3ad7db8b86953",
+    "changes": [
+      {
+        "before": "const record = (v: unknown): v is Record<string,unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);\nexport function parsePuzzle(input: unknown): Puzzle {\n  requireThat(record(input),'Puzzle must be an object');\n  requireThat(typeof input.puzzleId === 'string' && /^cm-own-0[123]-\\d{3}$/.test(input.puzzleId),'Invalid puzzle ID');\n  requireThat((input.contentVersion === 1 || input.contentVersion === 2 || input.contentVersion === 3) && input.puzzleId.startsWith(`cm-own-0${input.contentVersion}-`) && input.rulesetVersion === 'cm-integer-1','Unsupported content/rules version');\n  requireThat(['easy','standard','hard','expert'].includes(String(input.difficulty)),'Invalid difficulty');\n  requireThat(input.contentVersion === 1 ? input.bucket === undefined : buckets.includes(input.bucket as Bucket), 'Invalid bucket');\n  const bound = input.contentVersion !== 1 ? 13 : 11;\n",
+        "after": "const record = (v: unknown): v is Record<string,unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);\nexport function parsePuzzle(input: unknown): Puzzle {\n  requireThat(record(input),'Puzzle must be an object');\n  requireThat(typeof input.puzzleId === 'string' && /^cm-own-(?:0[123]-\\d{3}|04-\\d{4})$/.test(input.puzzleId),'Invalid puzzle ID');\n  requireThat((input.contentVersion === 1 || input.contentVersion === 2 || input.contentVersion === 3 || input.contentVersion === 4) && input.puzzleId.startsWith(`cm-own-0${input.contentVersion}-`) && input.rulesetVersion === 'cm-integer-1','Unsupported content/rules version');\n  requireThat(['easy','standard','hard','expert'].includes(String(input.difficulty)),'Invalid difficulty');\n  requireThat(input.contentVersion === 1 ? input.bucket === undefined : buckets.includes(input.bucket as Bucket), 'Invalid bucket');\n  const bound = input.contentVersion !== 1 ? 13 : 11;\n"
+      }
+    ]
+  },
+  {
+    "path": "src/help/reveal.ts",
+    "beforeSha256": "1fa3338dfa4184d79ec10bb065e027ca43438d1bc7cefda33c1702c7d1035be6",
+    "afterSha256": "c156c3ef35f4e210ea95bae49fc00570f19673c741ea0d3560085eefa369d0e2",
+    "changes": [
+      {
+        "before": "import answers from '../../docs/spec/product/content_v09/author_solutions.json';\n// Frozen public IDs only: no laboratory catalog or answer dependency in Explain.\nimport additionalAnswers from '../content/additionalAnswers.json';\nimport { cellValue, tokenValue } from '../core/types';\nimport type { Attempt, Layout, Puzzle } from '../core/types';\nimport type { HintPlan } from './logic';\nconst solutions: Readonly<Record<string,{answer:number[]}>> = {...answers, ...newAnswers, ...additionalAnswers};\n\nfunction revealReturns(p: Puzzle, a: Attempt, target: number, answer: readonly number[]): number[] | null {\n  const value = answer[target];\n",
+        "after": "import answers from '../../docs/spec/product/content_v09/author_solutions.json';\n// Frozen public IDs only: no laboratory catalog or answer dependency in Explain.\nimport additionalAnswers from '../content/additionalAnswers.json';\nimport expansionAnswers from '../content/expansionAnswers.json';\nimport { cellValue, tokenValue } from '../core/types';\nimport type { Attempt, Layout, Puzzle } from '../core/types';\nimport type { HintPlan } from './logic';\nconst solutions: Readonly<Record<string,{answer:number[]}>> = {...answers, ...newAnswers, ...additionalAnswers, ...expansionAnswers};\n\nfunction revealReturns(p: Puzzle, a: Attempt, target: number, answer: readonly number[]): number[] | null {\n  const value = answer[target];\n"
+      }
+    ]
+  },
+  {
+    "path": "src/main.ts",
+    "beforeSha256": "d354b6995229f8f6c32463c60f0b701d30ff2987ce386366149180fca6af8b6c",
+    "afterSha256": "01d95e2e46c563845b354df680750e77458e18f3709eb676daa19f1cdd8c440c",
+    "changes": [
+      {
+        "before": "  }\n  const state=await repository.load();language=state.settings.language;startup.mark('storageReady');\n  const session=new GameSession(state,repository,()=>crypto.randomUUID());\n  await session.restore(product.candidate);\n  let resolveFrame!:()=>void;const frame=new Promise<void>(resolve=>{resolveFrame=resolve;});\n  const size=()=>{const r=root.getBoundingClientRect(),dpr=getRenderPixelRatio();return{cssWidth:Math.max(1,r.width),cssHeight:Math.max(1,r.height),dpr};};\n  const initial=size();\n",
+        "after": "  }\n  const state=await repository.load();language=state.settings.language;startup.mark('storageReady');\n  const session=new GameSession(state,repository,()=>crypto.randomUUID());\n  await session.restore(product.candidate,product.candidate);\n  let resolveFrame!:()=>void;const frame=new Promise<void>(resolve=>{resolveFrame=resolve;});\n  const size=()=>{const r=root.getBoundingClientRect(),dpr=getRenderPixelRatio();return{cssWidth:Math.max(1,r.width),cssHeight:Math.max(1,r.height),dpr};};\n  const initial=size();\n"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/gameUi.ts",
+    "beforeSha256": "0864e7dac39c7892ff2d1be213597893c626b0af3a417686fc25735e24e75dbf",
+    "afterSha256": "ae9fd5ffef38f674cb90e64cbd685654d19c81abafa2f4f7956cdccf524b8d99",
+    "changes": [
+      {
+        "before": "    $('pause').setAttribute('aria-label', pauseLabel);\n    const band=difficultyLabel(p.difficulty,this.language);\n    const level=campaignLevel(s,p.puzzleId);\n    const planned=s.campaignPlan&&'ids' in s.campaignPlan;\n    const run = s.career.run;\n    $('level').textContent = a.mode === 'daily' ? dailyName(this.language)\n      : a.mode === 'free' ? a.freeTrack&&!product.candidate ? trackName(this.language, a.freeTrack) : this.t('Свободная игра', 'Free Play')\n",
+        "after": "    $('pause').setAttribute('aria-label', pauseLabel);\n    const band=difficultyLabel(p.difficulty,this.language);\n    const level=campaignLevel(s,p.puzzleId);\n    const planned=!!s.campaignExpansion||s.campaignPlan&&'ids' in s.campaignPlan;\n    const run = s.career.run;\n    $('level').textContent = a.mode === 'daily' ? dailyName(this.language)\n      : a.mode === 'free' ? a.freeTrack&&!product.candidate ? trackName(this.language, a.freeTrack) : this.t('Свободная игра', 'Free Play')\n"
+      }
+    ]
+  }
+]

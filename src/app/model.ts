@@ -3,8 +3,10 @@ import {discoveryAvailable,discoveryKeys} from '../meta/discovery';
 import type {DiscoveryKey} from '../meta/discovery';
 import {product} from '../product/releaseProfile';
 import {validateTierAttempt,validateTierJournal} from '../content/freeTiers';
-import {campaignRoute,validateCampaignPlan} from '../content/campaign47';
+import {campaignRoute,previousCampaignRoute,validateCampaignPlan} from '../content/campaign47';
 import type {Campaign47Plan} from '../content/campaign47';
+import {validExpansion} from '../content/campaignExpansion';
+import type {CampaignExpansion} from '../content/campaignExpansion';
 import {advanceLeague,joinLeague,leagueEnabled,leagueRows,recordLeagueWin,validateLeague} from '../meta/league';
 import type {LeagueState} from '../meta/league';
 import { bucketTurn, challengeUnlockWins, isFreeTrack } from '../content/rotation';
@@ -48,6 +50,7 @@ export interface HelpReceipt { outcome: HelpOutcome; kind: 'explain' | 'reveal';
 export interface Save {
   schemaVersion: 4; revision: number; contentVersion: ContentVersion; balanceVersion: string;
   campaignPlan?: Campaign47Plan;
+  campaignExpansion?: CampaignExpansion;
   profile: { id: string; createdAt: string; timeZone: string; coins: number; hintCredits: number;
     rank: number; xp: number; solvedIds: string[]; campaignCursor: number; fragments: number; paidCardIds: string[] };
   settings: Settings; attempt: Attempt; result: Completion | null; helpReceipts: Record<string,HelpReceipt>;
@@ -173,7 +176,7 @@ export function decodeSave(input: unknown): Save {
   const p=s.profile,a=s.attempt;
   if (typeof p.id !== 'string' || !p.id || typeof p.createdAt !== 'string' || !Number.isFinite(Date.parse(p.createdAt)) || typeof p.timeZone !== 'string') return fail();
   try { new Intl.DateTimeFormat('en',{timeZone:p.timeZone}); } catch { return fail(); }
-  if (![p.coins,p.hintCredits,p.xp,p.rank,p.campaignCursor,p.fragments].every(nonnegative) || p.rank<1 || p.xp>=rankThreshold(p.rank) || p.campaignCursor>240 || p.fragments>48) return fail();
+  if (![p.coins,p.hintCredits,p.xp,p.rank,p.campaignCursor,p.fragments].every(nonnegative) || p.rank<1 || p.xp>=rankThreshold(p.rank) || p.fragments>48) return fail();
   if (!Array.isArray(p.solvedIds) || new Set(p.solvedIds).size!==p.solvedIds.length || !Array.isArray(p.paidCardIds) || new Set(p.paidCardIds).size!==p.paidCardIds.length || p.paidCardIds.some(id=>!config.cards.some(c=>c.id===id))) return fail();
   try { for (const id of p.solvedIds) getPuzzle(id); } catch { return fail(); }
   if (!['light','dark'].includes(s.settings.theme) || !['ru','en'].includes(s.settings.language) || !['sound','vibration','reducedMotion','timerVisible'].every(k=>typeof s.settings[k as keyof Settings]==='boolean')) return fail();
@@ -181,7 +184,7 @@ export function decodeSave(input: unknown): Save {
   if(s.settings.avatarIndex!==undefined && (!Number.isInteger(s.settings.avatarIndex)||s.settings.avatarIndex<0||s.settings.avatarIndex>15))delete s.settings.avatarIndex;
   validateMeta(s);
   validateRace(s);
-  if(!validateCampaignPlan(s))return fail();
+  if(!validateCampaignPlan(s)||!validExpansion(s,previousCampaignRoute(s))||p.campaignCursor>campaignRoute(s).length)return fail();
   if(s.meta.freeProgress && ![s.meta.freeProgress.relax,s.meta.freeProgress.challenge].every(nonnegative)) return fail();
   validateFreeIssuance(s.meta);
   if(!validateTierJournal(s.meta))return fail();
@@ -253,8 +256,14 @@ export function decodeSave(input: unknown): Save {
   if (a.status==='won' && (!isSolved(puzzle,a) || !result || result.attemptId!==a.id || result.puzzleId!==a.puzzleId || result.id!==`win:${a.id}` || !p.solvedIds.includes(a.puzzleId))) return fail();
   if (a.status!=='won' && result!==null) return fail();
   if (result) validateReceipt(result,slot);
-  if (result?.campaignFinished !== undefined && (typeof result.campaignFinished!=='boolean' || a.mode!=='campaign' ||
-    p.campaignCursor!==campaignRoute(s).length || result.campaignFinished && campaignRoute(s).at(-1)!==a.puzzleId)) fail();
+  if(result?.campaignFinished!==undefined){
+    const route=campaignRoute(s),previous=previousCampaignRoute(s);
+    const currentEnd=p.campaignCursor===route.length&&(!result.campaignFinished||route.at(-1)===a.puzzleId);
+    // A completed legacy campaign can retain its result while the expanded route continues.
+    const previousEnd=s.campaignExpansion?.frozenPrefix===previous.length&&p.campaignCursor>=previous.length
+      &&(result.campaignFinished?previous.at(-1)===a.puzzleId:previous.includes(a.puzzleId));
+    if(typeof result.campaignFinished!=='boolean'||a.mode!=='campaign'||!currentEnd&&!previousEnd)fail();
+  }
   if (result?.dailyTrophyMonth !== undefined) {
     if (a.mode !== 'daily' || !a.dayKey) return fail();
     validateDailyTrophyReceipt(result,a.dayKey);
