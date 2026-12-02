@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
@@ -50,7 +51,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Verify and extract the exact packaged web files
         run: |
-          git diff --exit-code 643b0bc9cc7e334cd2ed33c6173aadcf2999cee4 -- src android package.json package-lock.json android-project.json
+          git diff --exit-code 643b0bc9cc7e334cd2ed33c6173aadcf2999cee4 -- src native index.html vite.config.ts package.json package-lock.json android-project.json
           apk="$(find .ci-native -name app-releaseCheck.apk -print -quit)"
           printf '%s  %s\n' 6b87dd0116050ab0dc971b81ad4a4250ee6dccc0c79021245d2e96a521a91830 "$apk" | sha256sum -c -
           python3 - "$apk" <<'PYTHON'
