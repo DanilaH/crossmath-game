@@ -37,7 +37,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
-          run-id: ${{ inputs.apk_run_id }}
+          run-id: ${{ env.APK_RUN_ID }}
           github-token: ${{ github.token }}
           path: .ci-native
       - name: Verify both APKs before provisioning the emulator
