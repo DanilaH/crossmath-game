@@ -168,6 +168,20 @@ html[data-host="browser"] body.in-play #shell {
 
 .board-scroll .cell.empty { touch-action: pan-x pan-y; }
 
+.board-more {
+  position:absolute;
+  inset:auto 0 0 auto;
+  z-index:2;
+  padding:2px 5px;
+  border-radius:5px;
+  background:var(--play-panel);
+  color:var(--play-ink);
+  box-shadow:0 1px 3px #0003;
+  font-size:10px;
+  font-weight:700;
+  pointer-events:none;
+}
+
 .board {
   --board-face: calc(var(--step) - 4px);
   --board-inset: calc((var(--hit) - var(--step)) / 2);
@@ -293,6 +307,12 @@ body.dark .impact-cracks { stroke:#a5b099; }
 .board :is(.tile, .given).two-digit {
   /* Leave room for a wider system font and both chip borders. */
   font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .68));
+}
+
+.board :is(.tile, .given).three-digit {
+  font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .62));
+  letter-spacing:-.035em;
+  font-feature-settings:"pnum";
 }
 
 .tile {

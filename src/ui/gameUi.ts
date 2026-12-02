@@ -142,8 +142,8 @@ export class GameUi {
       ...(this.reminders?{reminderChoice:choice=>this.chooseDailyReminder(choice)}:{}),
       joinLeague:()=>{this.run(async()=>({committed:await session.enterLeague()}));},
       navigate:(screen,history,today)=>this.navigate(screen,history,today),campaign:()=>this.open((_,time)=>session.openCampaign(time),'campaign'),
-      trophy:month=>this.run(async time=>({committed:await session.navigate('calendar',time,month)}),()=>{this.leaveModal();window.scrollTo(0,0);requestAnimationFrame(()=>$('month-trophy')?.focus({preventScroll:true}));}),
-      newGame:choice=>this.chooseNewGame(choice),selectDay:day=>this.selectDay(day),discover:()=>this.saveVisibleDiscoveries(),
+      trophy:(month,focus)=>this.run(async time=>({committed:await session.navigate('calendar',time,month)}),()=>{this.leaveModal();window.scrollTo(0,0);this.focusCalendar(focus,$('month-trophy'));}),
+      newGame:choice=>this.chooseNewGame(choice),selectDay:(day,focus)=>this.selectDay(day,focus),discover:()=>this.saveVisibleDiscoveries(),
       free:track=>this.openFree(track),freeTier:tier=>this.openFreeTier(tier),resumeFree:()=>this.resumeFree(),daily:day=>this.open((_,time)=>session.openDaily(day,time),'daily'),
       endless:()=>this.open((_,time)=>session.openEndless(time),'endless'),offer:(offer,repeat)=>this.openOffer(offer,repeat),
       quest:index=>{
@@ -383,13 +383,16 @@ export class GameUi {
     if(discoveries)await this.session.acknowledgeDiscovery(discoveries.id,discoveries.keys);
   }
   private saveVisibleDiscoveries():Promise<void>{return this.writeDiscoveries(this.visibleDiscoveries());}
-  private selectDay(day:string):void {
-    this.run(async()=>({committed:await this.session.selectDailyDay(day)}),()=>{
-      requestAnimationFrame(()=> {
-        const play=$<HTMLButtonElement>('daily-play');
-        navigationFocus(play?.disabled?$('tab-calendar'):play);
-      });
+  private focusCalendar(id?:string,fallback?:HTMLElement):void {
+    requestAnimationFrame(()=>{
+      if(this.session.state.meta.screen!=='calendar')return;
+      const target=id?document.getElementById(id):fallback??document.getElementById('daily-play');
+      const usable=target&&!(target instanceof HTMLButtonElement&&target.disabled);
+      navigationFocus(usable?target:id?$('calendar-month'):$('tab-calendar'),{preventScroll:!!id||!usable});
     });
+  }
+  private selectDay(day:string,focus?:string):void {
+    this.run(async()=>({committed:await this.session.selectDailyDay(day)}),()=>this.focusCalendar(focus));
   }
   private chooseNewGame(choice:NewGameChoice):void {
     if (this.busy||this.session.writing||this.saveFailed) return;
@@ -826,15 +829,17 @@ export class GameUi {
     secondary.disabled=unavailable||fallback||!neutral&&!this.revealPlan;
     const dialog=$<HTMLDialogElement>('help-dialog');
     dialog.classList.toggle('help-short',missingCoins>0);
-    const actionLabel=fallback?this.t('Поставить правильное число','Place the correct number'):this.t('Подсказать ход','Suggest a move');
+    const revealLabel=this.t('Поставить без объяснения','Place without explaining');
+    const actionLabel=fallback?revealLabel:this.t('Поставить и объяснить','Place and explain');
     text($('help-action'),actionLabel);
     attr(primary,'aria-label',actionLabel+' · '+priceLabel);
-    attr(secondary,'aria-label',this.t('Поставить число без объяснения','Place a number without explaining')+' · '+priceLabel);
+    attr(secondary,'aria-label',revealLabel+' · '+priceLabel);
     const description=this.helpError||(!outcome?this.t('Ищем ход…','Looking for a move…')
-      :outcome==='ready'?this.t('Поставим число и покажем почему','Place a number and see why')
+      :outcome==='ready'?''
       :neutral?this.t('Нет доступной подсказки','No hint available')
       :outcome==='incompatible_position'?this.t('Проверьте числа на поле','Check the numbers on the board')
       :this.revealPlan?this.t('Не нашли объяснение','No explanation found'):this.t('Нет доступной подсказки','No hint available'));
+    $('help-description').hidden=!description;
     text($('help-description'),description);
     const count=neutral?0:this.revealPlan?.returns.length??0;
     $('help-warning').hidden=!count;
@@ -974,7 +979,7 @@ export class GameUi {
       text(label,this.t(ru,en));
       const eligible=s.meta.screen==='play'&&(kind==='hint'?a.status==='playing':a.mode==='daily'&&a.status==='out-of-lives'&&!s.ads.continued[a.id]);
       const available=this.ads?.rewardAvailable(kind)??false;
-      button.hidden=!available&&!(product.demoCommerce&&eligible&&this.ads);
+      button.hidden=!available&&!(product.demoCommerce&&eligible&&this.ads?.supportsReward(kind));
       button.disabled=!available||this.busy||this.session.writing||this.saveFailed;
       if(product.demoCommerce&&eligible&&!available)text(label,this.t(ru+' · недоступно',en+' · unavailable'));
     }
@@ -1066,7 +1071,7 @@ export class GameUi {
     $('pause').setAttribute('aria-label', pauseLabel);
     const band=difficultyLabel(p.difficulty,this.language);
     const level=campaignLevel(s,p.puzzleId);
-    const planned=s.campaignPlan&&'ids' in s.campaignPlan;
+    const planned=!!s.campaignExpansion||s.campaignPlan&&'ids' in s.campaignPlan;
     const run = s.career.run;
     $('level').textContent = a.mode === 'daily' ? dailyName(this.language)
       : a.mode === 'free' ? a.freeTrack&&!product.candidate ? trackName(this.language, a.freeTrack) : this.t('Свободная игра', 'Free Play')
@@ -1141,6 +1146,9 @@ export class GameUi {
         :endless?this.t('Этап пройден','Stage cleared')
         :a.mode==='daily'?(s.result?.dailyStreakCount?this.t(`Задача дня · серия ${quantity(this.language,s.result.dailyStreakCount,'day')}`,`Daily · ${s.result.dailyStreakCount}-day streak`):(formattedDate??this.t('Задача дня решена','Daily challenge solved')))
         :a.mode==='campaign'?this.t(`Поле ${level} пройдено`,`Board ${level} complete`):product.candidate&&a.mode==='free'?`${this.t('Поле решено','Board solved')} · ${band}`:this.t('Поле решено','Board solved');
+      const previous=a.history.at(-1)?.placements;
+      const lastEquation=previous?p.equations.findIndex(eq=>eq.cells.some(id=>a.placements[id]!==previous[id])):-1;
+      text($('result-equation'),equationText(p,a,Math.max(0,lastEquation)));
       const nextPosition=s.profile.campaignCursor+1;
       next.textContent = a.mode === 'daily' ? this.t('В календарь', 'Back to calendar')
         : endless ? this.t('Следующий этап', 'Next stage')
@@ -1148,11 +1156,17 @@ export class GameUi {
           ? this.t(`Продолжить кампанию · Поле ${nextPosition}`,`Continue campaign · Board ${nextPosition}`)
           : this.t('Следующее поле', 'Next board');
       const nextId=a.mode==='campaign'&&!campaignClosed&&planned?campaignRoute(s)[nextPosition-1]:undefined;
+      const nextDetail=$('next-board-detail');
+      nextDetail.hidden=!nextId;
       if(nextId){
         const tier=getPuzzle(nextId).difficulty;
         next.dataset.nextDifficulty=tier;
-        text(next,`${this.t('Следующее поле','Next board')} · ${nextPosition} · ${difficultyLabel(tier,this.language)}`);
-      }else delete next.dataset.nextDifficulty;
+        text(next,this.t('Следующее поле','Next board'));
+        text(nextDetail,this.t(`Поле ${nextPosition}`,`Board ${nextPosition}`)+` · ${difficultyLabel(tier,this.language)}`);
+      }else{
+        delete next.dataset.nextDifficulty;
+        text(nextDetail,'');
+      }
       next.hidden = campaignClosed;
       next.disabled = this.busy || (endless && run?.status !== 'active');
       resultHome.textContent = finished ? this.t('На главную', 'Home') : this.t('Пройденные поля', 'Completed boards');

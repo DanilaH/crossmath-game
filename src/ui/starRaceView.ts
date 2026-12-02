@@ -55,8 +55,8 @@ export function raceTile(save:Save,id:string,open:()=>void,disabled:boolean):HTM
   const star=element('span','race-star','★');
   star.setAttribute('aria-hidden','true');
   copy.append(element('strong','',t('Гонка звёзд','Star Race')),element('small','',race?.active
-    ? `${race.active.board.scores[0]}/${raceTarget}★` : race?.last ? raceResultLabel(save,race.last)
-      : t('Первый вход бесплатный','First entry free')));
+    ? `${race.active.board.scores[0]}/${raceTarget}★` : id==='home-race-open'?t('Заезд до 30 звёзд','Race to 30 stars')
+      : race?.last ? raceResultLabel(save,race.last) : t('Первый вход бесплатный','First entry free')));
   button.append(star,copy);
   button.id=id;
   button.type='button';
@@ -235,7 +235,7 @@ export class StarRaceView {
       }
     } else {
       const fee=racePrice(save),admission=computed();
-      body.append(element('p','',this.t('Соберите 30 звёзд раньше двух компьютерных соперников. Гонка работает офлайн.','Collect 30 stars before two computer opponents. The race works offline.')),
+      body.append(element('p','',this.t('До 30 звёзд с двумя соперниками.','Race two computer opponents to 30 stars.')),
         this.prizeRow(),element('p','race-weights',this.t('В верном примере: 1, 2 или 3 пустые клетки → столько же звёзд.','A correct equation earns one star per original blank cell.')),
         element('p','',this.t('Соперники продолжают игру, пока вас нет.','Opponents keep playing while you’re away.')),
         element('p','race-entry-cost',fee?this.t(`Вход · ${fee} монет. У вас ${save.profile.coins}.`,`Entry · ${fee} coins. You have ${save.profile.coins}.`)

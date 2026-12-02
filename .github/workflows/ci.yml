@@ -22,7 +22,7 @@ on:
       android_scenario:
         description: 'Native check to run on that exact APK'
         type: choice
-        options: [fullscreen, daily, banner, upgrade, rewarded, rewarded-restore, league, system-ui]
+        options: [fullscreen, daily, banner, upgrade, rewarded, rewarded-restore, league, system-ui, ux61, ux61-upgrade, ux61-win-ad]
         default: fullscreen
 permissions:
   contents: read
@@ -80,6 +80,12 @@ jobs:
       - run: node tools/league22-guru-model.mjs
       - run: node tools/meta18-economy.mjs
       - run: npm run content:verify
+      - name: Reproduce the published Campaign and Free expansion from accepted boards
+        run: |
+          python3 -B docs/experiments/content04/generate.py --expansion
+          CONTENT04_PILOT=1 npx vitest run --mode release-candidate tests/content04-pilot.test.ts tests/content04-expansion.test.ts
+          python3 -B docs/experiments/content04/route.py --install
+          git diff --exit-code -- src/content/expansionBoards.json src/content/expansionAnswers.json src/content/expansionCampaign.json
       - name: Verify the isolated content candidate
         run: |
           python3 docs/experiments/content03/verify.py
@@ -123,7 +129,10 @@ jobs:
           check node tools/playtest42-contract.mjs
           check node tools/playtest59-analytics-browser.mjs
           check node tools/playtest59-daily-browser.mjs
+          check npx vitest run --mode release-candidate tests/generated-daily.test.ts
+          check node tools/generated-daily-browser.mjs
           RACE_CAPTURE=1 check node tools/star-race-browser.mjs
+          UX61_VIDEO=1 check node tools/ux61-browser.mjs
           check node tools/playtest43-preflight.mjs
           check node tools/playtest44-browser.mjs
           check node tools/playtest45-browser.mjs
@@ -132,6 +141,7 @@ jobs:
           check node tools/playtest47-migration.mjs
           check node tools/playtest47-browser.mjs
           check node tools/playtest48-browser.mjs
+          check node tools/content04-browser.mjs
           check node tools/playtest49-league.mjs
           check node tools/playtest49-browser.mjs
           check node tools/playtest51-browser.mjs
@@ -217,6 +227,7 @@ jobs:
             .test-output/playtest43/
             .test-output/playtest44/
             .test-output/playtest45/
+            .test-output/ux61/
             .test-output/playtest46/
             .test-output/playtest47/
             .test-output/playtest48/
@@ -326,6 +337,22 @@ jobs:
           python3 tools/p4-apk-parity.py "$old" .test-output/p4-upgrade/p3-same-ci-signer.apk > .test-output/p4-upgrade/p3-equivalence.json
       - name: Package separate same-signer Android QA fixture APK
         run: bash tools/qa/package-playtest52-fixtures.sh native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk .test-output/playtest52-fixture
+      - name: Fetch the last delivered Star Race APK for the update scenario
+        if: inputs.scope != 'android-bundle'
+        uses: actions/download-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          run-id: 46885992393
+          github-token: ${{ github.token }}
+          path: .ci-star-race
+      - name: Align the Star Race payload with the isolated CI signer
+        if: inputs.scope != 'android-bundle'
+        run: |
+          old="$(find .ci-star-race -name app-releaseCheck.apk -type f -print -quit)"
+          printf '%s  %s\n' d3250d3b99526b4180b6c0f6d889f859850530b4acb5a90c68ab820749b67065 "$old" | sha256sum -c -
+          signed=.test-output/p4-upgrade/star-race-same-ci-signer.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$signed" "$old"
+          python3 tools/p4-apk-parity.py "$old" "$signed" > .test-output/p4-upgrade/star-race-equivalence.json
       - uses: actions/upload-artifact@v4
         with:
           name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
@@ -381,7 +408,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [upgrade, banner, rewarded, rewarded-restore, fullscreen, daily, league]
+        scenario: [upgrade, banner, rewarded, rewarded-restore, fullscreen, daily, league, ux61, ux61-upgrade, ux61-win-ad]
     env:
       SCENARIO: ${{ matrix.scenario }}
       QA_OUTPUT: .test-output/p4-android
@@ -430,6 +457,14 @@ jobs:
           args=()
           if [ "$SCENARIO" = upgrade ]; then args+=(--old-apk "$old"); fi
           scenario="$SCENARIO"
+          if [ "$scenario" = ux61-upgrade ]; then
+            scenario=upgrade
+            old="$(find .ci-native -name star-race-same-ci-signer.apk -print -quit)"
+            proof="$(find .ci-native -name star-race-equivalence.json -print -quit)"
+            old_sha=$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["allEntriesMatch"]; print(p["resignedSha256"])' "$proof")
+            printf '%s  %s\n' "$old_sha" "$old" | sha256sum -c -
+            args+=(--old-apk "$old")
+          fi
           if [ "$scenario" = rewarded-restore ]; then scenario=rewarded; args+=(--interrupt-reward); fi
           timeout 410 python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" \
             --apk-sha256 "$sha" --fixture-apk "$fixture" "${args[@]}" || test -s "$QA_OUTPUT/report.json"
@@ -524,9 +559,11 @@ jobs:
           adb shell input keyevent 82
           args=()
           scenario="$SCENARIO"
-          if [ "$scenario" = upgrade ]; then
-            old=.ci-native/.test-output/p4-upgrade/p3-same-ci-signer.apk
-            proof=.ci-native/.test-output/p4-upgrade/p3-equivalence.json
+          if [ "$scenario" = upgrade ] || [ "$scenario" = ux61-upgrade ]; then
+            prefix=p3
+            if [ "$scenario" = ux61-upgrade ]; then prefix=star-race; scenario=upgrade; fi
+            old=".ci-native/.test-output/p4-upgrade/$prefix-same-ci-signer.apk"
+            proof=".ci-native/.test-output/p4-upgrade/$prefix-equivalence.json"
             old_sha=$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["allEntriesMatch"]; print(p["resignedSha256"])' "$proof")
             printf '%s  %s\n' "$old_sha" "$old" | sha256sum -c -
             args+=(--old-apk "$old")

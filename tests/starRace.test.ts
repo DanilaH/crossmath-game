@@ -8,7 +8,7 @@ import {compareAndSet} from '../src/app/atomicStorage';
 import type {StorageBatch} from '../src/app/atomicStorage';
 import {createAttempt} from '../src/core/engine';
 import {campaignRoute} from '../src/content/campaign47';
-import {additionalBoards,boards,getPuzzle,referenceBoards} from '../src/content/catalog';
+import {additionalBoards,boards,expansionBoards,getPuzzle,referenceBoards} from '../src/content/catalog';
 import {applyRaceProgress,equationWeights,forfeitRace,prepareRace,raceAdmission,raceAfterCompletion,startRace} from '../src/meta/starRace';
 import {advanceRaceBoard,initialRaceBoard,raceOrder,raceTarget} from '../src/meta/starRaceClock';
 import type {RaceOpponent} from '../src/meta/starRaceClock';
@@ -145,7 +145,7 @@ describe('Star Race scoring and durable entry',()=>{
     save.profile.coins=19;
     expect(raceAdmission(save)).toBe('funds');
     save.profile.coins=20;
-    save.profile.solvedIds=[...new Set([...boards,...referenceBoards,...additionalBoards].map(p=>p.puzzleId))];
+    save.profile.solvedIds=[...boards,...referenceBoards,...additionalBoards,...expansionBoards].map(p=>p.puzzleId);
     expect(raceAdmission(save)).toBe('exhausted');
     expect(startRace(save,start,'board',prepareRace(save))).toBe(false);
     expect(save.profile.coins).toBe(20);

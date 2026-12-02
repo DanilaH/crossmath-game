@@ -17,6 +17,7 @@ try {
   const {SaveRepository} = await server.ssrLoadModule('/src/app/saveRepository.ts');
   const {INLINE_BYTES} = await server.ssrLoadModule('/src/app/savePages.ts');
   const {getPuzzle} = await server.ssrLoadModule('/src/content/catalog.ts');
+  const {createAttempt} = await server.ssrLoadModule('/src/core/engine.ts');
   const {canRequestReward, canShowInterstitial} = await server.ssrLoadModule('/src/platform/adState.ts');
   const answers = {};
   for (const bank of ['content_v09', 'content_v2']) {
@@ -72,6 +73,12 @@ try {
   daily.attempt.status = 'out-of-lives';
   daily.attempt.lives = 0;
   await write('daily', daily, state => canRequestReward(state, 'continue'));
+  const short = createSave('qa-ux61-short',now,'UTC','qa-ux61-short-board');
+  await write('ux61-short',short,state=>state.attempt.status==='playing');
+  const dense = structuredClone(short);
+  dense.profile.id = 'qa-ux61-dense';
+  dense.attempt = createAttempt(getPuzzle('cm-own-02-220'),'qa-ux61-dense-board');
+  await write('ux61-dense',dense,state=>state.attempt.puzzleId==='cm-own-02-220');
 } finally {
   await server.close();
 }

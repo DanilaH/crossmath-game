@@ -32,7 +32,7 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
  const en=save.settings.language==='en',t=(ru:string,eng:string)=>en?eng:ru,root=el('section','league-page');
  const state=save.league,week=state?.active,last=state?.history.at(-1);
  if(week)root.classList.add('is-active');
- const heading=el('div','hub-heading');heading.append(el('h1','',t('Лига','League')),el('p','muted',t('Решайте поля. Поднимайтесь выше.','Solve boards. Climb the standings.')));root.append(heading);
+ const heading=el('div','hub-heading');heading.append(el('h1','',t('Лига','League')),el('p','muted',t('Недельная таблица','Weekly standings')));root.append(heading);
  if(save.leagueQuarantine){root.append(el('p','league-warning',t('Лига временно недоступна. Ваши партии, монеты и награды сохранены.','League is temporarily unavailable. Your boards, coins and rewards are preserved.')));return root;}
  const clockBack=!!state&&Date.parse(now)<state.lastSeenAt;
  if(clockBack)root.append(el('p','league-warning',t('Проверьте дату и время устройства. Остальная игра доступна.','Check the device date and time. Ordinary play remains available.')));
@@ -71,7 +71,8 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
  }else{
   if(last)root.append(results(last,true));
   else{
-   const invite=el('section','league-invite');invite.append(leagueMedal(1,'gold'),el('h2','',t('За место в тройке','Aim for the top three')),el('p','',t('Решайте привычные головоломки, набирайте очки и заберите медаль недели.','Solve your usual puzzles, earn points and collect your weekly medal.')));
+   const invite=el('section','league-invite');invite.append(leagueMedal(1,'gold'),el('h2','',t('Медаль за место в тройке','A medal for the top three')),
+     el('p','',t('Кампания, Свободная игра и День дают 1–4 очка за поле в зависимости от сложности.','Campaign, Free Play and Daily give 1–4 points per board, depending on difficulty.')));
    const period=leaguePeriod(now,save.profile.timeZone),roster=leagueRoster(`${save.profile.id}:${period.startDay}:${leaguePolicy.version}`,leagueAliasVersion),faces=el('div','league-roster');
    for(const [i,identity] of roster.entries()){const face=leagueAvatar('bot-'+i,identity.avatar);face.title=identity.name[en?1:0];faces.append(face);}invite.append(faces);root.append(invite);
   }

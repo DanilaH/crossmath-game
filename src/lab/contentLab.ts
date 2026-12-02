@@ -12,10 +12,15 @@ import {Feedback} from '../ui/feedback';
 import {acceptedFeedback} from '../ui/playFeedback';
 import type {MoveFeedback} from '../ui/playFeedback';
 import type {Settings} from '../app/model';
-import {labBanks} from './contentBank';
-import type {LabBank} from './contentBank';
+import {labBanks as standardBanks} from './contentBank';
+import rawWideBoards from '../../docs/experiments/wide-arithmetic/boards.json';
+import {parseWideLabPuzzle} from './widePuzzle';
 
 const node=(id:string)=>document.getElementById(id)!;
+const wideBoards=rawWideBoards.map(parseWideLabPuzzle);
+const labBanks={...standardBanks,wideExpert:wideBoards.filter(p=>p.bucket==='hell-short'),
+ wideDaily:wideBoards.filter(p=>p.bucket==='daily')};
+type LabBank=keyof typeof labBanks;
 const banks=Object.keys(labBanks) as LabBank[];
 interface LabState {version:1;bank:LabBank;index:number;attempt:Attempt;settings:Settings}
 const puzzle=(state:LabState)=>labBanks[state.bank][state.index]!;
@@ -41,7 +46,7 @@ controls.className='content-lab-controls';
 controls.innerHTML='<select id="lab-bank" aria-label="Банк"></select><button id="lab-prev" type="button">‹</button><button id="lab-next" type="button">›</button>';
 for(const bank of banks){
  const option=document.createElement('option');
- option.value=bank;option.textContent=bank==='easy9'?'Easy Short · 9×9':'Контроль · 7×7';
+ option.value=bank;
  controls.querySelector('select')!.append(option);
 }
 controls.id='level';node('level').replaceWith(controls);
@@ -69,7 +74,8 @@ function render(move?:MoveFeedback){
  node('level').hidden=false;
  for(const option of controls.querySelectorAll('option')){
   const bank=option.value as LabBank;
-  option.textContent=({easy9:'Easy 9×9',control7:'Easy 7×7',daily:'Daily',ops:'× ÷'}[bank])+
+  option.textContent=({easy9:'Easy 9×9',control7:'Easy 7×7',daily:'Daily',ops:'× ÷',
+   wideExpert:t('Ультрахард','Ultra Hard'),wideDaily:t('Большой Daily','Large Daily')}[bank])+
    (bank===state.bank?' · '+(state.index+1)+'/'+labBanks[bank].length:'');
  }
  node('play-screen').classList.toggle('is-solving',state.attempt.status==='playing');

@@ -215,7 +215,9 @@ export class ResultPresentation {
       return;
     }
     const landingAt=this.board.lift();
-    const plan=resultPlan(p,labels.length,landingAt+170),transfers:Transfer[]=[];
+    // Keep the last equation and first contact visible before the card enters.
+    // The card can accept Next while the reward flights are still in progress.
+    const plan=resultPlan(p,labels.length,landingAt+52),transfers:Transfer[]=[];
     for(const [index,kind] of (['coins','xp'] as const).entries()){
       const transfer=plan[kind],stage=plan.stages.find(stage=>stage.name===kind);
       if(transfer&&stage)transfers.push({kind,plan:transfer,start:stage.start,to:center(bounds[index]!),flights:undefined,arrived:0});

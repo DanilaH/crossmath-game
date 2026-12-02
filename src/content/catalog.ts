@@ -1,4 +1,5 @@
 import additionalRaw from './additionalBoards.json';
+import expansionRaw from './expansionBoards.json';
 import tunedBoards from '../../docs/spec/product/content_v2/boards.json';
 import { bankIndex, buckets, bucketTurn } from './rotation';
 import type { ContentVersion, FreeTrack } from './rotation';
@@ -6,6 +7,7 @@ import rawBoards from '../../docs/spec/product/content_v09/boards.json';
 import rawRoutes from '../../docs/spec/product/content_v09/routes.json';
 import balance from '../../docs/spec/product/meta_v08/config.json';
 import { parsePuzzle } from './validator';
+import { generatedDailyPuzzle } from './generatedDailyRecord';
 import type { Puzzle } from '../core/types';
 
 function deepFreeze<T>(value: T): T {
@@ -40,7 +42,9 @@ for (const [index, id] of tunedCampaign.entries()) {
 export const referenceBoards: readonly Puzzle[] = deepFreeze(newBank);
 export const additionalBoards:readonly Puzzle[]=deepFreeze(additionalRaw.map(parsePuzzle));
 if(additionalBoards.length!==90||new Set(additionalBoards.map(p=>p.puzzleId)).size!==90)throw Error('Incomplete additional bank');
-const byId = new Map([...boards, ...referenceBoards,...additionalBoards].map(puzzle => [puzzle.puzzleId, puzzle]));
+export const expansionBoards:readonly Puzzle[]=deepFreeze(expansionRaw.map(parsePuzzle));
+const byId = new Map([...boards,...referenceBoards,...additionalBoards,...expansionBoards].map(puzzle => [puzzle.puzzleId, puzzle]));
+if(expansionBoards.length!==700||expansionBoards.some(p=>p.contentVersion!==4||p.bucket==='daily')||byId.size!==1305)throw Error('Incomplete expansion bank');
 const latestCampaign = deepFreeze(tunedCampaign);
 export const campaignSequence = (version: ContentVersion): readonly string[] => version === 'content-v2' ? latestCampaign : routes.campaignSequence;
 export const freeTrackPuzzle = (track: FreeTrack, index: number): Puzzle => trackPuzzle(track, index);
@@ -62,5 +66,5 @@ export function newFreeTrackPuzzle(track: FreeTrack, index: number, solvedIds: r
 export const dailyBank = deepFreeze(pools.get('daily')!.map(puzzle => puzzle.puzzleId));
 export const releaseDailyBank=deepFreeze([...dailyBank,...additionalBoards.filter(p=>p.bucket==='daily').map(p=>p.puzzleId)]);
 export const dailyVersion = __CROSSMATH_ADDITIONAL_BANK__?'calendar-v3':'calendar-v2';
-export function getPuzzle(id: string): Puzzle { const puzzle=byId.get(id); if (!puzzle) throw Error(`Unavailable puzzle: ${id}`); return puzzle; }
+export function getPuzzle(id: string): Puzzle { const puzzle=byId.get(id)??generatedDailyPuzzle(id); if (!puzzle) throw Error(`Unavailable puzzle: ${id}`); return puzzle; }
 export function campaignPuzzle(index: number, version: ContentVersion = 'content-v2'): Puzzle { const id=campaignSequence(version)[index]; if (!id) throw Error('Campaign complete'); return getPuzzle(id); }

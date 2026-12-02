@@ -4,7 +4,7 @@ import {raceProfileSummary,raceResultLabel,raceTile} from './starRaceView';
 import {navigationFocus} from './navigationFocus';
 import {discoveryAvailable} from '../meta/discovery';
 import type {DiscoveryKey} from '../meta/discovery';
-import {freeTiers} from '../content/freeTiers';
+import {freeTierBoardSizes,freeTiers} from '../content/freeTiers';
 import {product} from '../product/releaseProfile';
 import {campaignLevel,campaignRoute} from '../content/campaign47';
 import {difficultyLabel} from './difficultyLabel';
@@ -104,7 +104,7 @@ export function nextFragmentText(save:Save):string {
   const remaining=workshopTarget(save.profile.solvedIds.length,save.profile.fragments)?.remaining;
   return localize(save.settings.language,`Новых полей до детали: ${remaining??0}`,`New boards until next part: ${remaining??0}`);
 }
-interface Actions { race?:(source:RaceSource,button:HTMLElement)=>void; raceInvite?:()=>boolean; dismissRaceInvite?:()=>void; openResultLeague:()=>void; joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; discover:()=>Promise<void>; blocking:(blocked:boolean)=>void; reminderChoice?:(choice:DailyReminderChoice)=>void }
+interface Actions { race?:(source:RaceSource,button:HTMLElement)=>void; raceInvite?:()=>boolean; dismissRaceInvite?:()=>void; openResultLeague:()=>void; joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string,focus?:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string,focus?:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; discover:()=>Promise<void>; blocking:(blocked:boolean)=>void; reminderChoice?:(choice:DailyReminderChoice)=>void }
 const partsEN = [
   ['Frame','Rods','Left beads','Right beads'],
   ['Tray','Units','Fives','Tens'],
@@ -319,12 +319,14 @@ export class MetaView {
     };
     const title = mode === 'campaign' ? this.t(`Поле ${campaignLevel(save,puzzle.puzzleId)}`, `Board ${campaignLevel(save,puzzle.puzzleId)}`)
       : mode === 'endless' ? this.t(`Этап ${(attempt.stageId ?? 0) + 1}`, `Stage ${(attempt.stageId ?? 0) + 1}`)
-      : mode === 'daily' ? this.dateLabel(attempt.dayKey!) : product.candidate&&mode==='free'?this.t('Свободная игра','Free Play')+' · '+difficultyLabel(puzzle.difficulty,this.language):attempt.freeTrack
+      : mode === 'daily' ? this.shortDate(attempt.dayKey!) : product.candidate&&mode==='free'?difficultyLabel(puzzle.difficulty,this.language):attempt.freeTrack
         ? trackName(this.language, attempt.freeTrack) : this.t(`Поле ${campaignLevel(save,puzzle.puzzleId)}`, `Board ${campaignLevel(save,puzzle.puzzleId)}`);
 
     const stage = el('section', 'resume-card');
     const completed = !resume && campaignFinished;
-    const primary = this.button(completed ? this.t('Пройденные поля', 'Completed boards') : this.t('Продолжить', 'Continue'),
+    const archivedDaily=resume&&mode==='daily'&&attempt.dayKey&&attempt.dayKey!==save.meta.effectiveDay;
+    const primary = this.button(archivedDaily ? this.t(`Продолжить задачу за ${this.shortDate(attempt.dayKey!)}`,`Continue the ${this.shortDate(attempt.dayKey!)} Daily`)
+      : completed ? this.t('Пройденные поля', 'Completed boards') : this.t('Продолжить', 'Continue'),
       resume ? () => this.actions.navigate('play') : completed ? () => this.actions.navigate('modes',true) : this.actions.campaign,
       resume ? 'continue-game' : 'campaign-primary', true);
     const play = el('span','start-mark','▸');
@@ -336,12 +338,11 @@ export class MetaView {
       previewButton.className = 'resume-board-open';
       previewButton.append(preview);
       previewButton.setAttribute('aria-label',`${primary.textContent?.slice(1)} · ${preview.getAttribute('aria-label')}`);
-      const heading=el('h1','',mode==='daily'?contexts.daily:title);
-      if(mode==='daily')heading.append(dateTicket(attempt.dayKey!,this.language,true));
+      const heading=el('h1','',title);
       stage.append(el('p', 'resume-context', contexts[mode]),heading,previewButton);
     } else stage.append(el('p', 'resume-context', contexts[mode]),
       el('h1', '', this.t('Маршрут завершён', 'Campaign complete')));
-    const newGame=this.button(this.t('Новая игра','New game'),()=>this.showChoice(save,'new',newGame),'new-game');
+    const newGame=this.button(this.t('Выбрать режим','Choose mode'),()=>this.showChoice(save,'new',newGame),'new-game');
     newGame.prepend(menuIcon('modes'));
     newGame.setAttribute('aria-haspopup','dialog');
     newGame.setAttribute('aria-controls','game-choice');
@@ -366,8 +367,12 @@ export class MetaView {
     const dateStatus = el('span', 'quick-status');
     if (wins >= dailyWins && status === this.t('Сегодня','Today')) dateStatus.append(menuIcon('life-full'));
     dateStatus.append(dayStatus);
-    dailyCopy.append(el('strong', '', contexts.daily), dateStatus);
-    daily.append(date, dailyCopy);
+    const dailyTitle=archivedDaily?this.t('Задача на сегодня','Today’s Daily'):contexts.daily;
+    dailyCopy.append(el('strong','',dailyTitle),dateStatus);
+    const calendarIcon=el('span','quick-day-icon');calendarIcon.setAttribute('aria-hidden','true');
+    calendarIcon.append(menuIcon('calendar'));
+    daily.setAttribute('aria-label',`${dailyTitle} · ${this.dateLabel(day)} · ${dayStatus}`);
+    daily.append(date,calendarIcon,dailyCopy);
 
     const album = this.button('', () => this.actions.navigate('album'), 'album-open');
     album.classList.add('quick-workshop');
@@ -394,6 +399,10 @@ export class MetaView {
 
   private dateTicket(day:string): HTMLTimeElement { return dateTicket(day,this.language); }
   private dateLabel(day:string):string { return humanDate(day,this.language); }
+  private shortDate(day:string):string {
+    return new Intl.DateTimeFormat(this.language,{day:'numeric',month:'long',timeZone:'UTC'})
+      .format(new Date(day+'T12:00:00Z'));
+  }
 
   private monthName(month: string, genitive = false): string {
     const parts = new Intl.DateTimeFormat(this.language, {month:'long',timeZone:'UTC',...(genitive && {day:'numeric'})})
@@ -425,15 +434,18 @@ export class MetaView {
     const focused=document.activeElement?.id;
     const scroll=this.choiceDialog.scrollTop;
     document.getElementById('game-choice-title')!.textContent=unlocked
-      ? this.t('Новые режимы','New modes') : this.choice==='difficulty'?this.t('Сложность','Difficulty'):this.t('Новая игра','New game');
+      ? this.t('Новые режимы','New modes') : this.choice==='difficulty'?this.t('Сложность','Difficulty'):this.t('Выбрать режим','Choose mode');
     const games=el('div','mode-group');
     if(this.choice==='difficulty'){
       const previous=storedSlot(save,'free')?.attempt;
       const current=previous?getPuzzle(previous.puzzleId).difficulty:undefined;
       this.choiceDialog.dataset.choice='difficulty';
       for(const tier of freeTiers){
+        const [min,max]=freeTierBoardSizes[tier]!;
+        const span=min===max?String(min):`${min}–${max}`;
+        const size=this.t(`${span} клеток по длинной стороне`,`${span} cells on the longer side`);
         const row=this.modeButton('relax',`free-tier-${tier}`,difficultyLabel(tier,this.language),
-          tier===current?this.t('Последняя игра','Last played'):'',()=>this.actions.freeTier(tier));
+          tier===current?size+this.t(' · Последняя игра',' · Last played'):size,()=>this.actions.freeTier(tier));
         row.dataset.difficulty=tier;
         games.append(row);
       }
@@ -447,7 +459,9 @@ export class MetaView {
       const wins=save.profile.solvedIds.length;
       if (save.profile.campaignCursor<campaignRoute(save).length) {
         const next=save.profile.campaignCursor+1;
-        games.append(this.modeButton('campaign','choice-campaign',this.t('Кампания','Campaign'),
+        const saved=storedSlot(save,'campaign')?.attempt;
+        const restarts=saved?.status==='playing'&&saved.puzzleId===campaignRoute(save)[next-1];
+        games.append(this.modeButton('campaign','choice-campaign',restarts?this.t('Начать поле заново','Restart this board'):this.t('Кампания','Campaign'),
           this.t(`Поле ${next}`,`Board ${next}`),()=>this.actions.newGame('campaign')));
       }
       if(product.candidate){
@@ -589,11 +603,13 @@ export class MetaView {
     for (const puzzleId of sequence.slice(from,from+5)) {
       const position=campaignLevel(save,puzzleId);
       const step=el('li','',String(position));
-      step.dataset.difficulty=getPuzzle(puzzleId).difficulty;
       const isCurrent=puzzleId===currentId&&(position>completed||storedSlot(save,'campaign')?.attempt.status==='playing');
       step.dataset.state=isCurrent?'current':position<=completed?'done':'ahead';
       if(isCurrent)step.setAttribute('aria-current','step');
       const state=isCurrent?this.t('Текущее поле','Current board'):position<=completed?this.t('Пройдено','Completed'):this.t('Впереди','Ahead');
+      const marker=el('span','campaign-stop-mark',isCurrent?'●':position<=completed?'✓':'○');
+      marker.setAttribute('aria-hidden','true');
+      step.prepend(marker);
       step.setAttribute('aria-label',this.t(`Поле ${position} · ${state}`,`Board ${position} · ${state}`)+` · ${difficultyLabel(getPuzzle(puzzleId).difficulty,this.language)}`);
       route.append(step);
     }
@@ -607,7 +623,8 @@ export class MetaView {
     const route = el('section','campaign-overview');
     const title=el('h2','campaign-name');
     title.append(menuIcon('campaign'),document.createTextNode(this.t('Кампания','Campaign')));
-    route.append(title,el('p','quick-status',this.campaignPosition(save)),this.campaignTrack(save));
+    const difficulty=id?difficultyLabel(getPuzzle(id).difficulty,this.language):'';
+    route.append(title,el('p','quick-status',this.campaignPosition(save)+(difficulty?` · ${difficulty}`:'')),this.campaignTrack(save));
     this.root.append(route);
     if (completed.length < campaignRoute(save).length || storedSlot(save,'campaign')?.attempt.status === 'playing') {
       route.append(this.button(this.t(`Продолжить · Поле ${position}`, `Continue · Board ${position}`),
@@ -712,7 +729,7 @@ export class MetaView {
     const current=storedSlot(save,'daily:'+day)?.attempt;
     const locked=save.profile.solvedIds.length<config.unlockProposal.dailyAfterNewWins;
     const archived=save.meta.archivedDailyResults?.[day];
-    const title=day===save.meta.effectiveDay ? this.t('Сегодня','Today') : this.t('Выбранная дата','Selected date');
+    const title=(day===save.meta.effectiveDay?this.t('Сегодня, ','Today, '):'')+this.shortDate(day);
     const action=current?.status==='playing' ? this.t('Продолжить','Continue')
       : archived||current?.status==='won' ? this.t('Открыть результат','View result')
       : current?.status==='out-of-lives' ? this.t('Открыть итог','View attempt') : this.t('Играть','Play');
@@ -723,15 +740,51 @@ export class MetaView {
     const hero=el('section','daily-selection');
     hero.dataset.day=day;
     const copy=el('div','daily-selection-copy');
-    copy.append(el('strong','',title),el('span','',this.dateLabel(day)),el('small','',caption));
+    const date=el('time','',title);date.dateTime=day;date.setAttribute('aria-label',this.dateLabel(day));
+    copy.append(date,el('small','',caption));
     const play=this.button(action,()=>archived?this.openArchivedDaily(day,archived):this.actions.daily(day),'daily-play',true);
     play.disabled=this.disabled||locked;
-    hero.append(dateTicket(day,this.language,true),copy,play);
+    hero.append(copy,play);
     if(day!==save.meta.effectiveDay) {
       const today=this.button(this.t('Сегодня','Today'),()=>this.actions.selectDay(save.meta.effectiveDay),'daily-today');
       hero.append(today);
     }
     return hero;
+  }
+
+  private calendarMonthDestination(save:Save,month:string):string|undefined {
+    const start=dailyArchiveStart(save.meta.effectiveDay);
+    const first=month+'-01';
+    const candidate=start>first?start:first;
+    if(candidate.startsWith(month)&&candidate<=save.meta.effectiveDay)return candidate;
+    return Object.keys(save.meta.archivedDailyResults??{}).filter(day=>day.startsWith(month)).sort().at(-1);
+  }
+  private calendarGoMonth(save:Save,month:string,focus:string):void {
+    const day=this.calendarMonthDestination(save,month);
+    if(day)this.actions.selectDay(day,focus);
+    else if(save.meta.monthlyTrophies?.[month])this.actions.trophy(month,focus);
+  }
+  private openCalendarMonths(save:Save,viewed:string):void {
+    const start=dailyArchiveStart(save.meta.effectiveDay).slice(0,7);
+    const last=save.meta.effectiveDay.slice(0,7);
+    const archive=[...Object.keys(save.meta.monthlyTrophies??{}),...Object.keys(save.meta.archivedDailyResults??{}).map(day=>day.slice(0,7))];
+    const months=new Set(archive);
+    for(let cursor=new Date(last+'-01T00:00Z');cursor.toISOString().slice(0,7)>=start;cursor.setUTCMonth(cursor.getUTCMonth()-1)){
+      months.add(cursor.toISOString().slice(0,7));
+    }
+    const list=el('div','daily-archive-list');
+    for(const month of [...months].sort().reverse()){
+      const item=this.button(`${this.monthName(month)} ${month.slice(0,4)}`,()=>{
+        this.closeCard();
+        this.calendarGoMonth(save,month,'calendar-month-picker');
+      },'calendar-pick-'+month);
+      if(month===viewed)item.setAttribute('aria-current','true');
+      list.append(item);
+    }
+    document.getElementById('card-title')!.textContent=this.t('Выбрать месяц','Choose month');
+    document.getElementById('card-body')!.replaceChildren(list);
+    document.getElementById('close-card')!.textContent=this.t('Готово','Done');
+    this.showCard('calendar-month-picker');
   }
 
   private monthGrid(save:Save, viewedMonth?:string):HTMLElement {
@@ -742,8 +795,13 @@ export class MetaView {
     const [year, number] = month.split('-').map(Number);
     const end = calendarDayIndex(new Date(Date.UTC(year!,number!,1)).toISOString().slice(0,10));
     const grid = el('section','daily-month');
-    const title = el('h2','',`${this.monthName(month)} ${year}`);
+    const title = el('h2','');
     title.id = 'calendar-month';
+    title.tabIndex=-1;
+    const monthPicker=this.button(`${this.monthName(month)} ${year} ▾`,()=>this.openCalendarMonths(save,month),'calendar-month-picker');
+    monthPicker.setAttribute('aria-label',this.t(`Выбрать месяц · ${this.monthName(month)} ${year}`,`Choose month · ${this.monthName(month)} ${year}`));
+    monthPicker.setAttribute('aria-haspopup','dialog');
+    title.append(monthPicker);
     grid.setAttribute('aria-labelledby',title.id);
     const dates = el('div','month-grid');
     const names = this.language === 'ru' ? ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'] : ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -779,22 +837,20 @@ export class MetaView {
     const navigation=el('div','month-navigation');
     const status=trophyMonthStatus(save,month);
     navigation.id='month-trophy';navigation.dataset.month=month;navigation.dataset.status=status.kind;navigation.tabIndex=-1;
-    const archiveStart=dailyArchiveStart(save.meta.effectiveDay);
     const titleBlock=el('div','calendar-month-label');
     const progress=el('span','month-trophy-progress');
-    progress.append(toolIcon('trophy'),el('span','',`${status.solved}/${status.total}`));
+    progress.append(toolIcon('trophy'),el('span','',this.t(`Решено ${status.solved} из ${status.total}`,`${status.solved} of ${status.total} solved`)));
     progress.setAttribute('aria-label',status.kind==='earned'?this.t('Трофей получен','Trophy earned'):
       status.kind==='missed'?this.t('Месяц уже нельзя завершить','This month can no longer be completed'):
       this.t(`Решено ${status.solved} из ${status.total}`,`${status.solved} of ${status.total} solved`));
     titleBlock.append(title,progress);
     for(const [shift,label] of [[-1,this.t('Предыдущий месяц','Previous month')],[1,this.t('Следующий месяц','Next month')]] as const){
       const nextMonth=new Date(Date.UTC(year!,number!-1+shift,1)).toISOString().slice(0,7);
-      const candidate=archiveStart>nextMonth+'-01'?archiveStart:nextMonth+'-01';
-      const archived=Object.keys(save.meta.archivedDailyResults??{}).filter(key=>key.startsWith(nextMonth)).sort().at(-1);
-      const availableDay=candidate.startsWith(nextMonth)&&candidate<=save.meta.effectiveDay?candidate:archived;
+      const availableDay=this.calendarMonthDestination(save,nextMonth);
       const earned=Boolean(save.meta.monthlyTrophies?.[nextMonth]);
-      const arrow=this.button(shift<0?'‹':'›',()=>earned&&!availableDay?this.actions.trophy(nextMonth):availableDay&&this.actions.selectDay(availableDay));
-      arrow.id=shift<0?'calendar-prev-month':'calendar-next-month';arrow.className='month-arrow';arrow.setAttribute('aria-label',label);arrow.disabled=this.disabled||!earned&&!availableDay;
+      const id=shift<0?'calendar-prev-month':'calendar-next-month';
+      const arrow=this.button(shift<0?'‹':'›',()=>this.calendarGoMonth(save,nextMonth,id),id);
+      arrow.className='month-arrow';arrow.setAttribute('aria-label',label);arrow.disabled=this.disabled||!earned&&!availableDay;
       if(shift<0)navigation.append(arrow,titleBlock);else navigation.append(arrow);
     }
     const archive=this.calendarArchiveButton(save);
@@ -935,13 +991,12 @@ export class MetaView {
       const art = this.art(assembled, parts, 'next');
       art.setAttribute('aria-hidden','true');
       const copy = el('span','workbench-copy');
-      copy.append(el('span','workbench-stage',this.t('На верстаке','On the bench')),
-        el('strong','',this.toolTitle(assembled)),
-        partMeter(parts),
-        el('span','',this.t(`${parts} / 4 частей`, `${parts} of 4 parts`)),
-        el('span','workbench-next',this.nextPartLabel(assembled,parts)),el('span','workbench-distance',nextFragmentText(save)));
+      copy.append(el('strong','',this.toolTitle(assembled)),
+        el('span','',this.t(`${parts} из 4 частей`, `${parts} of 4 parts`)));
       const progress = workshopTarget(save.profile.solvedIds.length,total);
-      if (progress) copy.append(this.workshopMeter(progress.percent));
+      if (progress) copy.append(el('span','workbench-next',this.t(
+        `До следующей детали ${boardsLabel(progress.remaining,this.language)} · ${this.partName(assembled,parts)}`,
+        `${boardsLabel(progress.remaining,this.language)} to the next part · ${this.partName(assembled,parts)}`)));
       bench.append(art,copy);
       this.root.append(bench);
     }
@@ -962,23 +1017,11 @@ export class MetaView {
       button.append(art, el('strong','',this.toolTitle(index)));
       if(view==='future') button.append(el('span','muted',this.t('Позже в коллекции','Later in the collection')),
         el('span','muted',this.instrumentUnlockLabel(index)));
-      else button.append(partMeter(parts),el('span','muted',this.t(`${parts} / 4 частей`, `${parts} of 4 parts`)));
+      else button.append(el('span','muted',view==='assembled'?this.t('✓ Собрано','✓ Assembled'):this.t('На верстаке','On the bench')));
       grid.append(button);
     });
     this.root.append(grid);
   }
-  private workshopMeter(percent:number):HTMLElement {
-    const meter=el('span','collection-progress');
-    const bar=el('span','collection-progress-track');
-    const fill=el('i');
-    fill.style.width=percent+'%';
-    bar.append(fill);
-    bar.setAttribute('aria-hidden','true');
-    meter.append(bar,el('strong','',percent+'%'));
-    meter.setAttribute('aria-label',this.t(`${percent}% до детали`,`${percent}% to next part`));
-    return meter;
-  }
-
   private profile(save: Save): void {
     const p = save.profile;
     const c = save.career;
@@ -987,13 +1030,9 @@ export class MetaView {
     rank.classList.add('mode-option');
     rank.setAttribute('aria-haspopup', 'dialog');
     const rankCopy = el('span', 'quick-copy');
-    rankCopy.append(el('strong', '', this.t(`Ранг ${p.rank}`, `Rank ${p.rank}`)),
-      el('span', 'quick-status', `${p.xp} / ${rankThreshold(p.rank)} XP`));
-    const tier = rankThreshold(p.rank);
-    const rankBar = el('span','rank-hero-progress');
-    rankBar.setAttribute('aria-hidden','true');
-    rankBar.style.setProperty('--rank-progress',`${100*p.xp/tier}%`);
-    rankCopy.append(rankBar);
+    const xpLeft=rankThreshold(p.rank)-p.xp;
+    rankCopy.append(el('strong','',this.t('Следующая цель','Next goal')),
+      el('span','quick-status',this.t(`До ранга ${p.rank+1} ещё ${xpLeft} XP`,`${xpLeft} XP to rank ${p.rank+1}`)));
     rank.append(rankCopy,this.arrow());
 
     const latest = Object.entries(c.achievements).reduce<string | undefined>((id, [candidate, entry]) =>
@@ -1019,10 +1058,6 @@ export class MetaView {
     }
     header.append(leagueAvatar('self',save.settings.avatarIndex??0),identity);
     this.root.append(header);
-    if(leagueEnabled)this.root.append(leagueEntry(save,()=>this.actions.navigate('league'),this.disabled,'profile'));
-    const raceSummary=this.actions.race&&raceProfileSummary(save);
-    if(raceSummary)this.root.append(raceSummary);
-
     const overview = el('dl','profile-overview');
     for (const [label, value] of [
       [this.t('Кампания','Campaign'), `${p.campaignCursor}/${campaignRoute(save).length}`],
@@ -1058,6 +1093,9 @@ export class MetaView {
     workshop.disabled=this.disabled||p.solvedIds.length<config.collection.fragmentWinThresholds[0]!;
     if(workshop.disabled&&!this.disabled)workshop.setAttribute('aria-label',this.t('Мастерская','Workshop')+' · '+this.unlockText(config.collection.fragmentWinThresholds[0]!));
     this.root.append(overview);
+    if(leagueEnabled)this.root.append(leagueEntry(save,()=>this.actions.navigate('league'),this.disabled,'profile'));
+    const raceSummary=this.actions.race&&raceProfileSummary(save);
+    if(raceSummary)this.root.append(raceSummary);
     if(save.profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins)this.root.append(this.streakEntry(save));
     this.root.append(workshop);
     const archive=this.calendarArchiveButton(save);if(archive)this.root.append(archive);
@@ -1331,7 +1369,10 @@ export class MetaView {
       const badge=config.achievements.find(b=>b.id===id);
       if(!badge)continue;
       const label=this.t(badge.titleRU,badge.titleEN),row=el('p','result-badge');
-      row.append(achievementIcon(id,true),el('span','',label));badges.append(row);labels.push(label);
+      const copy=el('span','',label);
+      if(id==='first')copy.append(el('small','badge-reason',this.t('За первое решённое поле','For solving your first board')));
+      row.append(achievementIcon(id,true),copy);badges.append(row);
+      labels.push(id==='first'?this.t('Знак «Первая запись»','First entry badge'):label);
     }
     badges.hidden=!badges.childElementCount;
     const goal=document.getElementById('relax-goal-result')!;

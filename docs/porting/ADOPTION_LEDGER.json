@@ -417,7 +417,8 @@
         "candidateBehavior": "docs/acceptance/playtest34/README.md",
         "originalParity": "Not raised by this product change",
         "nextAction": "Physical precision/latency acceptance after project CI"
-      }
+      },
+      "ux61": {"package": "UX-01", "evidence": "docs/acceptance/ux61/README.md", "nextAction": "Проверить на физическом экране точность двух нижних целей после свайпа."}
     },
     {
       "id": "easy-switch",
@@ -1046,7 +1047,8 @@
       },
       "implementationPR": "https://github.com/DanilaH/crossmath-game/pull/4",
       "acceptanceEvidence": "docs/acceptance/issue-5/README.md · пакет 1 · Chromium · 9fa8ab94a7bfa21d343163d922f8395a720fb495",
-      "reviewedVersion": "0.5.23"
+      "reviewedVersion": "0.5.23",
+      "ux61": {"package": "UX-11", "evidence": "docs/acceptance/ux61/README.md", "nextAction": "На телефоне сверить ранний Next и прерывание полёта без смены итога."}
     },
     {
       "id": "guru-box-popup",
@@ -1101,7 +1103,8 @@
       "codeUrl": "https://github.com/DanilaH/crossmath-game/blob/feat/mode-unlocks-0.5.10/src/ui/starRaceView.ts",
       "raceProposalIssue": "https://github.com/DanilaH/crossmath-game/issues/21",
       "acceptanceEvidence": "docs/acceptance/star-race/README.md | tests/starRace.test.ts | tools/star-race-browser.mjs",
-      "reviewedVersion": "0.5.56 / 61"
+      "reviewedVersion": "0.5.56 / 61",
+      "ux61": {"package": "UX-10", "evidence": "docs/acceptance/ux61/README.md", "nextAction": "На телефоне сверить отделение Гонки от Лиги и полёт звёзд после движения бота."}
     },
     {
       "id": "guru-task-count",
@@ -1414,7 +1417,8 @@
         "reviewedHead": "d3bf9de6836989237dd84c5970d18bf8e7183eb4",
         "ci": "https://github.com/DanilaH/crossmath-game/actions/runs/46050067286",
         "physicalAndroid": "NOT RUN"
-      }
+      },
+      "ux61": {"package": "UX-03 / UX-08", "evidence": "docs/acceptance/ux61/README.md", "nextAction": "Проверить быстрый переход на июнь и сохранённый трофей на Android."}
     },
     {
       "id": "easy-event-badge",
@@ -2566,7 +2570,8 @@
         "candidateBehavior": "docs/acceptance/playtest34/README.md",
         "originalParity": "Not raised by this product change",
         "nextAction": "Physical precision/latency acceptance after project CI"
-      }
+      },
+      "ux61": {"package": "UX-01 / UX-12", "evidence": "docs/acceptance/ux61/README.md", "nextAction": "Повторить возврат из нижних клеток и измерить посадку на телефоне."}
     },
     {
       "id": "easy-sound-setting",

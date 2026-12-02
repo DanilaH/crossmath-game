@@ -1,22 +1,32 @@
 import type {Save} from '../app/model';
 import type {Attempt,Difficulty} from '../core/types';
 import type {MetaState,Offer} from '../meta/types';
-import {boards,referenceBoards,additionalBoards,getPuzzle,config,routes} from './catalog';
+import {boards,referenceBoards,additionalBoards,expansionBoards,getPuzzle,config,routes} from './catalog';
 import {selectPilotPuzzle} from './freeIssuance';
 
 export const freeTiers=['easy','standard','hard','expert'] as const;
 export const tierFreePolicy='tier-v1' as const;
 const ftue=new Set(routes.campaignSequence.slice(0,5));
-const pools=Object.fromEntries(freeTiers.map(tier=>[tier,[...boards,...referenceBoards,...additionalBoards]
+const pools=Object.fromEntries(freeTiers.map(tier=>[tier,[...boards,...referenceBoards,...additionalBoards,...expansionBoards]
   .filter(p=>p.difficulty===tier&&p.bucket!=='daily'&&!ftue.has(p.puzzleId))
   .sort((a,b)=>a.puzzleId.localeCompare(b.puzzleId))]));
 const poolIds=Object.fromEntries(freeTiers.map(tier=>[tier,new Set(pools[tier]!.map(p=>p.puzzleId))]));
+export const freeTierBoardSizes=Object.fromEntries(freeTiers.map(tier=>{
+  const sizes=pools[tier]!.map(({width,height})=>Math.max(width,height));
+  return [tier,[Math.min(...sizes),Math.max(...sizes)] as const];
+}));
 type Issued={count:number;lastIndex:number};
 interface TierHistory {nextIndex:number;issued:Record<string,Issued>}
 export type FreeTierIssuance={policy:typeof tierFreePolicy;tiers:Partial<Record<Difficulty,TierHistory>>};
 
 export function freeTierOffer(save:Save,tier:Difficulty):Offer|undefined {
   if(save.profile.solvedIds.length<config.unlockProposal.freePlayAfterNewWins)return;
+  const quest=save.meta.quests;
+  if(save.campaignExpansion&&quest?.slots.some(slot=>!slot.paid)){
+    const witness=quest.witness.find(offer=>offer.mode==='free'&&offer.freeTier===tier&&poolIds[tier]!.has(offer.puzzleId)
+      &&!save.meta.contributedIds.includes(offer.puzzleId)&&!offer.requiresSolved?.some(id=>!save.profile.solvedIds.includes(id)));
+    if(witness)return witness;
+  }
   const history=save.meta.freeTierIssuance?.tiers[tier];
   const id=selectPilotPuzzle(pools[tier]!,save.profile.solvedIds,history?.nextIndex??0,history?.issued??{},true)?.puzzleId;
   return id?{mode:'free',puzzleId:id,freeTier:tier}:undefined;

@@ -4,6 +4,7 @@ import type {DiscoveryState} from './discovery';
 import type {ReviewProgress} from '../platform/reviewPolicy';
 import type {DailyReminderChoice,SavedDailyStreak} from './dailyEngagement';
 import type { FreeTrack } from '../content/rotation';
+import type { DailyAssignment } from '../content/generatedDailyRecord';
 import type { Attempt, Difficulty, Mode } from '../core/types';
 import type { Completion } from '../app/model';
 import type { MonthlyTrophy } from './monthlyTrophy';
@@ -21,7 +22,7 @@ export interface SavedSlot { attempt:Attempt; result:Completion|null }
 export interface MetaState {
   version:1; screen:MetaScreen; activeSlot:string; inactive:Record<string,SavedSlot>; freeDifficulty:Difficulty; freeProgress?:Record<FreeTrack,number>;
   effectiveDay:string; issuedDays:number; quests:QuestSet|null; contributedIds:string[];
-  assignments:Record<string,{puzzleId:string;calendarVersion:string}>; completedDates:string[];
+  assignments:Record<string,DailyAssignment>; completedDates:string[];
   archivedDailyResults?: Record<string,Completion>;
   slotReceipts:string[]; setReceipts:string[];
   relaxGoalIds?: string[];

@@ -10,7 +10,8 @@ import type {DiscoveryKey} from '../meta/discovery';
 import type {Attempt} from '../core/types';
 import {freeTierOffer,issueFreeTier,tierFreePolicy} from '../content/freeTiers';
 import {product} from '../product/releaseProfile';
-import {buildCampaignPlan,campaignRoute,plannedPuzzle} from '../content/campaign47';
+import {buildCampaignPlan,campaignRoute,plannedPuzzle,previousCampaignRoute} from '../content/campaign47';
+import {buildCampaignExpansion} from '../content/campaignExpansion';
 import { disabledMeasurements } from '../analytics/events';
 import type { Measurements, MeasurementCause, EntrySource } from '../analytics/events';
 import {joinLeague,leagueEnabled,leagueUpdateDue} from '../meta/league';
@@ -34,7 +35,9 @@ import { refreshDay } from '../meta/progress';
 import { availableOffers, contribution, freeTrackOffer, mastered, refreshQuests } from '../meta/missions';
 import { finishRun, recordTime, recordVersion } from '../meta/career';
 import type { EndlessRun } from '../meta/career';
-import { calendarPuzzle, canResumeDaily, dateAvailable, profileDay } from '../meta/calendar';
+import { calendarPuzzle, canResumeDaily, dateAvailable, generatedDailyFallback, profileDay, usesGeneratedDaily } from '../meta/calendar';
+import {prepareGeneratedDaily} from '../content/prepareGeneratedDaily';
+import type {DailyAssignment} from '../content/generatedDailyRecord';
 import type { Difficulty } from '../core/types';
 import type { MetaScreen, NewGameChoice, Offer, SavedSlot } from '../meta/types';
 import { endlessEnabled } from '../content/modeAvailability';
@@ -73,6 +76,26 @@ export function hintPayment({coins, hintCredits}: Save['profile']) {
 
 export class GameSession {
   private busy=false;
+  private readonly dailyJobs=new Map<string,Promise<DailyAssignment>>();
+
+  private prepareDaily(day:string):Promise<DailyAssignment>{
+    let task=this.dailyJobs.get(day);
+    if(!task){
+      task=prepareGeneratedDaily(day,generatedDailyFallback(day)).finally(()=>this.dailyJobs.delete(day));
+      this.dailyJobs.set(day,task);
+    }
+    return task;
+  }
+
+  private prepareToday(save:Save,now:string):Promise<void>|undefined{
+    if(!product.candidate)return;
+    const observed=profileDay(now,save.profile.timeZone);
+    const day=observed>save.meta.effectiveDay?observed:save.meta.effectiveDay;
+    const pendingWin=save.attempt.status==='won'&&!save.profile.solvedIds.includes(save.attempt.puzzleId);
+    if(!usesGeneratedDaily(day)||save.meta.assignments[day]||
+      save.profile.solvedIds.length+Number(pendingWin)<config.unlockProposal.dailyAfterNewWins)return;
+    return this.prepareDaily(day).then(assignment=>{save.meta.assignments[day]=assignment;});
+  }
   private leagueMedalRevealId:string|undefined;
   takeLeagueMedalReveal():string|undefined{const id=this.leagueMedalRevealId;this.leagueMedalRevealId=undefined;return id;}
   private readonly writeWaiters = new Set<() => void>();
@@ -245,17 +268,25 @@ export class GameSession {
       return true;
     }finally{this.finishWrite();}
   }
-  async restore(adoptCampaign=false): Promise<void> {
+  async restore(adoptCampaign=false,expandCampaign=false): Promise<void> {
     this.restoredRaceId??=this.state.meta.starRace?.entry?.id;
-    if(adoptCampaign&&!this.state.campaignPlan){
+    if(adoptCampaign&&!this.state.campaignPlan||expandCampaign&&!this.state.campaignExpansion){
       const next=structuredClone(this.state);
-      next.campaignPlan=buildCampaignPlan(next);
-      this.busy=true;
-      try{await this.persist(next,0);}finally{this.finishWrite();}
-      if(endlessEnabled||this.state.meta.activeSlot!=='endless'){this.measureRaceRestore();return;}
+      if(adoptCampaign&&!next.campaignPlan)next.campaignPlan=buildCampaignPlan(next);
+      if(expandCampaign&&!next.campaignExpansion){
+        const expanded=buildCampaignExpansion(next,previousCampaignRoute(next));
+        if(expanded)next.campaignExpansion=expanded;
+      }
+      if(!this.state.campaignPlan&&next.campaignPlan||!this.state.campaignExpansion&&next.campaignExpansion){
+        this.busy=true;
+        try{await this.persist(next,0);}finally{this.finishWrite();}
+        if(endlessEnabled||this.state.meta.activeSlot!=='endless'){this.measureRaceRestore();return;}
+      }
     }
     if (endlessEnabled || this.state.meta.activeSlot !== 'endless') {
-      if(!adoptCampaign||!this.state.meta.quests||this.hasDayChange()||this.hasLeagueUpdate())await this.refreshDay();
+      const needsDaily=usesGeneratedDaily(this.state.meta.effectiveDay)&&!this.state.meta.assignments[this.state.meta.effectiveDay]
+        &&this.state.profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins;
+      if(!adoptCampaign||!this.state.meta.quests||needsDaily||this.hasDayChange()||this.hasLeagueUpdate())await this.refreshDay();
       await this.updateStarRace();
       this.measureRaceRestore();
       return;
@@ -288,12 +319,16 @@ export class GameSession {
       recordReviewSession(next,this.reviewProcess,recentPlaySeconds(lastAction.at,performance.now(),elapsed));
     }
     const timestamp=this.now(),raceTime=this.raceTime();
+    const newDaily=this.prepareToday(next,timestamp);
+    if(newDaily)await newDaily;
     const raceEvent=cause.type==='command'
       ? cause.action==='PlaceFromTray'||cause.action==='MoveCell'?'move':cause.action==='Undo'||cause.action==='ReturnToTray'?'undo':undefined
       : cause.type==='help'&&cause.receipt.outcome==='applied'?'help':undefined;
     const gain=product.candidate||next.meta.starRace?.active?applyRaceProgress(this.state,next,raceTime,elapsed,raceEvent):{stars:0,equations:[]};
     if(abandonRace)forfeitRace(next,raceTime);
-    refreshDay(next,timestamp);next=settleCompletion(next,timestamp);
+    refreshDay(next,timestamp);
+    if(newDaily)refreshQuests(next);
+    next=settleCompletion(next,timestamp);
     raceAfterCompletion(this.state,next);
     const medal=leagueEnabled&&next.meta.screen==='league'?next.league?.history.at(-1):undefined;
     const revealId=medal?.presented===false?medal.id:undefined;
@@ -425,11 +460,17 @@ export class GameSession {
   }
   hasDayChange():boolean{return profileDay(this.now(),this.state.profile.timeZone)>this.state.meta.effectiveDay;}
   async refreshDay():Promise<boolean>{
-    if(this.busy)return false;const next=structuredClone(this.state), previousSet=next.meta.quests;
-    refreshDay(next,this.now());
-    if(previousSet && next.meta.quests===previousSet)refreshQuests(next);
-    if(JSON.stringify(next.meta)===JSON.stringify(this.state.meta)&&!this.hasLeagueUpdate())return false;
-    this.busy=true;try{await this.persist(next,0);return true;}finally{this.finishWrite();}
+    if(this.busy)return false;
+    this.busy=true;
+    try{
+      const next=structuredClone(this.state),previousSet=next.meta.quests,now=this.now();
+      const newDaily=this.prepareToday(next,now);
+      if(newDaily)await newDaily;
+      refreshDay(next,now);
+      if(newDaily||previousSet&&next.meta.quests===previousSet)refreshQuests(next);
+      if(JSON.stringify(next.meta)===JSON.stringify(this.state.meta)&&!this.hasLeagueUpdate())return false;
+      await this.persist(next,0);return true;
+    }finally{this.finishWrite();}
   }
   openLeagueFromResult(origin:LeagueResultReturn,seen:boolean):Promise<boolean>{
     return this.navigate('league',0,undefined,false,'home',{origin,seen});
@@ -505,8 +546,17 @@ export class GameSession {
     const offer = freeTrackOffer(this.state,track,restartPlaying);
     return offer ? this.openOffer(offer,replace,elapsed,false,restartPlaying,source) : Promise.resolve('unavailable');
   }
-  openDaily(day:string,elapsed=0):Promise<OpenOutcome>{return this.openOffer({puzzleId:this.state.meta.assignments[day]?.puzzleId??calendarPuzzle(day),mode:'daily',dayKey:day},false,elapsed);}
-  async openOffer(offer:Offer,replace=false,elapsed=0,repeatCompleted=false,restartPlaying=false,source:EntrySource=offer.mode==='daily'?'daily':offer.mode==='free'?'free':'campaign'):Promise<OpenOutcome>{
+  async openDaily(day:string,elapsed=0):Promise<OpenOutcome>{
+    const {meta,profile}=this.state;
+    const current=profileDay(this.now(),profile.timeZone);
+    const effectiveDay=current>meta.effectiveDay?current:meta.effectiveDay;
+    if(this.busy||profile.solvedIds.length<config.unlockProposal.dailyAfterNewWins||
+      !dateAvailable(effectiveDay,day)&&!canResumeDaily(storedSlot(this.state,'daily:'+day)?.attempt))return 'unavailable';
+    const prepared=!meta.assignments[day]&&usesGeneratedDaily(day)?await this.prepareDaily(day):undefined;
+    const puzzleId=this.state.meta.assignments[day]?.puzzleId??prepared?.puzzleId??calendarPuzzle(day);
+    return this.openOffer({puzzleId,mode:'daily',dayKey:day},false,elapsed,false,false,'daily',prepared);
+  }
+  async openOffer(offer:Offer,replace=false,elapsed=0,repeatCompleted=false,restartPlaying=false,source:EntrySource=offer.mode==='daily'?'daily':offer.mode==='free'?'free':'campaign',preparedDaily?:DailyAssignment):Promise<OpenOutcome>{
     if(offer.mode==='endless')return this.openEndless(elapsed,repeatCompleted);
     if(this.busy)return 'unavailable';this.busy=true;
     try{
@@ -534,6 +584,7 @@ export class GameSession {
         } else if ((!sameBoard||saved?.attempt.status!=='playing')&&(!mastered(next).includes(puzzle.difficulty)||!routes.freePlayPools[puzzle.difficulty].includes(puzzle.puzzleId)))return 'unavailable';
       }
       if (offer.mode === 'daily' && (wins < config.unlockProposal.dailyAfterNewWins || !offer.dayKey ||
+        next.meta.archivedDailyResults?.[offer.dayKey] ||
         (!canResumeDaily(saved?.attempt) && !dateAvailable(next.meta.effectiveDay, offer.dayKey)))) return 'unavailable';
       const replacing=saved?.attempt.status==='playing'&&(!sameBoard||restartPlaying);
       if(replacing&&!replace&&(!product.candidate||modeRequiresConfirmation(saved.attempt,offer,restartPlaying)))return 'confirm_replace';
@@ -541,8 +592,10 @@ export class GameSession {
       if(offer.mode==='free'&&!track&&!tier&&!continuing&&next.profile.solvedIds.includes(offer.puzzleId)&&routes.freePlayPools[puzzle.difficulty].some(id=>!next.profile.solvedIds.includes(id)))return 'unavailable';
       if(offer.mode==='daily'){
         const assignment=next.meta.assignments[offer.dayKey!];
-        if(assignment&&assignment.puzzleId!==offer.puzzleId||!assignment&&calendarPuzzle(offer.dayKey!)!==offer.puzzleId)return 'unavailable';
-        if (!assignment) next.meta.assignments[offer.dayKey!]={puzzleId:offer.puzzleId,calendarVersion:dailyVersion};
+        const candidate=assignment??preparedDaily??(!usesGeneratedDaily(offer.dayKey!)
+          ?{puzzleId:calendarPuzzle(offer.dayKey!),calendarVersion:dailyVersion}:undefined);
+        if(candidate?.puzzleId!==offer.puzzleId)return 'unavailable';
+        if(!assignment)next.meta.assignments[offer.dayKey!]=candidate;
         next.meta.calendarSelectedDay=offer.dayKey!;
       }
       if(next.attempt.status==='playing'){next.attempt.elapsedPlaying+=Math.max(0,elapsed);recordTime(next,next.attempt.mode,elapsed);}

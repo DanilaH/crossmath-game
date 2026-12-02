@@ -77,6 +77,7 @@ export class BoardView {
   private readonly proof=document.querySelector<HTMLElement>('#hint-proof')!;
   private tutorialTimer:ReturnType<typeof setTimeout>|null=null;private tutorialShown=false;
   private readonly boardScroll: HTMLElement;
+  private readonly boardMore = document.querySelector<HTMLElement>('#board-more')!;
   private readonly playArea: HTMLElement;
   private readonly tools: HTMLElement;
   private readonly disposeToolTouch:()=>void;
@@ -102,6 +103,7 @@ export class BoardView {
       this.boardSize.observe(element);
     }
     this.tray.addEventListener('scroll', this.updateTrayButtons);
+    this.boardScroll.addEventListener('scroll', this.updateBoardEdges, {passive:true});
     this.trayPrev.onclick = () => this.pageTray(-1);
     this.trayNext.onclick = () => this.pageTray(1);
     document.addEventListener('pointerdown',this.down);document.addEventListener('pointermove',this.move);document.addEventListener('pointerup',this.up);
@@ -480,6 +482,7 @@ export class BoardView {
       if (fixed) {
         node.textContent = String(cell.given);
         node.classList.toggle('two-digit', node.textContent.length === 2);
+        node.classList.toggle('three-digit', node.textContent.length === 3);
       } else {
         node.dataset.cell = String(cell.id);
         node.setAttribute('type', 'button');
@@ -644,6 +647,7 @@ export class BoardView {
       const tile=e.firstElementChild!,value=v===undefined?'':String(v);
       if(tile.textContent!==value)tile.textContent=value;
       tile.classList.toggle('two-digit',tile.textContent.length===2);
+      tile.classList.toggle('three-digit',tile.textContent.length===3);
       e.classList.toggle('placed',v!==undefined);e.classList.toggle('empty',v===undefined);
       const active=this.selected?.kind==='cell'&&Number(this.selected.id)===cell.id;e.classList.toggle('selected',active);if(e.getAttribute('aria-pressed')!==String(active))e.setAttribute('aria-pressed',String(active));
     }
@@ -816,7 +820,8 @@ export class BoardView {
       ?tokenValue(this.puzzle,g.source.id)
       :cellValue(this.puzzle,this.attempt,Number(g.source.id)));
     this.ghost.style.width=this.ghost.style.height=g.size+'px';
-    this.ghost.style.fontSize=Math.max(12,Math.min(24,g.size*.5))+'px';
+    const size=this.ghost.textContent.length===3?Math.min(24,(g.size-2)*.49):Math.max(12,Math.min(24,g.size*.5));
+    this.ghost.style.fontSize=size+'px';
     this.ghost.hidden=false;
   }
   private placeGhost(g:Gesture,center:Point):void {
@@ -927,6 +932,14 @@ export class BoardView {
   suspend():void {this.clearPending();this.cancel();this.motion.cancelAll();this.cancelSolved();this.endVictory();}
   private pointerCancel=(e:PointerEvent):void=>{if(this.gesture?.pointer===e.pointerId)this.cancel();};
   private scroll=():void=>{if(this.gesture)this.cancel();};
+  private updateBoardEdges=():void=>{
+    const view=this.boardScroll;
+    const show=view.clientHeight>0&&view.scrollTop+view.clientHeight<view.scrollHeight-2
+      &&this.attempt?.status==='playing';
+    this.boardMore.hidden=!show;
+    if(show)this.board.setAttribute('aria-describedby',this.boardMore.id);
+    else this.board.removeAttribute('aria-describedby');
+  };
   private windowResize=():void=>{this.suspend();this.resize();};
   private blur=():void=>{this.suspend();};
   private visibility=():void=>{if(document.hidden)this.suspend();};
@@ -974,12 +987,19 @@ export class BoardView {
       }
     }
     const geometry = {'--step': `${step}px`, '--hit': `${hit}px`, '--w': String(p.width), '--h': String(p.height)};
-    if (Object.entries(geometry).every(([key, value]) => this.board.style.getPropertyValue(key) === value)) return;
+    if (Object.entries(geometry).every(([key, value]) => this.board.style.getPropertyValue(key) === value)) {
+      this.updateBoardEdges();
+      return;
+    }
+    const previousStep=parseFloat(this.board.style.getPropertyValue('--step'));
+    const scroll=this.boardScroll.scrollTop;
     this.cancel();
     this.ghost.style.setProperty('--landing-size', `${Math.min(40, Math.round(step * .82))}px`);
     this.ghost.style.setProperty('--landing-clearance', `${step / 2 + 3}px`);
     this.board.classList.toggle('is-packed', hit === step && hit !== preferredHit);
     for (const [key, value] of Object.entries(geometry)) this.board.style.setProperty(key, value);
+    if(scroll&&previousStep>0&&previousStep!==step)this.boardScroll.scrollTop=scroll*step/previousStep;
+    this.updateBoardEdges();
   };
-  dispose():void{this.suspend();this.disposeToolTouch();this.boardSize.disconnect();this.tray.removeEventListener('scroll',this.updateTrayButtons);this.trayPrev.onclick=this.trayNext.onclick=null;document.removeEventListener('pointerdown',this.down);document.removeEventListener('pointermove',this.move);document.removeEventListener('pointerup',this.up);document.removeEventListener('pointercancel',this.pointerCancel);document.removeEventListener('lostpointercapture',this.pointerCancel);document.removeEventListener('click',this.click,true);document.removeEventListener('scroll',this.scroll,true);document.removeEventListener('visibilitychange',this.visibility);window.removeEventListener('resize',this.windowResize);window.removeEventListener('blur',this.blur);}
+  dispose():void{this.suspend();this.disposeToolTouch();this.boardSize.disconnect();this.tray.removeEventListener('scroll',this.updateTrayButtons);this.boardScroll.removeEventListener('scroll',this.updateBoardEdges);this.trayPrev.onclick=this.trayNext.onclick=null;document.removeEventListener('pointerdown',this.down);document.removeEventListener('pointermove',this.move);document.removeEventListener('pointerup',this.up);document.removeEventListener('pointercancel',this.pointerCancel);document.removeEventListener('lostpointercapture',this.pointerCancel);document.removeEventListener('click',this.click,true);document.removeEventListener('scroll',this.scroll,true);document.removeEventListener('visibilitychange',this.visibility);window.removeEventListener('resize',this.windowResize);window.removeEventListener('blur',this.blur);}
 }

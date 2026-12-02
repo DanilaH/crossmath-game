@@ -1,6 +1,6 @@
 """Research-only canonical route candidate. Never modifies assigned campaign plans or product files."""
 from collections import Counter,defaultdict
-import json, math, importlib.util
+import argparse, hashlib, json, importlib.util
 from pathlib import Path
 from statistics import median
 
@@ -8,8 +8,13 @@ HERE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('generator',HERE/'generate.py')
 g=importlib.util.module_from_spec(spec);spec.loader.exec_module(g)
 OUT=g.ROOT/'.test-output/content04'
+parser=argparse.ArgumentParser()
+parser.add_argument('--install',action='store_true',help='write the verified Campaign and Free expansion into src/content')
+args=parser.parse_args()
 report=json.loads((OUT/'runtime-report.json').read_text())
 assert report['status']=='PASS'
+for filename,digest in [('boards.json',report['hashes']['boards']),('author_solutions.json',report['hashes']['answers'])]:
+    assert hashlib.sha256((OUT/filename).read_bytes()).hexdigest()==digest, filename
 new=json.loads((OUT/'boards.json').read_text());na=json.loads((OUT/'author_solutions.json').read_text())
 answers={**g.ANS,**na};catalog={**g.BY_ID,**{p['puzzleId']:p for p in new}}
 baseline=[catalog[id] for id in g.ROUTE];route_ids=set(g.ROUTE)
@@ -78,3 +83,49 @@ result={'status':'CANDIDATE_ONLY','old':metrics(baseline),'new':metrics(out),'ch
         'route':[p['puzzleId'] for p in out],'first20Frozen':True,'note':'No migration/production change; only proposed canonical route, requires full issuance/save/phone acceptance.'}
 (OUT/'campaign-candidate.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
 print(json.dumps({k:v for k,v in result.items() if k not in ('route','groupPlans')},ensure_ascii=False))
+
+if len(new)==700:
+    pattern=('easy','hard','standard','hard','easy','expert','standard','hard','easy','hard',
+             'standard','expert','easy','hard','standard','hard','easy','expert','standard','hard')
+    start=len(out)
+    route_candidates=defaultdict(list)
+    for p in catalog.values():
+        tier=g.group(p)
+        if tier not in pattern or num1(p)>1 or tier in ('easy','standard') and hole(p)<7:
+            continue
+        route_candidates[tier].append(p)
+    remaining=Counter(pattern*18)
+    zeros={tier:sum(p['puzzleId'] not in used and num1(p)==0 for p in pool)
+           for tier,pool in route_candidates.items()}
+    ones_target={tier:max(round(count*.2),count-zeros[tier]+2) for tier,count in remaining.items()}
+    preferred_size={'easy':(8,8),'standard':(9,10),'hard':(10,12),'expert':(16,20)}
+    assigned=Counter()
+    for position in range(360):
+        tier=pattern[position%len(pattern)]
+        recent={sh[p['puzzleId']] for p in out[-2:]}
+        count=remaining[tier]
+        phase=pattern.index(tier)*count//len(pattern)
+        step=assigned[tier]
+        rate=ones_target[tier]
+        wanted=((step+1)*rate+phase)//count-(step*rate+phase)//count
+        assigned[tier]+=1
+        available=[p for p in route_candidates[tier] if p['puzzleId'] not in used and sh[p['puzzleId']] not in recent]
+        # Keep the established field sizes and spread one-cell and shape repeats.
+        equations,holes=preferred_size[tier]
+        chosen=min(available,key=lambda p: (num1(p)!=wanted,p['puzzleId'] not in na,abs(eq(p)-equations),
+                                            abs(hole(p)-holes),p['puzzleId']))
+        out.append(chosen)
+        used.add(chosen['puzzleId'])
+    assert len(out)==len(used)==600
+    assert all(sh[p['puzzleId']] not in {sh[q['puzzleId']] for q in out[i-2:i]} for i,p in enumerate(out) if i>=20)
+    windows=[metrics(out[i:i+20])['ones'] for i in range(20,len(out)-19)]
+    assert max(windows)<=8
+    print(json.dumps({'campaign':metrics(out),'newTail':metrics(out[start:]),
+                      'minOnesPer20':min(windows),'maxOnesPer20':max(windows)},ensure_ascii=False))
+    if args.install:
+        folder=g.ROOT/'src/content'
+        for name,data in [('expansionBoards.json',new),('expansionAnswers.json',na),
+                          ('expansionCampaign.json',[p['puzzleId'] for p in out])]:
+            (folder/name).write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
+elif args.install:
+    raise SystemExit('Installing requires all 700 accepted expansion fields')

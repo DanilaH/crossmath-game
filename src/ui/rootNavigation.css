@@ -116,8 +116,10 @@ dialog h2, #deep-title { font-family:Rubik,system-ui,sans-serif; }
   background:linear-gradient(var(--play-line),var(--play-line)) 50% 50% / 85% 2px no-repeat;
 }
 .campaign-stops li {
-  justify-self:center; min-width:2.6ch; padding:4px 5px; background:var(--desk); border:1px solid var(--play-line);
-  border-radius:6px; color:var(--play-muted); font:690 .82em/1.1 Rubik,system-ui,sans-serif;
+  display:grid; justify-items:center; justify-self:center; gap:2px;
+  padding-inline:4px; background:var(--workbench-wash); color:var(--play-muted);
+  font:670 .82em/1.1 Rubik,system-ui,sans-serif;
 }
-.campaign-stops li[data-state="done"] { background:var(--action-wash); color:var(--action-ink); }
-.campaign-stops li[data-state="current"] { background:var(--action-fill); color:var(--action-label); border-color:var(--action-ink); }
+.campaign-stops .campaign-stop-mark { font-size:.85em; }
+.campaign-stops li[data-state="done"] { color:var(--action-ink); }
+.campaign-stops li[data-state="current"] { color:var(--play-ink); font-weight:850; }

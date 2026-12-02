@@ -45,6 +45,7 @@
   <section class="boardpad" aria-label="Арифметическое поле" data-en-label="Puzzle board">
     <div id="game-root" aria-hidden="true"></div>
     <div class="board-scroll"><div class="board" id="board" role="group" aria-label="Пересекающиеся равенства" data-en-label="Intersecting equations"></div></div>
+    <span class="board-more" id="board-more" data-en="More rows below ↓" hidden>Ещё ряды ниже ↓</span>
   </section>
   <div class="note" id="board-note"><span id="note" role="status" aria-live="polite" aria-atomic="true"></span><button id="hint-why" type="button" aria-controls="hint-proof" aria-expanded="false" data-en="Why?" hidden>Почему?</button><p id="hint-proof" hidden></p></div>
   <section class="traybox" id="traybox" aria-label="Лоток чисел" data-en-label="Number tray"><div class="tray" id="tray"></div>
@@ -70,7 +71,7 @@
   <div id="result-body" class="result-body" tabindex="-1">
    <div class="result-hero">
     <span class="result-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path class="result-rays" d="M32 2v6M32 56v6M2 32h6M56 32h6M11 11l4 4M49 49l4 4M11 53l4-4M49 15l4-4"/><circle cx="32" cy="32" r="21"/><path class="result-check" d="m20 32 8 8 17-18"/></svg></span>
-    <div class="result-hero-copy"><h2 id="result-title" tabindex="-1" aria-describedby="result-announcement">Отлично!</h2><p id="result-subtitle"></p></div>
+    <div class="result-hero-copy"><h2 id="result-title" tabindex="-1" aria-describedby="result-announcement">Отлично!</h2><p id="result-subtitle"></p><p id="result-equation"></p></div>
    </div>
    <p id="result-announcement" class="sr-only"></p>
    <div id="result-rewards" class="result-tiles">
@@ -87,7 +88,8 @@
    </div>
   </div>
   <footer id="result-actions">
-   <button class="primary" id="next" type="button">Следующее поле</button>
+   <button class="primary" id="next" type="button" aria-describedby="next-board-detail">Следующее поле</button>
+   <p id="next-board-detail" hidden></p>
    <button class="primary" id="result-home" type="button" hidden data-en="Home">На главную</button>
    <button id="result-main" type="button" data-en="Home">На главную</button>
    <button class="win-secondary" id="result-replay" type="button" data-en="Replay">Повторить</button>
@@ -158,7 +160,7 @@
     <p id="help-warning" role="status" hidden></p>
     <button class="primary" id="apply-help" type="button" aria-describedby="help-warning help-impact help-description" disabled><span id="help-action"></span><span class="help-price" id="help-price"></span></button>
     <p id="help-description" role="status"></p>
-    <button id="reveal" type="button" data-help-kind="reveal" aria-describedby="help-warning help-impact" disabled><span data-en="Place a number without explaining">Поставить число без объяснения</span><span class="help-price" id="reveal-price"></span></button>
+    <button id="reveal" type="button" data-help-kind="reveal" aria-describedby="help-warning help-impact" disabled><span data-en="Place without explaining">Поставить без объяснения</span><span class="help-price" id="reveal-price"></span></button>
     <button id="ad-hint" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg><span id="ad-hint-label"></span></button>
     <p id="ad-hint-status" role="status" hidden></p>
   </div>

@@ -15,7 +15,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("apk", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("scenario", nargs="?", default="candidate",
-                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "startup"))
+                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "startup", "ux61", "ux61-win-ad"))
 parser.add_argument("--fixture-apk", type=Path)
 parser.add_argument("--apk-sha256")
 parser.add_argument("--old-apk", type=Path)
@@ -26,9 +26,9 @@ parser.add_argument("--legacy-choices", choices=("valid", "corrupt"),
 args = parser.parse_args()
 apk, out, scenario = args.apk, args.output, args.scenario
 seeded = args.fixture_apk is not None
-if seeded and (scenario not in {"fullscreen", "daily", "banner", "upgrade", "rewarded", "league"} or not args.apk_sha256):
+if seeded and (scenario not in {"fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "ux61", "ux61-win-ad"} or not args.apk_sha256):
     parser.error("Fixture mode requires an acceptance scenario and the exact game APK SHA-256")
-if scenario in {"banner","upgrade","rewarded","league"} and not seeded:
+if scenario in {"banner","upgrade","rewarded","league","ux61","ux61-win-ad"} and not seeded:
     parser.error("The acceptance scenario requires the fixture APK")
 if scenario == "upgrade" and not args.old_apk:
     parser.error("The in-place upgrade must start from the P3 APK")
@@ -101,7 +101,7 @@ def system_intro(nodes):
         return True
     return False
 
-def wait(pattern,timeout=27):
+def wait(pattern,timeout=27,enabled=True):
     deadline=time.monotonic()+timeout
     while time.monotonic()<deadline:
         try:
@@ -109,7 +109,7 @@ def wait(pattern,timeout=27):
             if system_intro(nodes):
                 continue
             for node in nodes:
-                if (node.get("package")==package and node.get("enabled")=="true" and
+                if (node.get("package")==package and (not enabled or node.get("enabled")=="true") and
                     re.search(pattern,label(node),re.I) and bounds(node)[2]>bounds(node)[0]):
                     return node
         except (ET.ParseError,StopIteration,subprocess.SubprocessError):
@@ -187,7 +187,7 @@ def install_fixture():
     for path in (args.old_apk if scenario == "upgrade" else apk, args.fixture_apk):
         if "Success" not in adb("install", str(path), timeout=60).decode():
             raise AssertionError("Could not install " + path.name)
-    if scenario == "upgrade":
+    if scenario in {"upgrade","ux61"}:
         return
     instrument = fixture_package + "/.SaveFixtureInstrumentation"
     receipt = shell("am", "instrument", "-w", "-e", "scenario", scenario, instrument, timeout=30)
@@ -205,8 +205,12 @@ def inspect_save(*, stopped=False):
         match = re.search(rf"INSTRUMENTATION_RESULT: {name}=({shape})", status)
         assert match, f"Inspector did not report {name}"
         return match.group(1)
-    return {"hash": metric("saveHash", "[0-9a-f]{64}"),
-            **{name: int(metric(name, r"\d+")) for name in ("credits","boardRevision","placements","history")}}
+    result = {"hash": metric("saveHash", "[0-9a-f]{64}"),
+              **{name: int(metric(name, r"\d+")) for name in ("credits","boardRevision","placements","history")}}
+    if scenario=="ux61-win-ad":
+        result.update(coins=int(metric("coins", r"\d+")), attemptId=metric("attemptId", r"[^\r\n]+"),
+                      resultId=metric("resultId", r"[^\r\n]+"))
+    return result
 
 
 def check_legacy_choices(scenario,present):
@@ -295,7 +299,7 @@ def seeded_upgrade():
 
 
 def seeded_rewarded():
-    wait("Новая игра")
+    wait("Выбрать режим|Новая игра")
     click("Продолжить")
     wait("^Поле 6$")
     before=inspect_save()
@@ -420,6 +424,35 @@ def seeded_daily():
     report["daily"]["processRecovery"]={"paid":after,"reopened":reopened}
     assert after==reopened,"Daily refund state changed after process recreation"
 
+
+def ux61_win_ad():
+    before=inspect_save()
+    launch_game()
+    if not observe(r"rewarded.loaded",30):
+        raise Inconclusive("SDK did not load a winning-screen video")
+    button=wait(r"^(Видео|Video).*\+\d+")
+    match=re.search(r"\+(\d+)",label(button))
+    if not match:
+        raise Inconclusive("The winning-screen video did not expose its reward")
+    delta=int(match.group(1))
+    tap(button)
+    if not observe(r"rewarded.shown placement=win-bonus",25):
+        raise Inconclusive("No winning-screen SDK show")
+    capture("victory-video",False)
+    if not sdk_close("win-bonus") or not observe(r"rewarded.earned_callback placement=win-bonus",4):
+        raise Inconclusive("Winning-screen SDK close or earned callback missing")
+    wait(r"Поле 6 пройдено|^Отлично!$")
+    wait(r"Бонус получен|Bonus claimed",enabled=False)
+    capture("victory-video-return",True)
+    returned=inspect_save()
+    launch_game()
+    wait(r"Поле 6 пройдено|^Отлично!$")
+    reopened=inspect_save()
+    report["winVideo"]={"before":before,"returned":returned,"reopened":reopened,"quoted":delta,"callbacks":True}
+    assert before["attemptId"]==returned["attemptId"] and before["resultId"]==returned["resultId"]
+    assert returned==reopened, "Winning-screen reward changed after recreation"
+    assert returned["coins"]==before["coins"]+delta, "Winning-screen reward must equal the quote"
+
 def seeded_league():
     wait(r"Поле 6 пройдено|^Отлично!$")
     original=inspect_save()
@@ -498,14 +531,14 @@ def system_ui_roundtrip():
 
 
 def seeded_banner():
-    wait("Новая игра")
+    wait("Выбрать режим|Новая игра")
     creative_ready()
     mark("NORMAL_START")
     capture("home", True)
     click("^День$");wait("^Пн$|^[а-яё]+ 20[0-9]{2}$");capture("daily", True)
     click("^Режимы$");wait("^Кампания$");capture("modes", True)
     click("^Профиль$");wait("Статистика по режимам|Рекорды Endless");capture("profile", True)
-    click("^Главная$");wait("Новая игра");capture("home-return", True)
+    click("^Главная$");wait("Выбрать режим|Новая игра");capture("home-return", True)
     click("Продолжить");wait("^Поле 6$");capture("field-6", True)
     mark("NORMAL_END")
     if args.system_ui:
@@ -593,14 +626,14 @@ def campaign_wins(last):
 
 def meta_and_daily():
     campaign_wins(5)
-    click("^Назад$");wait("Новая игра")
+    click("^Назад$");wait("Выбрать режим|Новая игра")
     mark("NORMAL_START")
-    click("^Лига.*Недельная таблица");wait("Решайте поля")
+    click("^Лига.*Недельная таблица");wait("Недельная таблица|Решайте поля")
     capture("league",True)
-    click("^Назад$");wait("Новая игра")
-    click("Мастерская");wait("На верстаке")
+    click("^Назад$");wait("Выбрать режим|Новая игра")
+    click("Мастерская");wait("Полка|На верстаке")
     capture("workshop",True)
-    click("^Назад$");wait("Новая игра")
+    click("^Назад$");wait("Выбрать режим|Новая игра")
     click("^День$");click(r"^(Играть|Задача дня)")
     wait(r"Жизни\s*3 ?/ ?3")
     capture("daily-playing",True)
@@ -818,7 +851,7 @@ def focus_scenes():
     click("^Продолжить$")
     report["darkCreativeWaitSec"]=wait_creative()
     capture("field-dark",True)
-    click("^Назад$");wait("Новая игра")
+    click("^Назад$");wait("Выбрать режим|Новая игра")
     capture("home-dark",True)
     click("^Режимы$");wait("^Кампания$")
     capture("modes-dark",True)
@@ -830,6 +863,98 @@ def focus_scenes():
             report["safeZonePixels"][key]={label:img.convert("RGB").getpixel(pos) for label,pos in {
                 "topInset":(3,50), "topWeb":(3,170), "bottomInset":(3,2350),
                 "bannerBacking":(0,2250), "bottomWeb":(3,2180)}.items()}
+
+
+def ux61_native():
+    """Measure observed UI and durable state on the exact disposable APK."""
+    instrument = "com.danilah.crossmath.qa/.SaveFixtureInstrumentation"
+    evidence = report["ux61"] = {"drops": [], "geometry": {}, "accessibility": {}}
+    old_scale = shell("settings", "get", "system", "font_scale")
+    fixture = lambda name, *flags: shell("am", "instrument", "-w", "-e", "scenario", name,
+                                         *flags, instrument, timeout=45)
+
+    def seed(name):
+        assert shell("pm", "clear", package) == "Success"
+        assert "INSTRUMENTATION_CODE: -1" in fixture(name)
+
+    def geometry(name):
+        nodes = hierarchy()
+        labels = [{"name": label(node), "bounds": bounds(node), "class": node.get("class")}
+                  for node in nodes if node.get("package") == package and (label(node) or "WebView" in node.get("class", ""))]
+        draws = [line for line in logs().splitlines() if "CrossmathBannerQA: draw " in line]
+        capture(name, bool(draws and "loaded=true" in draws[-1]))
+        evidence["geometry"][name] = {"nodes": labels, "bannerDraw": draws[-1] if draws else None}
+        (out/(name+"-window.txt")).write_text(shell("dumpsys", "window", "insets")+ "\n")
+
+    try:
+        for network in [False, True]:
+            for radio in ["wifi", "data"]:
+                shell("svc", radio, "enable" if network else "disable")
+            for name in ["ux61-short", "ux61-dense"]:
+                shell("wm", "size", "800x1200" if name.endswith("dense") else "900x1600")
+                shell("wm", "density", "400")
+                seed(name)
+                adb("logcat", "-c")
+                observed = fixture("ux61-probe", "-e", "waitBanner", str(network).lower())
+                values = dict(re.findall(r"^INSTRUMENTATION_RESULT: ([\w]+)=(.*)$", observed, re.M))
+                completed = "INSTRUMENTATION_CODE: -1" in observed
+                frame = {"fixture": name, "network": network, "completed": completed, **values}
+                frame["bannerCreative"] = any("CrossmathBannerQA: draw " in line and "visible=true" in line
+                                              and "loaded=true" in line for line in logs().splitlines())
+                evidence["drops"].append(frame)
+                checkpoint()
+                if completed:
+                    persisted = inspect_save()
+                    assert persisted["boardRevision"] == 1 and persisted["placements"] == 1
+                    frame["persisted"] = persisted
+                    launch_game()
+                    geometry(name + ("-online" if network else "-offline"))
+        shell("wm", "size", "reset")
+        shell("wm", "density", "reset")
+        shell("settings", "put", "system", "font_scale", "1.3")
+        seed("banner")
+        launch_game()
+        wait("Выбрать режим|Новая игра")
+        for name in ["gestural", "threebutton"]:
+            overlay = "com.android.internal.systemui.navbar." + name
+            try:
+                shell("cmd", "overlay", "enable-exclusive", "--category", overlay)
+                selected = "[x]" in next((line for line in shell("cmd", "overlay", "list").splitlines() if overlay in line), "")
+                evidence["accessibility"][name] = {"overlayActive": selected}
+                if selected:
+                    geometry("navbar-"+name)
+            except (subprocess.SubprocessError, TimeoutError) as failure:
+                evidence["accessibility"][name] = {"status": "INCONCLUSIVE", "reason": str(failure)[:180]}
+        click("^День$")
+        wait("Играть|Продолжить|Открыть результат")
+        geometry("large-system-font-daily")
+        click("^Главная$")
+        click("Продолжить")
+        open_help()
+        nodes = hierarchy()
+        evidence["accessibility"]["paidHelp"] = [label(node) for node in nodes if re.search(r"Поставить.*(монет|кредит)",label(node))]
+        assert evidence["accessibility"]["paidHelp"], "No accessible help action and price"
+        geometry("large-system-font-help")
+        shell("input", "keyevent", "KEYCODE_BACK")
+        wait("^Поле 6$")
+        evidence["accessibility"]["backToSameBoard"] = True
+        evidence["accessibility"]["fontScale"] = shell("settings", "get", "system", "font_scale")
+        evidence["accessibility"]["talkBackPackage"] = bool(shell("pm", "list", "packages", "com.google.android.marvin.talkback"))
+        (out/"vibrator-service.txt").write_text(shell("dumpsys", "vibrator_manager") + "\n")
+        (out/"audio-service.txt").write_text(shell("dumpsys", "audio") + "\n")
+        if not all(frame["completed"] for frame in evidence["drops"]):
+            raise Inconclusive("One or more native touch probes did not complete")
+        if not all(frame["bannerCreative"] for frame in evidence["drops"] if frame["network"]):
+            raise Inconclusive("Missing native banner draw in one or more online touch probes")
+        if not all(evidence["accessibility"].get(mode, {}).get("overlayActive") for mode in ["gestural", "threebutton"]):
+            raise Inconclusive("At least one navigation mode could not be observed")
+    finally:
+        for setting, value in [("size", "reset"), ("density", "reset")]:
+            shell("wm", setting, value)
+        if old_scale == "null":
+            shell("settings", "delete", "system", "font_scale")
+        else:
+            shell("settings", "put", "system", "font_scale", old_scale)
 
 try:
     report.update(api=shell("getprop","ro.build.version.sdk"),build=shell("getprop","ro.build.type"),
@@ -844,6 +969,10 @@ try:
     adb("logcat","-c")
     log_file=(out/"stream.log").open("wb")
     logger=subprocess.Popen(["adb","logcat","-v","monotonic","-s",*sdk_tags],stdout=log_file)
+    if scenario=="ux61":
+        ux61_native()
+        report["status"]="PASS"
+        sys.exit(0)
     launch_game()
     wait("Число 5|Ресурсы.*монет",60)
     if scenario == "upgrade":
@@ -856,7 +985,7 @@ try:
         report["status"]="PASS"
         sys.exit(0)
     if seeded:
-        execute = {"fullscreen": seeded_fullscreen, "daily": seeded_daily, "banner": seeded_banner, "rewarded": seeded_rewarded, "league": seeded_league}
+        execute = {"fullscreen": seeded_fullscreen, "daily": seeded_daily, "banner": seeded_banner, "rewarded": seeded_rewarded, "league": seeded_league, "ux61-win-ad":ux61_win_ad}
         execute[scenario]()
         report["status"] = "PASS"
         sys.exit(0)
@@ -870,7 +999,7 @@ try:
     capture("field-1",True)
     solve(1);capture("victory-1",not baseline)
     click("Следующее поле");wait("^Поле 2$");capture("field-2",True)
-    click("^Назад$");wait("Новая игра|Продолжить");capture("home",not baseline)
+    click("^Назад$");wait("Выбрать режим|Новая игра|Продолжить");capture("home",not baseline)
     click("^День$");wait("^Пн$|^[а-яё]+ 20[0-9]{2}$");capture("daily",not baseline)
     click("^Режимы$");wait("^Кампания$");capture("modes",not baseline)
     click("^Профиль$");wait("Статистика по режимам|Рекорды Endless");capture("profile",not baseline)

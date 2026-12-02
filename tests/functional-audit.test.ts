@@ -124,7 +124,7 @@ describe.skipIf(!product.candidate)('Independent extended state and lifecycle pr
   expect(await s.openCampaign()).toBe('opened');
   clock.now='2026-12-05T12:00:00Z';await s.refreshDay();s=make(await repo.load(),repo);
   const archived=Object.keys(s.state.meta.archivedDailyResults??{}).length;expect(archived).toBe(31);expect(s.state.meta.monthlyTrophies).toEqual(trophy);
-  expect(await s.openDaily('2026-11-01')).toBe('opened');expect(s.state.attempt).toEqual(parked);expect(await s.restart()).toBe(false);await win(s);expect(s.state.result?.dailyCoins).toBe(config.dailyBonusCoins);
+  expect(await s.openDaily('2026-11-01')).toBe('opened');expect(s.state.attempt).toEqual(parked);expect(s.canRestart()).toBe(true);await win(s);expect(s.state.result?.dailyCoins).toBe(config.dailyBonusCoins);
   const won=structuredClone(s.state);await s.update({sound:true},false);
   storage.data.set(SAVE_KEY,'corrupt');s=make(await repo.load(),repo);expect(repo.recoveredBackup).toBe(true);expect(s.state.profile).toEqual(won.profile);expect(s.state.result).toEqual(won.result);expect(storage.data.get(SAVE_KEY+'.quarantine')).toBe('corrupt');
   expect(s.state.meta.monthlyTrophies).toEqual(trophy);expect(s.state.meta.completedDates).toHaveLength(32);

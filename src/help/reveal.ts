@@ -3,10 +3,12 @@ import newAnswers from '../../docs/spec/product/content_v2/author_solutions.json
 import answers from '../../docs/spec/product/content_v09/author_solutions.json';
 // Frozen public IDs only: no laboratory catalog or answer dependency in Explain.
 import additionalAnswers from '../content/additionalAnswers.json';
+import expansionAnswers from '../content/expansionAnswers.json';
+import {generatedDailyAnswer} from '../content/generatedDailyRecord';
 import { cellValue, tokenValue } from '../core/types';
 import type { Attempt, Layout, Puzzle } from '../core/types';
 import type { HintPlan } from './logic';
-const solutions: Readonly<Record<string,{answer:number[]}>> = {...answers, ...newAnswers, ...additionalAnswers};
+const solutions: Readonly<Record<string,{answer:number[]}>> = {...answers, ...newAnswers, ...additionalAnswers, ...expansionAnswers};
 
 function revealReturns(p: Puzzle, a: Attempt, target: number, answer: readonly number[]): number[] | null {
   const value = answer[target];
@@ -19,7 +21,7 @@ function revealReturns(p: Puzzle, a: Attempt, target: number, answer: readonly n
 }
 
 export function reveal(p: Puzzle, a: Attempt, selectedCell?: number): HintPlan | null {
-  const answer = solutions[p.puzzleId]?.answer;
+  const answer = solutions[p.puzzleId]?.answer??generatedDailyAnswer(p.puzzleId);
   if (!answer || a.status !== 'playing') return null;
   const wrong = p.cells.filter(c => c.given === undefined && cellValue(p,a,c.id) !== answer[c.id]);
   const target = wrong.find(c => c.id === selectedCell) ?? wrong[0];

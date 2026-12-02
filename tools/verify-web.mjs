@@ -17,7 +17,7 @@ for(const path of files){
  if(!win&&!candidate&&release&&/\.js$/.test(path)&&/win-rv-bonus/.test(await readFile(path,'utf8')))throw Error('Victory-bonus UI in regular web');
  if(!lab&&release&&(config.releaseExcludedPaths.includes(path.slice(5))||path.endsWith('/content-lab.html')))throw Error('Excluded path in web payload');
  if(!league&&!candidate&&release&&/\.js$/.test(path)&&leagueControl.test(await readFile(path,'utf8')))throw Error('Experimental league UI in production web');
- if(!lab&&release&&/\.js$/.test(path)&&/cm-lab-17-|crossmath\.content03\.lab|content-lab-open/.test(await readFile(path,'utf8')))throw Error('Experimental content in production web');
+ if(!lab&&release&&/\.js$/.test(path)&&/cm-lab-(17|wide)-|crossmath\.content03\.lab|content-lab-open/.test(await readFile(path,'utf8')))throw Error('Experimental content in production web');
  if(release&&/\.(html|js)$/.test(path))for(const marker of config.releaseExcludedMarkers)if((await readFile(path,'utf8')).includes(marker))throw Error('Debug/laboratory marker in production web');
 }
 console.info('Built web channel and debug/laboratory exclusions verified.');

@@ -42,6 +42,7 @@ it.runIf(process.env.CONTENT04_PILOT==='1')('admits the numeric-variety bank usi
  const candidates=read('candidates.json') as unknown[],answers=read('candidateAnswers.json') as Record<string,{answer:number[]}>;
  const provenance=read('provenance.json') as Record<string,{group:string;stratum:string;template:string;one:boolean;directClass:boolean;newShape:boolean;cap:number;targetMax:number}>;
  const generation=read('generation.json') as {target:Record<string,number>;strata:Record<string,Record<string,number>>};const wanted=generation.target;
+ const shapeLimit=wanted.daily===undefined?8:5;
  const old=new Map([...boards,...referenceBoards,...additionalBoards].map(p=>[p.puzzleId,p]));
  assert.equal(old.size,605);
  const rejected:unknown[]=[],passed:unknown[]=[],selected:Puzzle[]=[],selectedAnswers:Record<string,{answer:number[]}>= {},quota=new Map<string,number>(),shapes=new Map<string,number>();
@@ -74,7 +75,7 @@ it.runIf(process.env.CONTENT04_PILOT==='1')('admits the numeric-variety bank usi
    if(meta.directClass)assert.equal(empty.nonDirect,0,'direct class');else assert(empty.nonDirect>0,'non-direct class retained');
    passed.push({id,group:meta.group,one:meta.one,stratum:meta.stratum,newShape:meta.newShape,shape:boardShape(p),empty,prefix});
    const key=meta.group+':'+meta.stratum+':'+meta.one;const total=generation.strata[meta.group]![meta.stratum]!;const ones=Math.round(total*.2);const limit=meta.one?ones:total-ones;
-   const sk=meta.group+':'+boardShape(p);if((quota.get(key)??0)>=limit||(shapes.get(sk)??0)>=5)continue;
+   const sk=meta.group+':'+boardShape(p);if((quota.get(key)??0)>=limit||(shapes.get(sk)??0)>=shapeLimit)continue;
    quota.set(key,(quota.get(key)??0)+1);shapes.set(sk,(shapes.get(sk)??0)+1);selected.push(p);selectedAnswers[id]=answers[id]!;
   }catch(e){rejected.push({id,group:provenance[id]?.group,reason:String(e)});}
  }
