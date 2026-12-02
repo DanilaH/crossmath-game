@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches-ignore: [feat/mode-unlocks-0.5.10]
+    branches-ignore: [feat/mode-unlocks-0.5.10, qa/rc62-exact-717]
   pull_request:
   workflow_dispatch:
     inputs:
