@@ -104,6 +104,10 @@ async function pageFor(seed,name,viewport={width:390,height:844},noVibration=fal
     this.finished.then(()=>trace('contact',{cell:target.parentElement?.dataset.cell}),()=>{});
    }
    if(target?.classList.contains('equation-line')&&duration===230)trace('line');
+   if(target?.classList.contains('board-paint')&&target.classList.contains('solved')){
+    const {gridColumn,gridRow}=target.parentElement.style;
+    trace('solved-paint',{x:gridColumn,y:gridRow,delay:this.effect.getTiming().delay});
+   }
    return result;
   };
   const connect=AudioNode.prototype.connect;
@@ -293,18 +297,30 @@ try{
  const between=await pageFor(seedBoard(base,puzzle,crossLayout),'crossing-exchange');
  const endCross=await record(between.page,'crossing-exchange');
  let currentEvents=await log(between.page);
+ const projection=page=>page.locator('.equation-line').evaluateAll(lines=>lines.map(line=>line.dataset.state));
+ const previouslyValid=await projection(between.page);
+ const previousPaint=await between.page.locator('.board-paint.solved').count();
  const chip=solution(puzzle)[cross.id];
  await tap(between.page,token(chip));await delay(between.page,100);
  await tap(between.page,cell(cross.id));await delay(between.page,270);
- const lines=(await log(between.page)).slice(currentEvents.length).filter(e=>e.type==='line');
- assert.equal(lines.length,2);
+ const crossingEvents=(await log(between.page)).slice(currentEvents.length);
+ const lines=crossingEvents.filter(e=>e.type==='line');
+ const painted=crossingEvents.filter(e=>e.type==='solved-paint');
+ if(baseline)assert.equal(lines.length,2);
+ else {
+  const valid=await projection(between.page);
+  assert.equal(valid.filter((state,i)=>state==='valid'&&previouslyValid[i]!=='valid').length,2);
+  assert.equal(painted.length,await between.page.locator('.board-paint.solved').count()-previousPaint);
+  assert.ok(painted.length>0);
+  assert.equal(new Set(painted.map(({x,y})=>x+','+y)).size,painted.length);
+ }
  const source=Object.keys(crossLayout)[0];
  currentEvents=await log(between.page);
  await tap(between.page,cell(source));await tap(between.page,cell(cross.id));await delay(between.page,320);
  const exchanged=await state(between.page);
  assert.equal(exchanged.attempt.placements[source],chip);
  assert.equal(exchanged.attempt.placements[cross.id],crossLayout[source]);
- traces.crossingExchange={board:puzzle.puzzleId,cell:cross.id,lines:lines.length,events:await log(between.page),coins:exchanged.profile.coins};
+ traces.crossingExchange={board:puzzle.puzzleId,cell:cross.id,lines:lines.length,painted:painted.length,events:await log(between.page),coins:exchanged.profile.coins};
  await endCross();await between.context.close();
 
  const dailySeed=profileWith(eighth);

@@ -8,9 +8,17 @@ const out='.test-output/playtest-p5';
 await mkdir(out,{recursive:true});
 const model=await createServer({mode:'release-candidate',server:{middlewareMode:true,watch:null},appType:'custom'});
 const {createSave}=await model.ssrLoadModule('/src/app/model.ts');
-const host=await serve(),browser=await chromium.launch(),views=[];
+const host=await serve(process.env.P5_WEB),browser=await chromium.launch(),views=[];
 const finished=page=>page.locator('#result[data-stage=settled]:visible').waitFor();
 const paid=page=>page.locator('#apply-help:enabled').waitFor();
+async function prices(page,amount,currency){
+  for(const id of ['help-price','reveal-price']){
+    const price=page.locator('#'+id);
+    assert.equal(await price.isVisible(),true);
+    assert.equal(await price.innerText(),String(amount));
+    assert.equal(await price.locator('img.icon-'+currency).count(),1);
+  }
+}
 const dimensions=page=>page.locator('#help-dialog').evaluate(dialog=>{
   const box=dialog.getBoundingClientRect(),content=dialog.querySelector('#help-content');
   const reachable=id=>{
@@ -30,6 +38,7 @@ try {
         await page.waitForFunction(()=>innerHeight<480||window.rc30.journal().calls.some(call=>call.format==='banner'&&call.visible));
         await tap(page,'#help');
         await paid(page);
+        await prices(page,60,'coin');
         const box=await dimensions(page);
         assert.ok(box.close&&box.primary&&box.reveal,JSON.stringify(box));
         assert.equal(box.scroll,0);
@@ -68,6 +77,7 @@ try {
         if(late)setTimeout(()=>window.rc30.lateEarn(id),80);
       },late);
       await paid(page);
+      await prices(page,1,'hint');
       const earned=await save(page);
       assert.equal(earned.profile.hintCredits,1);
       assert.equal(earned.profile.coins,20);
@@ -78,6 +88,46 @@ try {
       assert.equal(applied.profile.hintCredits,0);
       assert.equal(Object.values(applied.helpReceipts)[0].costCredits,1);
       assert.equal(applied.profile.coins,20+applied.result.coins);
+    }finally{await context.close();}
+  }
+
+  const rapidMoves=[];
+  {
+    const seed=createSave('p5-rapid','2026-12-02T00:00:00Z','UTC','first');
+    Object.assign(seed.attempt,{puzzleId:'cm-own-01-013',trayOrder:['t0','t1','t2','t3'],
+      placements:{3:'t3'},boardRevision:2});
+    const {page,context}=await episode(browser,host.url,seed,{width:390,height:844,banner:true,protocol:4,config:{commerce:true}});
+    try{
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.waitForFunction(()=>window.rc30.journal().calls.some(call=>call.format==='banner'&&call.visible));
+      await page.evaluate(()=>{
+        window.rapidStones=[];
+        window.addEventListener('crossmath-feedback',e=>{
+          if(e.detail.key==='stone'&&e.detail.scheduled)window.rapidStones.push(performance.now());
+        });
+      });
+      await tap(page,'[data-token="t0"]');await tap(page,'[data-cell="0"]');
+      const firstWave=await page.evaluate(()=>{
+        const leaves=[...document.querySelectorAll('.board-paint.solved')];
+        window.firstWave=leaves.flatMap(leaf=>leaf.getAnimations());
+        return window.firstWave.map(animation=>animation.playState);
+      });
+      assert.equal(firstWave.length,5);
+      assert.ok(firstWave.includes('running'));
+      await tap(page,'[data-token="t1"]');await tap(page,'[data-cell="4"]');
+      const afterSecond=await page.evaluate(()=>window.firstWave.map(animation=>animation.playState));
+      assert.ok(afterSecond.every(state=>state!=='idle'),'An independent move must not cancel the active wave');
+      assert.equal(await page.locator('.board-paint.solved').count(),10);
+      await page.waitForFunction(()=>window.rapidStones.length===2);
+      assert.equal((await save(page)).attempt.status,'playing');
+      rapidMoves.push({firstWave,afterSecond,stones:await page.evaluate(()=>window.rapidStones)});
+
+      await tap(page,'#undo');
+      await tap(page,'[data-token="t1"]');await tap(page,'[data-cell="4"]');
+      await tap(page,'#undo');
+      assert.equal(await page.locator('.board-paint.solved').count(),5);
+      await page.waitForTimeout(410);
+      assert.equal(await page.evaluate(()=>window.rapidStones.length),2,'Undo removes the pending impact of the invalidated component');
     }finally{await context.close();}
   }
 
@@ -144,8 +194,8 @@ try {
       if(recording)await recording.saveAs(`${out}/win-${width}x${height}.webm`);
     }
   }
-  await writeFile(out+'/report.json',JSON.stringify({views,victory},null,2)+'\n');
-  console.log(`P5 browser PASS · ${views.length} hint layouts, 2 rewarded orders, ${victory.length} rendered victory sequences`);
+  await writeFile(out+'/report.json',JSON.stringify({views,rapidMoves,victory},null,2)+'\n');
+  console.log(`P5 browser PASS · ${views.length} hint layouts, 2 rewarded orders, rapid independent moves and Undo, ${victory.length} rendered victory sequences`);
 }finally{
   await browser.close();
   host.close();

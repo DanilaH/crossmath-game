@@ -155,14 +155,11 @@ export class GameUi {
     $('undo').onclick=()=>this.command({type:'Undo'});$('sort').onclick=()=>this.command({type:'SortTray'});$('return').onclick=()=>this.board.returnSelected();
     $('pause').onclick=()=>this.openPause();$('resume').onclick=()=>this.resume();$('help').onclick=()=>this.openHelp();$('close-help').onclick=()=>this.closeHelp();
     $('apply-help').onclick=()=>this.applyHelp(false);$('reveal').onclick=()=>this.applyHelp(true);
-    for(const [id,icon] of [['help-coins','coin'],['help-credits','hint']] as const){
+    for(const [id,icon] of [['help-coins','coin'],['help-credits','hint'],['help-price','coin'],['reveal-price','coin']] as const){
       const value=document.createElement('span');
       value.dataset.amount='';
       $(id).append(menuIcon(icon),value);
     }
-    const price=document.createElement('span');
-    price.dataset.amount='';
-    $('help-price').append(menuIcon('coin'),price);
     $('ad-hint').onclick=()=>this.run(time=>this.ads!.reward('hint',time));
     $('ad-continue').onclick=()=>this.run(time=>this.ads!.reward('continue',time));
     if(winBonusCandidate){
@@ -684,17 +681,22 @@ export class GameUi {
     this.prepareHelpSheet();
     const {profile,attempt,career}=this.session.state;
     const {costCredits,costCoins,missingCoins}=hintPayment(profile);
+    const price=costCredits||costCoins;
+    const currency=costCredits?'hint':'coin';
+    const priceLabel=costCredits?quantity(this.language,costCredits,'credit'):quantity(this.language,costCoins,'coin');
     for(const [id,amount,label] of [
       ['help-coins',profile.coins,quantity(this.language,profile.coins,'coin')],
       ['help-credits',profile.hintCredits,quantity(this.language,profile.hintCredits,'credit')],
-      ['help-price',costCredits||costCoins,costCredits?quantity(this.language,costCredits,'credit'):quantity(this.language,costCoins,'coin')],
+      ['help-price',price,priceLabel],
+      ['reveal-price',price,priceLabel],
     ] as const){
       text($(id).querySelector('[data-amount]')!,String(amount));
       attr($(id),'aria-label',label);
     }
-    const icon=$('help-price').querySelector('img')!;
-    const currency=costCredits?'hint':'coin';
-    if(!icon.classList.contains('icon-'+currency))icon.replaceWith(menuIcon(currency));
+    for(const id of ['help-price','reveal-price']){
+      const icon=$(id).querySelector('img')!;
+      if(!icon.classList.contains('icon-'+currency))icon.replaceWith(menuIcon(currency));
+    }
     const shortage=$('help-shortage');
     shortage.hidden=!missingCoins;
     text(shortage,missingCoins?missingCoinsLabel(this.language,missingCoins):'');
@@ -714,9 +716,10 @@ export class GameUi {
     secondary.disabled=unavailable||fallback||!neutral&&!this.revealPlan;
     const dialog=$<HTMLDialogElement>('help-dialog');
     dialog.classList.toggle('help-short',missingCoins>0);
-    attr(secondary,'aria-label',this.t('Поставить число без объяснения','Place a number without explaining')
-      +' · '+$('help-price').getAttribute('aria-label'));
-    text($('help-action'),fallback?this.t('Поставить правильное число','Place the correct number'):this.t('Подсказать ход','Suggest a move'));
+    const actionLabel=fallback?this.t('Поставить правильное число','Place the correct number'):this.t('Подсказать ход','Suggest a move');
+    text($('help-action'),actionLabel);
+    attr(primary,'aria-label',actionLabel+' · '+priceLabel);
+    attr(secondary,'aria-label',this.t('Поставить число без объяснения','Place a number without explaining')+' · '+priceLabel);
     const description=this.helpError||(!outcome?this.t('Ищем ход…','Looking for a move…')
       :outcome==='ready'?this.t('Поставим число и покажем почему','Place a number and see why')
       :neutral?this.t('Нет доступной подсказки','No hint available')

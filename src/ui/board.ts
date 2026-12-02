@@ -13,6 +13,14 @@ import {equationTints} from './equationTint';
 import {paintMs,solvedTopology,squareKey} from './solvedTopology';
 import type {SolvedWave} from './solvedTopology';
 
+interface SolvedImpact {
+  squares:ReadonlySet<string>;
+  mass:number;
+  at:number;
+}
+const impactSpacingMs=85;
+const impactSettleMs=105;
+
 type Source={kind:'token'|'cell';id:string};
 type Target=Source|{kind:'return';id:string};
 interface DragGeometry {
@@ -46,7 +54,8 @@ export class BoardView {
   private readonly squarePaint=new Map<string,HTMLElement>();
   private readonly squareFaces=new Map<string,HTMLElement[]>();
   private impactTimer:ReturnType<typeof setTimeout>|undefined;
-  private waveEnd=0;
+  private pendingImpacts:SolvedImpact[]=[];
+  private lastImpactAt=-Infinity;
   private dust:HTMLElement|undefined;
   private pending: PendingDrop | undefined;
   private hovered: HTMLElement|null=null;
@@ -200,55 +209,74 @@ export class BoardView {
     this.solvedMotion.cancelAll();
     if(this.impactTimer!==undefined)clearTimeout(this.impactTimer);
     this.impactTimer=undefined;
-    this.waveEnd=0;
+    this.pendingImpacts=[];
+    this.lastImpactAt=-Infinity;
   }
 
   private applySolved(painted:Set<string>,wave?:SolvedWave):void {
-    this.cancelSolved();
     const active=!this.reduced()&&!this.disabled();
+    if(!active)this.cancelSolved();
     for(const [key,paint] of this.squarePaint){
       const before=this.painted.has(key),after=painted.has(key);
       if(before===after)continue;
       paint.classList.toggle('solved',after);
-      if(active&&(!after||wave?.steps.has(key))){
+      if(!after)for(const face of this.squareFaces.get(key)??[])this.solvedMotion.cancel(face);
+      const delay=wave?.steps.get(key);
+      if(active&&(!after||delay!==undefined)){
         this.solvedMotion.animate(paint,[{opacity:before?1:0},{opacity:after?1:0}],
-          {duration:after?paintMs:150,delay:wave?.steps.get(key)??0,fill:'backwards',easing:'ease-out'});
-      }
+          {duration:after?paintMs:150,delay:delay??0,fill:'backwards',easing:'ease-out'});
+      }else this.solvedMotion.cancel(paint);
     }
     this.painted=painted;
-    if(!wave?.components.length||!active)return;
-    const impacts=[...wave.components].sort((a,b)=>a.endsAt-b.endsAt||b.mass-a.mass);
-    const began=performance.now();
-    this.waveEnd=began+impacts.at(-1)!.endsAt+105;
-    let lastSound=-Infinity;
-    const settle=()=>{
-      this.impactTimer=undefined;
-      if(this.reduced()||this.disabled())return;
-      const now=performance.now()-began;
-      while(impacts.length&&impacts[0]!.endsAt<=now){
-        const impact=impacts.shift()!;
-        const scale=.96-.06*impact.mass;
-        for(const key of impact.squares){
-          for(const face of this.squareFaces.get(key)??[]){
-            // Transform is separate from the tile's individual translate/scale used at placement.
-            this.solvedMotion.animate(face,[{transform:'none'},{transform:`translateY(1px) scale(${scale})`,offset:.36},{transform:'none'}],
-              {duration:105+Math.round(45*impact.mass),easing:'ease-out'});
-          }
-        }
-        if(now-lastSound>=85){
-          lastSound=now;
-          this.feedback.stoneContact(impact.mass);
-        }
-      }
-      if(impacts.length)this.impactTimer=setTimeout(settle,Math.max(1,impacts[0]!.endsAt-now));
-    };
-    this.impactTimer=setTimeout(settle,impacts[0]!.endsAt);
+    if(!active)return;
+
+    // A pending impact belongs only to the still-valid component that produced it.
+    this.pendingImpacts=this.pendingImpacts.filter(impact=>[...impact.squares].every(key=>painted.has(key)));
+    const now=performance.now();
+    for(const {squares,mass,endsAt} of wave?.components??[]){
+      let at=now+endsAt;
+      this.pendingImpacts=this.pendingImpacts.filter(previous=>{
+        if(![...previous.squares].some(key=>squares.has(key)))return true;
+        at=Math.max(at,previous.at);
+        return false;
+      });
+      this.pendingImpacts.push({squares,mass,at});
+    }
+    this.pendingImpacts.sort((a,b)=>a.at-b.at||b.mass-a.mass);
+    this.scheduleSolvedImpact();
   }
+
+  private scheduleSolvedImpact():void {
+    if(this.impactTimer!==undefined)clearTimeout(this.impactTimer);
+    const next=this.pendingImpacts[0];
+    if(!next){this.impactTimer=undefined;return;}
+    const delay=Math.max(next.at,this.lastImpactAt+impactSpacingMs)-performance.now();
+    this.impactTimer=setTimeout(this.settleSolvedImpact,Math.max(1,Math.ceil(delay)));
+  }
+
+  private settleSolvedImpact=():void=>{
+    this.impactTimer=undefined;
+    if(this.reduced()){this.cancelSolved();return;}
+    const impact=this.pendingImpacts.shift();
+    if(!impact)return;
+    this.lastImpactAt=performance.now();
+    const scale=.96-.06*impact.mass;
+    for(const key of impact.squares){
+      for(const face of this.squareFaces.get(key)??[]){
+        // Transform is separate from the tile's individual translate/scale used at placement.
+        this.solvedMotion.animate(face,[{transform:'none'},{transform:`translateY(1px) scale(${scale})`,offset:.36},{transform:'none'}],
+          {duration:105+Math.round(45*impact.mass),easing:'ease-out'});
+      }
+    }
+    this.feedback.stoneContact(impact.mass);
+    this.scheduleSolvedImpact();
+  };
 
   beginVictory():number {
     this.endVictory();
     this.board.dataset.victory='';
-    const delay=Math.max(0, Math.ceil(this.waveEnd-performance.now()));
+    const lastImpact=this.pendingImpacts.reduce((previous,impact)=>Math.max(impact.at,previous+impactSpacingMs),this.lastImpactAt);
+    const delay=Math.max(0,Math.ceil(lastImpact+impactSettleMs-performance.now()));
     this.victoryMotion.animate(this.board,[
       {'--win-y':'0px','--win-x':'0px','--win-scale':'1',offset:0},
       {'--win-y':'-11px','--win-x':'0px','--win-scale':'1.03',offset:.34,easing:'ease-in'},
