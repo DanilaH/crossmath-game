@@ -1,0 +1,40 @@
+name: Content04 numeric variety pilot
+on:
+  push:
+    branches: [research/content04-numeric-variety-20261202]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  content:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Generate own candidate bank with independent Python uniqueness
+        run: python3 -B docs/experiments/content04/generate.py
+      - uses: actions/checkout@v6
+        with:
+          repository: DanilaH/mini-games-kit
+          ref: b1bf2026eda7dd68a5ccbc883946191e03d235af
+          path: .test-output/kit
+          token: ${{ secrets.KIT_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Install pinned dependencies
+        run: |
+          cd .test-output/kit
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npm pack --ignore-scripts --pack-destination ..
+          cd ../..
+          node tools/use-ci-kit.mjs .test-output/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
+          npm install --no-audit --no-fund
+      - run: npx vitest run --mode release-candidate tests/content04-pilot.test.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: content04-pilot
+          path: .test-output/content04/
