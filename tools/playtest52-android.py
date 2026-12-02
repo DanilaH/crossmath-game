@@ -651,8 +651,11 @@ def sdk_visual_control(kind):
         for y in range(168,238):
             strokes=((1006,y-8),(1022,y-8),(1014,y),(1006,y+8),(1022,y+8))
             spaces=((998,y),(1030,y),(1014,y-8),(1014,y+8),(1006,y),(1022,y))
-            if (all(pixels.getpixel(point)<170 for point in strokes)
-                    and all(pixels.getpixel(point)>210 for point in spaces)):
+            stroke_levels=[pixels.getpixel(point) for point in strokes]
+            space_levels=[pixels.getpixel(point) for point in spaces]
+            dark_cross=max(stroke_levels)<170 and min(space_levels)>210
+            light_cross=max(space_levels)<=85 and min(stroke_levels)-max(space_levels)>=70
+            if dark_cross or light_cross:
                 return "close", (1014,y)
         for rows, background in [(range(168,238),0),(range(1200,1350),255)]:
             for y in rows:
