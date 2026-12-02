@@ -531,13 +531,15 @@ def seeded_banner():
             report.setdefault("safeZonePixels", {})[theme]={"top":rgb.getpixel((3,50)), "bottom":rgb.getpixel((3,2350))}
     assert report["safeZonePixels"]["field-6"] != report["safeZonePixels"]["field-dark"], "System insets did not update with the theme"
 
+hint_button = r"^(Помощь|Подсказка)$"
+
 def open_help():
-    click("^Помощь$")
+    click(hint_button)
     wait(r"^(К полю|Вернуться к полю)$")
 
 def return_from_help():
     click(r"^(К полю|Вернуться к полю)$")
-    wait("^Помощь$")
+    wait(hint_button)
 
 def solve(level):
     load=lambda path:json.loads(Path(path).read_text())
