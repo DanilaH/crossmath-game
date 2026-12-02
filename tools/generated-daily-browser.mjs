@@ -18,7 +18,10 @@ const web=await serve(),browser=await chromium.launch();
 const snapshots=[];
 try {
   for(const [width,height,blockWorker] of [[320,480,false],[360,640,true]]){
-    const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,locale:'ru-RU',timezoneId:'UTC'});
+    const profile=structuredClone(seed);
+    profile.profile.id+='-'+width;
+    profile.profile.timeZone=blockWorker?'Asia/Yekaterinburg':'UTC';
+    const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,locale:'ru-RU',timezoneId:profile.profile.timeZone});
     const page=await context.newPage();
     page.setDefaultTimeout(10000);
     const errors=[],workers=[];
@@ -37,7 +40,7 @@ try {
     await page.clock.setFixedTime(new Date(now));
     await page.addInitScript(initial=>{
       if(!localStorage.getItem('crossmath.save.v1'))localStorage.setItem('crossmath.save.v1',JSON.stringify(initial));
-    },seed);
+    },profile);
     await page.goto(web.url);
     await ready(page);
     const assignment=(await save(page)).meta.assignments[day];

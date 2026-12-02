@@ -87,14 +87,14 @@ export class GameSession {
     return task;
   }
 
-  private async prepareToday(save:Save,now:string):Promise<boolean>{
+  private prepareToday(save:Save,now:string):Promise<void>|undefined{
+    if(!product.candidate)return;
     const observed=profileDay(now,save.profile.timeZone);
     const day=observed>save.meta.effectiveDay?observed:save.meta.effectiveDay;
     const pendingWin=save.attempt.status==='won'&&!save.profile.solvedIds.includes(save.attempt.puzzleId);
     if(!usesGeneratedDaily(day)||save.meta.assignments[day]||
-      save.profile.solvedIds.length+Number(pendingWin)<config.unlockProposal.dailyAfterNewWins)return false;
-    save.meta.assignments[day]=await this.prepareDaily(day);
-    return true;
+      save.profile.solvedIds.length+Number(pendingWin)<config.unlockProposal.dailyAfterNewWins)return;
+    return this.prepareDaily(day).then(assignment=>{save.meta.assignments[day]=assignment;});
   }
   private leagueMedalRevealId:string|undefined;
   takeLeagueMedalReveal():string|undefined{const id=this.leagueMedalRevealId;this.leagueMedalRevealId=undefined;return id;}
@@ -319,7 +319,8 @@ export class GameSession {
       recordReviewSession(next,this.reviewProcess,recentPlaySeconds(lastAction.at,performance.now(),elapsed));
     }
     const timestamp=this.now(),raceTime=this.raceTime();
-    const newDaily=await this.prepareToday(next,timestamp);
+    const newDaily=this.prepareToday(next,timestamp);
+    if(newDaily)await newDaily;
     const raceEvent=cause.type==='command'
       ? cause.action==='PlaceFromTray'||cause.action==='MoveCell'?'move':cause.action==='Undo'||cause.action==='ReturnToTray'?'undo':undefined
       : cause.type==='help'&&cause.receipt.outcome==='applied'?'help':undefined;
@@ -463,7 +464,8 @@ export class GameSession {
     this.busy=true;
     try{
       const next=structuredClone(this.state),previousSet=next.meta.quests,now=this.now();
-      const newDaily=await this.prepareToday(next,now);
+      const newDaily=this.prepareToday(next,now);
+      if(newDaily)await newDaily;
       refreshDay(next,now);
       if(newDaily||previousSet&&next.meta.quests===previousSet)refreshQuests(next);
       if(JSON.stringify(next.meta)===JSON.stringify(this.state.meta)&&!this.hasLeagueUpdate())return false;
