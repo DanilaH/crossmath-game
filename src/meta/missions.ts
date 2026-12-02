@@ -5,7 +5,7 @@ import { challengeUnlockWins, freeTracks } from '../content/rotation';
 import { config, getPuzzle, routes } from '../content/catalog';
 import { resolveFreeAssignment } from '../content/freeIssuance';
 import type { FreeTrack } from '../content/rotation';
-import { calendarPuzzle } from './calendar';
+import { calendarPuzzle, usesGeneratedDaily } from './calendar';
 import type { Save } from '../app/model';
 import type { Difficulty } from '../core/types';
 import type { Offer, QuestSet, QuestSlot } from './types';
@@ -36,7 +36,9 @@ export function availableOffers(save:Save):Offer[] {
       if (offer) offers.push(offer);
     }
   }
-  if(profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins&&!meta.completedDates.includes(meta.effectiveDay))offers.push({puzzleId:meta.assignments[meta.effectiveDay]?.puzzleId??calendarPuzzle(meta.effectiveDay),mode:'daily',dayKey:meta.effectiveDay});
+  const daily=meta.assignments[meta.effectiveDay]?.puzzleId??(usesGeneratedDaily(meta.effectiveDay)?undefined:calendarPuzzle(meta.effectiveDay));
+  if(daily&&profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins&&!meta.completedDates.includes(meta.effectiveDay))
+    offers.push({puzzleId:daily,mode:'daily',dayKey:meta.effectiveDay});
   if(endlessEnabled&&profile.solvedIds.length>=config.unlockProposal.endlessAfterNewWins){const start=nextEndlessStage(save);
     for(let stage=start;stage<start+3;stage++)offers.push({puzzleId:routes.endlessSequence[stage%routes.endlessSequence.length]!,mode:'endless',endlessStage:stage});
   }
@@ -93,6 +95,7 @@ export function resolveQuests(set:QuestSet,available:Offer[],cursor:number,seen:
 }
 export function refreshQuests(save:Save):void {
   const meta=save.meta;if(save.profile.solvedIds.length<config.unlockProposal.tasksAfterNewWins)return;
+  if(usesGeneratedDaily(meta.effectiveDay)&&!meta.assignments[meta.effectiveDay])return;
   const set:QuestSet=meta.quests??{dayKey:meta.effectiveDay,configVersion:config.configVersion,issueIndex:meta.issuedDays,
     slots:config.rotation[meta.issuedDays%config.rotation.length]!.map(id=>({goalId:id,target:goals.get(id)!.goal,progress:0,paid:false})),witness:[],replacements:[]};
   const next=resolveQuests(set,availableOffers(save),save.profile.campaignCursor,meta.contributedIds,nextEndlessStage(save));

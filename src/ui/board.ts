@@ -480,6 +480,7 @@ export class BoardView {
       if (fixed) {
         node.textContent = String(cell.given);
         node.classList.toggle('two-digit', node.textContent.length === 2);
+        node.classList.toggle('three-digit', node.textContent.length === 3);
       } else {
         node.dataset.cell = String(cell.id);
         node.setAttribute('type', 'button');
@@ -644,6 +645,7 @@ export class BoardView {
       const tile=e.firstElementChild!,value=v===undefined?'':String(v);
       if(tile.textContent!==value)tile.textContent=value;
       tile.classList.toggle('two-digit',tile.textContent.length===2);
+      tile.classList.toggle('three-digit',tile.textContent.length===3);
       e.classList.toggle('placed',v!==undefined);e.classList.toggle('empty',v===undefined);
       const active=this.selected?.kind==='cell'&&Number(this.selected.id)===cell.id;e.classList.toggle('selected',active);if(e.getAttribute('aria-pressed')!==String(active))e.setAttribute('aria-pressed',String(active));
     }
@@ -816,7 +818,8 @@ export class BoardView {
       ?tokenValue(this.puzzle,g.source.id)
       :cellValue(this.puzzle,this.attempt,Number(g.source.id)));
     this.ghost.style.width=this.ghost.style.height=g.size+'px';
-    this.ghost.style.fontSize=Math.max(12,Math.min(24,g.size*.5))+'px';
+    const size=this.ghost.textContent.length===3?Math.min(24,(g.size-2)*.49):Math.max(12,Math.min(24,g.size*.5));
+    this.ghost.style.fontSize=size+'px';
     this.ghost.hidden=false;
   }
   private placeGhost(g:Gesture,center:Point):void {

@@ -129,6 +129,8 @@ jobs:
           check node tools/playtest42-contract.mjs
           check node tools/playtest59-analytics-browser.mjs
           check node tools/playtest59-daily-browser.mjs
+          check npx vitest run --mode release-candidate tests/generated-daily.test.ts
+          check node tools/generated-daily-browser.mjs
           RACE_CAPTURE=1 check node tools/star-race-browser.mjs
           check node tools/playtest43-preflight.mjs
           check node tools/playtest44-browser.mjs

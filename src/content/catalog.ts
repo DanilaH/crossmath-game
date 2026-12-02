@@ -7,6 +7,7 @@ import rawBoards from '../../docs/spec/product/content_v09/boards.json';
 import rawRoutes from '../../docs/spec/product/content_v09/routes.json';
 import balance from '../../docs/spec/product/meta_v08/config.json';
 import { parsePuzzle } from './validator';
+import { generatedDailyPuzzle } from './generatedDailyRecord';
 import type { Puzzle } from '../core/types';
 
 function deepFreeze<T>(value: T): T {
@@ -65,5 +66,5 @@ export function newFreeTrackPuzzle(track: FreeTrack, index: number, solvedIds: r
 export const dailyBank = deepFreeze(pools.get('daily')!.map(puzzle => puzzle.puzzleId));
 export const releaseDailyBank=deepFreeze([...dailyBank,...additionalBoards.filter(p=>p.bucket==='daily').map(p=>p.puzzleId)]);
 export const dailyVersion = __CROSSMATH_ADDITIONAL_BANK__?'calendar-v3':'calendar-v2';
-export function getPuzzle(id: string): Puzzle { const puzzle=byId.get(id); if (!puzzle) throw Error(`Unavailable puzzle: ${id}`); return puzzle; }
+export function getPuzzle(id: string): Puzzle { const puzzle=byId.get(id)??generatedDailyPuzzle(id); if (!puzzle) throw Error(`Unavailable puzzle: ${id}`); return puzzle; }
 export function campaignPuzzle(index: number, version: ContentVersion = 'content-v2'): Puzzle { const id=campaignSequence(version)[index]; if (!id) throw Error('Campaign complete'); return getPuzzle(id); }

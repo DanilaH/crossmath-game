@@ -1,5 +1,7 @@
 import { calendarDayIndex, isCalendarDay } from '@danilah/mini-games-kit/core';
 import { config, dailyBank, releaseDailyBank, dailyVersion, routes } from '../content/catalog';
+import {generatedDailyStart} from '../content/generatedDailyRecord';
+import {product} from '../product/releaseProfile';
 import type { Attempt } from '../core/types';
 export { calendarDayIndex, isCalendarDay };
 export function profileDay(instant:string,zone:string):string {
@@ -8,10 +10,19 @@ export function profileDay(instant:string,zone:string):string {
   return `${field('year')}-${field('month')}-${field('day')}`;
 }
 export const dayFromIndex=(index:number):string=>new Date(index*86_400_000).toISOString().slice(0,10);
+export const usesGeneratedDaily=(day:string):boolean=>product.candidate&&day>=generatedDailyStart&&isCalendarDay(day);
+function calendarIndex(day:string,length:number):number {
+  const offset=calendarDayIndex(day)-calendarDayIndex(routes.dailyEpoch);
+  return ((offset%length)+length)%length;
+}
+export function generatedDailyFallback(day:string):string {
+  // The original 100-field cycle is part of the seeded v1 date contract.
+  const index=(calendarDayIndex(day)-calendarDayIndex('2026-01-01'))%100;
+  return index<50?'cm-own-02-'+(226+index):'cm-own-03-'+String(index-9).padStart(3,'0');
+}
 export function calendarPuzzle(day:string, legacy = false):string {
   const sequence = legacy ? routes.dailySequence : dailyVersion==='calendar-v3'?releaseDailyBank:dailyBank;
-  const offset = calendarDayIndex(day) - calendarDayIndex(routes.dailyEpoch);
-  return sequence[((offset % sequence.length) + sequence.length) % sequence.length]!;
+  return sequence[calendarIndex(day,sequence.length)]!;
 }
 export function dateAvailable(effectiveDay:string,selected:string):boolean {
   if(!isCalendarDay(selected))return false;

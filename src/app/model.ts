@@ -14,6 +14,7 @@ import type { ContentVersion } from '../content/rotation';
 import { createAdState, validateAdState } from '../platform/adState';
 import type { AdState } from '../platform/adState';
 import { config, getPuzzle, routes, campaignPuzzle, dailyVersion, freeAssignmentVersion, freeTrackPuzzle } from '../content/catalog';
+import {generatedDailyStart,generatedDailyVersion,registerDailyRecipe} from '../content/generatedDailyRecord';
 import { createAttempt } from '../core/engine';
 import { assertInventory, isSolved } from '../core/types';
 import type { Attempt } from '../core/types';
@@ -21,7 +22,7 @@ import type { MetaState } from '../meta/types';
 import { createMeta, refreshDay, settleDailyAndQuests, upgradeSave, validateMeta } from '../meta/progress';
 import { activeTrackGoal, settleTrackGoal, validTrackGoalReceipt } from '../meta/trackGoals';
 import type { TrackGoalReceipt } from '../meta/trackGoals';
-import { dailyArchiveStart, isCalendarDay, profileDay } from '../meta/calendar';
+import { dailyArchiveStart, generatedDailyFallback, isCalendarDay, profileDay } from '../meta/calendar';
 import { createCareer, settleAchievements, settleStage, upgradeCareer, validateCareer } from '../meta/career';
 import type { Career } from '../meta/career';
 import type { WorkshopReceipt } from '../meta/workshopProgress';
@@ -178,7 +179,21 @@ export function decodeSave(input: unknown): Save {
   try { new Intl.DateTimeFormat('en',{timeZone:p.timeZone}); } catch { return fail(); }
   if (![p.coins,p.hintCredits,p.xp,p.rank,p.campaignCursor,p.fragments].every(nonnegative) || p.rank<1 || p.xp>=rankThreshold(p.rank) || p.fragments>48) return fail();
   if (!Array.isArray(p.solvedIds) || new Set(p.solvedIds).size!==p.solvedIds.length || !Array.isArray(p.paidCardIds) || new Set(p.paidCardIds).size!==p.paidCardIds.length || p.paidCardIds.some(id=>!config.cards.some(c=>c.id===id))) return fail();
-  try { for (const id of p.solvedIds) getPuzzle(id); } catch { return fail(); }
+  if(!s.meta?.assignments||typeof s.meta.assignments!=='object'||Array.isArray(s.meta.assignments))return fail();
+  for(const [day,assignment] of Object.entries(s.meta.assignments)){
+    if(!isCalendarDay(day)||!assignment||typeof assignment.puzzleId!=='string')return fail();
+    if(assignment.calendarVersion===generatedDailyVersion){
+      if(day<generatedDailyStart)return fail();
+      if(assignment.recipe!==undefined)registerDailyRecipe(day,assignment);
+      else if(assignment.puzzleId!==generatedDailyFallback(day))return fail();
+    }else{
+      if(assignment.recipe!==undefined||![routes.version,'calendar-v2','calendar-v3'].includes(assignment.calendarVersion))return fail();
+      const puzzle=getPuzzle(assignment.puzzleId);
+      if(assignment.calendarVersion!==routes.version?puzzle.bucket!=='daily'||puzzle.contentVersion===5:puzzle.contentVersion!==1)return fail();
+    }
+  }
+  const generatedIds=new Set(Object.values(s.meta.assignments).filter(a=>a.recipe!==undefined).map(a=>a.puzzleId));
+  try { for (const id of p.solvedIds) if(getPuzzle(id).contentVersion===5&&!generatedIds.has(id))return fail(); } catch { return fail(); }
   if (!['light','dark'].includes(s.settings.theme) || !['ru','en'].includes(s.settings.language) || !['sound','vibration','reducedMotion','timerVisible'].every(k=>typeof s.settings[k as keyof Settings]==='boolean')) return fail();
   // Cosmetics alone may fall back; never discard a valid game or earned receipt.
   if(s.settings.avatarIndex!==undefined && (!Number.isInteger(s.settings.avatarIndex)||s.settings.avatarIndex<0||s.settings.avatarIndex>15))delete s.settings.avatarIndex;
@@ -275,7 +290,6 @@ export function decodeSave(input: unknown): Save {
   validateAttempt(a,s.result,s.meta.activeSlot);
   const attempts=new Set([a.id]);
   for(const [key,slot] of Object.entries(s.meta.inactive)){if(!slot||attempts.has(slot.attempt?.id))return fail();attempts.add(slot.attempt.id);validateAttempt(slot.attempt,slot.result,key);}
-  for(const [day,assignment] of Object.entries(s.meta.assignments)){if(!isCalendarDay(day)||![routes.version,'calendar-v2','calendar-v3'].includes(assignment.calendarVersion)) return fail();const puzzle=getPuzzle(assignment.puzzleId);if (assignment.calendarVersion !== routes.version ? puzzle.bucket !== 'daily' : puzzle.contentVersion !== 1) return fail();}
   const archive=s.meta.archivedDailyResults;
   if (archive !== undefined) {
     if (!archive || typeof archive!=='object' || Array.isArray(archive)) return fail();

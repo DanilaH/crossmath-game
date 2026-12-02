@@ -52,12 +52,6 @@ for(const bank of banks){
 controls.id='level';node('level').replaceWith(controls);
 const board=new BoardView(node('board'),node('tray'),node('note'),feedback,()=>busy||blocked,
  ()=>state.settings.reducedMotion,command,()=>state.settings.language);
-const ghost=node('ghost');
-new MutationObserver(()=>{
- const threeDigits=/^\d{3}$/.test(ghost.textContent??'');
- ghost.classList.toggle('three-digit',threeDigits);
- if(threeDigits)ghost.style.setProperty('--three-digit-size',((parseFloat(ghost.style.width)-2)*.49)+'px');
-}).observe(ghost,{childList:true});
 async function commit(next:LabState,move?:MoveFeedback){
  if(busy)return;
  busy=true;render();
@@ -102,9 +96,6 @@ function render(move?:MoveFeedback){
  node('next').textContent=t('Следующее поле','Next board');
  (node('next') as HTMLButtonElement).disabled=busy||state.index===labBanks[state.bank].length-1;
  board.update(p,state.attempt,move);
- for(const face of node('board').querySelectorAll('.given,.tile')){
-  face.classList.toggle('three-digit',/^\d{3}$/.test(face.textContent??''));
- }
  requestAnimationFrame(board.resize);
 }
 function select(bank:LabBank,index:number){

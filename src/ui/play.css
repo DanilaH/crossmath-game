@@ -295,6 +295,10 @@ body.dark .impact-cracks { stroke:#a5b099; }
   font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .68));
 }
 
+.board :is(.tile, .given).three-digit {
+  font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .49));
+}
+
 .tile {
   border: 1px solid var(--play-socket-line);
   background: var(--play-socket);
