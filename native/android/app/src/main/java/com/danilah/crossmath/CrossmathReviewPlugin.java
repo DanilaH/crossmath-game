@@ -16,10 +16,6 @@ import java.util.UUID;
 public final class CrossmathReviewPlugin extends Plugin {
  private static final String PROCESS=UUID.randomUUID().toString();
  private final Handler main=new Handler(Looper.getMainLooper());
- private final ViewTreeObserver.OnWindowFocusChangeListener focus=focused->{
-  if(!focused&&launch!=null)lostFocus=true;
-  if(focused)reconcileLaunch();
- };
  private ReviewSdk sdk;
  private boolean resumed, destroyed, configured, lostFocus;
  private PluginCall prepare,launch;
@@ -28,6 +24,10 @@ public final class CrossmathReviewPlugin extends Plugin {
  private boolean lastDispatched;
  private long expires, watchAt;
  private int generation;
+ private final ViewTreeObserver.OnWindowFocusChangeListener focus=focused->{
+  if(!focused&&launch!=null)lostFocus=true;
+  if(focused)reconcileLaunch();
+ };
 
  @Override public void load(){
   resumed=true;
