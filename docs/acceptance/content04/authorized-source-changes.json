@@ -11,28 +11,6 @@
     ]
   },
   {
-    "path": "package-lock.json",
-    "beforeSha256": "330e00475f5412116427a8b23fd00d2dfa7b02d318ffa92ae08267285fc60eea",
-    "afterSha256": "4f15826760476976668b61d46b30542604ea4d79a988c645279c1687a9e5f5c7",
-    "changes": [
-      {
-        "before": "{\n  \"name\": \"crossmath-game\",\n  \"version\": \"0.5.56\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"crossmath-game\",\n      \"version\": \"0.5.56\",\n      \"dependencies\": {\n        \"@capacitor/android\": \"8.6.0\",\n        \"@capacitor/app\": \"8.1.2\",\n",
-        "after": "{\n  \"name\": \"crossmath-game\",\n  \"version\": \"0.5.57\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"crossmath-game\",\n      \"version\": \"0.5.57\",\n      \"dependencies\": {\n        \"@capacitor/android\": \"8.6.0\",\n        \"@capacitor/app\": \"8.1.2\",\n"
-      }
-    ]
-  },
-  {
-    "path": "package.json",
-    "beforeSha256": "bbae82c8a22e8a634f54b038b82056e6a711eb88a84a442d4734c6b9d9989f7f",
-    "afterSha256": "4d5b58f9ddc71511f558ce248978e42b5257bf63e21db29b54ef5e8b917bb18c",
-    "changes": [
-      {
-        "before": "{\n  \"name\": \"crossmath-game\",\n  \"version\": \"0.5.56\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"engines\": {\n",
-        "after": "{\n  \"name\": \"crossmath-game\",\n  \"version\": \"0.5.57\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"engines\": {\n"
-      }
-    ]
-  },
-  {
     "path": "src/app/model.ts",
     "beforeSha256": "de2579eead649ae156f2c61b3746c08c406bd16fccc16f67874134abe6eeb3a3",
     "afterSha256": "376cfe3a09ab662fe406c13010c21ed987159e375bcd52ec0bd44a7ed8a6d476",
