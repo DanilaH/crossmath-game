@@ -584,6 +584,7 @@ export class GameSession {
         } else if ((!sameBoard||saved?.attempt.status!=='playing')&&(!mastered(next).includes(puzzle.difficulty)||!routes.freePlayPools[puzzle.difficulty].includes(puzzle.puzzleId)))return 'unavailable';
       }
       if (offer.mode === 'daily' && (wins < config.unlockProposal.dailyAfterNewWins || !offer.dayKey ||
+        next.meta.archivedDailyResults?.[offer.dayKey] ||
         (!canResumeDaily(saved?.attempt) && !dateAvailable(next.meta.effectiveDay, offer.dayKey)))) return 'unavailable';
       const replacing=saved?.attempt.status==='playing'&&(!sameBoard||restartPlaying);
       if(replacing&&!replace&&(!product.candidate||modeRequiresConfirmation(saved.attempt,offer,restartPlaying)))return 'confirm_replace';

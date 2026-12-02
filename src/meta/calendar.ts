@@ -24,12 +24,19 @@ export function calendarPuzzle(day:string, legacy = false):string {
   const sequence = legacy ? routes.dailySequence : dailyVersion==='calendar-v3'?releaseDailyBank:dailyBank;
   return sequence[calendarIndex(day,sequence.length)]!;
 }
+const dailyHistoryStart='2026-06-01';
+
 export function dateAvailable(effectiveDay:string,selected:string):boolean {
   if(!isCalendarDay(selected))return false;
   return selected>=dailyArchiveStart(effectiveDay)&&selected<=effectiveDay;
 }
 
 export function dailyArchiveStart(effectiveDay:string):string {
+  const recent=dailyResultRetentionStart(effectiveDay);
+  return recent<dailyHistoryStart?recent:dailyHistoryStart;
+}
+
+export function dailyResultRetentionStart(effectiveDay:string):string {
   return dayFromIndex(calendarDayIndex(effectiveDay)-config.calendar.previousDaysAccessible);
 }
 

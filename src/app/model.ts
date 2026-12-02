@@ -22,7 +22,7 @@ import type { MetaState } from '../meta/types';
 import { createMeta, refreshDay, settleDailyAndQuests, upgradeSave, validateMeta } from '../meta/progress';
 import { activeTrackGoal, settleTrackGoal, validTrackGoalReceipt } from '../meta/trackGoals';
 import type { TrackGoalReceipt } from '../meta/trackGoals';
-import { dailyArchiveStart, generatedDailyFallback, isCalendarDay, profileDay } from '../meta/calendar';
+import { dailyResultRetentionStart, generatedDailyFallback, isCalendarDay, profileDay } from '../meta/calendar';
 import { createCareer, settleAchievements, settleStage, upgradeCareer, validateCareer } from '../meta/career';
 import type { Career } from '../meta/career';
 import type { WorkshopReceipt } from '../meta/workshopProgress';
@@ -293,7 +293,7 @@ export function decodeSave(input: unknown): Save {
   const archive=s.meta.archivedDailyResults;
   if (archive !== undefined) {
     if (!archive || typeof archive!=='object' || Array.isArray(archive)) return fail();
-    const first=dailyArchiveStart(s.meta.effectiveDay);
+    const first=dailyResultRetentionStart(s.meta.effectiveDay);
     const completed=new Set(s.meta.completedDates);
     const solved=new Set(p.solvedIds);
     for (const [day,receipt] of Object.entries(archive)) {

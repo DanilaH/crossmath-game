@@ -34,7 +34,7 @@ try{
     if(width>=360)assert.ok(measured.scroll<=1,JSON.stringify({width,height,language,theme,measured}));
     assert.deepEqual(measured.arrows,[44,44]);
     assert.equal(await page.locator('#month-day-2026-08-01').isEnabled(),true);
-    assert.equal(await page.locator('#calendar-prev-month').isDisabled(),true);
+    assert.equal(await page.locator('#calendar-prev-month').isEnabled(),true);
     const key=`${width}x${height}-${language}-${theme}`;
     await page.screenshot({path:`${out}/${key}.png`});
     if(width===390){
