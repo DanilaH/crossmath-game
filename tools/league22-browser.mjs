@@ -14,7 +14,7 @@ const ready=async page=>{try{await page.locator('html[data-state=ready]').waitFo
 async function tap(page,selector){await page.locator(selector).tap();await page.locator('#home:enabled').waitFor();}
 async function homeBudget(page){
  const d=await page.evaluate(()=>{
-  const hub=document.querySelector('#hub'),port=hub.getBoundingClientRect(),last=hub.querySelector('.home-quick').getBoundingClientRect();
+  const hub=document.querySelector('#hub'),port=hub.getBoundingClientRect(),last=hub.lastElementChild.getBoundingClientRect();
   return {height:document.documentElement.scrollHeight,view:innerHeight,width:innerWidth,scrollable:hub.scrollHeight>hub.clientHeight+1,
    trailing:hub.scrollHeight-(last.bottom-port.top+hub.scrollTop),port:{x:port.x,y:port.y,width:port.width,height:port.height}};
  });
