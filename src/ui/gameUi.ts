@@ -1,5 +1,6 @@
-import {raceFrame,raceInvitation} from '../meta/starRace';
+import {raceAdmission,raceFrame,raceInvitation} from '../meta/starRace';
 import {raceTarget} from '../meta/starRaceClock';
+import type {RaceSource} from '../meta/starRace';
 import {StarRaceView} from './starRaceView';
 import {leagueBackScreen,wonResultOrigin} from '../meta/leagueOrigin';
 import {navigationFocus} from './navigationFocus';
@@ -44,13 +45,14 @@ import { RecoveryRequired } from '../app/saveRepository';
 import type { FreeTrack } from '../content/rotation';
 import type { Difficulty, Mode, Puzzle } from '../core/types';
 import type { BoardAction } from '../core/types';
+import { evaluate } from '../core/types';
 import type { ExplainPreparation, HintPlan } from '../help/logic';
 import type { Save, Settings } from '../app/model';
 const $=<T extends HTMLElement=HTMLElement>(id:string):T=>document.getElementById(id) as T;
 const text=(node:Element,value:string):void=>{if(node.textContent!==value)node.textContent=value;};
 const attr=(node:Element,key:string,value:string):void=>{if(node.getAttribute(key)!==value)node.setAttribute(key,value);};
 type OpenOperation = (replace: boolean, elapsed: number) => Promise<OpenOutcome>;
-interface Replacement { operation: OpenOperation; triggerId: string; recovery: boolean; restoreModes?: ((save: Save) => void) | undefined; resume?: (()=>void)|undefined }
+interface Replacement { operation: OpenOperation; triggerId: string; recovery: boolean; restoreModes?: ((save: Save) => void) | undefined; resume?: (()=>void)|undefined; raceSource:RaceSource|undefined }
 export class GameUi {
   private disposed=false;
   private readonly ads:AdsController|undefined;
@@ -61,6 +63,7 @@ export class GameUi {
   private externalReviewAt=-Infinity;
   private notice:'recovered'|'unavailable'|undefined;
   private replacement: Replacement | undefined;
+  private raceBoardChoice:RaceSource|undefined;
   private renderedLanguage?: Language;
   private renderedDark:boolean|undefined;
   private renderedWindowKey:string|undefined;
@@ -119,13 +122,13 @@ export class GameUi {
     this.board=new BoardView($('board'),$('tray'),$('note'),this.feedback,()=>this.busy||session.writing||this.blocked||this.saveFailed||!this.ready,()=>this.reduced(),(action,metadata)=>this.command(action,metadata),()=>this.language);
     this.resultPresentation=new ResultPresentation(()=>session.state,
       (key,generation,landing)=>this.feedback.resultCue(key,generation,landing),active=>this.feedback.cancelPresentation(active),
-      {lift:()=>this.board.beginVictory(),land:()=>this.board.landVictory(),clear:()=>this.board.finishVictory()},receipt=>this.race?.prizeHeld(receipt)??0);
+      {lift:ordinary=>this.board.beginVictory(ordinary),land:()=>this.board.landVictory(),clear:()=>this.board.finishVictory()},receipt=>this.race?.prizeHeld(receipt)??0);
     this.race=product.candidate?new StarRaceView(session,{
       start:(match,source)=>this.run(async time=>({committed:await session.beginStarRace(match,source,time)}),
         ()=>{if(session.state.meta.starRace?.active){this.race?.close(true);this.race?.resetRound();}}),
       forfeit:()=>this.run(async time=>({committed:await session.updateStarRace(time,true)}),
         ()=>{this.race?.clearVisuals();this.race?.close(true);}),
-      modes:()=>this.navigate('modes'),
+      modes:source=>this.navigate('modes',false,false,source),
       block:value=>this.blocker('modal',value),
       busy:()=>!this.ready||this.busy||session.writing||this.saveFailed||document.hidden
         ||this.activityReasons.some(reason=>reason!=='modal'&&reason!=='navigation'),
@@ -133,6 +136,7 @@ export class GameUi {
       cue:kind=>this.feedback.raceCue(kind),
     }):undefined;
     this.meta=new MetaView($('hub'),{
+      cancelChoice:()=>{this.raceBoardChoice=undefined;},
       openResultLeague:()=>this.openResultLeague(),
       ...(this.race?{
         race:(source,button)=>this.race?.open(source,button),
@@ -336,9 +340,14 @@ export class GameUi {
       requestAnimationFrame(()=>navigationFocus($('deep-title')));
     });
   }
-  private navigate(screen: MetaScreen, campaignHistory = false, today = false): void {
+  private navigate(screen: MetaScreen, campaignHistory = false, today = false, raceSource?:RaceSource): void {
     const from=this.session.state.meta.screen;
-    if (from===screen||this.busy||this.session.writing||this.saveFailed) return;
+    if(this.busy||this.session.writing||this.saveFailed)return;
+    if(from===screen){
+      if(raceSource&&screen==='modes')this.raceBoardChoice=raceSource;
+      return;
+    }
+    this.raceBoardChoice=undefined;
     if(from!=='play'&&from!=='album'&&from!=='league')this.tabScroll.set(from,$('hub').scrollTop);
     const discoveries=this.visibleDiscoveries();
     this.run(async time=>{
@@ -346,6 +355,7 @@ export class GameUi {
       return {committed:await this.session.navigate(screen,time,undefined,today)};
     },()=>{
       this.leaveModal();
+      if(screen==='modes')this.raceBoardChoice=raceSource;
       requestAnimationFrame(()=>{
         if (campaignHistory) this.meta.openCampaignHistory();
         else if(screen==='play'){
@@ -420,20 +430,36 @@ export class GameUi {
   private openOffer(offer: Offer, repeatCompleted = false): void {
     this.open((replace,time) => this.session.openOffer(offer,replace,time,repeatCompleted), offer.mode);
   }
+  private takeRaceBoardChoice():RaceSource|undefined {
+    const source=this.session.state.meta.screen==='modes'?this.raceBoardChoice:undefined;
+    this.raceBoardChoice=undefined;
+    return source;
+  }
+  private resumeRaceChoice(source:RaceSource|undefined):void {
+    if(!source)return;
+    const id=this.session.state.attempt.id;
+    requestAnimationFrame(()=>{
+      const save=this.session.state;
+      if(!this.disposed&&save.meta.screen==='play'&&save.attempt.id===id&&raceAdmission(save)==='ready')
+        this.race?.open(source,$('level'),true);
+    });
+  }
   private open(operation: OpenOperation, mode: Mode, newGame=false,resume?:()=>void): void {
+    if(this.busy||this.session.writing||this.saveFailed)return;
+    const raceSource=this.takeRaceBoardChoice();
     const triggerId = document.activeElement?.id || 'tab-modes';
     let result: OpenOutcome;
     this.run(async time => {
       result = await operation(false,time);
       return {committed: result === 'opened'};
     }, () => {
-      if (result === 'confirm_replace') this.requestReplacement(operation,mode,triggerId,newGame?'new':'replace',resume);
-      else if (result === 'opened') { this.meta.closeChoice();this.leaveModal(); }
+      if (result === 'confirm_replace') this.requestReplacement(operation,mode,triggerId,newGame?'new':'replace',resume,raceSource);
+      else if (result === 'opened') { this.meta.closeChoice();this.leaveModal();this.resumeRaceChoice(raceSource); }
       else this.notice = 'unavailable';
     });
   }
-  private requestReplacement(operation: OpenOperation, mode: Mode, triggerId: string, kind:'replace'|'park'|'new'='replace',resume?:()=>void): void {
-    this.replacement = {operation, triggerId, recovery:false, restoreModes:this.meta.suspendChoice(),resume};
+  private requestReplacement(operation: OpenOperation, mode: Mode, triggerId: string, kind:'replace'|'park'|'new'='replace',resume?:()=>void,raceSource=this.takeRaceBoardChoice()): void {
+    this.replacement = {operation, triggerId, recovery:false, restoreModes:this.meta.suspendChoice(),resume,raceSource};
     const score=this.session.state.career.run?.score ?? 0;
     const copy = resume?[this.t('Начать новую игру?','Start a new game?'),this.t('Текущая партия будет заменена.','This will replace your current board.')] : kind==='park' ? [
       this.t('Открыть другую игру?','Open another game?'),
@@ -488,6 +514,7 @@ export class GameUi {
       if (result === 'opened') {
         this.leaveModal();
         requestAnimationFrame(() => navigationFocus($('level')));
+        this.resumeRaceChoice(replacement.raceSource);
       } else this.notice = 'unavailable';
     }, error => {
       replacement.recovery = error instanceof RecoveryRequired;
@@ -582,7 +609,7 @@ export class GameUi {
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
   setReady():void{this.ready=true;this.feedback.prewarm();this.ads?.start();void this.review?.connect();this.syncNavigation();this.tick();this.render();this.connectReminders();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
-  feedbackReasons(reasons:readonly string[]):void{if([...reasons,...this.activityReasons].some(reason=>reason==='ad'||reason==='notification-permission'||reason==='review'))this.externalReviewAt=performance.now();this.activityReasons=reasons;this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r))){this.buttonFeel.suspend();this.race?.clearVisuals();}if(product.demoCommerce)this.refreshForeground();}
+  feedbackReasons(reasons:readonly string[]):void{if([...reasons,...this.activityReasons].some(reason=>reason==='ad'||reason==='notification-permission'||reason==='review'))this.externalReviewAt=performance.now();this.activityReasons=reasons;this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r))){this.raceBoardChoice=undefined;if(this.replacement)this.replacement.raceSource=undefined;this.buttonFeel.suspend();this.race?.clearVisuals();}if(product.demoCommerce)this.refreshForeground();}
   private reviewSafe():boolean{
     const {meta,attempt,result}=this.session.state;
     return this.ready&&!this.disposed&&!this.blocked&&!this.busy&&!this.session.writing&&!this.saveFailed&&!document.hidden
@@ -1146,8 +1173,8 @@ export class GameUi {
         :endless?this.t('Этап пройден','Stage cleared')
         :a.mode==='daily'?(s.result?.dailyStreakCount?this.t(`Задача дня · серия ${quantity(this.language,s.result.dailyStreakCount,'day')}`,`Daily · ${s.result.dailyStreakCount}-day streak`):(formattedDate??this.t('Задача дня решена','Daily challenge solved')))
         :a.mode==='campaign'?this.t(`Поле ${level} пройдено`,`Board ${level} complete`):product.candidate&&a.mode==='free'?`${this.t('Поле решено','Board solved')} · ${band}`:this.t('Поле решено','Board solved');
-      const previous=a.history.at(-1)?.placements;
-      const lastEquation=previous?p.equations.findIndex(eq=>eq.cells.some(id=>a.placements[id]!==previous[id])):-1;
+      const previous=a.history.at(-1);
+      const lastEquation=previous?evaluate(p,previous).findIndex(state=>state!=='valid'):-1;
       text($('result-equation'),equationText(p,a,Math.max(0,lastEquation)));
       const nextPosition=s.profile.campaignCursor+1;
       const nextLabel = a.mode === 'daily' ? this.t('В календарь', 'Back to calendar')
@@ -1201,6 +1228,6 @@ export class GameUi {
     this.syncWindowPaint();
     if(this.pendingDailyOpen)queueMicrotask(()=>this.flushDailyOpen());
   }
-  onBack():boolean{if(this.resultPresentation.skipOpening())return true;if(this.resources?.close())return true;if(this.race?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.closeChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
+  onBack():boolean{if(this.resultPresentation.skipOpening())return true;if(this.resources?.close())return true;if(this.race?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.cancelChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
   dispose():void{this.disposed=true;this.race?.dispose();this.review?.dispose();this.detachReminder();$('shell').inert=false;this.cancelHelpPreparation();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

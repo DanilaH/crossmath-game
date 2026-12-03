@@ -144,9 +144,9 @@ try {
       await page.emulateMedia({reducedMotion:'no-preference'});
       await page.waitForFunction(()=>window.rc30.journal().calls.some(call=>call.format==='banner'&&call.visible));
       await page.evaluate(()=>{
-        window.rapidStones=[];
+        window.rapidConfirmations=[];
         window.addEventListener('crossmath-feedback',e=>{
-          if(e.detail.key==='stone'&&e.detail.scheduled)window.rapidStones.push(performance.now());
+          if(e.detail.key==='right-contact'&&e.detail.scheduled)window.rapidConfirmations.push(performance.now());
         });
       });
       await tap(page,'[data-token="t0"]');await tap(page,'[data-cell="0"]');
@@ -161,16 +161,17 @@ try {
       const afterSecond=await page.evaluate(()=>window.firstWave.map(animation=>animation.playState));
       assert.ok(afterSecond.every(state=>state!=='idle'),'An independent move must not cancel the active wave');
       assert.equal(await page.locator('.board-paint.solved').count(),10);
-      await page.waitForFunction(()=>window.rapidStones.length===2);
+      await page.waitForFunction(()=>window.rapidConfirmations.length===2);
       assert.equal((await save(page)).attempt.status,'playing');
-      rapidMoves.push({firstWave,afterSecond,stones:await page.evaluate(()=>window.rapidStones)});
+      rapidMoves.push({firstWave,afterSecond,confirmations:await page.evaluate(()=>window.rapidConfirmations)});
 
       await tap(page,'#undo');
       await tap(page,'[data-token="t1"]');await tap(page,'[data-cell="4"]');
       await tap(page,'#undo');
       assert.equal(await page.locator('.board-paint.solved').count(),5);
+      const beforeIdle=await page.evaluate(()=>window.rapidConfirmations.length);
       await page.waitForTimeout(410);
-      assert.equal(await page.evaluate(()=>window.rapidStones.length),2,'Undo removes the pending impact of the invalidated component');
+      assert.equal(await page.evaluate(()=>window.rapidConfirmations.length),beforeIdle,'Undo leaves no stale confirmation');
     }finally{await context.close();}
   }
 
@@ -281,7 +282,7 @@ try {
       assert.equal(trace.offCenter,undefined,'Compressed givens and operators stay centered');
       assert.ok(wave[0].at<air[0].at&&air[0].at<impact.at);
       assert.equal(trace.cues.filter(cue=>cue.key==='board-win').length,1);
-      assert.equal(trace.audio.filter(cue=>cue.key==='stone'&&cue.scheduled).length,bridge?3:2);
+      assert.equal(trace.audio.filter(cue=>cue.key==='stone'&&cue.scheduled).length,2);
       if(bridge)assert.ok(trace.frames.some(frame=>frame.leftPressed&&frame.rightPressed),'The final bridge compresses both islands');
       assert.ok(trace.haptics.some(entry=>entry.method==='pulse'&&entry.options.priority===2));
       assert.equal(await page.locator('.board-impact').count(),0);

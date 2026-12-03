@@ -187,8 +187,10 @@ try {
       assert(boxes['continue-game'].rect.width>size[0]*.8);
       assert(boxes['continue-game'].rect.y+boxes['continue-game'].rect.height<=size[1]);
       assert(boxes['tab-calendar'].rect.y+boxes['tab-calendar'].rect.height<=size[1]);
-      if(size[0]>=360)assert(boxes['album-open'].rect.y+boxes['album-open'].rect.height<=boxes['tab-calendar'].rect.y);
-      if(size[0]===320)assert(boxes['album-open'].rect.y<boxes['tab-calendar'].rect.y);
+      const fold=boxes['tab-calendar'].rect.y;
+      assert(boxes['daily-primary'].rect.y+boxes['daily-primary'].rect.height<=fold);
+      const workshop=boxes['album-open'].rect;
+      assert(workshop.y>=fold||workshop.y+workshop.height<=fold,JSON.stringify({fold,workshop,boxes}));
      }
      measurements.push({id:'UX-02',key,boxes});
     });

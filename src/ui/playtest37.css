@@ -21,6 +21,9 @@ body.dark #result-dim {--result-shade:#08090b;}
 .result-caption {display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;margin-top:2px;}
 #result-subtitle {font-size:13px;margin:0;color:var(--play-muted);}
 #result-equation {margin:0;color:var(--action-ink);font-size:11px;font-variant-numeric:tabular-nums;font-weight:750;}
+@media(max-height:560px) {
+ #result-equation {flex-basis:100%;margin-top:2px;font-size:16px;line-height:1.2;overflow-wrap:anywhere;}
+}
 #result-rewards.result-tiles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0;font-size:13px;color:var(--play-ink);}
 #result-rewards:has(> [hidden]) {grid-template-columns:minmax(0,1fr);}
 #result-rewards:not(:has(> .result-tile:not([hidden]))) {display:none;}

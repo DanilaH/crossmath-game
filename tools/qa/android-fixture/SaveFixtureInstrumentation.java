@@ -51,7 +51,7 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
             if (!"fullscreen".equals(scenario) && !"daily".equals(scenario) && !"banner".equals(scenario)
                     && !"rewarded".equals(scenario) && !"inspect".equals(scenario) && !"league".equals(scenario)) {
                 if (!"ux61-short".equals(scenario) && !"ux61-dense".equals(scenario)
-                        && !"ux61-win-ad".equals(scenario)) {
+                        && !"ux61-win-ad".equals(scenario) && !"rc62-upgrade".equals(scenario) && !"inspect-rc62".equals(scenario)) {
                     throw new IllegalArgumentException("Unknown fixture");
                 }
             }
@@ -60,7 +60,7 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
                 throw new IllegalStateException("Could not create game storage directory");
             }
             AtomicFile slot = new AtomicFile(new File(directory, "crossmath.save.v1.json"));
-            if ("inspect".equals(scenario)) {
+            if ("inspect".equals(scenario) || "inspect-rc62".equals(scenario)) {
                 reportSave(slot, result);
                 finish(Activity.RESULT_OK, result);
                 return;
@@ -119,6 +119,18 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
         StringBuilder hex = new StringBuilder(64);
         for (byte value : digest) hex.append(String.format(java.util.Locale.ROOT, "%02x", value & 255));
         result.putString("saveHash", hex.toString());
+        if ("inspect-rc62".equals(scenario)) {
+            JSONObject meta = save.getJSONObject("meta");
+            JSONObject pinned = new JSONObject();
+            pinned.put("free", meta.getJSONObject("inactive").getJSONObject("free"));
+            pinned.put("daily", meta.getJSONObject("inactive").getJSONObject("daily:2026-12-02"));
+            pinned.put("assignment", meta.getJSONObject("assignments").getJSONObject("2026-12-02"));
+            byte[] pinnedDigest = MessageDigest.getInstance("SHA-256").digest(pinned.toString().getBytes(StandardCharsets.UTF_8));
+            StringBuilder pinnedHex = new StringBuilder(64);
+            for (byte value : pinnedDigest) pinnedHex.append(String.format(java.util.Locale.ROOT, "%02x", value & 255));
+            result.putString("pinnedHash", pinnedHex.toString());
+            result.putInt("campaignCursor", profile.getInt("campaignCursor"));
+        }
         result.putInt("credits", profile.getInt("hintCredits"));
         result.putInt("coins", profile.getInt("coins"));
         result.putString("attemptId", attempt.getString("id"));

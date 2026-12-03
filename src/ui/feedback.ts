@@ -8,7 +8,7 @@ export function vibrationFor(kind: Cue, detail: CueDetail): number | number[] | 
  switch(kind){
   case 'pick':return detail.grasp?5:undefined;
   case 'place':return detail.contact==='exchange'?[6,15,7]:8;
-  case 'right':return detail.double||detail.contact==='exchange'?[7,17,7]:8;
+  case 'right':return detail.double?[8,22,13]:detail.contact==='exchange'?[6,15,7]:11;
   case 'wrong':return detail.lifeLost?[15,22,9]:15;
   case 'return':case 'sort':case 'undo':return 8;
   case 'win':return detail.rank?[12,29,12,29,16]:[12,35,16];
@@ -59,7 +59,7 @@ export class Feedback {
  }
  uiTap():void{this.play('ui','ui','ui',.16);this.haptics.pulse(7,'ui',0);}
  cue(kind:Cue,detail:CueDetail={}):void {
-  const key:Sample=kind==='place'?(detail.contact==='exchange'?'swap':`wood${this.wood++%3}` as Sample):kind==='right'?(detail.contact==='exchange'?'right-swap':detail.double?'right-double':detail.contact?'right-contact':'right'):kind==='wrong'?(detail.contact==='exchange'?'wrong-swap':detail.contact?'wrong-contact':'wrong'):kind==='win'?'win':kind;
+  const key:Sample=kind==='place'?(detail.contact==='exchange'?'swap':`wood${this.wood++%3}` as Sample):kind==='right'?(detail.double?'right-double':detail.contact==='exchange'?'right-swap':detail.contact?'right-contact':'right'):kind==='wrong'?(detail.contact==='exchange'?'wrong-swap':detail.contact?'wrong-contact':'wrong'):kind==='win'?'win':kind;
   this.play(key,'gameplay',kind==='pick'?'select':kind==='win'?'celebration':'contact',kind==='pick'?.17:kind==='win'?.32:kind==='wrong'&&detail.lifeLost?.29:.27);
   const pattern=vibrationFor(kind,detail);if(pattern!==undefined)this.haptics.pulse(pattern,'gameplay',kind==='pick'?0:kind==='win'?2:1);
  }

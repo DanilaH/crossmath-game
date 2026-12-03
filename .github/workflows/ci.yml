@@ -133,6 +133,7 @@ jobs:
           check node tools/generated-daily-browser.mjs
           RACE_CAPTURE=1 check node tools/star-race-browser.mjs
           UX61_VIDEO=1 check node tools/ux61-browser.mjs
+          check node tools/rc62-feel-ux-browser.mjs
           check node tools/playtest43-preflight.mjs
           check node tools/playtest44-browser.mjs
           check node tools/playtest45-browser.mjs
@@ -228,6 +229,7 @@ jobs:
             .test-output/playtest44/
             .test-output/playtest45/
             .test-output/ux61/
+            .test-output/rc62-feel-ux/
             .test-output/playtest46/
             .test-output/playtest47/
             .test-output/playtest48/
@@ -357,6 +359,22 @@ jobs:
           signed=.test-output/p4-upgrade/star-race-same-ci-signer.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$signed" "$old"
           python3 tools/p4-apk-parity.py "$old" "$signed" > .test-output/p4-upgrade/star-race-equivalence.json
+      - name: Fetch the verified RC62 build for the extended upgrade
+        if: inputs.scope != 'android-bundle'
+        uses: actions/download-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          run-id: 47069259045
+          github-token: ${{ github.token }}
+          path: .ci-rc62
+      - name: Align the RC62 payload with the isolated CI signer
+        if: inputs.scope != 'android-bundle'
+        run: |
+          old="$(find .ci-rc62 -name app-releaseCheck.apk -type f -print -quit)"
+          printf '%s  %s\n' 0510f72ce2616fcd093b9bf22d15b062a33e1170ebbd65492a36e12c6484db8c "$old" | sha256sum -c -
+          signed=.test-output/p4-upgrade/rc62-same-ci-signer.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$signed" "$old"
+          python3 tools/p4-apk-parity.py "$old" "$signed" > .test-output/p4-upgrade/rc62-equivalence.json
       - uses: actions/upload-artifact@v4
         with:
           name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
@@ -412,7 +430,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [upgrade, banner, rewarded, rewarded-restore, fullscreen, daily, league, ux61, ux61-upgrade, ux61-win-ad]
+        scenario: [upgrade, banner, rewarded, rewarded-restore, fullscreen, daily, league, ux61, ux61-upgrade, ux61-win-ad, rc62-upgrade]
     env:
       SCENARIO: ${{ matrix.scenario }}
       QA_OUTPUT: .test-output/p4-android
@@ -465,6 +483,13 @@ jobs:
             scenario=upgrade
             old="$(find .ci-native -name star-race-same-ci-signer.apk -print -quit)"
             proof="$(find .ci-native -name star-race-equivalence.json -print -quit)"
+            old_sha=$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["allEntriesMatch"]; print(p["resignedSha256"])' "$proof")
+            printf '%s  %s\n' "$old_sha" "$old" | sha256sum -c -
+            args+=(--old-apk "$old")
+          fi
+          if [ "$scenario" = rc62-upgrade ]; then
+            old="$(find .ci-native -name rc62-same-ci-signer.apk -print -quit)"
+            proof="$(find .ci-native -name rc62-equivalence.json -print -quit)"
             old_sha=$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["allEntriesMatch"]; print(p["resignedSha256"])' "$proof")
             printf '%s  %s\n' "$old_sha" "$old" | sha256sum -c -
             args+=(--old-apk "$old")

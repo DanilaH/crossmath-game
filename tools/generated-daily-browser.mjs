@@ -5,7 +5,7 @@ import {ready,save,serve,tap} from './qa/rc30-harness.mjs';
 
 const day='2026-12-06',now=day+'T12:00:00.000Z';
 const vite=await createServer({mode:'release-candidate',server:{middlewareMode:true,watch:null,hmr:false},appType:'custom'});
-let seed,june;
+let seed,june,rollover;
 try {
   const {createSave}=await vite.ssrLoadModule('/src/app/model.ts');
   const {getPuzzle,routes,dailyVersion}=await vite.ssrLoadModule('/src/content/catalog.ts');
@@ -15,6 +15,11 @@ try {
   seed=createSave('daily-browser',now,'UTC','campaign');
   seed.profile.solvedIds=routes.campaignSequence.slice(0,6);
   seed.meta.screen='calendar';
+  const beforeCutover='2026-12-01T23:59:57.000Z';
+  rollover=createSave('daily-rollover',beforeCutover,'UTC','rollover-board');
+  rollover.profile.solvedIds=routes.campaignSequence.slice(0,6);
+  rollover.attempt=createAttempt(getPuzzle('cm-own-01-013'),'rollover-board');
+
   const current='2026-12-02T12:00:00.000Z',last='2026-06-30';
   const profile=createSave('archive-browser',current,'UTC','campaign');
   profile.profile.solvedIds=seed.profile.solvedIds;
@@ -35,10 +40,10 @@ try {
 const web=await serve(process.env.GENERATED_DAILY_WEB??'dist'),browser=await chromium.launch();
 const snapshots=[];
 try {
-  for(const [width,height,blockWorker] of [[320,480,false],[360,640,true]]){
+  for(const [width,height,workerMode] of [[320,480,'normal'],[360,640,'error'],[390,844,'silent']]){
     const profile=structuredClone(seed);
     profile.profile.id+='-'+width;
-    profile.profile.timeZone=blockWorker?'Asia/Yekaterinburg':'UTC';
+    profile.profile.timeZone=workerMode==='error'?'Asia/Yekaterinburg':'UTC';
     const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,locale:'ru-RU',timezoneId:profile.profile.timeZone});
     const page=await context.newPage();
     page.setDefaultTimeout(10000);
@@ -49,9 +54,10 @@ try {
     await context.route('**/*',route=>{
       const url=route.request().url();
       if(!url.startsWith(web.url))return route.abort();
-      if(blockWorker&&url.includes('generatedDailyWorker')){
+      if(url.includes('generatedDailyWorker')&&workerMode!=='normal'){
         blocked++;
-        return route.abort();
+        if(workerMode==='error')return route.abort();
+        return route.fulfill({contentType:'text/javascript',body:'self.onmessage=()=>{};'});
       }
       return route.continue();
     });
@@ -64,7 +70,7 @@ try {
     const assignment=(await save(page)).meta.assignments[day];
     assert.match(assignment.puzzleId,/^cm-daily-v1-2026-12-06-/);
     assert.equal(assignment.recipe.values.filter(v=>v>120).length,1);
-    if(blockWorker)assert(blocked>0);
+    if(workerMode!=='normal')assert(blocked>0);
     else assert(workers.some(url=>url.includes('generatedDailyWorker')));
     await tap(page,'#daily-play');
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('crossmath.save.v1')).attempt.mode==='daily');
@@ -85,7 +91,7 @@ try {
       return {digits:node.textContent,font:style.fontFamily,size:style.fontSize,
         outerWidth:outer.width,innerWidth:inner.width,leftGutter:inner.left-outer.left,rightGutter:outer.right-inner.right};
     });
-    console.log(JSON.stringify({width,height,blockWorker,...contentBounds}));
+    console.log(JSON.stringify({width,height,workerMode,...contentBounds}));
     assert(contentBounds.innerWidth>0&&contentBounds.leftGutter>=0&&contentBounds.rightGutter>=0);
     const attempt=(await save(page)).attempt;
     assert.equal(attempt.lives,before.attempt.lives);
@@ -99,8 +105,32 @@ try {
     snapshots.push({assignment,tiles});
     await context.close();
   }
-  assert.deepEqual(snapshots[0],snapshots[1]);
-  console.log('Daily browser PASS · worker and same-algorithm fallback, 320×480/360×640, 3-digit placement, cold restore and help');
+  for(const snapshot of snapshots.slice(1))assert.deepEqual(snapshots[0],snapshot);
+  console.log('Daily browser PASS · normal, failed and silent Worker give the same field, 3-digit placement, cold restore and help');
+  const midnight=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'UTC'});
+  try{
+    await midnight.route('**/*generatedDailyWorker*',route=>route.fulfill({contentType:'text/javascript',body:'self.onmessage=()=>{};'}));
+    await midnight.addInitScript(initial=>{
+      if(!localStorage.getItem('crossmath.save.v1'))localStorage.setItem('crossmath.save.v1',JSON.stringify(initial));
+    },rollover);
+    const page=await midnight.newPage();
+    await page.clock.setFixedTime(new Date('2026-12-01T23:59:57.000Z'));
+    await page.goto(web.url);await ready(page);
+    await tap(page,'#tray [data-token="t0"]');
+    await tap(page,'#board [data-cell="0"]');
+    const confirmed=(await save(page)).attempt;
+    assert.equal(confirmed.boardRevision,1);
+    await page.clock.setFixedTime(new Date('2026-12-02T00:00:04.000Z'));
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('crossmath.save.v1')).meta.assignments['2026-12-02']?.recipe);
+    const changed=await save(page);
+    assert.equal(changed.meta.assignments['2026-12-02'].puzzleId,'cm-daily-v1-2026-12-02-9f0b0768');
+    assert.deepEqual(changed.attempt,confirmed);
+    await page.reload();await ready(page);
+    const reopened=await save(page);
+    assert.deepEqual(reopened.attempt,confirmed);
+    assert.deepEqual(reopened.meta.assignments['2026-12-02'],changed.meta.assignments['2026-12-02']);
+    console.log('Daily midnight PASS · silent Worker, confirmed campaign move and durable new assignment');
+  }finally{await midnight.close();}
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,timezoneId:'UTC'});
   const page=await context.newPage();
   page.setDefaultTimeout(10000);

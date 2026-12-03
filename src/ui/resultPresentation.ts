@@ -79,7 +79,7 @@ export class ResultPresentation {
   private language:Language='ru';
 
   constructor(private readonly state:()=>Save,private readonly cue:(key:ResultCue,generation:number,landing?:boolean)=>void,private readonly cancelCue:(active:boolean)=>void,
-    private readonly board:{lift:()=>number;land:()=>void;clear:()=>void},private readonly heldRacePrize:(receipt:string)=>number=()=>0){
+    private readonly board:{lift:(compactOpening:boolean)=>number;land:()=>void;clear:()=>void},private readonly heldRacePrize:(receipt:string)=>number=()=>0){
     for(const id of ['screen-header','xp','wallet-icon','result-body','result-actions'])this.layoutObserver.observe($(id));
     window.addEventListener('resize',this.updateLayout);
     document.addEventListener('visibilitychange',this.visibility);
@@ -214,10 +214,11 @@ export class ResultPresentation {
       this.focus(p.id);
       return;
     }
-    const landingAt=this.board.lift();
+    const ordinary=!labels.length&&!p.receipt.rankUps;
+    const landingAt=this.board.lift(ordinary);
     // Keep the last equation and first contact visible before the card enters.
     // The card can accept Next while the reward flights are still in progress.
-    const plan=resultPlan(p,labels.length,landingAt+52),transfers:Transfer[]=[];
+    const plan=resultPlan(p,labels.length,landingAt+(ordinary?20:52)),transfers:Transfer[]=[];
     for(const [index,kind] of (['coins','xp'] as const).entries()){
       const transfer=plan[kind],stage=plan.stages.find(stage=>stage.name===kind);
       if(transfer&&stage)transfers.push({kind,plan:transfer,start:stage.start,to:center(bounds[index]!),flights:undefined,arrived:0});

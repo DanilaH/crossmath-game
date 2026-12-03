@@ -56,7 +56,8 @@ describe('accepted gameplay feedback',()=>{
   it('uses one haptic pattern for the grasp, double row and real life loss',()=>{
     expect(vibrationFor('pick',{})).toBeUndefined();
     expect(vibrationFor('pick',{grasp:true})).toBe(5);
-    expect(vibrationFor('right',{double:true})).toEqual([7,17,7]);
+    expect(vibrationFor('right',{})).toBe(11);
+    expect(vibrationFor('right',{double:true})).toEqual([8,22,13]);
     expect(vibrationFor('wrong',{lifeLost:true})).toEqual([15,22,9]);
     expect(vibrationFor('win',{rank:true})).not.toEqual(vibrationFor('win',{}));
   });

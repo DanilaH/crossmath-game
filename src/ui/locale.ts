@@ -52,6 +52,7 @@ export function conflictText(language: Language, horizontal: boolean, equation: 
 
 const nouns = {
   day: {ru:['день','дня','дней'],en:['day','days']},
+  life: {ru:['жизнь','жизни','жизней'],en:['life','lives']},
   coin: { ru: ['монета', 'монеты', 'монет'], en: ['coin', 'coins'] },
   credit: { ru: ['кредит', 'кредита', 'кредитов'], en: ['credit', 'credits'] },
   point: { ru: ['очко', 'очка', 'очков'], en: ['point', 'points'] },

@@ -12,12 +12,18 @@ const server = await createServer({
 });
 
 try {
-  const {createSave, decodeSave} = await server.ssrLoadModule('/src/app/model.ts');
+  const {createSave, decodeSave, settleCompletion} = await server.ssrLoadModule('/src/app/model.ts');
   const {GameSession} = await server.ssrLoadModule('/src/app/session.ts');
   const {SaveRepository} = await server.ssrLoadModule('/src/app/saveRepository.ts');
   const {INLINE_BYTES} = await server.ssrLoadModule('/src/app/savePages.ts');
   const {getPuzzle} = await server.ssrLoadModule('/src/content/catalog.ts');
-  const {createAttempt} = await server.ssrLoadModule('/src/core/engine.ts');
+  const {freeTierOffer,issueFreeTier,tierFreePolicy} = await server.ssrLoadModule('/src/content/freeTiers.ts');
+  const {createAttempt, applyCommand} = await server.ssrLoadModule('/src/core/engine.ts');
+  const {buildCampaignPlan, campaignRoute} = await server.ssrLoadModule('/src/content/campaign47.ts');
+  const {buildCampaignExpansion} = await server.ssrLoadModule('/src/content/campaignExpansion.ts');
+  const {readDailyRecipe, registerDailyRecipe, generatedDailyVersion} = await server.ssrLoadModule('/src/content/generatedDailyRecord.ts');
+  const {generateDailyRecipe} = await server.ssrLoadModule('/src/content/generateDaily.ts');
+  const {reveal, materializeHelp} = await server.ssrLoadModule('/src/help/reveal.ts');
   const {canRequestReward, canShowInterstitial} = await server.ssrLoadModule('/src/platform/adState.ts');
   const answers = {};
   for (const bank of ['content_v09', 'content_v2']) {
@@ -79,6 +85,46 @@ try {
   dense.profile.id = 'qa-ux61-dense';
   dense.attempt = createAttempt(getPuzzle('cm-own-02-220'),'qa-ux61-dense-board');
   await write('ux61-dense',dense,state=>state.attempt.puzzleId==='cm-own-02-220');
+
+  const upgrade=createSave('qa-rc62-upgrade',now,'UTC','qa-rc62-field240');
+  upgrade.campaignPlan=buildCampaignPlan(upgrade);
+  upgrade.campaignExpansion=buildCampaignExpansion(upgrade,campaignRoute(upgrade));
+  const route=campaignRoute(upgrade);
+  assert.equal(route.length,600);
+  upgrade.profile.campaignCursor=239;
+  upgrade.profile.solvedIds=route.slice(0,239);
+  const board=getPuzzle(route[239]);
+  upgrade.attempt=createAttempt(board,'qa-rc62-field240');
+  for(const {id,given} of board.cells){
+    if(given===undefined)Object.assign(upgrade.attempt,materializeHelp(board,upgrade.attempt,reveal(board,upgrade.attempt,id)));
+  }
+  upgrade.attempt.status='won';
+
+  const day='2026-12-02';
+  const recipe=generateDailyRecipe(day);
+  const generated=readDailyRecipe(day,recipe);
+  const assignment={puzzleId:generated.puzzleId,calendarVersion:generatedDailyVersion,recipe};
+  registerDailyRecipe(day,assignment);
+  upgrade.meta.assignments[day]=assignment;
+  function parked(puzzle,id,mode){
+    const attempt=createAttempt(puzzle,id,mode);
+    const cell=puzzle.cells.find(c=>c.given===undefined).id;
+    const layout=materializeHelp(puzzle,attempt,reveal(puzzle,attempt,cell));
+    assert(layout?.placements[cell]);
+    const moved=applyCommand(puzzle,attempt,{type:'PlaceFromTray',cellId:cell,tokenId:layout.placements[cell],
+      commandId:id+'-move',expectedRevision:0});
+    assert.equal(moved.outcome,'applied');
+    assert.equal(moved.state.status,'playing');
+    return moved.state;
+  }
+  const freeOffer=freeTierOffer(upgrade,'easy');
+  assert(freeOffer);
+  const free=parked(getPuzzle(freeOffer.puzzleId),'qa-rc62-free','free');
+  Object.assign(free,{freeTierPolicy:tierFreePolicy,freeTierIndex:issueFreeTier(upgrade.meta,'easy',freeOffer.puzzleId)});
+  upgrade.meta.inactive.free={attempt:free,result:null};
+  upgrade.meta.inactive['daily:'+day]={attempt:{...parked(generated,'qa-rc62-daily','daily'),dayKey:day},result:null};
+  const received=settleCompletion(upgrade,now);
+  await write('rc62-upgrade',received,state=>state.profile.campaignCursor===240&&Boolean(state.result));
 } finally {
   await server.close();
 }

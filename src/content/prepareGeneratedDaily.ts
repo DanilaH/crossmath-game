@@ -1,13 +1,28 @@
 import {generatedDailyVersion,readDailyRecipe,registerDailyRecipe} from './generatedDailyRecord';
 import type {DailyAssignment,DailyRecipe} from './generatedDailyRecord';
 
+// Cold browser runs of the released worker took 51–148 ms. Allow headroom on slower devices.
+export const dailyWorkerTimeoutMs=1_500;
+
 function inWorker(day:string):Promise<DailyRecipe|null> {
   return new Promise((resolve,reject)=>{
     const worker=new Worker(new URL('./generatedDailyWorker.ts',import.meta.url),{type:'module'});
-    worker.onmessage=(event:MessageEvent<DailyRecipe|null>)=>{worker.terminate();resolve(event.data);};
-    worker.onerror=event=>{worker.terminate();event.preventDefault();reject(Error('Daily generation worker failed'));};
-    worker.onmessageerror=()=>{worker.terminate();reject(Error('Unreadable Daily generation result'));};
-    worker.postMessage(day);
+    let settled=false;
+    const finish=(deliver:()=>void)=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timeout);
+      worker.onmessage=worker.onerror=worker.onmessageerror=null;
+      worker.terminate();
+      deliver();
+    };
+    const fail=(reason:unknown)=>finish(()=>reject(reason));
+    const timeout=setTimeout(()=>fail(Error('Daily generation worker timed out')),dailyWorkerTimeoutMs);
+    worker.onmessage=(event:MessageEvent<DailyRecipe|null>)=>finish(()=>resolve(event.data));
+    worker.onerror=event=>{event.preventDefault();fail(Error('Daily generation worker failed'));};
+    worker.onmessageerror=()=>fail(Error('Unreadable Daily generation result'));
+    try{worker.postMessage(day);}
+    catch(error){fail(error);}
   });
 }
 

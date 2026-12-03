@@ -1,6 +1,8 @@
 import {createHash} from 'node:crypto';
-import {describe,expect,it} from 'vitest';
+import {describe,expect,it,vi} from 'vitest';
 import {generateDailyRecipe} from '../src/content/generateDaily';
+import {dailyWorkerTimeoutMs,prepareGeneratedDaily} from '../src/content/prepareGeneratedDaily';
+import type {DailyRecipe} from '../src/content/generatedDailyRecord';
 import {dailyExceptions,generatedDailyStart,generatedDailyVersion,readDailyRecipe} from '../src/content/generatedDailyRecord';
 import {GameSession} from '../src/app/session';
 import {createSave,decodeSave} from '../src/app/model';
@@ -42,6 +44,36 @@ describe('seeded Daily content',()=>{
     expect(readDailyRecipe(ordinaryDay,generateDailyRecipe(ordinaryDay)!).puzzleId).toBe('cm-daily-v1-2026-12-02-9f0b0768');
     expect(readDailyRecipe(largeDay,generateDailyRecipe(largeDay)!).puzzleId).toBe('cm-daily-v1-2026-12-06-4f888df3');
   },20_000);
+
+  it('expires a silent worker and ignores a late response without changing the recipe',async()=>{
+    const worker={
+      onmessage:null as ((message:{data:DailyRecipe|null})=>void)|null,
+      onerror:null,onmessageerror:null,
+      postMessage:vi.fn(),terminate:vi.fn(),
+    };
+    vi.stubGlobal('Worker',class {constructor(){return worker;}});
+    vi.useFakeTimers();
+    try{
+      const pending=prepareGeneratedDaily(largeDay,generatedDailyFallback(largeDay));
+      const late=worker.onmessage!;
+      expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith(largeDay);
+      await vi.advanceTimersByTimeAsync(dailyWorkerTimeoutMs-1);
+      expect(worker.terminate).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      late({data:null});
+      const recipe=generateDailyRecipe(largeDay)!;
+      expect(await pending).toEqual({puzzleId:readDailyRecipe(largeDay,recipe).puzzleId,calendarVersion:generatedDailyVersion,recipe});
+      expect(worker.terminate).toHaveBeenCalledTimes(1);
+      expect([worker.onmessage,worker.onerror,worker.onmessageerror]).toEqual([null,null,null]);
+      expect(vi.getTimerCount()).toBe(0);
+      const empty=prepareGeneratedDaily(ordinaryDay,generatedDailyFallback(ordinaryDay));
+      worker.onmessage!({data:null});
+      expect(await empty).toEqual({puzzleId:generatedDailyFallback(ordinaryDay),calendarVersion:generatedDailyVersion});
+      expect(worker.terminate).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(0);
+
+    }finally{vi.useRealTimers();vi.unstubAllGlobals();}
+  });
 
   it('rejects altered recipes and validates only the shared fallback',()=>{
     const day=largeDay,recipe=generateDailyRecipe(day)!;

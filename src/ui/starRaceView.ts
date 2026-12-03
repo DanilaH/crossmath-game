@@ -21,7 +21,7 @@ const element=<K extends keyof HTMLElementTagNameMap>(tag:K,classes='',text=''):
 interface Actions {
   start:(match:RaceMatch,source:RaceSource)=>void;
   forfeit:()=>void;
-  modes:()=>void;
+  modes:(source:RaceSource)=>void;
   block:(value:boolean)=>void;
   busy:()=>boolean;
   animated:()=>boolean;
@@ -113,12 +113,12 @@ export class StarRaceView {
     for(const timer of this.timers)clearTimeout(timer);
     this.timers=[];
   }
-  open(source:RaceSource,origin?:HTMLElement):void {
+  open(source:RaceSource,origin?:HTMLElement,afterModeChoice=false):void {
     if(!raceUnlocked(this.save)||this.actions.busy()||this.dialog.open||document.querySelector('dialog[open]'))return;
     this.source=source;
     this.origin=origin;
     const state=this.save.meta.starRace;
-    this.mode=state?.active||state?.last&&(source==='home'||source==='modes'||state.last.attemptId===this.save.attempt.id)?'details':'entry';
+    this.mode=state?.active||(!afterModeChoice&&state?.last&&(source==='home'||source==='modes'||state.last.attemptId===this.save.attempt.id))?'details':'entry';
     this.viewKey='';
     this.dialog.showModal();
     this.actions.block(true);
@@ -244,7 +244,7 @@ export class StarRaceView {
       if(admission==='exhausted')body.append(element('p','muted',this.t('Осталось мало новых полей для гонки. Можно продолжить обычную игру.','There aren’t enough new boards left for a race. You can keep playing.')));
       if(admission==='board') {
         body.append(element('p','muted',this.t('Откройте новое или начатое нерешённое поле Кампании или Свободной игры.','Open a new or unfinished Campaign or Free Play board.')),
-          this.button(this.t('К режимам','Go to modes'),'race-modes',()=>{this.close();this.actions.modes();},true));
+          this.button(this.t('К режимам','Go to modes'),'race-modes',()=>{this.close();this.actions.modes(this.source);},true));
       } else if(admission==='ready') {
         body.append(this.button(this.t('Подобрать соперников','Find opponents'),'race-match',()=>this.beginMatching(),true));
       }

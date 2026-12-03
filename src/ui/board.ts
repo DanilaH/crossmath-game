@@ -17,10 +17,12 @@ interface SolvedImpact {
   squares:ReadonlySet<string>;
   mass:number;
   at:number;
+  victory:boolean;
 }
 const impactSpacingMs=85;
 const impactSettleMs=105;
 const victoryDurationMs=330;
+const ordinaryVictoryDurationMs=245;
 const victoryContact=.65;
 const victoryLift=1.065;
 const victoryEffectReach=.54;
@@ -174,15 +176,25 @@ export class BoardView {
     const wave=move.cue==='undo'||move.cue==='return'||move.cue==='sort'
       ?undefined:this.topology.wave(beforeStates,afterStates,affected);
     this.applySolved(this.topology.painted(afterStates),wave);
+    const newlySolved=wave?afterStates.flatMap((state,index)=>state==='valid'&&beforeStates[index]!=='valid'?[index]:[]):[];
+    const double=new Set(newlySolved.map(index=>this.equationLines[index]!.dataset.axis)).size>1;
     let contacted = false;
     const atContact = () => {
       if (contacted || !moveIsCurrent(move,this.attempt)) return;
       contacted = true;
-      const contact=move.cue==='win'||move.cue==='right'&&wave?.components.length?'place':move.cue;
-      this.feedback.cue(contact,move.detail);
+      const contact=move.cue==='win'?'place':newlySolved.length&&move.cue==='place'?'right':move.cue;
+      this.feedback.cue(contact,double?{...move.detail,double:true}:move.detail);
+      if(!this.reduced())for(const index of newlySolved){
+        const equals=this.signs[index]![1]!;
+        this.motion.animate(equals,[
+          {backgroundColor:'transparent',boxShadow:'inset 0 0 0 0 transparent'},
+          {backgroundColor:'var(--action-wash)',boxShadow:'inset 0 0 0 2px var(--action-ink)',offset:.18},
+          {backgroundColor:'transparent',boxShadow:'inset 0 0 0 0 transparent'},
+        ],{duration:250,easing:'ease-out'});
+      }
     };
     const confirmedDrop=landing?.commandId===move.commandId&&landing.revision===move.before.boardRevision?landing:undefined;
-    if(confirmedDrop)atContact();
+    if(confirmedDrop&&!newlySolved.length)atContact();
     let animatingContact = false;
     if (!this.reduced()) for (const cell of placements) {
       const face = this.cells.get(cell.id)!.firstElementChild as HTMLElement;
@@ -252,7 +264,7 @@ export class BoardView {
         at=Math.max(at,previous.at);
         return false;
       });
-      this.pendingImpacts.push({squares,mass,at});
+      this.pendingImpacts.push({squares,mass,at,victory:this.attempt.status==='won'});
     }
     this.pendingImpacts.sort((a,b)=>a.at-b.at||b.mass-a.mass);
     this.scheduleSolvedImpact();
@@ -282,14 +294,16 @@ export class BoardView {
         this.solvedMotion.animate(face,[{transform:'none'},{transform:`scale(${scale})`,offset:.34},{transform:'none'}],timing);
       }
     }
-    this.feedback.stoneContact(impact.mass);
+    if(impact.victory)this.feedback.stoneContact(impact.mass);
     this.scheduleSolvedImpact();
   };
 
-  beginVictory():number {
+  beginVictory(compactOpening=false):number {
     this.endVictory();
     const lastImpact=this.pendingImpacts.reduce((previous,impact)=>Math.max(impact.at,previous+impactSpacingMs),this.lastImpactAt);
-    const delay=Math.max(0,Math.ceil(lastImpact+impactSettleMs-performance.now()));
+    const remaining=Math.max(0,Math.ceil(lastImpact+impactSettleMs-performance.now()));
+    const delay=compactOpening?Math.min(remaining,95):remaining;
+    const duration=compactOpening?ordinaryVictoryDurationMs:victoryDurationMs;
     const board=this.board.getBoundingClientRect();
     const scroll=this.boardScroll.getBoundingClientRect();
     const fitsScroll=this.boardScroll.scrollHeight<=this.boardScroll.clientHeight+1
@@ -324,12 +338,12 @@ export class BoardView {
       {transform:pose(ground),offset:victoryContact,easing:'ease-out'},
       {transform:pose(ground*.963),offset:.75,easing:'ease-out'},
       {transform:pose(ground),offset:1},
-    ],{duration:victoryDurationMs,delay,fill:'backwards'});
-    this.addVictoryShadow(board,pose,ground,delay);
-    return delay+victoryDurationMs*victoryContact;
+    ],{duration,delay,fill:'backwards'});
+    this.addVictoryShadow(board,pose,ground,delay,duration);
+    return delay+duration*victoryContact;
   }
 
-  private addVictoryShadow(board:DOMRect,pose:(scale:number)=>string,ground:number,delay:number):void {
+  private addVictoryShadow(board:DOMRect,pose:(scale:number)=>string,ground:number,delay:number,duration:number):void {
     const shadow=document.createElementNS(svgNamespace,'svg');
     shadow.classList.add('board-victory-shadow');
     shadow.setAttribute('aria-hidden','true');
@@ -355,7 +369,7 @@ export class BoardView {
       {transform:pose(ground*1.025),opacity:.48,offset:.36},
       {transform:pose(ground*.995),opacity:.75,offset:victoryContact},
       {transform:pose(ground),opacity:0,offset:1},
-    ],{duration:victoryDurationMs,delay,fill:'backwards'});
+    ],{duration,delay,fill:'backwards'});
   }
 
   private prepareVictoryImpact(step:number,inset:number,pose:string):void {
@@ -518,6 +532,7 @@ export class BoardView {
         const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
         const sign = this.part('span', 'op', x, y);
         sign.textContent = i === 0 ? operatorGlyph[eq.op] : '=';
+        if(i===1)sign.dataset.equalsAxis=line.dataset.axis!;
         sign.setAttribute('aria-hidden', 'true');
         addSquare(x,y,sign);
         this.board.append(sign);

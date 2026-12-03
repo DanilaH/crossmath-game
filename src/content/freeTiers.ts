@@ -11,10 +11,6 @@ const pools=Object.fromEntries(freeTiers.map(tier=>[tier,[...boards,...reference
   .filter(p=>p.difficulty===tier&&p.bucket!=='daily'&&!ftue.has(p.puzzleId))
   .sort((a,b)=>a.puzzleId.localeCompare(b.puzzleId))]));
 const poolIds=Object.fromEntries(freeTiers.map(tier=>[tier,new Set(pools[tier]!.map(p=>p.puzzleId))]));
-export const freeTierBoardSizes=Object.fromEntries(freeTiers.map(tier=>{
-  const sizes=pools[tier]!.map(({width,height})=>Math.max(width,height));
-  return [tier,[Math.min(...sizes),Math.max(...sizes)] as const];
-}));
 type Issued={count:number;lastIndex:number};
 interface TierHistory {nextIndex:number;issued:Record<string,Issued>}
 export type FreeTierIssuance={policy:typeof tierFreePolicy;tiers:Partial<Record<Difficulty,TierHistory>>};

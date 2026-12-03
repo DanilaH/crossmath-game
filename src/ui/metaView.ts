@@ -4,7 +4,7 @@ import {raceProfileSummary,raceResultLabel,raceTile} from './starRaceView';
 import {navigationFocus} from './navigationFocus';
 import {discoveryAvailable} from '../meta/discovery';
 import type {DiscoveryKey} from '../meta/discovery';
-import {freeTierBoardSizes,freeTiers} from '../content/freeTiers';
+import {freeTiers} from '../content/freeTiers';
 import {product} from '../product/releaseProfile';
 import {campaignLevel,campaignRoute} from '../content/campaign47';
 import {difficultyLabel} from './difficultyLabel';
@@ -104,7 +104,13 @@ export function nextFragmentText(save:Save):string {
   const remaining=workshopTarget(save.profile.solvedIds.length,save.profile.fragments)?.remaining;
   return localize(save.settings.language,`Новых полей до детали: ${remaining??0}`,`New boards until next part: ${remaining??0}`);
 }
-interface Actions { race?:(source:RaceSource,button:HTMLElement)=>void; raceInvite?:()=>boolean; dismissRaceInvite?:()=>void; openResultLeague:()=>void; joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string,focus?:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string,focus?:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; discover:()=>Promise<void>; blocking:(blocked:boolean)=>void; reminderChoice?:(choice:DailyReminderChoice)=>void }
+interface Actions { cancelChoice:()=>void; race?:(source:RaceSource,button:HTMLElement)=>void; raceInvite?:()=>boolean; dismissRaceInvite?:()=>void; openResultLeague:()=>void; joinLeague:()=>void; navigate:(screen:MetaScreen,history?:boolean,today?:boolean)=>void; trophy:(month:string,focus?:string)=>void; campaign:()=>void; newGame:(choice:NewGameChoice)=>void; selectDay:(day:string,focus?:string)=>void; free:(track:FreeTrack)=>void; freeTier:(tier:Difficulty)=>void; resumeFree:()=>void; daily:(day:string)=>void; endless:()=>void; offer:(offer:Offer,repeatCompleted?:boolean)=>void; quest:(index:number)=>void; questStartsNewRun:(index:number)=>boolean; discover:()=>Promise<void>; blocking:(blocked:boolean)=>void; reminderChoice?:(choice:DailyReminderChoice)=>void }
+const freeTierDescriptions:Record<Difficulty,readonly [string,string]>={
+  easy:['Обычно небольшие числа','Usually smaller numbers'],
+  standard:['Чаще умножение и деление','More multiplication and division'],
+  hard:['Обычно больше пустых клеток','Usually more blanks to fill'],
+  expert:['Больше пересечений с пропусками','More blanks at crossings'],
+};
 const partsEN = [
   ['Frame','Rods','Left beads','Right beads'],
   ['Tray','Units','Fives','Tens'],
@@ -157,12 +163,12 @@ export class MetaView {
       if (this.returnTarget) navigationFocus(document.getElementById(this.returnTarget));
       this.returnTarget = undefined;
     });document.getElementById('close-card')!.onclick=()=>this.dialog.close();
-    document.getElementById('game-choice-close')!.onclick = () => this.closeChoice();
-    this.choiceDialog.addEventListener('cancel',event=>{event.preventDefault();this.closeChoice();});
+    document.getElementById('game-choice-close')!.onclick = () => this.cancelChoice();
+    this.choiceDialog.addEventListener('cancel',event=>{event.preventDefault();this.cancelChoice();});
     this.choiceDialog.addEventListener('click',event=>{
       if(event.target!==this.choiceDialog||!this.choiceDialog.open)return;
       const rect=this.choiceDialog.getBoundingClientRect();
-      if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)this.closeChoice();
+      if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)this.cancelChoice();
     });
     this.choiceDialog.addEventListener('close',()=>{
       if (!this.choiceDialog.open && this.choiceTriggerId) {
@@ -195,6 +201,12 @@ export class MetaView {
     return true;
   }
   closeCard():boolean{if(!this.dialog.open)return false;this.dialog.close();return true;}
+  cancelChoice(): boolean {
+    if (!this.closeChoice()) return false;
+    this.actions.cancelChoice();
+    return true;
+  }
+
   closeChoice(): boolean {
     if (!this.choiceDialog.open) return false;
     this.choiceDialog.close();
@@ -349,30 +361,42 @@ export class MetaView {
     const actions = el('div', 'resume-actions');
     actions.append(primary, newGame);
     stage.append(actions);
-    const twin=this.actions.race&&raceUnlocked(save)?el('div','race-twins'):undefined;
-    if(leagueEnabled){const entry=leagueEntry(save,()=>this.actions.navigate('league'),this.disabled);entry.id='home-league-open';entry.classList.add('home-league');(twin??stage).append(entry);}
-    if(twin){twin.append(this.starRaceTile(save,'home'));stage.append(twin);}
     this.root.append(stage);
 
-    const quick = el('div', 'home-quick');
+    const today = el('div', 'home-quick home-today');
     const day = save.meta.effectiveDay;
     const dailyWins = config.unlockProposal.dailyAfterNewWins;
     const daily = this.button('', () => this.actions.navigate('calendar',false,true), 'daily-primary');
     daily.classList.add('quick-daily');
     const status = this.dayStatus(save, day);
+    const dailyAttempt=storedSlot(save,'daily:'+day)?.attempt;
     const dayStatus = wins < dailyWins ? this.unlockText(dailyWins)
-      : status === this.t('Сегодня', 'Today') ? this.t(`${config.dailyLives} жизни`, `${config.dailyLives} lives`) : status;
+      : dailyAttempt?.status==='playing'&&dailyAttempt.lives!==undefined ? this.remainingLives(dailyAttempt.lives)
+      : status === this.t('Сегодня', 'Today') ? quantity(this.language,config.dailyLives,'life') : status;
     const date = this.dateTicket(day);
     const dailyCopy = el('span', 'quick-copy');
     const dateStatus = el('span', 'quick-status');
     if (wins >= dailyWins && status === this.t('Сегодня','Today')) dateStatus.append(menuIcon('life-full'));
     dateStatus.append(dayStatus);
-    const dailyTitle=archivedDaily?this.t('Задача на сегодня','Today’s Daily'):contexts.daily;
+    const dailyTitle=this.t('Задача на сегодня','Today’s Daily');
     dailyCopy.append(el('strong','',dailyTitle),dateStatus);
     const calendarIcon=el('span','quick-day-icon');calendarIcon.setAttribute('aria-hidden','true');
     calendarIcon.append(menuIcon('calendar'));
     daily.setAttribute('aria-label',`${dailyTitle} · ${this.dateLabel(day)} · ${dayStatus}`);
     daily.append(date,calendarIcon,dailyCopy);
+    today.append(daily);
+    this.root.append(today);
+
+    const secondary=el('div','home-secondary');
+    const competitions=el('div',this.actions.race&&raceUnlocked(save)?'race-twins':'home-competitions');
+    if(leagueEnabled){
+      const entry=leagueEntry(save,()=>this.actions.navigate('league'),this.disabled);
+      entry.id='home-league-open';entry.classList.add('home-league');
+      competitions.append(entry);
+    }
+    if(this.actions.race&&raceUnlocked(save))competitions.append(this.starRaceTile(save,'home'));
+    if(competitions.childElementCount)secondary.append(competitions);
+    secondary.append(this.goalsEntry(save,'home-goals'));
 
     const album = this.button('', () => this.actions.navigate('album'), 'album-open');
     album.classList.add('quick-workshop');
@@ -392,8 +416,9 @@ export class MetaView {
     const felt = el('span','instrument-felt');
     felt.append(art,el('span','home-parts-count',`${parts}/${partCount}`));
     album.append(felt,albumCopy);
-    quick.append(daily,album);
-    this.root.append(this.goalsEntry(save,'home-goals'),quick);
+    const workshop=el('div','home-quick home-workshop');
+    workshop.append(album);
+    this.root.append(secondary,workshop);
 
   }
 
@@ -441,11 +466,9 @@ export class MetaView {
       const current=previous?getPuzzle(previous.puzzleId).difficulty:undefined;
       this.choiceDialog.dataset.choice='difficulty';
       for(const tier of freeTiers){
-        const [min,max]=freeTierBoardSizes[tier]!;
-        const span=min===max?String(min):`${min}–${max}`;
-        const size=this.t(`${span} клеток по длинной стороне`,`${span} cells on the longer side`);
+        const description=this.t(...freeTierDescriptions[tier]);
         const row=this.modeButton('relax',`free-tier-${tier}`,difficultyLabel(tier,this.language),
-          tier===current?size+this.t(' · Последняя игра',' · Last played'):size,()=>this.actions.freeTier(tier));
+          tier===current?description+this.t(' · Последняя игра',' · Last played'):description,()=>this.actions.freeTier(tier));
         row.dataset.difficulty=tier;
         games.append(row);
       }
@@ -725,6 +748,11 @@ export class MetaView {
     return day === save.meta.effectiveDay ? this.t('Сегодня','Today') : this.t('Доступно', 'Available');
   }
 
+  private remainingLives(value:number):string {
+    const count=quantity(this.language,value,'life');
+    return this.t(`${value===1?'Осталась':'Осталось'} ${count}`,`${count} left`);
+  }
+
   private dailyBoard(save:Save,day:string):HTMLElement {
     const current=storedSlot(save,'daily:'+day)?.attempt;
     const locked=save.profile.solvedIds.length<config.unlockProposal.dailyAfterNewWins;
@@ -735,8 +763,9 @@ export class MetaView {
       : current?.status==='out-of-lives' ? this.t('Открыть итог','View attempt') : this.t('Играть','Play');
     const lifeCount=current?.lives ?? config.dailyLives;
     const caption=locked ? this.unlockText(config.unlockProposal.dailyAfterNewWins)
+      : current?.status==='playing'&&lifeCount>0 ? this.remainingLives(lifeCount)
       : current||archived ? this.dayStatus(save,day)
-      : this.t(`${lifeCount} жизни`,`${lifeCount} lives`);
+      : quantity(this.language,lifeCount,'life');
     const hero=el('section','daily-selection');
     hero.dataset.day=day;
     const copy=el('div','daily-selection-copy');
