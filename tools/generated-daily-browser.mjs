@@ -32,7 +32,7 @@ try {
   june={profile,current,last,cell:cells.at(-1).id,token:attempt.trayOrder.find(id=>!Object.values(attempt.placements).includes(id))};
 } finally { await vite.close(); }
 
-const web=await serve(),browser=await chromium.launch();
+const web=await serve(process.env.GENERATED_DAILY_WEB??'dist'),browser=await chromium.launch();
 const snapshots=[];
 try {
   for(const [width,height,blockWorker] of [[320,480,false],[360,640,true]]){
@@ -78,12 +78,15 @@ try {
     const face=page.locator('[data-cell="'+cell+'"] .tile');
     await page.evaluate(()=>document.fonts.ready);
     assert.equal(await face.textContent(),String(value));
-    assert(await face.evaluate(node=>{
+    const contentBounds = await face.evaluate(node=>{
       const range=document.createRange(),outer=node.getBoundingClientRect();
       range.selectNodeContents(node);
-      const inner=range.getBoundingClientRect();
-      return inner.left>=outer.left&&inner.right<=outer.right;
-    }));
+      const inner=range.getBoundingClientRect(),style=getComputedStyle(node);
+      return {digits:node.textContent,font:style.fontFamily,size:style.fontSize,
+        outerWidth:outer.width,innerWidth:inner.width,leftGutter:inner.left-outer.left,rightGutter:outer.right-inner.right};
+    });
+    console.log(JSON.stringify({width,height,blockWorker,...contentBounds}));
+    assert(contentBounds.innerWidth>0&&contentBounds.leftGutter>=0&&contentBounds.rightGutter>=0);
     const attempt=(await save(page)).attempt;
     assert.equal(attempt.lives,before.attempt.lives);
     await page.reload();

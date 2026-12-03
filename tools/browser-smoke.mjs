@@ -71,10 +71,12 @@ try{
  const answers={...JSON.parse(await readFile('docs/spec/product/content_v09/author_solutions.json','utf8')), ...JSON.parse(await readFile('docs/spec/product/content_v2/author_solutions.json','utf8'))};
  const legacyBoards=JSON.parse(await readFile('docs/spec/product/content_v09/boards.json','utf8'));
  const referenceBoards=JSON.parse(await readFile('docs/spec/product/content_v2/boards.json','utf8'));
- const byPuzzleId=new Map([...legacyBoards,...referenceBoards].map(p=>[p.puzzleId,p]));
  const stamp=JSON.parse(await readFile('dist/native-build.json','utf8'));
+ const expansionBoards=stamp.releaseCandidate?JSON.parse(await readFile('src/content/expansionBoards.json','utf8')):[];
+ Object.assign(answers,stamp.releaseCandidate?JSON.parse(await readFile('src/content/expansionAnswers.json','utf8')):{});
+ const byPuzzleId=new Map([...legacyBoards,...referenceBoards,...expansionBoards].map(p=>[p.puzzleId,p]));
  const boards=stamp.releaseCandidate
-  ? JSON.parse(await readFile('src/content/campaign47.json','utf8')).route.map(id=>byPuzzleId.get(id))
+  ? JSON.parse(await readFile('src/content/expansionCampaign.json','utf8')).map(id=>byPuzzleId.get(id))
   : legacyBoards.slice(0,15).concat(referenceBoards.filter(p=>p.bucket!=='daily').sort((a,b)=>a.campaignPosition-b.campaignPosition));
  const solve=async()=>{const save=await snapshot(),p=byPuzzleId.get(save.attempt.puzzleId),answer=answers[p.puzzleId].answer;
   for(const cell of p.cells.filter(c=>c.given===undefined)){const current=await snapshot();if(p.tray[Number(current.attempt.placements[cell.id]?.slice(1))]===answer[cell.id])continue;const used=new Set(Object.values(current.attempt.placements)),token=p.tray.findIndex((v,i)=>v===answer[cell.id]&&!used.has('t'+i));assert.notEqual(token,-1);await place('t'+token,cell.id);}

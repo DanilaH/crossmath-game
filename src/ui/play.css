@@ -314,7 +314,9 @@ body.dark .impact-cracks { stroke:#a5b099; }
 }
 
 .board :is(.tile, .given).three-digit {
-  font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .62));
+  /* Keep the widest three-digit values inside both chip borders. */
+  font-family: Rubik, system-ui, sans-serif;
+  font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .54));
   letter-spacing:-.035em;
   font-feature-settings:"pnum";
 }

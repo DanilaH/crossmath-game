@@ -374,7 +374,7 @@
   {
     "path": "src/ui/play.css",
     "beforeSha256": "91c9648f5b53386fcc34f3147a4a18e2c481ec6164a2f6e5795d88379803011c",
-    "afterSha256": "3b9b0342647c1a7c2cbec2c34e00a2465d39512ccbe44ecc568d3378319e49b6",
+    "afterSha256": "f401e9aa532f88dfe4d10d4960f716afb55e99aa7ed86ba7d83d019689a9c18a",
     "changes": [
       {
         "before": "\nbody.in-play:has(#play-screen.is-solving, #defeat:not([hidden])) #shell {\n  height: 100dvh;\n  min-height: min(25rem, 400px);\n}\n\nhtml[data-host=\"browser\"] body.in-play #shell {\n  padding-top: calc(8px + env(safe-area-inset-top, 0px));\n",
@@ -386,7 +386,7 @@
       },
       {
         "before": "\n.board :is(.tile, .given).two-digit {\n  /* Leave room for a wider system font and both chip borders. */\n  font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .68));\n}\n\n.tile {\n  border: 1px solid var(--play-socket-line);\n",
-        "after": "\n.board :is(.tile, .given).two-digit {\n  /* Leave room for a wider system font and both chip borders. */\n  font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .68));\n}\n\n.board :is(.tile, .given).three-digit {\n  font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .62));\n  letter-spacing:-.035em;\n  font-feature-settings:\"pnum\";\n}\n\n.tile {\n  border: 1px solid var(--play-socket-line);\n"
+        "after": "\n.board :is(.tile, .given).two-digit {\n  /* Leave room for a wider system font and both chip borders. */\n  font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .68));\n}\n\n.board :is(.tile, .given).three-digit {\n  /* Keep the widest three-digit values inside both chip borders. */\n  font-family: Rubik, system-ui, sans-serif;\n  font-size: min(var(--number-size), calc((var(--board-face) - 2px) * .54));\n  letter-spacing:-.035em;\n  font-feature-settings:\"pnum\";\n}\n\n.tile {\n  border: 1px solid var(--play-socket-line);\n"
       }
     ]
   },
