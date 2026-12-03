@@ -278,6 +278,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+      - name: Configure the Maven Central mirror for Android CI
+        run: |
+          install -D -m 644 tools/ci-maven-central.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/crossmath-central.gradle"
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
