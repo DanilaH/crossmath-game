@@ -140,6 +140,7 @@ async function pageFor(seed,name,viewport={width:390,height:844},noVibration=fal
  const page=await context.newPage();
  page.setDefaultTimeout(8000);
  page.on('pageerror',error=>errors.push({scene:name,message:error.message}));
+ if(name==='daily')await page.clock.setFixedTime(new Date('2026-12-03T12:00:00Z'));
  await page.goto(url);
  try { await current(page); }
  catch(error){
@@ -331,7 +332,20 @@ try{
  await tap(daily.page,'#daily-play');
  const day=await state(daily.page);
  assert.equal(day.attempt.mode,'daily');
+ const assignment=day.meta.assignments[day.attempt.dayKey];
+ if(assignment?.recipe){
+  const {createServer:createViteServer}=await import('vite');
+  const vite=await createViteServer({server:{middlewareMode:true,watch:null},appType:'custom'});
+  try{
+   const {readDailyRecipe}=await vite.ssrLoadModule('/src/content/generatedDailyRecord.ts');
+   const puzzle=readDailyRecipe(day.attempt.dayKey,assignment.recipe);
+   assert.equal(puzzle.puzzleId,day.attempt.puzzleId);
+   puzzles.set(puzzle.puzzleId,puzzle);
+   answers[puzzle.puzzleId]={answer:assignment.recipe.values};
+  }finally{await vite.close();}
+ }
  const dailyPuzzle=puzzles.get(day.attempt.puzzleId);
+ assert.ok(dailyPuzzle,'Available Feel fixture: '+day.attempt.puzzleId);
  const dailySolution=solution(dailyPuzzle);
  const entries=Object.entries(dailySolution);
  const first=entries[0], secondDifferent=entries.find(([,id])=>dailyPuzzle.tray[Number(id.slice(1))]!==dailyPuzzle.tray[Number(first[1].slice(1))]);
