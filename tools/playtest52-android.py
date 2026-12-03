@@ -239,6 +239,9 @@ def place_on_second_board():
 
 
 def seeded_rc62_upgrade():
+    # Scope this scenario to save migration. Other matrix jobs verify live ad playback.
+    for radio in ("wifi", "data"):
+        shell("svc", radio, "disable")
     old = inspect_save()
     assert old["campaignCursor"] == 240 and old["resultId"] == "win:qa-rc62-field240"
     launch_game()
@@ -252,16 +255,24 @@ def seeded_rc62_upgrade():
     capture("rc62-after", False)
     current = inspect_save()
     assert current == prior, "Upgrade changed the result, a saved mode or issued Daily"
+    report["rc62Upgrade"] = {"prior": prior, "upgraded": current,
+                             "previousApkSha256": hashlib.sha256(args.old_apk.read_bytes()).hexdigest(),
+                             "network": "offline"}
     launch_game()
     wait("Поле 240 пройдено", 45)
     click("Следующее поле")
     wait("^Поле 241$", 45)
+    capture("rc62-continued", False)
     continued = inspect_save()
     assert continued["coins"] == prior["coins"] and continued["resultId"] == "none"
     assert continued["campaignCursor"] == prior["campaignCursor"]
     assert continued["pinnedHash"] == prior["pinnedHash"]
-    report["rc62Upgrade"] = {"prior": prior, "upgraded": current, "continued": continued,
-                             "previousApkSha256": hashlib.sha256(args.old_apk.read_bytes()).hexdigest()}
+    report["rc62Upgrade"]["continued"] = continued
+    launch_game()
+    wait("^Поле 241$", 45)
+    reloaded = inspect_save()
+    assert reloaded == continued, "Restart must preserve field 241 without a second payout"
+    report["rc62Upgrade"]["reloaded"] = reloaded
 
 
 def seeded_upgrade():

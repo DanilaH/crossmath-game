@@ -109,8 +109,18 @@ export class ResultPresentation {
     return [$('wallet-icon'),$('xp'),document.querySelector('.result-card')!].map(e=>e.getBoundingClientRect());
   }
 
+  private layoutEquation():void {
+    const equation=$('result-equation');
+    if(window.matchMedia('(max-height:560px)').matches){
+      if(equation.parentElement!==$('result-body'))$('result-announcement').after(equation);
+    }else if(!equation.parentElement?.classList.contains('result-caption')){
+      document.querySelector('.result-caption')!.append(equation);
+    }
+  }
+
   private readonly updateLayout=()=>{
     if($('result').hidden)return;
+    this.layoutEquation();
     const top=Math.max(0,$('screen-header').getBoundingClientRect().bottom)+8;
     const style=$('result').style,value=top+'px';
     if(style.getPropertyValue('--result-top')!==value)style.setProperty('--result-top',value);
@@ -186,6 +196,7 @@ export class ResultPresentation {
       if(this.active||this.pending)this.finish();
       return;
     }
+    this.layoutEquation();
     this.render(s,language);
     if(this.active){
       if(!allowed||reduced||!this.matches(this.active.projection,s,language))this.finish();
