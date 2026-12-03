@@ -57,7 +57,9 @@ try{
    }
   }
   for(const screen of ['calendar','modes','profile','home']){await tap(page,`#tab-${screen}`);const current=await measure(page);sameHud(initial.hud,current.hud);assert.deepEqual(current.rawDates,[]);}
+  await page.locator('#home-goals').scrollIntoViewIfNeeded();
   await tap(page,'#home-goals');await page.locator('#goals-dialog[open]').waitFor();assert.equal(await page.locator('#goals-body [data-quest]').count(),3);await page.evaluate(()=>window.rc30.back());await page.locator('#goals-dialog:not([open])').waitFor({state:'attached'});assert.equal(await page.evaluate(()=>document.activeElement.id),'home-goals');
+  await page.locator('#home-league-open').scrollIntoViewIfNeeded();
   await tap(page,'#home-league-open');sameHud(initial.hud,(await measure(page)).hud);await tap(page,'#home');
   if(width===320&&height===480){
     const reachable=await page.locator('#album-open').evaluate(button=>{
@@ -142,6 +144,7 @@ try{
    const seed=structuredClone(input);seed.meta.screen='home';const {page,context}=await episode(browser,host.url,seed,{width:320,height:480});
    const before=await save(page),set=before.meta.quests,paid=set?.slots.filter(s=>s.paid).length??0;
    if(set)assert.match(await page.locator('#home-goals').innerText(),new RegExp(`${paid}/${set.slots.length}`));else assert.match(await page.locator('#home-goals').innerText(),/5/);
+   await page.locator('#home-goals').scrollIntoViewIfNeeded();
    await tap(page,'#home-goals');assert.equal(await page.locator('#goals-body [data-quest]').count(),set?3:0);await tap(page,'#goals-close');assert.deepEqual((await save(page)).profile,before.profile);assert.deepEqual((await save(page)).meta.quests,set);
    rows.push({kind:'goals',name,paid,total:set?.slots.length??0});await context.close();
   }
