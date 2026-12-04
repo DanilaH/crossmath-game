@@ -69,7 +69,6 @@ export function raceTile(save:Save,id:string,open:()=>void,disabled:boolean):HTM
 export class StarRaceView {
   private readonly dialog=node<HTMLDialogElement>('race-dialog');
   private readonly content=node('race-dialog-content');
-  private readonly shelf=node('race-shelf');
   private readonly chip=node<HTMLButtonElement>('race-strip');
   private readonly notice=node('race-notice');
   private readonly motion=new OwnedDomMotion();
@@ -262,9 +261,6 @@ export class StarRaceView {
   }
   render(gameplay:boolean,eligible:boolean):void {
     const unlocked=raceUnlocked(this.save);
-    const goals=node('play-goals');
-    if(unlocked&&goals.parentElement!==node('race-goals-slot'))node('race-goals-slot').append(goals);
-    this.shelf.dataset.unlocked=String(unlocked&&gameplay);
     this.eligible=eligible&&unlocked&&gameplay;
     this.chip.hidden=!unlocked||!gameplay;
     this.chip.disabled=this.actions.busy();

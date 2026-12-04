@@ -9,7 +9,7 @@ await mkdir(out,{recursive:true});
 const model=await createServer({mode:'release-candidate',server:{middlewareMode:true,watch:null},appType:'custom'});
 const {createSave}=await model.ssrLoadModule('/src/app/model.ts');
 const {getPuzzle}=await model.ssrLoadModule('/src/content/catalog.ts');
-const {campaignRoute}=await model.ssrLoadModule('/src/content/campaign47.ts');
+const {buildCampaignPlan,campaignRoute}=await model.ssrLoadModule('/src/content/campaign47.ts');
 const {createAttempt,applyCommand}=await model.ssrLoadModule('/src/core/engine.ts');
 const {applyRaceProgress,prepareRace,raceFrame,startRace}=await model.ssrLoadModule('/src/meta/starRace.ts');
 const {prepareExplanation}=await model.ssrLoadModule('/src/help/logic.ts');
@@ -43,10 +43,18 @@ const dimensions=page=>page.evaluate(()=>{
     const text=range.getBoundingClientRect();
     return !chip.hidden&&(text.x<bounds.x||text.right>bounds.right);
   });
+  const position=(node)=>{const {x,y,width,height}=rect(node);return [x,y,width,height];};
+  const board=position(document.getElementById('board'));
   return {clipped,pitch:parseFloat(document.getElementById('board').style.getPropertyValue('--step')),viewport:[innerWidth,innerHeight],
     gap:box('race-shelf').top-box('screen-header').bottom,reach:[hit('play-goals'),hit('race-strip'),hit('help')],
     row:[...document.querySelectorAll('#play-screen .tools button')].filter(node=>!node.hidden).map(node=>node.id),
-    board:[box('board').x,box('board').y,box('board').width,box('board').height]};
+    positions:{
+      goals:position(document.getElementById('play-goals')),
+      board,
+      tray:position(document.getElementById('traybox')),
+      tools:[...document.querySelectorAll('#play-screen .tools button')].map(position),
+    },
+    board};
 });
 async function correct(page){
   const s=await save(page),puzzle=getPuzzle(s.attempt.puzzleId);
@@ -64,6 +72,32 @@ async function match(page,selector='#race-strip'){
   return page.locator('.race-match .race-contestant').allTextContents();
 }
 try {
+  const campaignGoals=[];
+  for(const level of [6,12,16]){
+    const s=createSave('goals-field-'+level,now,'UTC','goals-board-'+level);
+    s.campaignPlan=buildCampaignPlan(s);
+    const route=campaignRoute(s);
+    s.profile.campaignCursor=level-1;
+    s.profile.solvedIds=route.slice(0,level-1);
+    s.attempt=createAttempt(getPuzzle(route[level-1]),'goals-board-'+level);
+    const {page,context}=await open(s,{width:320,height:480,banner:true,config:{commerce:true}});
+    try{
+      await page.waitForFunction(()=>innerHeight===430);
+      assert.equal(await page.locator('#level').innerText(),`Поле ${level}`);
+      const frame=await dimensions(page);
+      assert.equal(await page.locator('#race-shelf > #play-goals').count(),1);
+      assert.ok(frame.reach[0],JSON.stringify(frame));
+      assert.equal(frame.reach[1],level===16);
+      assert.ok(frame.positions.goals[1]+frame.positions.goals[3]<=frame.board[1],JSON.stringify(frame));
+      await tap(page,'#play-goals');
+      assert.equal(await page.locator('#goals-dialog[open] [data-quest]').count(),3);
+      await tap(page,'#goals-close');
+      campaignGoals.push({level,...frame});
+    }finally{await context.close();}
+  }
+  for(const frame of campaignGoals.slice(1))assert.deepEqual(frame.positions.goals,campaignGoals[0].positions.goals);
+  cases.push('fields 6, 12 and 16: same top Goals target at 320×430 with banner');
+
   for(const [width,height] of [[320,480],[360,640],[390,844]]){
     for(const [language,theme] of ['ru','en'].flatMap(language=>['light','dark'].map(theme=>[language,theme]))){
       const flags={puzzleId:'cm-own-02-220',language,theme};
@@ -83,6 +117,7 @@ try {
         assert.ok(after.gap>=4,JSON.stringify(after));
         assert.ok(after.reach.every(Boolean),JSON.stringify(after));
         assert.equal(after.clipped,false,JSON.stringify(after));
+        assert.deepEqual(after.positions,before.positions,'Unlocking Race must not shift Goals, board, tray or tools');
         assert.deepEqual(after.row,['undo','sort','return','help']);
         assert.equal(await page.locator('#race-shelf .race-runner').count(),0);
         await tap(page,'#play-goals');
@@ -90,9 +125,11 @@ try {
         await tap(page,'#goals-close');
         await tap(page,'#race-strip');
         await page.locator('#race-dialog[open]').waitFor();
+        assert.deepEqual((await dimensions(page)).positions.goals,after.positions.goals);
         if(width===390||width===320)await page.screenshot({path:`${out}/entry-${width}-${language}.png`});
         await tap(page,'#race-close');
-        assert.deepEqual((await dimensions(page)).board,after.board);
+        await page.waitForFunction(height=>innerHeight===height,height);
+        assert.deepEqual((await dimensions(page)).positions,after.positions);
         geometry.push({width,height,language,theme,before,after});
       }finally{await context.close();}
     }
@@ -226,7 +263,7 @@ try {
   }
 
   assert.deepEqual(errors,[]);
-  await writeFile(`${out}/browser.json`,JSON.stringify({status:'PASS',geometry,cases},
+  await writeFile(`${out}/browser.json`,JSON.stringify({status:'PASS',geometry,campaignGoals,cases},
     null,2)+'\n');
   console.log(`Star Race browser PASS · ${geometry.length} paired layouts · ${cases.join('; ')}`);
 }finally{await browser.close();await model.close();host.close();}

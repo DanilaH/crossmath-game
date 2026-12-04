@@ -67,13 +67,13 @@ async function view(p,name,capture=false,output=rows){await p.evaluate(async()=>
  const digits=[...document.querySelectorAll('#board .given,#board .placed .tile')].filter(visible).map(e=>parseFloat(getComputedStyle(e).fontSize));
  const cells=[...document.querySelectorAll('#board [data-cell]')].filter(visible).map(e=>{const b=e.getBoundingClientRect();return Math.min(b.width,b.height)});
  const cal=[...document.querySelectorAll('.month-day:not(:disabled)')].filter(visible).map(e=>{const b=e.getBoundingClientRect();return [b.width,b.height]});
- return {screen:document.querySelector('#hub')?.dataset.screen,dialog:dialog?.id??null,viewport:[innerWidth,innerHeight],raceShelf:document.querySelector('#race-shelf')?.dataset.unlocked==='true',rootWidth:document.documentElement.scrollWidth,rootHeight:document.documentElement.scrollHeight,stats,small,clipped,off,overlap,boardDigitMin:digits.length?+Math.min(...digits).toFixed(1):null,cellMin:cells.length?+Math.min(...cells).toFixed(1):null,calendarMin:cal.length?[+Math.min(...cal.map(x=>x[0])).toFixed(1),+Math.min(...cal.map(x=>x[1])).toFixed(1)]:null};
+ return {screen:document.querySelector('#hub')?.dataset.screen,dialog:dialog?.id??null,viewport:[innerWidth,innerHeight],topControls:!!document.querySelector('#race-shelf > button:not([hidden])'),raceAvailable:!!document.querySelector('#race-strip:not([hidden])'),rootWidth:document.documentElement.scrollWidth,rootHeight:document.documentElement.scrollHeight,stats,small,clipped,off,overlap,boardDigitMin:digits.length?+Math.min(...digits).toFixed(1):null,cellMin:cells.length?+Math.min(...cells).toFixed(1):null,calendarMin:cal.length?[+Math.min(...cal.map(x=>x[0])).toFixed(1),+Math.min(...cal.map(x=>x[1])).toFixed(1)]:null};
  });output.push({name,...row});if(capture)await p.screenshot({path:out+'/'+name+'.png'});return row;}
 async function assertInView(p,selectors){for(const selector of selectors){const b=await p.locator(selector).boundingBox();assert.ok(b&&b.y>=0&&b.y+b.height<=p.viewportSize().height,selector+' reachable without hidden confirmation');}}
 const layoutBaseline=JSON.parse(await readFile('docs/acceptance/ui32/layout-baseline.json','utf8')).rows;
 const raceFloors=JSON.parse(await readFile('docs/acceptance/star-race/layout-floors.json','utf8')).floors;
-const raceLayoutFloor=(before,after)=>{
- if(!after?.raceShelf)return before;
+const layoutFloor=(before,after)=>{
+ if(!after?.topControls)return before;
  const [size,,,...type]=before.name.split('-');
  return raceFloors[size+'-'+type.join('-')]??before;
 };
@@ -144,8 +144,8 @@ try{
 }finally{const layoutRegressions=layoutBaseline.flatMap(before=>{
  const after=rows.find(row=>row.name===before.name),locked=lockedLayouts.find(row=>row.name===before.name);
  const flags=[];
- if(!after?.raceShelf||!meetsFloor(raceLayoutFloor(before,after),after))flags.push({case:'race-open',before,after});
- if(locked?.raceShelf||!meetsFloor(before,locked))flags.push({case:'race-locked',before,after:locked});
+ if(!after?.raceAvailable||!meetsFloor(layoutFloor(before,after),after))flags.push({case:'race-open',before,after});
+ if(locked?.raceAvailable||!meetsFloor(layoutFloor(before,locked),locked))flags.push({case:'race-locked',before,after:locked});
  return flags;
  });await writeFile(out+'/report.json',JSON.stringify({layoutRegressions,baseline:'4a76f388f9582c15d7f264914042b8a16c092706',portedFrom:'research/ui-feel-audit-20261128@c1260ac124e7435c6142ae51c572cd70ad26b0ac',status:layoutRegressions.length||failures.length||errors.length||rows.length!==310||probes.length!==40||rows.some(r=>r.clipped.length||r.off.length||r.overlap.length||r.rootWidth>r.viewport[0]+1)?'FAIL':'PASS',scope:'actual packaged RC web, synthetic valid seeds, browser CSS pixels, no physical phone or native SDK',lockedLayouts,rows,probes,errors,failures},null,2));const flat=rows.flatMap(r=>r.clipped.map(x=>({name:r.name,...x})));const off=rows.flatMap(r=>r.off.map(x=>({name:r.name,...x})));console.log('UI_SUMMARY '+JSON.stringify({views:rows.length,clipped:flat.length,off:off.length,overflow:rows.filter(r=>r.rootWidth>r.viewport[0]+1).map(r=>r.name),errors,failures}));console.log('UI_CLIPPED '+JSON.stringify(flat.slice(0,12)));console.log('UI_OFF '+JSON.stringify(off.slice(0,25)));console.log('UI_SMALL '+JSON.stringify(rows.filter(r=>/320x480-ru-light-(home|calendar|play|settings|help|profile|league-active)$/.test(r.name)).map(r=>({name:r.name,small:r.small.slice(0,35),stats:r.stats,calendarMin:r.calendarMin,cellMin:r.cellMin,boardDigitMin:r.boardDigitMin}))));console.log('UI_DENSE '+JSON.stringify(rows.filter(r=>/^(320x430|320x480|390x844)-ru-light-(dense|medium)$/.test(r.name)).map(r=>({name:r.name,stats:r.stats,cellMin:r.cellMin,boardDigitMin:r.boardDigitMin}))));console.log('UI_PROBES '+JSON.stringify(probes));await browser.close();server.close();await vite.close();}
 
@@ -156,7 +156,7 @@ assert.deepEqual(rows.flatMap(r=>r.clipped.map(x=>({name:r.name,...x}))),[],'No 
 
 for(const before of layoutBaseline){
  const locked=lockedLayouts.find(row=>row.name===before.name),open=rows.find(row=>row.name===before.name);
- assert.ok(locked&&!locked.raceShelf&&meetsFloor(before,locked),JSON.stringify({case:'locked',before,after:locked&&{cellMin:locked.cellMin,digitMin:locked.boardDigitMin}}));
- const limits=raceLayoutFloor(before,open);
- assert.ok(open?.raceShelf&&meetsFloor(limits,open),JSON.stringify({case:'open',name:before.name,limits,after:open&&{cellMin:open.cellMin,digitMin:open.boardDigitMin}}));
+ assert.ok(locked&&!locked.raceAvailable&&meetsFloor(layoutFloor(before,locked),locked),JSON.stringify({case:'locked',before,after:locked&&{cellMin:locked.cellMin,digitMin:locked.boardDigitMin}}));
+ const limits=layoutFloor(before,open);
+ assert.ok(open?.raceAvailable&&meetsFloor(limits,open),JSON.stringify({case:'open',name:before.name,limits,after:open&&{cellMin:open.cellMin,digitMin:open.boardDigitMin}}));
 }

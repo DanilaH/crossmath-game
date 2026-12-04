@@ -39,11 +39,6 @@ body #result #next[data-next-difficulty="expert"] { background:var(--campaign-ex
 #game-choice[data-choice="difficulty"] [data-difficulty="hard"] .menu-icon { color:var(--campaign-hard-ink); }
 #game-choice[data-choice="difficulty"] [data-difficulty="expert"] .menu-icon { color:var(--campaign-expert-ink); }
 
-#play-screen.is-solving .tools:has(#play-goals:not([hidden])) {
-  grid-template-columns:repeat(5,minmax(max-content,1fr));
-}
-#play-screen.is-solving #play-goals { color:var(--action-ink); }
-#play-goals .menu-icon { width:21px; height:21px; }
 #result-meta { display:grid; gap:4px; }
 .result-meta-row { display:flex; gap:4px; flex-wrap:wrap; }
 .result-meta-row button {
@@ -67,7 +62,6 @@ body #result #next[data-next-difficulty="expert"] { background:var(--campaign-ex
 .result-meta-league > button { grid-area:1 / 2 / 3; min-width:72px; }
 #result-daily-open .date-ticket { flex:none; width:32px; height:37px; margin-block:2px; }
 #result-daily-open .tear-day { font-size:19px; }
-@media(max-width:360px) { #play-screen.is-solving #play-goals { font-size:.64rem; } }
 .league-info { color:var(--play-muted); font-size:.83rem; }
 .league-info summary { cursor:pointer; min-height:36px; padding:7px; }
 .league-info p { margin:4px 7px; }

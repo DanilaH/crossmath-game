@@ -1,6 +1,5 @@
 #race-shelf, .race-center { display:contents; }
-#race-shelf:not([data-unlocked="true"]) > #race-goals-slot { display:none; }
-#race-shelf[data-unlocked="true"] {
+#race-shelf:has(> button:not([hidden])) {
   display:grid;
   flex:none;
   grid-template-columns:minmax(78px,1fr) minmax(88px,1.22fr) minmax(78px,1fr);
@@ -9,8 +8,8 @@
   min-height:44px;
   margin-top:6px;
 }
-#race-goals-slot { grid-column:1; }
-#race-shelf[data-unlocked="true"] .race-center {
+#play-goals { grid-column:1; grid-row:1; }
+#race-shelf:has(> button:not([hidden])) .race-center {
   display:grid;
   grid-column:2;
   grid-row:1;
@@ -19,7 +18,7 @@
   min-width:0;
   min-height:44px;
 }
-body #play-screen #race-shelf[data-unlocked="true"] .play-stats {
+body #play-screen #race-shelf:has(> button:not([hidden])) .play-stats {
   display:flex;
   flex-direction:column;
   align-items:center;
@@ -30,15 +29,15 @@ body #play-screen #race-shelf[data-unlocked="true"] .play-stats {
   padding:0;
   line-height:1.08;
 }
-body #play-screen #race-shelf[data-unlocked="true"] .play-stats #level {
+body #play-screen #race-shelf:has(> button:not([hidden])) .play-stats #level {
   max-width:100%;
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
   font-size:13px;
 }
-body #play-screen #race-shelf[data-unlocked="true"] .play-stats p { font-size:10px; }
-#race-goals-slot #play-goals, #race-strip {
+body #play-screen #race-shelf:has(> button:not([hidden])) .play-stats p { font-size:10px; }
+#race-shelf #play-goals, #race-strip {
   display:flex;
   align-items:center;
   justify-content:center;
@@ -54,15 +53,16 @@ body #play-screen #race-shelf[data-unlocked="true"] .play-stats p { font-size:10
   box-shadow:0 2px var(--play-line);
   line-height:1.05;
 }
-#race-goals-slot #play-goals .menu-icon { flex:none; width:18px; height:18px; }
-#race-goals-slot #play-goals-progress { white-space:nowrap; font-size:11px; font-weight:760; }
+#play-screen.is-solving #play-goals { color:var(--action-ink); }
+#race-shelf #play-goals .menu-icon { flex:none; width:18px; height:18px; }
+#race-shelf #play-goals-progress { white-space:nowrap; font-size:11px; font-weight:760; }
 #race-strip { grid-column:3; grid-row:1; color:var(--reward-ink); }
 #race-strip[data-status="live"], #race-strip[data-status="won"] {
   border-color:var(--reward-edge);
   background:var(--reward-wash);
   box-shadow:0 2px var(--reward-edge);
 }
-#race-strip[hidden], #race-goals-slot #play-goals[hidden], #race-notice[hidden] { display:none; }
+#race-strip[hidden], #race-shelf #play-goals[hidden], #race-notice[hidden] { display:none; }
 .race-strip-copy { display:grid; gap:2px; min-width:0; text-align:left; }
 .race-strip-copy > span:first-child { white-space:nowrap; font-size:9px; font-weight:650; }
 #race-score { white-space:nowrap; font-size:11px; font-weight:780; font-variant-numeric:tabular-nums; }
@@ -95,8 +95,8 @@ body.dark .race-star { color:#edc96d; }
 }
 body.dark #race-notice:is([data-kind="drop"],[data-kind="loss"],[data-kind="near"]) { color:#f0b08e; }
 .race-center:has(#race-notice:not([hidden])) .play-stats { visibility:hidden; }
-#play-screen:has(#race-shelf[data-unlocked="true"]) .tools { grid-template-columns:repeat(4,minmax(0,1fr)); }
-#play-screen:has(#race-shelf[data-unlocked="true"]) .tools #return:disabled { visibility:visible; opacity:.45; }
+#play-screen:has(#race-shelf > button:not([hidden])) .tools { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#play-screen:has(#race-shelf > button:not([hidden])) .tools #return:disabled { visibility:visible; opacity:.45; }
 
 .race-twins { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:5px; margin-top:4px; }
 #hub[data-screen="home"] .race-twins .home-league { margin:0; }
@@ -146,9 +146,9 @@ body.dark #race-notice:is([data-kind="drop"],[data-kind="loss"],[data-kind="near
   white-space:nowrap;
 }
 @media(max-height:700px) {
-  #race-shelf[data-unlocked="true"] { margin-top:4px; }
-  #play-screen:has(#race-shelf[data-unlocked="true"]).is-solving .tools { margin-top:0; }
-  #play-screen:has(#race-shelf[data-unlocked="true"]).is-solving .play-area { gap:0; }
+  #race-shelf:has(> button:not([hidden])) { margin-top:4px; }
+  #play-screen:has(#race-shelf > button:not([hidden])).is-solving .tools { margin-top:0; }
+  #play-screen:has(#race-shelf > button:not([hidden])).is-solving .play-area { gap:0; }
 }
 @media(max-width:345px) {
   #race-strip { gap:2px; padding-inline:3px; }

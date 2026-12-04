@@ -1,0 +1,82 @@
+[
+  {
+    "path": "index.html",
+    "beforeSha256": "5059bba6112f4afe35dff2d5c29b36ec6c53991c92bc871f795947a5afa2a981",
+    "afterSha256": "71d79dad3f618639a8b034c80f9e806eaaf871af2d3dc1cf1ba40bc5a2258bbf",
+    "changes": [
+      {
+        "before": "</nav>\n<section id=\"play-screen\" aria-labelledby=\"level\">\n  <div id=\"race-shelf\">\n    <span id=\"race-goals-slot\"></span>\n    <div class=\"race-center\">\n  <div class=\"play-stats\">\n    <h1 id=\"level\" tabindex=\"-1\" hidden></h1>\n",
+        "after": "</nav>\n<section id=\"play-screen\" aria-labelledby=\"level\">\n  <div id=\"race-shelf\">\n    <button id=\"play-goals\" type=\"button\" aria-haspopup=\"dialog\" aria-controls=\"goals-dialog\" hidden><span id=\"play-goals-progress\"></span></button>\n    <div class=\"race-center\">\n  <div class=\"play-stats\">\n    <h1 id=\"level\" tabindex=\"-1\" hidden></h1>\n"
+      },
+      {
+        "before": "    <button id=\"sort\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 5h13M5 10h10M5 15h7M5 20h4\"/></svg><span data-en=\"Sort\">Сортировка</span></button>\n    <button id=\"return\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 4v11m-4-4 4 4 4-4M4 16v4h16v-4\"/></svg><span data-en=\"Return\">В лоток</span></button>\n    <button id=\"help\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-.7.6-1 1.3-1 2H9c0-.7-.3-1.4-1-2Z\"/></svg><span data-en=\"Hint\">Подсказка</span></button>\n    <button id=\"play-goals\" type=\"button\" aria-haspopup=\"dialog\" aria-controls=\"goals-dialog\" hidden><span id=\"play-goals-progress\"></span></button>\n  </div>\n  </div>\n<button class=\"primary\" id=\"submit\" type=\"button\" hidden data-en=\"Check\">Проверить</button>\n",
+        "after": "    <button id=\"sort\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 5h13M5 10h10M5 15h7M5 20h4\"/></svg><span data-en=\"Sort\">Сортировка</span></button>\n    <button id=\"return\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 4v11m-4-4 4 4 4-4M4 16v4h16v-4\"/></svg><span data-en=\"Return\">В лоток</span></button>\n    <button id=\"help\" type=\"button\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-.7.6-1 1.3-1 2H9c0-.7-.3-1.4-1-2Z\"/></svg><span data-en=\"Hint\">Подсказка</span></button>\n  </div>\n  </div>\n<button class=\"primary\" id=\"submit\" type=\"button\" hidden data-en=\"Check\">Проверить</button>\n"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/playtest47.css",
+    "beforeSha256": "dc6bbc58db6ce6dd6a29d6e581207a3095b9f24e395318aa85f955e15d16039b",
+    "afterSha256": "70490542647374b33085fef98e7d83449e154482df4f1b795d3dadb1dd2447c6",
+    "changes": [
+      {
+        "before": "#game-choice[data-choice=\"difficulty\"] [data-difficulty=\"hard\"] .menu-icon { color:var(--campaign-hard-ink); }\n#game-choice[data-choice=\"difficulty\"] [data-difficulty=\"expert\"] .menu-icon { color:var(--campaign-expert-ink); }\n\n#play-screen.is-solving .tools:has(#play-goals:not([hidden])) {\n  grid-template-columns:repeat(5,minmax(max-content,1fr));\n}\n#play-screen.is-solving #play-goals { color:var(--action-ink); }\n#play-goals .menu-icon { width:21px; height:21px; }\n#result-meta { display:grid; gap:4px; }\n.result-meta-row { display:flex; gap:4px; flex-wrap:wrap; }\n.result-meta-row button {\n",
+        "after": "#game-choice[data-choice=\"difficulty\"] [data-difficulty=\"hard\"] .menu-icon { color:var(--campaign-hard-ink); }\n#game-choice[data-choice=\"difficulty\"] [data-difficulty=\"expert\"] .menu-icon { color:var(--campaign-expert-ink); }\n\n#result-meta { display:grid; gap:4px; }\n.result-meta-row { display:flex; gap:4px; flex-wrap:wrap; }\n.result-meta-row button {\n"
+      },
+      {
+        "before": ".result-meta-league > button { grid-area:1 / 2 / 3; min-width:72px; }\n#result-daily-open .date-ticket { flex:none; width:32px; height:37px; margin-block:2px; }\n#result-daily-open .tear-day { font-size:19px; }\n@media(max-width:360px) { #play-screen.is-solving #play-goals { font-size:.64rem; } }\n.league-info { color:var(--play-muted); font-size:.83rem; }\n.league-info summary { cursor:pointer; min-height:36px; padding:7px; }\n.league-info p { margin:4px 7px; }\n",
+        "after": ".result-meta-league > button { grid-area:1 / 2 / 3; min-width:72px; }\n#result-daily-open .date-ticket { flex:none; width:32px; height:37px; margin-block:2px; }\n#result-daily-open .tear-day { font-size:19px; }\n.league-info { color:var(--play-muted); font-size:.83rem; }\n.league-info summary { cursor:pointer; min-height:36px; padding:7px; }\n.league-info p { margin:4px 7px; }\n"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/starRace.css",
+    "beforeSha256": "04a287cc7fae8f84ebdaac4c26aec743ba7470244ec3571e2109e503b45a692f",
+    "afterSha256": "e9d0b9e279fc3bc2b0bf467890f9ddc5aa36009d12e76ad80fdf5d3a5907cd17",
+    "changes": [
+      {
+        "before": "#race-shelf, .race-center { display:contents; }\n#race-shelf:not([data-unlocked=\"true\"]) > #race-goals-slot { display:none; }\n#race-shelf[data-unlocked=\"true\"] {\n  display:grid;\n  flex:none;\n  grid-template-columns:minmax(78px,1fr) minmax(88px,1.22fr) minmax(78px,1fr);\n",
+        "after": "#race-shelf, .race-center { display:contents; }\n#race-shelf:has(> button:not([hidden])) {\n  display:grid;\n  flex:none;\n  grid-template-columns:minmax(78px,1fr) minmax(88px,1.22fr) minmax(78px,1fr);\n"
+      },
+      {
+        "before": "  min-height:44px;\n  margin-top:6px;\n}\n#race-goals-slot { grid-column:1; }\n#race-shelf[data-unlocked=\"true\"] .race-center {\n  display:grid;\n  grid-column:2;\n  grid-row:1;\n",
+        "after": "  min-height:44px;\n  margin-top:6px;\n}\n#play-goals { grid-column:1; grid-row:1; }\n#race-shelf:has(> button:not([hidden])) .race-center {\n  display:grid;\n  grid-column:2;\n  grid-row:1;\n"
+      },
+      {
+        "before": "  min-width:0;\n  min-height:44px;\n}\nbody #play-screen #race-shelf[data-unlocked=\"true\"] .play-stats {\n  display:flex;\n  flex-direction:column;\n  align-items:center;\n",
+        "after": "  min-width:0;\n  min-height:44px;\n}\nbody #play-screen #race-shelf:has(> button:not([hidden])) .play-stats {\n  display:flex;\n  flex-direction:column;\n  align-items:center;\n"
+      },
+      {
+        "before": "  padding:0;\n  line-height:1.08;\n}\nbody #play-screen #race-shelf[data-unlocked=\"true\"] .play-stats #level {\n  max-width:100%;\n  overflow:hidden;\n  text-overflow:ellipsis;\n  white-space:nowrap;\n  font-size:13px;\n}\nbody #play-screen #race-shelf[data-unlocked=\"true\"] .play-stats p { font-size:10px; }\n#race-goals-slot #play-goals, #race-strip {\n  display:flex;\n  align-items:center;\n  justify-content:center;\n",
+        "after": "  padding:0;\n  line-height:1.08;\n}\nbody #play-screen #race-shelf:has(> button:not([hidden])) .play-stats #level {\n  max-width:100%;\n  overflow:hidden;\n  text-overflow:ellipsis;\n  white-space:nowrap;\n  font-size:13px;\n}\nbody #play-screen #race-shelf:has(> button:not([hidden])) .play-stats p { font-size:10px; }\n#race-shelf #play-goals, #race-strip {\n  display:flex;\n  align-items:center;\n  justify-content:center;\n"
+      },
+      {
+        "before": "  box-shadow:0 2px var(--play-line);\n  line-height:1.05;\n}\n#race-goals-slot #play-goals .menu-icon { flex:none; width:18px; height:18px; }\n#race-goals-slot #play-goals-progress { white-space:nowrap; font-size:11px; font-weight:760; }\n#race-strip { grid-column:3; grid-row:1; color:var(--reward-ink); }\n#race-strip[data-status=\"live\"], #race-strip[data-status=\"won\"] {\n  border-color:var(--reward-edge);\n  background:var(--reward-wash);\n  box-shadow:0 2px var(--reward-edge);\n}\n#race-strip[hidden], #race-goals-slot #play-goals[hidden], #race-notice[hidden] { display:none; }\n.race-strip-copy { display:grid; gap:2px; min-width:0; text-align:left; }\n.race-strip-copy > span:first-child { white-space:nowrap; font-size:9px; font-weight:650; }\n#race-score { white-space:nowrap; font-size:11px; font-weight:780; font-variant-numeric:tabular-nums; }\n",
+        "after": "  box-shadow:0 2px var(--play-line);\n  line-height:1.05;\n}\n#play-screen.is-solving #play-goals { color:var(--action-ink); }\n#race-shelf #play-goals .menu-icon { flex:none; width:18px; height:18px; }\n#race-shelf #play-goals-progress { white-space:nowrap; font-size:11px; font-weight:760; }\n#race-strip { grid-column:3; grid-row:1; color:var(--reward-ink); }\n#race-strip[data-status=\"live\"], #race-strip[data-status=\"won\"] {\n  border-color:var(--reward-edge);\n  background:var(--reward-wash);\n  box-shadow:0 2px var(--reward-edge);\n}\n#race-strip[hidden], #race-shelf #play-goals[hidden], #race-notice[hidden] { display:none; }\n.race-strip-copy { display:grid; gap:2px; min-width:0; text-align:left; }\n.race-strip-copy > span:first-child { white-space:nowrap; font-size:9px; font-weight:650; }\n#race-score { white-space:nowrap; font-size:11px; font-weight:780; font-variant-numeric:tabular-nums; }\n"
+      },
+      {
+        "before": "}\nbody.dark #race-notice:is([data-kind=\"drop\"],[data-kind=\"loss\"],[data-kind=\"near\"]) { color:#f0b08e; }\n.race-center:has(#race-notice:not([hidden])) .play-stats { visibility:hidden; }\n#play-screen:has(#race-shelf[data-unlocked=\"true\"]) .tools { grid-template-columns:repeat(4,minmax(0,1fr)); }\n#play-screen:has(#race-shelf[data-unlocked=\"true\"]) .tools #return:disabled { visibility:visible; opacity:.45; }\n\n.race-twins { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:5px; margin-top:4px; }\n#hub[data-screen=\"home\"] .race-twins .home-league { margin:0; }\n",
+        "after": "}\nbody.dark #race-notice:is([data-kind=\"drop\"],[data-kind=\"loss\"],[data-kind=\"near\"]) { color:#f0b08e; }\n.race-center:has(#race-notice:not([hidden])) .play-stats { visibility:hidden; }\n#play-screen:has(#race-shelf > button:not([hidden])) .tools { grid-template-columns:repeat(4,minmax(0,1fr)); }\n#play-screen:has(#race-shelf > button:not([hidden])) .tools #return:disabled { visibility:visible; opacity:.45; }\n\n.race-twins { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:5px; margin-top:4px; }\n#hub[data-screen=\"home\"] .race-twins .home-league { margin:0; }\n"
+      },
+      {
+        "before": "  white-space:nowrap;\n}\n@media(max-height:700px) {\n  #race-shelf[data-unlocked=\"true\"] { margin-top:4px; }\n  #play-screen:has(#race-shelf[data-unlocked=\"true\"]).is-solving .tools { margin-top:0; }\n  #play-screen:has(#race-shelf[data-unlocked=\"true\"]).is-solving .play-area { gap:0; }\n}\n@media(max-width:345px) {\n  #race-strip { gap:2px; padding-inline:3px; }\n",
+        "after": "  white-space:nowrap;\n}\n@media(max-height:700px) {\n  #race-shelf:has(> button:not([hidden])) { margin-top:4px; }\n  #play-screen:has(#race-shelf > button:not([hidden])).is-solving .tools { margin-top:0; }\n  #play-screen:has(#race-shelf > button:not([hidden])).is-solving .play-area { gap:0; }\n}\n@media(max-width:345px) {\n  #race-strip { gap:2px; padding-inline:3px; }\n"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/starRaceView.ts",
+    "beforeSha256": "1213941de8caa7d845c5cfea333c7e75f07f0c636d0bcbcd61cab4f187215054",
+    "afterSha256": "1ea923c9a92136ebd6aac1451ca92a1349328fa2af8f415873123a05dd1c769d",
+    "changes": [
+      {
+        "before": "export class StarRaceView {\n  private readonly dialog=node<HTMLDialogElement>('race-dialog');\n  private readonly content=node('race-dialog-content');\n  private readonly shelf=node('race-shelf');\n  private readonly chip=node<HTMLButtonElement>('race-strip');\n  private readonly notice=node('race-notice');\n  private readonly motion=new OwnedDomMotion();\n",
+        "after": "export class StarRaceView {\n  private readonly dialog=node<HTMLDialogElement>('race-dialog');\n  private readonly content=node('race-dialog-content');\n  private readonly chip=node<HTMLButtonElement>('race-strip');\n  private readonly notice=node('race-notice');\n  private readonly motion=new OwnedDomMotion();\n"
+      },
+      {
+        "before": "  }\n  render(gameplay:boolean,eligible:boolean):void {\n    const unlocked=raceUnlocked(this.save);\n    const goals=node('play-goals');\n    if(unlocked&&goals.parentElement!==node('race-goals-slot'))node('race-goals-slot').append(goals);\n    this.shelf.dataset.unlocked=String(unlocked&&gameplay);\n    this.eligible=eligible&&unlocked&&gameplay;\n    this.chip.hidden=!unlocked||!gameplay;\n    this.chip.disabled=this.actions.busy();\n",
+        "after": "  }\n  render(gameplay:boolean,eligible:boolean):void {\n    const unlocked=raceUnlocked(this.save);\n    this.eligible=eligible&&unlocked&&gameplay;\n    this.chip.hidden=!unlocked||!gameplay;\n    this.chip.disabled=this.actions.busy();\n"
+      }
+    ]
+  }
+]
