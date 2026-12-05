@@ -1,10 +1,11 @@
+import {freezeLegacyLeague} from './qa/freeze-legacy-league.mjs';
 import {createServer} from 'vite';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 const out=process.env.META18_ECONOMY_OUT??'.test-output/meta18-economy';await mkdir(out,{recursive:true});
-const server=await createServer({mode:process.env.META18_MODE??'league-lab',server:{middlewareMode:true},appType:'custom'});
+const server=await createServer({mode:process.env.META18_MODE??'league-lab',server:{middlewareMode:true},appType:'custom',plugins:[freezeLegacyLeague()]});
 const anchor=Date.parse('2026-11-23T00:00:00Z'),dayMs=86400000,iso=at=>new Date(at).toISOString(),round=n=>Math.round(n*1000)/1000;
 const mean=rows=>round(rows.reduce((a,b)=>a+b,0)/rows.length);
 try{

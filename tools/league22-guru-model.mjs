@@ -1,9 +1,10 @@
+import {freezeLegacyLeague} from './qa/freeze-legacy-league.mjs';
 import {createServer} from 'vite';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 const out='.test-output/league22-guru';await mkdir(out,{recursive:true});
-const server=await createServer({mode:'league-lab',server:{middlewareMode:true},appType:'custom'});
+const server=await createServer({mode:'league-lab',server:{middlewareMode:true},appType:'custom',plugins:[freezeLegacyLeague()]});
 const round=n=>Math.round(n*1000)/1000,avg=xs=>round(xs.reduce((a,b)=>a+b,0)/xs.length);
 const spread=xs=>{xs.sort((a,b)=>a-b);return {min:xs[0],median:(xs[(xs.length-1)>>1]+xs[xs.length>>1])/2,max:xs.at(-1)};};
 const anchor=Date.parse('2026-11-23T00:00:00Z'),dayMs=86_400_000;
