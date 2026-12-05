@@ -35,9 +35,12 @@ def record(variant,case,n):
     basetag.with_suffix('.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
     for event in result['probe']['down']:
         assert event[2:] == ['touch',True], event
-    assert len(result['touches'])==4
+    moves=1 if case=='joint' else 2
+    assert len(result['touches'])==2*moves
     assert result['durable']['status']=='won' and len(result['durable']['placements'])==result['durable']['boardRevision']
-    assert len(result['probe']['visible'])==5
+    assert len(result['probe']['visible'])==2*moves+1
+    if case=='joint':
+        assert result['durable']['race_scores'][0]==30 and result['durable']['race_prize']==50
     assert result['windowSamples']['copies']>0, result['windowSamples']
     return result
 
@@ -45,7 +48,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--samples',type=int,default=3)
     parser.add_argument('--variants',nargs='+',default=['before','after'])
-    parser.add_argument('--cases',nargs='+',default=['level12','dense'])
+    parser.add_argument('--cases',nargs='+',default=['level12','joint'])
     args=parser.parse_args()
     assert shell('getprop sys.boot_completed')=='1'
     boot={k:shell('getprop',k) for k in ['ro.build.version.sdk','ro.build.type','ro.hardware','ro.product.cpu.abi']}
@@ -73,3 +76,17 @@ if __name__=='__main__':
                     restored=extract(adb(*invoke('restart')[1:],timeout=90))
                     assert baseline['durable']==restored['durable'],(baseline['durable'],restored['durable'])
                     (traces/f'{variant}-{case}-restart.json').write_text(json.dumps(restored,indent=2))
+
+    if 'joint' in args.cases and 'after' in args.variants:
+        adb('uninstall',app,check=False)
+        adb('install',qa/'after.apk')
+        recording='/sdcard/crossmath-star-race.mp4'
+        with subprocess.Popen(['adb','shell','screenrecord','--time-limit','45','--size','480x960',recording]) as video:
+            try:
+                time.sleep(1)
+                record('video','joint',9)
+                time.sleep(2)
+            finally:
+                shell('pkill','-2','screenrecord',check=False)
+                video.wait(timeout=30)
+        adb('pull',recording,traces/'android-joint-finish.mp4')

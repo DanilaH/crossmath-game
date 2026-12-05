@@ -54,7 +54,9 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
                 if (!directory.isDirectory() && !directory.mkdirs()) throw new Exception("mkdir");
                 if (directory.list().length != 0) throw new Exception("Expected empty benchmark storage");
                 try (FileOutputStream out = new FileOutputStream(root)) {
-                    out.write(asset(scenario+".json").getBytes(StandardCharsets.UTF_8));
+                    String seed=asset(scenario+".json");
+                    if ("joint".equals(scenario)) seed = rebaseRace(seed);
+                    out.write(seed.getBytes(StandardCharsets.UTF_8));
                     out.getFD().sync();
                 }
             }
@@ -102,7 +104,7 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
             }
             await("Boolean(latencyProbe.next)");
             long samplingDeadline=SystemClock.elapsedRealtime()+3500;
-            while(!sampler.allMarkersSeen()&&SystemClock.elapsedRealtime()<samplingDeadline)SystemClock.sleep(50);
+            while(!sampler.allMarkersSeen(moves.length())&&SystemClock.elapsedRealtime()<samplingDeadline)SystemClock.sleep(50);
             result.putString("windowSamples",sampler.measurements().toString());
             result.putString("probe", js("latencyProbe"));
             result.putString("touches", touches.toString());
@@ -170,9 +172,9 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
                 && Math.abs((pixel>>8&255)-(expected>>8&255))<55
                 && Math.abs((pixel&255)-(expected&255))<55;
         }
-        synchronized boolean allMarkersSeen() {
-            for(long seen:firstSeen)if(seen==0)return false;
-            return true;
+        synchronized boolean allMarkersSeen(int moves) {
+            for (int i=0; i<moves*2; i++) if(firstSeen[i]==0)return false;
+            return firstSeen[4]!=0;
         }
         synchronized JSONObject measurements() throws Exception {
             JSONArray bounds=new JSONArray();
@@ -182,6 +184,19 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
             return new JSONObject().put("bounds",bounds).put("copies",copies).put("errors",errors)
                 .put("roi",new JSONArray().put(roi.left).put(roi.top).put(roi.right).put(roi.bottom));
         }
+    }
+
+    private String rebaseRace(String json) throws Exception {
+        JSONObject object=new JSONObject(json);
+        JSONObject race=object.getJSONObject("meta").getJSONObject("starRace");
+        JSONObject board=race.getJSONObject("active").getJSONObject("board");
+        long delta=System.currentTimeMillis()-board.getLong("at");
+        board.put("at",board.getLong("at")+delta);
+        JSONArray reached=board.getJSONArray("reached");
+        for(int i=0;i<reached.length();i++)reached.put(i,reached.getLong(i)+delta);
+        JSONObject entry=race.getJSONObject("entry");
+        entry.put("start",entry.getLong("start")+delta);
+        return object.toString();
     }
 
     private WebView findWebView(View node) {
@@ -212,6 +227,9 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
         for (String key:new String[]{"quests","slotReceipts","setReceipts","contributedIds"}) result.put(key,meta.opt(key));
         JSONObject receipt=state.optJSONObject("result");
         if(receipt!=null)for(String key:new String[]{"id","coins","xp","taskCoins","setCoins","dailyCoins","tier","mode","puzzleId"})result.put("receipt_"+key,receipt.opt(key));
+        JSONObject race=meta.optJSONObject("starRace");
+        JSONObject resultReceipt=race==null?null:race.optJSONObject("last");
+        if(resultReceipt!=null)for(String key:new String[]{"id","scores","prize","place","reason"})result.put("race_"+key,resultReceipt.opt(key));
         return result;
     }
     private String js(String code) throws Exception {
