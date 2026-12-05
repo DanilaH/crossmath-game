@@ -27,7 +27,7 @@ jobs:
           cp -a crossmath-game/tools/qa/latency-probe android-qa
           gh run download 47552446934 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D previous-ci
           for check in {1..20}; do
-            if gh run download 47561005193 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D current-ci; then break; fi
+            if gh run download 47562530214 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D current-ci; then break; fi
             sleep 15
           done
           python3 - <<'PY'
@@ -35,7 +35,7 @@ jobs:
           from pathlib import Path
           for folder,source,version in [
               ('previous-ci','e4d3e31d1c3e3d4fa14dcf0a6c7674285e623841',65),
-              ('current-ci','10d40188f1c028e17cbe69b34110454f2bedbb0c',66),
+              ('current-ci','dff9b6a4dd6e76d3cd9d2eb12db8e31c36c35995',66),
           ]:
               apk,=Path(folder).rglob('app-releaseCheck.apk')
               manifest,=Path(folder).rglob('verification.json')
