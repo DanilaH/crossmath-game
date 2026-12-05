@@ -1,6 +1,6 @@
 import {raceUnlocked} from '../meta/starRace';
 import type {RaceSource} from '../meta/starRace';
-import {raceProfileSummary,raceResultLabel,raceTile} from './starRaceView';
+import {raceProfileSummary,raceTile} from './starRaceView';
 import {navigationFocus} from './navigationFocus';
 import {discoveryAvailable} from '../meta/discovery';
 import type {DiscoveryKey} from '../meta/discovery';
@@ -1428,9 +1428,9 @@ export class MetaView {
       ()=>this.actions.navigate('album')));
     if(raceDiscovery)addDiscovery(make('result-race-discover',this.t('Открыта гонка звёзд','Star Race unlocked'),'race',
       ()=>this.actions.race?.('result',summary)));
-    if(raceOutcome||raceOffer){
-      const button=this.button(raceOutcome?raceResultLabel(save,raceOutcome):this.t('Гонка звёзд','Star Race'),
-        ()=>{this.closeResultAwards();this.actions.race?.('result',summary);},raceOutcome?'result-race-outcome':'result-race-invite');
+    if(raceOffer){
+      const button=this.button(this.t('Гонка звёзд','Star Race'),
+        ()=>{this.closeResultAwards();this.actions.race?.('result',summary);},'result-race-invite');
       button.disabled=false;
       addDiscovery(button);
     }

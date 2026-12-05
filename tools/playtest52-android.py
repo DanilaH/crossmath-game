@@ -261,6 +261,9 @@ def seeded_rc62_upgrade():
     launch_game()
     wait("Поле 240 пройдено", 45)
     click("Следующее поле")
+    if observe(r"\binterstitial\.shown\b",12):
+        report["rc62Upgrade"]["interstitialDismissed"] = sdk_close("interstitial")
+        assert report["rc62Upgrade"]["interstitialDismissed"], "SDK interstitial did not close"
     wait("^Поле 241$", 45)
     capture("rc62-continued", False)
     continued = inspect_save()

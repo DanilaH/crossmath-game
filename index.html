@@ -78,6 +78,7 @@
     <div id="result-xp-tile" class="result-tile"><span id="result-xp-icon" aria-hidden="true"><i></i></span><strong id="result-xp-value"></strong><span>XP</span></div>
    </div>
    <p id="result-no-reward" hidden></p>
+   <section id="result-race-podium" hidden aria-label="Гонка звёзд" data-en-label="Star Race"></section>
    <button id="result-league-open" type="button" hidden>
     <span id="league-result"></span>
    </button>
@@ -167,6 +168,11 @@
  <h2 id="race-dialog-title" data-en="Star Race">Гонка звёзд</h2>
  <div id="race-dialog-content"></div>
  <button id="race-close" type="button" class="hub-button" data-en="Close">Закрыть</button>
+</dialog>
+<dialog id="race-finish-dialog" aria-labelledby="race-finish-title">
+ <h2 id="race-finish-title"></h2>
+ <div id="race-finish-body"></div>
+ <button id="race-finish-continue" type="button" class="primary" autofocus></button>
 </dialog>
 <dialog id="goals-dialog" aria-labelledby="goals-title"><h2 id="goals-title"></h2><div id="goals-body"></div><button class="primary" id="goals-close" type="button" data-en="Close">Закрыть</button></dialog>
 <dialog id="avatar-dialog" aria-labelledby="avatar-title"><h2 id="avatar-title" data-en="Avatar">Аватар</h2><div id="avatar-grid"></div><p id="avatar-error" role="status" hidden></p><button id="avatar-close" class="hub-button" type="button" data-en="Cancel">Отмена</button></dialog>

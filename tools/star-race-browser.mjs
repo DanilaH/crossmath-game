@@ -178,9 +178,16 @@ try {
       assert.equal(ended.meta.starRace.active,undefined);
       assert.equal(ended.meta.starRace.totals.places.reduce((a,b)=>a+b,0),1);
       assert.ok(ended.meta.starRace.last.end-Date.parse(now)<300_000);
+      const finish=page.locator('#race-finish-dialog[open]');
+      await finish.waitFor();
+      assert.equal(await finish.locator('.race-finish-place').count(),3);
+      await tap(page,'#race-finish-continue');
       await page.waitForFunction(()=>window.rc30.analytics.some(e=>e.name==='race_finished'));
       const outcomes=await page.evaluate(()=>window.rc30.analytics.filter(e=>e.name==='race_finished'));
       assert.equal(outcomes.length,1);
+      await page.reload();await ready(page);
+      assert.equal(await finish.count(),0);
+      assert.equal((await save(page)).profile.coins,ended.profile.coins);
       await tap(page,'#race-strip');
       await tap(page,'#race-rematch');
       await tap(page,'#race-match');
@@ -236,6 +243,7 @@ try {
       await page.emulateMedia({reducedMotion:'no-preference'});
       await page.waitForFunction(()=>innerHeight===794);
       const before=await dimensions(page);
+      assert.ok(await page.locator('.race-equation').count()>0);
       await correct(page);
       await correct(page);
       await page.locator('#race-notice[data-kind=lead]:visible').waitFor();
@@ -256,11 +264,51 @@ try {
       assert.equal(after.meta.starRace.last.scores[0],30);
       assert.equal(after.profile.coins,170);
       await page.waitForFunction(()=>document.getElementById('wallet-value').textContent==='170');
+      await page.locator('#race-finish-dialog[open]').waitFor();
+      assert.equal(await page.locator('.race-equation').count(),0);
       await page.screenshot({path:`${out}/terminal-feel.png`});
+      await tap(page,'#race-finish-continue');
       cases.push('real taps and flights, lead, overtake, regained lead, mid-board 30-star finish and 50-coin payout');
     }finally{await context.close();}
     if(video)await video.saveAs(`${out}/race-flow.webm`);
   }
+
+  const firstSlots=new Set();
+  for(const id of ['finder-a','finder-b']){
+    const s=seed(id);
+    s.settings.reducedMotion=false;
+    const {page,context}=await open(s);
+    try{
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.locator('#race-strip[data-entry-aura]').waitFor();
+      await tap(page,'#race-strip');
+      await page.evaluate(()=>{
+        window.matchSnapshots=[];
+        new MutationObserver(()=>{
+          const slots=[...document.querySelectorAll('.race-match > *')];
+          if(slots.length!==3)return;
+          window.matchSnapshots.push({
+            found:slots.slice(1).map(x=>x.dataset.matchFound==='true'),
+            boxes:[...slots.map(x=>x.querySelector('.league-avatar')),document.getElementById('race-close')]
+              .map(x=>{const {x:a,y,width,height}=x.getBoundingClientRect();return [a,y,width,height];}),
+            enabled:!document.getElementById('race-start').disabled
+          });
+        }).observe(document.getElementById('race-dialog-content'),{childList:true});
+      });
+      await tap(page,'#race-match');
+      await page.locator('#race-start:enabled').waitFor();
+      const snapshots=await page.evaluate(()=>window.matchSnapshots);
+      assert.deepEqual(snapshots[0].found,[false,false]);
+      assert.deepEqual(snapshots.at(-1).found,[true,true]);
+      assert.ok(snapshots.at(-1).enabled);
+      firstSlots.add(snapshots.find(x=>x.found[0]!==x.found[1]).found.indexOf(true));
+      for(const shot of snapshots)assert.deepEqual(shot.boxes,snapshots[0].boxes);
+      await tap(page,'#race-close');
+      assert.equal(await page.locator('#race-strip[data-entry-aura]').count(),0);
+    }finally{await context.close();}
+  }
+  assert.equal(firstSlots.size,2);
+  cases.push('Entry aura once, both reveal orders, fixed portrait and Close coordinates, immediate start');
 
   assert.deepEqual(errors,[]);
   await writeFile(`${out}/browser.json`,JSON.stringify({status:'PASS',geometry,campaignGoals,cases},

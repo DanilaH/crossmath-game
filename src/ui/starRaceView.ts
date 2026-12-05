@@ -2,7 +2,7 @@ import {OwnedDomMotion} from '@danilah/mini-games-kit/feel';
 import type {GameSession} from '../app/session';
 import type {Save} from '../app/model';
 import {getPuzzle} from '../content/catalog';
-import {prepareRace,raceAdmission,raceFrame,racePrice,raceUnlocked} from '../meta/starRace';
+import {equationWeights,prepareRace,raceAdmission,raceFrame,racePrice,raceUnlocked} from '../meta/starRace';
 import type {RaceGain,RaceMatch,RaceResult,RaceSource} from '../meta/starRace';
 import {raceOrder,racePrizes,raceTarget} from '../meta/starRaceClock';
 import type {RaceBoard,RaceOpponent,RaceStrength} from '../meta/starRaceClock';
@@ -95,11 +95,20 @@ export class StarRaceView {
   private noticePriority=0;
   private deferredNotice:{key:'lead'|'drop'|'near';message:string}|undefined;
   private eligible=false;
+  private readonly entryCheckedAttempts=new Set<string>();
+  private markedAttempt?:string;
+  private markedActive=false;
+  private markers=new Map<number,HTMLElement>();
+  private shownFinish?:string;
+  private inlineFinish?:string;
+  private readonly finishDialog=node<HTMLDialogElement>('race-finish-dialog');
 
   constructor(private readonly session:GameSession,private readonly actions:Actions) {
     this.chip.onclick=()=>this.open('board',this.chip);
     node('race-close').onclick=()=>this.close();
     this.dialog.oncancel=event=>{event.preventDefault();this.close();};
+    node('race-finish-continue').onclick=()=>this.closeFinish();
+    this.finishDialog.oncancel=event=>{event.preventDefault();this.closeFinish();};
   }
   private get save():Save{return this.session.state;}
   private t(ru:string,en:string):string{return localize(this.save.settings.language,ru,en);}
@@ -119,6 +128,7 @@ export class StarRaceView {
     const state=this.save.meta.starRace;
     this.mode=state?.active||(!afterModeChoice&&state?.last&&(source==='home'||source==='modes'||state.last.attemptId===this.save.attempt.id))?'details':'entry';
     this.viewKey='';
+    delete this.chip.dataset.entryAura;
     this.dialog.showModal();
     this.actions.block(true);
     this.drawDialog();
@@ -126,7 +136,7 @@ export class StarRaceView {
     this.session.measurements.raceOffer(this.save,source);
   }
   close(force=false):boolean {
-    if(!this.dialog.open)return false;
+    if(!this.dialog.open)return this.closeFinish();
     if(!force&&this.actions.busy())return true;
     this.clearTimers();
     this.dialog.close();
@@ -143,14 +153,14 @@ export class StarRaceView {
     this.revealed=0;
     this.drawDialog();
     const seed=this.match.seed;
-    const first=this.actions.animated()?600+seed%401:0;
-    const second=this.actions.animated()?500+(seed>>>7)%651:0;
-    const ready=this.actions.animated()?420+(seed>>>17)%281:0;
-    [first,first+second,first+second+ready].forEach((delay,index)=>{
+    const first=this.actions.animated()?430+(seed>>>1)%500:0;
+    const gap=this.actions.animated()?[95,360,720,1250][(seed>>>8)%4]!:0;
+    const firstSlot=seed%2;
+    [first,first+gap].forEach((delay,index)=>{
       this.timers.push(setTimeout(()=>{
         if(!this.dialog.open||this.mode!=='matching'||document.hidden){this.close(true);return;}
-        this.revealed=index+1;
-        if(index<2)this.actions.cue('match');
+        this.revealed|=1<<(index===0?firstSlot:1-firstSlot);
+        this.actions.cue('match');
         this.drawDialog();
       },delay));
     });
@@ -199,13 +209,19 @@ export class StarRaceView {
       const slots=element('div','race-match');
       slots.append(this.contestant(undefined,0));
       this.match?.opponents.forEach((bot,index)=>{
-        slots.append(this.revealed>index?this.contestant(bot,index+1):element('div','race-match-placeholder','· · ·'));
+        const slot=this.contestant(this.revealed&(1<<index)?bot:undefined,index+1);
+        if(!(this.revealed&(1<<index)))slot.classList.add('race-match-placeholder');
+        slot.dataset.matchFound=String(Boolean(this.revealed&(1<<index)));
+        slots.append(slot);
       });
       body.append(slots);
-      if(this.revealed===3 && this.match){
-        body.append(this.button(this.t('Начать гонку','Start race'),'race-start',()=>{
+      if(this.match){
+        const start=this.button(this.t('Начать гонку','Start race'),'race-start',()=>{
           if(this.match&&!document.hidden&&computed()==='ready')this.actions.start(this.match,this.source);
-        },true));
+        },true);
+        start.disabled||=this.revealed!==3;
+        if(this.revealed!==3)start.style.visibility='hidden';
+        body.append(start);
       }
     } else if(this.mode==='forfeit'&&active){
       body.append(element('p','',this.t('Выйти из гонки? Взнос сгорит. Ваше поле сохранится.','Leave the race? Your entry fee will be lost. Your board will be saved.')));
@@ -234,7 +250,7 @@ export class StarRaceView {
       }
     } else {
       const fee=racePrice(save),admission=computed();
-      body.append(element('p','',this.t('До 30 звёзд с двумя соперниками.','Race two computer opponents to 30 stars.')),
+      body.append(element('p','',this.t('До 30 звёзд с двумя соперниками.','Race two opponents to 30 stars.')),
         this.prizeRow(),element('p','race-weights',this.t('В верном примере: 1, 2 или 3 пустые клетки → столько же звёзд.','A correct equation earns one star per original blank cell.')),
         element('p','',this.t('Соперники продолжают игру, пока вас нет.','Opponents keep playing while you’re away.')),
         element('p','race-entry-cost',fee?this.t(`Вход · ${fee} монет. У вас ${save.profile.coins}.`,`Entry · ${fee} coins. You have ${save.profile.coins}.`)
@@ -264,9 +280,103 @@ export class StarRaceView {
     this.eligible=eligible&&unlocked&&gameplay;
     this.chip.hidden=!unlocked||!gameplay;
     this.chip.disabled=this.actions.busy();
+    const attempt=this.save.attempt;
+    if(!gameplay || this.save.meta.starRace?.active || this.dialog.open) {
+      delete this.chip.dataset.entryAura;
+    } else if(this.eligible && !this.chip.disabled && !attempt.userPaused && !this.entryCheckedAttempts.has(attempt.id)) {
+      this.entryCheckedAttempts.add(attempt.id);
+      if(raceAdmission(this.save)==='ready') {
+        this.chip.dataset.entryAura=this.actions.animated()?'glow':'still';
+      } else delete this.chip.dataset.entryAura;
+    }
     if(this.motionAttempt!==undefined&&this.motionAttempt!==this.save.attempt.id)this.clearVisuals();
     if(this.confirmedWallet!==undefined&&this.eligible)node('wallet-value').textContent=hudNumber(this.confirmedWallet,this.save.settings.language);
+    this.renderMarkers(this.eligible||gameplay);
+    this.renderFinish(eligible);
     this.update();
+  }
+  private renderMarkers(gameplay:boolean):void {
+    const {attempt,meta,profile}=this.save;
+    const active=Boolean(gameplay&&meta.starRace?.active&&(attempt.mode==='campaign'||attempt.mode==='free')&&!profile.solvedIds.includes(attempt.puzzleId));
+    const board=node('board');
+    if(this.markedAttempt!==attempt.id||this.markedActive!==active){
+      for(const mark of this.markers.values())mark.remove();
+      this.markers.clear();
+      if(this.markedAttempt!==attempt.id||active)board.classList.toggle('race-marked',active);
+      this.markedAttempt=attempt.id;
+      this.markedActive=active;
+      if(!active)return;
+      const puzzle=getPuzzle(attempt.puzzleId);
+      const weights=equationWeights(puzzle);
+      puzzle.equations.forEach((equation,index)=>{
+        if(!weights[index])return;
+        const first=puzzle.cells.find(cell=>cell.id===equation.cells[0])!;
+        const last=puzzle.cells.find(cell=>cell.id===equation.cells.at(-1))!;
+        const row=first.y===last.y;
+        const mark=element('span','race-equation','★'.repeat(weights[index]!));
+        mark.dataset.axis=row?'row':'column';
+        mark.dataset.raceEquation=String(index);
+        mark.style.setProperty('--race-x',String(Math.min(first.x,last.x)));
+        mark.style.setProperty('--race-y',String(Math.min(first.y,last.y)));
+        mark.setAttribute('aria-hidden','true');
+        board.append(mark);
+        this.markers.set(index,mark);
+      });
+    }
+    if(!active)return;
+    for(const index of meta.starRace?.consumed[attempt.puzzleId]??[]){
+      this.markers.get(index)?.remove();
+      this.markers.delete(index);
+    }
+  }
+  private finishPodium(target:HTMLElement,result:RaceResult):void {
+    const roster=element('ol','race-finish-roster');
+    for(const [place,index] of raceOrder(result).entries()){
+      const row=element('li','race-finish-place');
+      row.dataset.runner=String(index);
+      const person=this.contestant(index?result.opponents[index-1]:undefined,index);
+      person.querySelector('.race-person small')?.remove();
+      row.append(element('strong','race-finish-rank',String(place+1)),person,element('span','race-finish-score',`${result.scores[index]}★`));
+      roster.append(row);
+    }
+    const summary=element('p','race-finish-summary');
+    summary.append(element('strong','',raceResultLabel(this.save,result)),
+      element('span','',this.t(`Приз · ${result.prize} монет`,`Prize · ${result.prize} coins`)));
+    target.replaceChildren(roster,summary);
+  }
+  private renderFinish(eligible:boolean):void {
+    const save=this.save,result=save.meta.starRace?.last;
+    const inline=node('result-race-podium');
+    const joint=result?.reason==='finish'&&save.result?.attemptId===result.attemptId&&save.attempt.id===result.attemptId;
+    inline.hidden=!joint;
+    if(joint&&this.inlineFinish!==result.id){
+      this.inlineFinish=result.id;
+      this.finishPodium(inline,result);
+      this.markFinishSeen(result.id);
+    }
+    if(joint||!eligible||this.actions.busy()||result?.reason!=='finish'||this.pending||document.querySelector('dialog[open]'))return;
+    if(this.shownFinish===result.id||this.finishSeen(result.id))return;
+    this.finishPodium(node('race-finish-body'),result);
+    node('race-finish-title').textContent=this.t('Финиш гонки','Race finished');
+    node('race-finish-continue').textContent=this.t('Продолжить поле','Continue board');
+    this.markFinishSeen(result.id);
+    this.finishDialog.showModal();
+    this.actions.block(true);
+  }
+  private finishSeen(id:string):boolean {
+    try{return localStorage.getItem('crossmath-race-finish:'+this.save.profile.id)===id;}
+    catch{return false;}
+  }
+  private markFinishSeen(id:string):void {
+    this.shownFinish=id;
+    try{localStorage.setItem('crossmath-race-finish:'+this.save.profile.id,id);}catch{/* The saved result remains available in race details. */}
+  }
+  closeFinish():boolean {
+    if(!this.finishDialog.open)return false;
+    this.finishDialog.close();
+    this.actions.block(false);
+    navigationFocus(this.chip);
+    return true;
   }
   update():void {
     const state=this.save.meta.starRace;
@@ -276,6 +386,7 @@ export class StarRaceView {
       if(this.mode==='matching' && (document.hidden || state?.active)) this.close(true);
       else this.drawDialog(frame);
     }
+    this.renderFinish(this.eligible);
     if(this.chip.hidden)return;
     const sameBoard=result?.attemptId===this.save.attempt.id;
     const score=this.holdScore??state?.active?.board.scores[0]??(sameBoard?result?.scores[0]:undefined);
@@ -354,10 +465,15 @@ export class StarRaceView {
       return;
     }
     const puzzle=getPuzzle(attempt.puzzleId);
-    const cells=new Set(gain.equations.flatMap(eq=>puzzle.equations[eq]?.cells??[]));
-    const area=[...cells].map(id=>document.querySelector<HTMLElement>(`#board [data-race-cell="${id}"]`)?.getBoundingClientRect()).filter(rect=>rect&&rect.width>0);
-    const origin=area.length?{x:area.reduce((sum,rect)=>sum+rect!.x+rect!.width/2,0)/area.length,
-      y:area.reduce((sum,rect)=>sum+rect!.y+rect!.height/2,0)/area.length}:node('board').getBoundingClientRect();
+    const weights=equationWeights(puzzle);
+    let remaining=gain.stars;
+    const flights=gain.equations.flatMap(index=>{
+      const stars=Math.min(remaining,weights[index]??0);
+      remaining-=stars;
+      if(!stars)return [];
+      const from=this.markers.get(index)??node('board');
+      return [{stars,rect:from.getBoundingClientRect()}];
+    });
     this.motionAttempt=attempt.id;
     this.holdScore??=prior;
     this.pending++;
@@ -367,7 +483,9 @@ export class StarRaceView {
       this.heldPrize=result.prize;
       this.prizeOrigin=this.chip.getBoundingClientRect();
     }
-    this.fly(`+${gain.stars}★`,origin.x,origin.y,this.chip,300,105,()=>{
+    let flying=flights.length;
+    for(const {stars,rect} of flights)this.fly('★'.repeat(stars),rect.x+rect.width/2,rect.y+rect.height/2,this.chip,300,0,()=>{
+      if(--flying>0)return;
       this.pending--;
       this.holdScore=this.pending?Math.min(raceTarget,(this.holdScore??0)+gain.stars):undefined;
       this.actions.cue('star');
@@ -409,5 +527,5 @@ export class StarRaceView {
     this.holdScore=undefined;this.pending=0;this.motionAttempt=undefined;this.deferredNotice=undefined;
     this.notice.hidden=true;this.noticePriority=0;clearTimeout(this.noticeTimer);
   }
-  dispose():void{this.close(true);this.clearVisuals();}
+  dispose():void{this.close(true);this.closeFinish();this.clearVisuals();}
 }
