@@ -1,0 +1,92 @@
+[
+  {
+    "level": 1,
+    "puzzleId": "cm-own-01-001",
+    "difficulty": "easy",
+    "next": "easy"
+  },
+  {
+    "level": 2,
+    "puzzleId": "cm-own-01-002",
+    "difficulty": "easy",
+    "next": "easy"
+  },
+  {
+    "level": 3,
+    "puzzleId": "cm-own-01-003",
+    "difficulty": "easy",
+    "next": "easy"
+  },
+  {
+    "level": 4,
+    "puzzleId": "cm-own-01-004",
+    "difficulty": "easy",
+    "next": "easy"
+  },
+  {
+    "level": 5,
+    "puzzleId": "cm-own-01-005",
+    "difficulty": "easy",
+    "next": "standard"
+  },
+  {
+    "level": 6,
+    "puzzleId": "cm-own-01-047",
+    "difficulty": "standard",
+    "next": "hard"
+  },
+  {
+    "level": 7,
+    "puzzleId": "cm-own-02-123",
+    "difficulty": "hard",
+    "next": "easy"
+  },
+  {
+    "level": 8,
+    "puzzleId": "cm-own-01-039",
+    "difficulty": "easy",
+    "next": "standard"
+  },
+  {
+    "level": 9,
+    "puzzleId": "cm-own-01-017",
+    "difficulty": "standard",
+    "next": "hard"
+  },
+  {
+    "level": 10,
+    "puzzleId": "cm-own-02-157",
+    "difficulty": "hard",
+    "next": "easy"
+  },
+  {
+    "level": 11,
+    "puzzleId": "cm-own-01-048",
+    "difficulty": "easy",
+    "next": "expert"
+  },
+  {
+    "level": 12,
+    "puzzleId": "cm-own-02-206",
+    "difficulty": "expert",
+    "next": "standard"
+  },
+  {
+    "level": 13,
+    "puzzleId": "cm-own-01-109",
+    "difficulty": "standard",
+    "next": "easy"
+  },
+  {
+    "level": 14,
+    "puzzleId": "cm-own-01-078",
+    "difficulty": "easy",
+    "next": "hard"
+  },
+  {
+    "level": 15,
+    "puzzleId": "cm-own-02-164",
+    "difficulty": "hard",
+    "next": "standard"
+  }
+]

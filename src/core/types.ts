@@ -20,7 +20,10 @@ export interface Attempt extends Layout {
   hintsUsed: number; elapsedPlaying: number; userPaused: boolean; lastRejectedSignature: string | null;
   dayKey?: string;
   freeTrack?: FreeTrack;
+  freeTierPolicy?:'tier-v1';
+  freeTierIndex?:number;
   freeIndex?: number;
+  freeAssignmentVersion?: 1;
   runId?:string; stageId?:number;
 }
 export type BoardAction =

@@ -1,74 +1,118 @@
 <!doctype html>
-<html lang="ru" data-host="browser"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f3f5fe"><title>Crossmath</title></head><body>
+<html lang="ru" data-host="browser"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff"><title>Crossmath</title></head><body>
 <main id="shell">
 <header id="screen-header">
   <button class="word" id="home" type="button" aria-label="Crossmath — на главную" data-en-label="Crossmath — Home">
     <span class="brand" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="wordmark">Crossmath</span>
     <svg class="play-back" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
   </button>
-  <h1 id="level" tabindex="-1" hidden></h1>
-  <span id="hub-wallet" hidden></span>
-  <button class="control" id="profile-open" type="button" hidden aria-label="Профиль" data-en-label="Profile">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 5 0 0 1 14 0v1"/></svg>
-  </button>
+  <section class="progress" aria-label="Прогресс" data-en-label="Progress">
+    <button id="rank" type="button" aria-haspopup="dialog"><span class="hud-rank-line"><span id="rank-icon"></span><span id="rank-label"></span></span><span id="xp-value"></span><span class="xp-track" role="progressbar" aria-label="Опыт ранга" data-en-label="Rank XP" id="xp"><i></i></span></button>
+  </section>
+  <span id="wallet" role="img"><span id="wallet-icon" aria-hidden="true"></span><span id="wallet-value" aria-hidden="true"></span></span>
   <button class="control" id="pause" type="button">
     <svg class="play-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="hub-settings" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4m8 2v4m-6 2v4"/></svg><span id="pause-label">Пауза</span>
   </button>
 </header>
-<section class="progress" aria-label="Прогресс" data-en-label="Progress"><span id="wallet"></span><button id="rank" type="button" aria-haspopup="dialog"></button><span class="xp-track" role="progressbar" aria-label="Опыт ранга" data-en-label="Rank XP" id="xp"><i></i></span></section>
+<h1 id="deep-title" class="sr-only" tabindex="-1" hidden></h1>
 <section id="hub" hidden></section>
+<nav id="root-tabs" hidden aria-label="Разделы игры" data-en-label="Game sections">
+  <button id="tab-home" type="button"><span data-en="Home">Главная</span></button>
+  <button id="tab-calendar" type="button"><span data-en="Daily">День</span></button>
+  <button id="tab-modes" type="button"><span data-en="Modes">Режимы</span></button>
+  <button id="tab-profile" type="button"><span data-en="Profile">Профиль</span></button>
+</nav>
 <section id="play-screen" aria-labelledby="level">
+  <div id="race-shelf">
+    <button id="play-goals" type="button" aria-haspopup="dialog" aria-controls="goals-dialog" hidden><span id="play-goals-progress"></span></button>
+    <div class="race-center">
   <div class="play-stats">
+    <h1 id="level" tabindex="-1" hidden></h1>
     <p id="play-context" hidden></p>
     <p id="lives" hidden><span id="life-icons" aria-hidden="true"></span><span id="life-count"></span></p>
     <p id="play-time" hidden></p>
     <p id="run-status" hidden></p>
     <p id="run-kind" hidden></p>
   </div>
+      <div id="race-notice" role="status" hidden></div>
+    </div>
+    <button id="race-strip" type="button" aria-haspopup="dialog" aria-controls="race-dialog" hidden>
+      <span class="race-star" aria-hidden="true">★</span>
+      <span class="race-strip-copy"><span data-en="Star Race">Гонка звёзд</span><strong id="race-score"></strong><span class="race-meter" aria-hidden="true"><i></i></span></span>
+    </button>
+  </div>
   <div class="play-area">
   <section class="boardpad" aria-label="Арифметическое поле" data-en-label="Puzzle board">
     <div id="game-root" aria-hidden="true"></div>
     <div class="board-scroll"><div class="board" id="board" role="group" aria-label="Пересекающиеся равенства" data-en-label="Intersecting equations"></div></div>
+    <span class="board-more" id="board-more" data-en="More rows below ↓" hidden>Ещё ряды ниже ↓</span>
   </section>
-  <p class="note" id="note" role="status" aria-live="polite" aria-atomic="true"></p>
+  <div class="note" id="board-note"><span id="note" role="status" aria-live="polite" aria-atomic="true"></span><button id="hint-why" type="button" aria-controls="hint-proof" aria-expanded="false" data-en="Why?" hidden>Почему?</button><p id="hint-proof" hidden></p></div>
   <section class="traybox" id="traybox" aria-label="Лоток чисел" data-en-label="Number tray"><div class="tray" id="tray"></div>
     <div id="tray-nav" hidden>
       <button id="tray-prev" type="button" aria-label="Предыдущие числа" data-en-label="Previous numbers" aria-controls="tray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg></button>
       <button id="tray-next" type="button" aria-label="Следующие числа" data-en-label="Next numbers" aria-controls="tray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
     </div>
-    <button id="instrument-reward" type="button" hidden aria-haspopup="dialog"><span class="instrument-reward-label"></span></button>
   </section>
   <div class="tools">
     <button id="undo" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5m-5-5h10a5 5 0 0 1 0 10h-2"/></svg><span data-en="Undo">Отмена</span></button>
     <button id="sort" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h13M5 10h10M5 15h7M5 20h4"/></svg><span data-en="Sort">Сортировка</span></button>
-    <button id="return" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M4 16v4h16v-4"/></svg><span data-en="Return to tray">В лоток</span></button>
-    <button id="help" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-.7.6-1 1.3-1 2H9c0-.7-.3-1.4-1-2Z"/></svg><span data-en="Help">Помощь</span></button>
+    <button id="return" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M4 16v4h16v-4"/></svg><span data-en="Return">В лоток</span></button>
+    <button id="help" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-.7.6-1 1.3-1 2H9c0-.7-.3-1.4-1-2Z"/></svg><span data-en="Hint">Подсказка</span></button>
   </div>
   </div>
 <button class="primary" id="submit" type="button" hidden data-en="Check">Проверить</button>
-<section class="hub-panel" id="defeat" hidden><h2 data-en="Out of lives">Жизни закончились</h2><p id="defeat-detail">Можно бесплатно начать эту дату заново.</p><button class="primary" id="retry-daily" type="button">Ещё попытка · бесплатно</button><button class="hub-button" id="ad-continue" type="button" hidden>Ещё одна жизнь за видео</button><button class="hub-button" id="finish-run" type="button" hidden data-en="Save run result">Сохранить итог забега</button></section>
-<section id="result" class="win-dock" hidden aria-labelledby="result-title">
-  <div class="win-copy">
-    <h2 id="result-title" tabindex="-1">Поле решено</h2>
-    <p id="result-detail"></p>
-    <p id="result-rewards"></p>
+<section class="hub-panel" id="defeat" hidden><h2 data-en="Out of lives">Жизни закончились</h2><p id="defeat-detail">Можно бесплатно начать эту дату заново.</p><button class="primary" id="retry-daily" type="button">Ещё попытка · бесплатно</button><button class="primary" id="defeat-calendar" type="button" hidden data-en="Back to calendar">В календарь</button><button class="hub-button" id="ad-continue" type="button" hidden>Ещё одна жизнь за видео</button><button class="hub-button" id="finish-run" type="button" hidden data-en="Save run result">Сохранить итог забега</button></section>
+<section id="result" class="result-overlay" hidden aria-labelledby="result-title">
+ <div id="result-dim" aria-hidden="true"></div>
+ <div class="result-card">
+  <div id="result-surface" aria-hidden="true"></div>
+  <div id="result-body" class="result-body" tabindex="-1">
+   <div class="result-hero">
+    <span class="result-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path class="result-rays" d="M32 2v6M32 56v6M2 32h6M56 32h6M11 11l4 4M49 49l4 4M11 53l4-4M49 15l4-4"/><circle cx="32" cy="32" r="21"/><path class="result-check" d="m20 32 8 8 17-18"/></svg></span>
+    <div class="result-hero-copy"><h2 id="result-title" tabindex="-1" aria-describedby="result-announcement">Отлично!</h2><div class="result-caption"><p id="result-subtitle"></p><p id="result-equation"></p></div></div>
+   </div>
+   <p id="result-announcement" class="sr-only"></p>
+   <div id="result-rewards" class="result-tiles">
+    <div id="result-coins-tile" class="result-tile"><span id="result-coins-icon" aria-hidden="true"></span><strong id="result-coins-value"></strong><span id="result-coins-label"></span></div>
+    <div id="result-xp-tile" class="result-tile"><span id="result-xp-icon" aria-hidden="true"><i></i></span><strong id="result-xp-value"></strong><span>XP</span></div>
+   </div>
+   <p id="result-no-reward" hidden></p>
+   <button id="result-league-open" type="button" hidden>
+    <span id="league-result"></span>
+   </button>
+   <section id="result-meta" hidden></section>
+   <div id="result-rare" hidden>
+    <button id="result-awards-open" type="button" aria-controls="result-awards"></button>
+   </div>
   </div>
-  <button class="primary" id="next" type="button">Следующее поле</button>
-  <button class="primary" id="result-home" type="button" hidden data-en="Home">На главную</button>
-  <details id="result-details">
-    <summary aria-label="Награды и действия" data-en-label="Rewards and actions"><span aria-hidden="true">⋯</span></summary>
-    <div class="win-breakdown">
-      <div id="reward-breakdown"></div>
-      <button class="win-secondary" id="result-replay" type="button" data-en="Replay">Повторить</button>
-    </div>
-  </details>
+  <footer id="result-actions">
+   <button class="primary" id="next" type="button" aria-describedby="next-board-detail"><span id="next-label">Следующее поле</span><span id="next-board-detail" hidden></span></button>
+   <button class="primary" id="result-home" type="button" hidden data-en="Home">На главную</button>
+   <button id="result-main" type="button" data-en="Home">На главную</button>
+   <button class="win-secondary" id="result-replay" type="button" data-en="Replay">Повторить</button>
+  </footer>
+ </div>
 </section>
+<div id="result-flights" aria-hidden="true"></div>
+<div id="race-flights" aria-hidden="true"></div>
 </section>
 <section class="error" id="save-error" hidden role="alert"><p id="save-error-text"></p><button id="retry" type="button" data-en="Retry">Повторить</button><button id="reload" type="button" data-en="Reload saved game">Восстановить сохранение</button></section>
 <p class="storage-note" id="storage-note" role="status"></p>
 </main>
+<dialog id="result-awards" aria-labelledby="result-awards-title">
+ <h2 id="result-awards-title" data-en="New rewards">Новые награды</h2>
+ <div id="daily-trophy-result" hidden></div>
+ <button id="instrument-reward" type="button" hidden aria-haspopup="dialog"><span class="instrument-reward-label"></span></button>
+ <div id="result-badges" hidden></div>
+ <p id="relax-goal-result" hidden></p>
+ <div id="result-detail" hidden></div>
+ <div id="result-discoveries" hidden></div>
+ <button id="result-awards-close" type="button" data-en="Done">Готово</button>
+</dialog>
 <dialog id="pause-dialog" aria-labelledby="pause-title">
   <h2 id="pause-title">Пауза</h2>
+  <p id="pause-date" hidden></p>
   <div class="pause-actions">
     <button class="primary" id="resume" type="button" autofocus>Продолжить</button>
     <button class="hub-button" id="home-from-pause" type="button" data-en="Home">На главную</button>
@@ -78,9 +122,10 @@
     <summary data-en="Settings">Настройки</summary>
     <label><input type="checkbox" id="sound"><span data-en="Move sounds">Звуки ходов</span></label>
     <label><input type="checkbox" id="vibration"><span data-en="Vibration">Вибрация</span></label>
-    <label><input type="checkbox" id="theme"><span data-en="Dark theme">Тёмная тема</span></label>
+    <label><input type="checkbox" id="theme"><span data-en="Workshop dark theme">Тёмная тема «Мастерская»</span></label>
     <label><input type="checkbox" id="reduced"><span data-en="Reduced motion">Меньше движения</span></label>
     <label><input type="checkbox" id="timer-visible"><span data-en="Show timer in Campaign and Free Play">Таймер в кампании и свободной игре</span></label>
+    <button id="avatar-open" class="hub-button" type="button" aria-haspopup="dialog"><span id="avatar-current"></span><span data-en="Avatar">Аватар</span></button>
     <label for="language"><span data-en="Language">Язык</span><select id="language"><option value="ru">Русский</option><option value="en">English</option></select></label>
   </details>
   <details id="rules-options">
@@ -93,22 +138,43 @@
     <div class="buttons"><button id="restart-no" type="button" data-en="Keep this board">Оставить партию</button><button id="restart-yes" type="button" data-en="Restart">Начать заново</button></div>
   </section>
 </dialog>
-<dialog id="help-dialog" aria-labelledby="help-title">
-  <h2 id="help-title" data-en="Help">Помощь</h2>
-  <div class="help-choices">
-    <button id="explain" type="button" data-en="Explain a move">Объяснить ход</button>
-    <button id="reveal" type="button" data-en="Reveal a number">Показать число</button>
+<dialog id="end-run-dialog" aria-labelledby="end-run-title">
+  <h2 id="end-run-title"></h2>
+  <div class="buttons">
+    <button id="end-run-no" type="button" autofocus data-en="Keep playing">Продолжить игру</button>
+    <button id="end-run-yes" type="button" data-en="End run">Завершить забег</button>
   </div>
-  <p id="help-description" role="status" hidden></p>
-  <div class="help-payment"><p id="help-cost"></p><button class="hub-button" id="ad-hint" type="button" hidden>Кредит подсказки за видео</button></div>
-  <div class="buttons"><button id="close-help" type="button" autofocus data-en="Back to board">К полю</button><button class="primary" id="apply-help" type="button" disabled data-en="Apply">Применить</button></div>
 </dialog>
+<dialog id="help-dialog" aria-labelledby="help-title">
+  <header class="help-header">
+    <h2 id="help-title" data-en="Hint">Подсказка</h2>
+    <div class="help-wallet"><span id="help-coins"></span><span id="help-credits"></span></div>
+    <button id="close-help" type="button" autofocus aria-label="Вернуться к полю" data-en-label="Back to board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </header>
+  <div id="help-content">
+    <p id="help-date" hidden></p>
+    <p id="help-shortage" role="status" hidden></p>
+    <p id="help-impact" hidden></p>
+    <p id="help-warning" role="status" hidden></p>
+    <button class="primary" id="apply-help" type="button" aria-describedby="help-warning help-impact help-description" disabled><span id="help-action"></span><span class="help-price" id="help-price"></span></button>
+    <p id="help-description" role="status"></p>
+    <button id="reveal" type="button" data-help-kind="reveal" aria-describedby="help-warning help-impact" disabled><span data-en="Place without explaining">Поставить без объяснения</span><span class="help-price" id="reveal-price"></span></button>
+    <button id="ad-hint" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg><span id="ad-hint-label"></span></button>
+    <p id="ad-hint-status" role="status" hidden></p>
+  </div>
+</dialog>
+<dialog id="race-dialog" aria-labelledby="race-dialog-title">
+ <h2 id="race-dialog-title" data-en="Star Race">Гонка звёзд</h2>
+ <div id="race-dialog-content"></div>
+ <button id="race-close" type="button" class="hub-button" data-en="Close">Закрыть</button>
+</dialog>
+<dialog id="goals-dialog" aria-labelledby="goals-title"><h2 id="goals-title"></h2><div id="goals-body"></div><button class="primary" id="goals-close" type="button" data-en="Close">Закрыть</button></dialog>
+<dialog id="avatar-dialog" aria-labelledby="avatar-title"><h2 id="avatar-title" data-en="Avatar">Аватар</h2><div id="avatar-grid"></div><p id="avatar-error" role="status" hidden></p><button id="avatar-close" class="hub-button" type="button" data-en="Cancel">Отмена</button></dialog>
 <div class="token ghost" id="ghost" aria-hidden="true" hidden></div>
-<dialog id="mode-dialog" aria-labelledby="mode-title">
-  <button id="mode-back" class="control" type="button" hidden>← Режимы</button>
-  <h2 id="mode-title">Режимы</h2>
-  <div id="mode-choices"></div>
-  <button id="close-modes" class="control" type="button" data-en="Done">Готово</button>
+<dialog id="game-choice" aria-labelledby="game-choice-title">
+  <h2 id="game-choice-title"></h2>
+  <div id="game-choice-options" class="mode-options"></div>
+  <button id="game-choice-close" class="hub-button" type="button" data-en="Cancel">Отмена</button>
 </dialog>
 <dialog id="replace-dialog" aria-labelledby="replace-title" aria-describedby="replace-description">
   <h2 id="replace-title"></h2>

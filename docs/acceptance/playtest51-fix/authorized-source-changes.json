@@ -1,0 +1,35 @@
+[
+  {
+    "path": "src/platform/winBonus.ts",
+    "beforeSha256": "19fcc1e101bd0e307b9c072a82aba2b612506631d763f146078c3595dcaf76ef",
+    "afterSha256": "3f1a5494e1d31f4809acfdd6e30a6c56fdd0fe78931b02c87b89470bd59bfabc",
+    "changes": [
+      {
+        "before": "import { config, getPuzzle } from '../content/catalog';\n\n// Isolated research candidate. Never read from remote config or a player's save.\n// Numeric eligibility is a proposal, not production policy.\nexport const winBonusCandidate = product.winBonusCandidate;\nexport interface WinBonusTarget {\n  policy:'win-rv-lab-1'|'p3-demo-1'; resultId:string; puzzleId:string; baseCoins:number; delta:number;\n}\nexport function winBonusOffer(save:Save, enabled=winBonusCandidate):WinBonusTarget|null {\n",
+        "after": "import { config, getPuzzle } from '../content/catalog';\n\n// Isolated research candidate. Never read from remote config or a player's save.\n// Numeric eligibility is a proposal, not production policy.\nexport const winBonusCandidate = import.meta.env.MODE==='win-rv-lab'||import.meta.env.MODE==='release-candidate';\nexport interface WinBonusTarget {\n  policy:'win-rv-lab-1'|'p3-demo-1'; resultId:string; puzzleId:string; baseCoins:number; delta:number;\n}\nexport function winBonusOffer(save:Save, enabled=winBonusCandidate):WinBonusTarget|null {\n"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/metaView.ts",
+    "beforeSha256": "108e3f6c49602d56a1b85661fee8b93a51ba4a3996740d646b388dbea5685e8a",
+    "afterSha256": "86f0bbfce480b1b5cc59a96360324b88e161bc1718ba7cc7e742bc9b956a69ef",
+    "changes": [
+      {
+        "before": "      return button;\n    };\n    const discovery=el('div','result-meta-row');\n    if(free)discovery.append(make('result-free',this.t('Свободная игра открыта','Free Play unlocked'),'free',button=>this.openDifficulty(save,button)));\n    if(league&&unseen('league')){\n      const group=el('div','result-meta-league');\n      group.append(el('strong','',this.t('Лига недели','Weekly league')),\n        el('small','',this.t('Очки за поля · борьба за тройку','Earn points and aim for the top three')),\n        make('result-league-open',this.t('Таблица','Standings'),'league',()=>this.actions.navigate('league')));\n      discovery.append(group);\n    }else if(league&&receipt.league){\n      discovery.append(make('result-league-open',this.t('Лига · таблица','League standings'),'league',()=>this.actions.navigate('league')));\n    }\n    if(workshop)discovery.append(make('result-workshop-open',this.t('Собран первый прибор','First instrument built'),'workshop',()=>this.actions.navigate('album')));\n    if(discovery.childElementCount)panel.append(discovery);\n",
+        "after": "      return button;\n    };\n    const discovery=el('div','result-meta-row');\n    if(free)discovery.append(make('result-free',this.t('Свободная игра открыта','Free Play unlocked'),'free',button=>this.openDifficulty(save,button)));\n    if(leagueEnabled&&league&&unseen('league')){\n      const group=el('div','result-meta-league');\n      group.append(el('strong','',this.t('Лига недели','Weekly league')),\n        el('small','',this.t('Очки за поля · борьба за тройку','Earn points and aim for the top three')),\n        make('result-league-open',this.t('Таблица','Standings'),'league',()=>this.actions.navigate('league')));\n      discovery.append(group);\n    }else if(leagueEnabled&&league&&receipt.league){\n      discovery.append(make('result-league-open',this.t('Лига · таблица','League standings'),'league',()=>this.actions.navigate('league')));\n    }\n    if(workshop)discovery.append(make('result-workshop-open',this.t('Собран первый прибор','First instrument built'),'workshop',()=>this.actions.navigate('album')));\n    if(discovery.childElementCount)panel.append(discovery);\n"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/playtest36.css",
+    "beforeSha256": "a8828d1d6b0a5e21ce87e681f636b2cb88ba95dfd878ff3a15d65c2c19112326",
+    "afterSha256": "039f64335480c01ccfc6a0653d35aa73095a5f2ac8d29ae91dfc22f259761402",
+    "changes": [
+      {
+        "before": "  overscroll-behavior:contain;\n  scrollbar-width:none;\n  padding-bottom:8px;\n}\nbody.in-hub #shell > #hub :is(button,details,summary) { scroll-margin-top:0; }\nbody.in-hub #shell > #root-tabs {\n  position:relative;\n  inset:auto;\n",
+        "after": "  overscroll-behavior:contain;\n  scrollbar-width:none;\n  padding-bottom:8px;\n}\nbody.in-hub #shell > #hub[data-screen=album] #workbench { flex-shrink:0; }\nbody.in-hub #shell > #hub :is(button,details,summary) { scroll-margin-top:0; }\nbody.in-hub #shell > #root-tabs {\n  position:relative;\n  inset:auto;\n"
+      }
+    ]
+  }
+]

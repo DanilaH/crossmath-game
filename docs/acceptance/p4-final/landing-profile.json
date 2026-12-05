@@ -1,0 +1,506 @@
+{
+  "source": "17c1c0436da2f16b4c0085e65988d641312f4774",
+  "signedApkSha256": "816147d95a25918b930c41588bfbbf8db06a93b9eb4d2d5585adcc9e488d8541",
+  "measurements": {
+    "traceWithoutPhases": {
+      "chromium": "141.0.7390.37",
+      "samples": [
+        {
+          "viewport": [
+            390,
+            844
+          ],
+          "cpu": 1,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 16,
+              "p50": 13.7,
+              "p95": 16.0,
+              "max": 16.0
+            },
+            "release_to_cas": {
+              "n": 16,
+              "p50": 1.7,
+              "p95": 3.3,
+              "max": 3.3
+            },
+            "cas_to_observed_frame": {
+              "n": 16,
+              "p50": 15.6,
+              "p95": 20.2,
+              "max": 20.2
+            }
+          }
+        },
+        {
+          "viewport": [
+            320,
+            480
+          ],
+          "cpu": 1,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 16,
+              "p50": 13.2,
+              "p95": 15.6,
+              "max": 15.6
+            },
+            "release_to_cas": {
+              "n": 16,
+              "p50": 1.8,
+              "p95": 2.2,
+              "max": 2.2
+            },
+            "cas_to_observed_frame": {
+              "n": 16,
+              "p50": 18.6,
+              "p95": 29.3,
+              "max": 29.3
+            }
+          }
+        },
+        {
+          "viewport": [
+            390,
+            844
+          ],
+          "cpu": 4,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 16,
+              "p50": 13.4,
+              "p95": 15.7,
+              "max": 15.7
+            },
+            "release_to_cas": {
+              "n": 16,
+              "p50": 5.7,
+              "p95": 9.7,
+              "max": 9.7
+            },
+            "cas_to_observed_frame": {
+              "n": 16,
+              "p50": 35.2,
+              "p95": 55.3,
+              "max": 55.3
+            }
+          }
+        },
+        {
+          "viewport": [
+            320,
+            480
+          ],
+          "cpu": 4,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 16,
+              "p50": 29.5,
+              "p95": 41.3,
+              "max": 41.3
+            },
+            "release_to_cas": {
+              "n": 16,
+              "p50": 7.5,
+              "p95": 10.2,
+              "max": 10.2
+            },
+            "cas_to_observed_frame": {
+              "n": 16,
+              "p50": 95.3,
+              "p95": 153.3,
+              "max": 153.3
+            }
+          }
+        }
+      ]
+    },
+    "traceWithPhases": {
+      "chromium": "141.0.7390.37",
+      "samples": [
+        {
+          "viewport": [
+            390,
+            844
+          ],
+          "cpu": 1,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 16,
+              "p50": 15.0,
+              "p95": 15.8,
+              "max": 15.8
+            },
+            "release_to_cas": {
+              "n": 16,
+              "p50": 1.4,
+              "p95": 3.3,
+              "max": 3.3
+            },
+            "cas_to_observed_frame": {
+              "n": 16,
+              "p50": 16.0,
+              "p95": 18.1,
+              "max": 18.1
+            },
+            "cas_to_dom": {
+              "n": 16,
+              "p50": 7.0,
+              "p95": 15.9,
+              "max": 15.9
+            },
+            "dom_to_raf": {
+              "n": 16,
+              "p50": 6.8,
+              "p95": 9.2,
+              "max": 9.2
+            },
+            "raf_to_observation": {
+              "n": 16,
+              "p50": 1.5,
+              "p95": 4.1,
+              "max": 4.1
+            }
+          },
+          "styleLayoutBeforeDom": {
+            "n": 16,
+            "p50": 5.5,
+            "p95": 10.0,
+            "max": 10.0
+          },
+          "rendererPaintBeforeObservation": {
+            "n": 16,
+            "p50": 0.7,
+            "p95": 1.1,
+            "max": 1.1
+          },
+          "cumulativeStyleLayoutByStackMs": {
+            "sizeTray → render": 34.6,
+            "resize → render": 25.7,
+            "update → render": 18.4,
+            "render → ": 16.6,
+            "sizeTray → resize": 1.0
+          }
+        },
+        {
+          "viewport": [
+            320,
+            480
+          ],
+          "cpu": 1,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 16,
+              "p50": 14.7,
+              "p95": 16.4,
+              "max": 16.4
+            },
+            "release_to_cas": {
+              "n": 16,
+              "p50": 1.5,
+              "p95": 2.6,
+              "max": 2.6
+            },
+            "cas_to_observed_frame": {
+              "n": 16,
+              "p50": 17.3,
+              "p95": 28.2,
+              "max": 28.2
+            },
+            "cas_to_dom": {
+              "n": 16,
+              "p50": 15.0,
+              "p95": 24.4,
+              "max": 24.4
+            },
+            "dom_to_raf": {
+              "n": 16,
+              "p50": 0.7,
+              "p95": 1.9,
+              "max": 1.9
+            },
+            "raf_to_observation": {
+              "n": 16,
+              "p50": 1.7,
+              "p95": 2.7,
+              "max": 2.7
+            }
+          },
+          "styleLayoutBeforeDom": {
+            "n": 16,
+            "p50": 13.2,
+            "p95": 22.4,
+            "max": 22.4
+          },
+          "rendererPaintBeforeObservation": {
+            "n": 16,
+            "p50": 1.1,
+            "p95": 2.1,
+            "max": 2.1
+          },
+          "cumulativeStyleLayoutByStackMs": {
+            "sizeTray → render": 75.7,
+            "resize → render": 66.7,
+            "update → render": 62.1,
+            "render → ": 22.0,
+            "getParentBounds → step": 4.0
+          }
+        },
+        {
+          "viewport": [
+            390,
+            844
+          ],
+          "cpu": 4,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 16,
+              "p50": 13.0,
+              "p95": 17.7,
+              "max": 17.7
+            },
+            "release_to_cas": {
+              "n": 16,
+              "p50": 6.8,
+              "p95": 17.6,
+              "max": 17.6
+            },
+            "cas_to_observed_frame": {
+              "n": 16,
+              "p50": 43.6,
+              "p95": 112.0,
+              "max": 112.0
+            },
+            "cas_to_dom": {
+              "n": 16,
+              "p50": 33.0,
+              "p95": 86.7,
+              "max": 86.7
+            },
+            "dom_to_raf": {
+              "n": 16,
+              "p50": 2.6,
+              "p95": 5.4,
+              "max": 5.4
+            },
+            "raf_to_observation": {
+              "n": 16,
+              "p50": 6.9,
+              "p95": 19.9,
+              "max": 19.9
+            }
+          },
+          "styleLayoutBeforeDom": {
+            "n": 16,
+            "p50": 25.7,
+            "p95": 62.5,
+            "max": 62.5
+          },
+          "rendererPaintBeforeObservation": {
+            "n": 16,
+            "p50": 4.2,
+            "p95": 7.7,
+            "max": 7.7
+          },
+          "cumulativeStyleLayoutByStackMs": {
+            "sizeTray → render": 145.1,
+            "resize → render": 121.5,
+            "update → render": 92.4,
+            "render → ": 79.9,
+            "getParentBounds → step": 31.4,
+            "sizeTray → resize": 5.0
+          }
+        },
+        {
+          "viewport": [
+            320,
+            480
+          ],
+          "cpu": 4,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 16,
+              "p50": 26.6,
+              "p95": 38.6,
+              "max": 38.6
+            },
+            "release_to_cas": {
+              "n": 16,
+              "p50": 6.6,
+              "p95": 9.3,
+              "max": 9.3
+            },
+            "cas_to_observed_frame": {
+              "n": 16,
+              "p50": 90.0,
+              "p95": 147,
+              "max": 147
+            },
+            "cas_to_dom": {
+              "n": 16,
+              "p50": 78.8,
+              "p95": 136.8,
+              "max": 136.8
+            },
+            "dom_to_raf": {
+              "n": 16,
+              "p50": 3.2,
+              "p95": 4.3,
+              "max": 4.3
+            },
+            "raf_to_observation": {
+              "n": 16,
+              "p50": 8.9,
+              "p95": 10.6,
+              "max": 10.6
+            }
+          },
+          "styleLayoutBeforeDom": {
+            "n": 16,
+            "p50": 69.0,
+            "p95": 120.9,
+            "max": 120.9
+          },
+          "rendererPaintBeforeObservation": {
+            "n": 16,
+            "p50": 5.9,
+            "p95": 8.4,
+            "max": 8.4
+          },
+          "cumulativeStyleLayoutByStackMs": {
+            "sizeTray → render": 373.8,
+            "update → render": 351.1,
+            "resize → render": 322.4,
+            "render → ": 110.3,
+            "getParentBounds → step": 17.5
+          }
+        }
+      ]
+    },
+    "noTrace": {
+      "chromium": "141.0.7390.37",
+      "samples": [
+        {
+          "viewport": [
+            390,
+            844
+          ],
+          "cpu": 1,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 32,
+              "p50": 14.5,
+              "p95": 15.9,
+              "max": 16.6
+            },
+            "release_to_cas": {
+              "n": 32,
+              "p50": 1.4,
+              "p95": 2.3,
+              "max": 3.5
+            },
+            "cas_to_observed_frame": {
+              "n": 32,
+              "p50": 15.8,
+              "p95": 18.3,
+              "max": 18.8
+            }
+          }
+        },
+        {
+          "viewport": [
+            320,
+            480
+          ],
+          "cpu": 1,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 32,
+              "p50": 14.4,
+              "p95": 16.0,
+              "max": 16.0
+            },
+            "release_to_cas": {
+              "n": 32,
+              "p50": 1.6,
+              "p95": 4.3,
+              "max": 5.3
+            },
+            "cas_to_observed_frame": {
+              "n": 32,
+              "p50": 19.3,
+              "p95": 30.4,
+              "max": 33.1
+            }
+          }
+        },
+        {
+          "viewport": [
+            390,
+            844
+          ],
+          "cpu": 4,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 32,
+              "p50": 14.1,
+              "p95": 24.9,
+              "max": 41.7
+            },
+            "release_to_cas": {
+              "n": 32,
+              "p50": 5.8,
+              "p95": 9.9,
+              "max": 13.4
+            },
+            "cas_to_observed_frame": {
+              "n": 32,
+              "p50": 39.5,
+              "p95": 61.0,
+              "max": 83.3
+            }
+          }
+        },
+        {
+          "viewport": [
+            320,
+            480
+          ],
+          "cpu": 4,
+          "movementGeometryReads": 0,
+          "metrics": {
+            "pickup": {
+              "n": 32,
+              "p50": 24.7,
+              "p95": 36.1,
+              "max": 147.0
+            },
+            "release_to_cas": {
+              "n": 32,
+              "p50": 6.4,
+              "p95": 15.9,
+              "max": 28.4
+            },
+            "cas_to_observed_frame": {
+              "n": 32,
+              "p50": 78.3,
+              "p95": 134.6,
+              "max": 191.9
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,5782 @@
+{
+  "status": "PASS",
+  "version": "0.5.38",
+  "stamp": {
+    "schema": 2,
+    "releaseCandidate": true,
+    "additionalBank": true,
+    "leagueEnabled": true,
+    "kitRef": "b1bf2026eda7dd68a5ccbc883946191e03d235af",
+    "channel": "release",
+    "freeIssuancePolicy": "d4-v2",
+    "contentLab": false,
+    "leagueLab": false,
+    "winBonusCandidate": false
+  },
+  "cases": [
+    {
+      "kind": "staged",
+      "name": "ordinary",
+      "receipt": {
+        "id": "win:qa41-normal-2",
+        "attemptId": "qa41-normal-2",
+        "puzzleId": "cm-own-01-002",
+        "first": true,
+        "coins": 10,
+        "xp": 10,
+        "rankUps": 0,
+        "fragments": 0,
+        "cardCoins": 0,
+        "elapsedPlaying": 0.3012999999998137,
+        "baseCoins": 10,
+        "rankCoins": 0,
+        "collectionFragments": 0,
+        "rankLevel": 1,
+        "workshop": {
+          "from": 1,
+          "to": 2
+        },
+        "unlockedModes": [],
+        "dailyCoins": 0,
+        "taskCoins": 0,
+        "setCoins": 0,
+        "badges": []
+      },
+      "trace": {
+        "frames": [
+          {
+            "stage": "entrance",
+            "at": 915.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 923.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 940.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 956.8000000007451,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 973.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 990.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1007.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1023.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1040.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1056.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1073.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1090.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1106.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1123.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1147.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1157.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1173.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1190,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1206.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1223.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1240.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1256.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1273.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1290.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1306.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1323.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1340,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1356.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "130",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1373.6000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "131",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1390.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "131",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1407,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "132",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1423.6000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "132",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1440.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "133",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1456.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "134",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1473.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "134",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1490.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "135",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1506.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "136",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1523.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "136",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1540.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "137",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1556.6000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "137",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1573.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "138",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1590.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "139",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1606.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "139",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1629.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1640,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1656.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1673.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1689.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1706.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1724.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1740,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1756.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1773.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1789.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1806.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1823.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1839.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1856.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1873.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1889.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1906.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1923.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1939.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1956.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1973.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1989.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2006.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2023.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2039.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2056.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2073.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2089.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2106.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [
+              "workshop-award"
+            ],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2123.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [
+              "workshop-award"
+            ],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2139.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [
+              "workshop-award"
+            ],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2156.600000000559,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [
+              "workshop-award"
+            ],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2173.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 1",
+            "rare": [
+              "workshop-award"
+            ],
+            "wallet": "140",
+            "hiddenInteractive": []
+          }
+        ],
+        "cues": [
+          {
+            "key": "board-win",
+            "generation": 9,
+            "at": 740.6000000005588
+          },
+          {
+            "key": "coin-arrival",
+            "generation": 9,
+            "at": 1357.2000000001863
+          },
+          {
+            "key": "xp-fill",
+            "generation": 9,
+            "at": 1606.800000000745
+          }
+        ],
+        "ends": [
+          {
+            "generation": 9,
+            "reason": "complete"
+          }
+        ],
+        "refreshes": [
+          "entrance",
+          "coins",
+          "xp"
+        ],
+        "identities": [
+          {
+            "stage": "entrance",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "coins",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "xp",
+            "stable": true,
+            "sameStage": true
+          }
+        ],
+        "actions": [
+          {
+            "id": "next",
+            "enabled": true,
+            "h": 50,
+            "y": 577.765625,
+            "bottom": 627.765625,
+            "hit": true
+          },
+          {
+            "id": "result-main",
+            "enabled": true,
+            "h": 48,
+            "y": 633.765625,
+            "bottom": 681.765625,
+            "hit": true
+          },
+          {
+            "id": "result-replay",
+            "enabled": true,
+            "h": 48,
+            "y": 633.765625,
+            "bottom": 681.765625,
+            "hit": true
+          }
+        ]
+      },
+      "coinsBefore": 130,
+      "coinsAfter": 140
+    },
+    {
+      "kind": "staged",
+      "name": "rank-league-rare",
+      "receipt": {
+        "id": "win:fixture-2",
+        "attemptId": "fixture-2",
+        "puzzleId": "cm-own-01-003",
+        "first": true,
+        "coins": 70,
+        "xp": 10,
+        "rankUps": 1,
+        "fragments": 1,
+        "cardCoins": 0,
+        "elapsedPlaying": 0.2766000000005588,
+        "baseCoins": 10,
+        "rankCoins": 60,
+        "collectionFragments": 1,
+        "rankLevel": 2,
+        "workshop": {
+          "from": 2,
+          "to": 3
+        },
+        "unlockedModes": [
+          "free"
+        ],
+        "dailyCoins": 0,
+        "taskCoins": 0,
+        "setCoins": 0,
+        "badges": [],
+        "league": {
+          "weekId": "rich-win-fixture:2026-11-23:league-lab-3",
+          "points": 1,
+          "fromPoints": 2,
+          "toPoints": 3,
+          "fromPlace": 3,
+          "toPlace": 2
+        }
+      },
+      "trace": {
+        "frames": [
+          {
+            "stage": "entrance",
+            "at": 843.8999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 853.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 870.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 886.6999999992549,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 903.1999999992549,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 920.2999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 936.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 953.2999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 970.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 986.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1003.1999999992549,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1019.8999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1036.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1053.199999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1070,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1092.5999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1103.199999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1119.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1136.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1153.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1169.8999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1186.3999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1203.2999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1219.8999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1236.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1253.199999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1269.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1286.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1303.2999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "140",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1319.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "147",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1336.699999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "147",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1353.199999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "154",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1369.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "161",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1386.5999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "161",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1403.199999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "168",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1419.8999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "168",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1436.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "175",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1453.2999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "182",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1469.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "182",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1486.3999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "189",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1503.199999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "196",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1519.8999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "196",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1536.3999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "203",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1553.199999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "203",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1576.2999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1586.3999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1603.2999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1619.8999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1636.5999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1653.2999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1669.8999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1686.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1703.2999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1720,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1736.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1753.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1769.8999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1786.3999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1803.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1820.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1836.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1853.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1870.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1886.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1903.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1919.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1936.3999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1953.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1969.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1986.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2003.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2019.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2036.3999999994412,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2053.399999999441,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2069.699999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2086.399999999441,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2103.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": false,
+            "rank": "Новый ранг 1 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 1",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2119.899999999441,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2136.399999999441,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2153.2999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2169.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2192.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2203,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2219.899999999441,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2236.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2253.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2270,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2286.399999999441,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2303.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2319.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2336.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2353.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2369.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2386.399999999441,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2403.199999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2419.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2436.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2453.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2469.899999999441,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2486.399999999441,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2503.199999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2519.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2536.5999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2553.199999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2569.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2586.5,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2603.0999999996275,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2619.7999999998137,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2636.399999999441,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2653.199999999255,
+            "score": "2",
+            "place": "3 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2676.199999999255,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2686.5999999996275,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2703.0999999996275,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2719.899999999441,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2738.2999999998137,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2809.2999999998137,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2820.0999999996275,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2836.399999999441,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2856.0999999996275,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2870.0999999996275,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2886.5,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2903.2999999998137,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2919.7999999998137,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2936.399999999441,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2953.0999999996275,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2969.7999999998137,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 2986.5999999996275,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 3003.199999999255,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 3020,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 3036.7999999998137,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 3053.7999999998137,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "league",
+            "at": 3069.7999999998137,
+            "score": "2",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3094.899999999441,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3103.199999999255,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3120.2999999998137,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3136.5999999996275,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3153.2999999998137,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3170,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3186.5999999996275,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3203.199999999255,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3219.899999999441,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3236.7999999998137,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3253.199999999255,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3270.0999999996275,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3286.5,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3303.2999999998137,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3319.7999999998137,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3336.5,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3353.5,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3369.899999999441,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3386.5,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3403.199999999255,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3419.899999999441,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3436.7999999998137,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3453.0999999996275,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3469.899999999441,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 3486.399999999441,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 3503.0999999996275,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 3519.7999999998137,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 3536.2999999998137,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 3552.899999999441,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 3569.5999999996275,
+            "score": "3",
+            "place": "3 → 2 место",
+            "rankVisible": true,
+            "rank": "Новый ранг 2 · +60 монет (учтено выше)",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "result-detail"
+            ],
+            "wallet": "210",
+            "hiddenInteractive": []
+          }
+        ],
+        "cues": [
+          {
+            "key": "board-win",
+            "generation": 9,
+            "at": 696.8999999994412
+          },
+          {
+            "key": "coin-arrival",
+            "generation": 9,
+            "at": 1303.7999999998137
+          },
+          {
+            "key": "xp-fill",
+            "generation": 9,
+            "at": 1553.5999999996275
+          },
+          {
+            "key": "rank-up",
+            "generation": 9,
+            "at": 2103.399999999441
+          },
+          {
+            "key": "league-rise",
+            "generation": 9,
+            "at": 2653.399999999441
+          },
+          {
+            "key": "award",
+            "generation": 9,
+            "at": 3070.199999999255
+          }
+        ],
+        "ends": [
+          {
+            "generation": 9,
+            "reason": "complete"
+          }
+        ],
+        "refreshes": [
+          "entrance",
+          "coins",
+          "xp",
+          "league",
+          "award"
+        ],
+        "identities": [
+          {
+            "stage": "entrance",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "coins",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "xp",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "league",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "award",
+            "stable": true,
+            "sameStage": true
+          }
+        ],
+        "actions": [
+          {
+            "id": "next",
+            "enabled": true,
+            "h": 50,
+            "y": 716,
+            "bottom": 766,
+            "hit": true
+          },
+          {
+            "id": "result-main",
+            "enabled": true,
+            "h": 48,
+            "y": 772,
+            "bottom": 820,
+            "hit": true
+          },
+          {
+            "id": "result-replay",
+            "enabled": true,
+            "h": 48,
+            "y": 772,
+            "bottom": 820,
+            "hit": true
+          }
+        ]
+      },
+      "coinsBefore": 140,
+      "coinsAfter": 210
+    },
+    {
+      "kind": "staged",
+      "name": "monthly-trophy",
+      "receipt": {
+        "id": "win:meta18-228",
+        "attemptId": "meta18-228",
+        "puzzleId": "cm-own-02-259",
+        "first": true,
+        "coins": 55,
+        "xp": 15,
+        "rankUps": 0,
+        "fragments": 0,
+        "cardCoins": 0,
+        "elapsedPlaying": 0.30690000000037254,
+        "baseCoins": 15,
+        "rankCoins": 0,
+        "collectionFragments": 5,
+        "rankLevel": 2,
+        "workshop": {
+          "from": 15,
+          "to": 16
+        },
+        "unlockedModes": [],
+        "dailyCoins": 30,
+        "taskCoins": 10,
+        "setCoins": 0,
+        "dailyTrophyMonth": "2026-11",
+        "badges": [
+          "daily3",
+          "daily12"
+        ]
+      },
+      "trace": {
+        "frames": [
+          {
+            "stage": "entrance",
+            "at": 944.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 947.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 959.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 976.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 992.8999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1009.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1026.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1042.8999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1059.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1076.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1092.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1109.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1126.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1142.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1179.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1182.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1192.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1211.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1242.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1247.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1259.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1276.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1292.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1309.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1326,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1342.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1359.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1376.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1392.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1409.5999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "400",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1426.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "406",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1442.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "406",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1459.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "411",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1476.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "411",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1492.8999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "417",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1509.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "422",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1526.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "422",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1542.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "428",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1559.5999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "433",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1576.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "433",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1592.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "439",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1609.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "439",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1626.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "444",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1660,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1662.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1676.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1692.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1709.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1727.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1743.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1759.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1776.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1792.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1809.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1826.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1842.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1859.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1876.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1892.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1909.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1926.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1942.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1959.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1976,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1992.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2009.3999999994412,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2026,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2042.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2059.399999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2076.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2092.899999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2109.399999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2145.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2147.399999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2159.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2176.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2192.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2209.899999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2226.2999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2243.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2259.399999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2276,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2292.899999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2309.5999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2326,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2342.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2359.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2376.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2393,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2409.399999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2426,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2442.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2459.399999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2476.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2492.7999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2509.399999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2526.0999999996275,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2542.899999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2559.2999999998137,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2576,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2592.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2609.399999999441,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "450",
+            "hiddenInteractive": []
+          }
+        ],
+        "cues": [
+          {
+            "key": "board-win",
+            "generation": 9,
+            "at": 777
+          },
+          {
+            "key": "coin-arrival",
+            "generation": 9,
+            "at": 1393.5
+          },
+          {
+            "key": "xp-fill",
+            "generation": 9,
+            "at": 1626.2999999998137
+          },
+          {
+            "key": "award",
+            "generation": 9,
+            "at": 2109.5999999996275
+          }
+        ],
+        "ends": [
+          {
+            "generation": 9,
+            "reason": "complete"
+          }
+        ],
+        "refreshes": [
+          "entrance",
+          "coins",
+          "xp",
+          "award"
+        ],
+        "identities": [
+          {
+            "stage": "entrance",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "coins",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "xp",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "award",
+            "stable": true,
+            "sameStage": true
+          }
+        ],
+        "actions": [
+          {
+            "id": "next",
+            "enabled": true,
+            "h": 50,
+            "y": 716,
+            "bottom": 766,
+            "hit": true
+          },
+          {
+            "id": "result-main",
+            "enabled": true,
+            "h": 48,
+            "y": 772,
+            "bottom": 820,
+            "hit": true
+          },
+          {
+            "id": "result-replay",
+            "enabled": true,
+            "h": 48,
+            "y": 772,
+            "bottom": 820,
+            "hit": true
+          }
+        ]
+      },
+      "coinsBefore": 395,
+      "coinsAfter": 450
+    },
+    {
+      "kind": "staged",
+      "name": "combined-goal-part-trophy-badge",
+      "receipt": {
+        "id": "win:meta18-228",
+        "attemptId": "meta18-228",
+        "puzzleId": "cm-own-02-259",
+        "first": true,
+        "coins": 85,
+        "xp": 15,
+        "rankUps": 0,
+        "fragments": 1,
+        "cardCoins": 0,
+        "elapsedPlaying": 0.30639999999944123,
+        "baseCoins": 15,
+        "rankCoins": 0,
+        "collectionFragments": 9,
+        "rankLevel": 2,
+        "workshop": {
+          "from": 32,
+          "to": 33
+        },
+        "unlockedModes": [],
+        "dailyCoins": 30,
+        "taskCoins": 10,
+        "setCoins": 30,
+        "dailyTrophyMonth": "2026-11",
+        "badges": [
+          "daily3",
+          "daily12",
+          "set3"
+        ]
+      },
+      "trace": {
+        "frames": [
+          {
+            "stage": "entrance",
+            "at": 908.3000000007451,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 910.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 923.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 939.8000000007451,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 956.6000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 973.3000000007451,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 990.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1006.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1023.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1040.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1056.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1073.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1089.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "entrance",
+            "at": 1106.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1142.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1146.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1156.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1173.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1189.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1206.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1223.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1240,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1256.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1273.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1289.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1306.6000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1323.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1339.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1356.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "395",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1373.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "403",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1390.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "412",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1406.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "412",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1423.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "420",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1439.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "420",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1456.6000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "429",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1473.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "437",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1490,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "437",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1506.6000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "446",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1524.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "454",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1540.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "454",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1556.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "463",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1573.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "463",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "coins",
+            "at": 1593.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "471",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1626.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1628.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1641.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1656.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1673.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1689.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1706.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1723.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1740,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1756.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1773.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1789.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1806.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1823.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1840,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1856.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1873.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1889.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1906.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1923.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1939.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1956.6000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1973.1000000005588,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 1990,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2006.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2023.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2039.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2056.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "xp",
+            "at": 2073.100000000559,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2108.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2110.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2123.100000000559,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2139.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2156.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2173.300000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2191.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2206.600000000559,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2223.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2240,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2256.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2273.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2289.800000000745,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2306.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2323.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2340.100000000559,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2356.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2373.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2389.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2406.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2423.100000000559,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2439.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2456.5,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2473.2000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "award",
+            "at": 2489.9000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2508,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2523.100000000559,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2539.7000000001863,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2556.4000000003725,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          },
+          {
+            "stage": "settled",
+            "at": 2573,
+            "rankVisible": false,
+            "rank": "",
+            "hudRank": "Ранг 2",
+            "rare": [
+              "workshop-award",
+              "instrument-reward",
+              "quest-progress-result",
+              "result-badges",
+              "daily-trophy-result"
+            ],
+            "wallet": "480",
+            "hiddenInteractive": []
+          }
+        ],
+        "cues": [
+          {
+            "key": "board-win",
+            "generation": 9,
+            "at": 740.4000000003725
+          },
+          {
+            "key": "coin-arrival",
+            "generation": 9,
+            "at": 1357
+          },
+          {
+            "key": "xp-fill",
+            "generation": 9,
+            "at": 1593.4000000003725
+          },
+          {
+            "key": "award",
+            "generation": 9,
+            "at": 2073.300000000745
+          }
+        ],
+        "ends": [
+          {
+            "generation": 9,
+            "reason": "complete"
+          }
+        ],
+        "refreshes": [
+          "entrance",
+          "coins",
+          "xp",
+          "award"
+        ],
+        "identities": [
+          {
+            "stage": "entrance",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "coins",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "xp",
+            "stable": true,
+            "sameStage": true
+          },
+          {
+            "stage": "award",
+            "stable": true,
+            "sameStage": true
+          }
+        ],
+        "actions": [
+          {
+            "id": "next",
+            "enabled": true,
+            "h": 50,
+            "y": 716,
+            "bottom": 766,
+            "hit": true
+          },
+          {
+            "id": "result-main",
+            "enabled": true,
+            "h": 48,
+            "y": 772,
+            "bottom": 820,
+            "hit": true
+          },
+          {
+            "id": "result-replay",
+            "enabled": true,
+            "h": 48,
+            "y": 772,
+            "bottom": 820,
+            "hit": true
+          }
+        ]
+      },
+      "coinsBefore": 395,
+      "coinsAfter": 480
+    },
+    {
+      "kind": "reduced-cold",
+      "name": "ordinary"
+    },
+    {
+      "kind": "reduced-cold",
+      "name": "rank-league-rare"
+    },
+    {
+      "kind": "reduced-cold",
+      "name": "combined-goal-part-trophy-badge"
+    },
+    {
+      "kind": "back-return",
+      "stage": "entrance"
+    },
+    {
+      "kind": "back-return",
+      "stage": "coins"
+    },
+    {
+      "kind": "back-return",
+      "stage": "xp"
+    },
+    {
+      "kind": "back-return",
+      "stage": "league"
+    },
+    {
+      "kind": "back-return",
+      "stage": "award"
+    },
+    {
+      "kind": "static-receipt-boundary",
+      "variant": "old-origin",
+      "scope": "Controlled legacy/receipt boundary; not a claim that current new-win algorithm generates worse place"
+    },
+    {
+      "kind": "static-receipt-boundary",
+      "variant": "worse-place",
+      "scope": "Controlled legacy/receipt boundary; not a claim that current new-win algorithm generates worse place"
+    },
+    {
+      "kind": "static-receipt-boundary",
+      "variant": "already-counted",
+      "scope": "Controlled legacy/receipt boundary; not a claim that current new-win algorithm generates worse place"
+    },
+    {
+      "kind": "static-receipt-boundary",
+      "variant": "previous-week",
+      "scope": "Controlled legacy/receipt boundary; not a claim that current new-win algorithm generates worse place"
+    },
+    {
+      "kind": "static-receipt-boundary",
+      "variant": "quarantined",
+      "scope": "Controlled legacy/receipt boundary; not a claim that current new-win algorithm generates worse place"
+    }
+  ],
+  "scope": "Actual packaged browser UI/GameSession settlement with labelled model preconditions and scripted availability, not physical Android/SDK. Full old102 PT37 and21 PT38 retained separately."
+}

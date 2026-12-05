@@ -1,0 +1,55 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+ RUN  v4.1.11 /workspace/scratch/684708ecbbdc/crossmath-game
+
+ ❯ tests/playtest40.test.ts (3 tests | 3 failed) 68ms
+     × interstitial: exact terminal event completes a permanently pending RPC 41ms
+     × rewarded: exact terminal event completes a permanently pending RPC 21ms
+     × SDK proven failed-before-shown after admission uses failure retry, not shown cooldown 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/playtest40.test.ts > P2 #40 actual adapter/controller/session transport faults (not live SDK) > interstitial: exact terminal event completes a permanently pending RPC
+ FAIL  tests/playtest40.test.ts > P2 #40 actual adapter/controller/session transport faults (not live SDK) > rewarded: exact terminal event completes a permanently pending RPC
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/playtest40.test.ts:46:47
+     44|   f.native.close('shown',undefined,'another-presentation');f.native.cl…
+     45|   expect(done).toBe(0);expect(f.blocks.has('ad')).toBe(true);
+     46|   f.native.close();await flush();expect(done).toBe(1);await work;
+       |                                               ^
+     47|   expect(f.blocks).toEqual(new Set(['modal']));expect(f.native.count()…
+     48|   f.native.close();f.native.reply({result:'failed'});await flush();exp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/playtest40.test.ts > P2 #40 actual adapter/controller/session transport faults (not live SDK) > SDK proven failed-before-shown after admission uses failure retry, not shown cooldown
+AssertionError: expected +0 to be null
+
+- Expected:
+null
+
++ Received:
+0
+
+ ❯ tests/playtest40.test.ts:55:48
+     53|   const f=await setup();await eligible(f);const work=f.controller.befo…
+     54|   f.native.close('failed','sdk-failed-before-shown');f.native.reply({r…
+     55|   expect(f.session.state.ads.lastInterstitial).toBeNull();expect(f.ses…
+       |                                                ^
+     56|   expect(f.blocks.has('ad')).toBe(false);f.controller.dispose();
+     57|  });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  08:54:53
+   Duration  1.29s (transform 791ms, setup 0ms, import 1.06s, tests 68ms, environment 0ms)

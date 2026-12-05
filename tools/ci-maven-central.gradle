@@ -1,0 +1,19 @@
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+// GitHub-hosted runners share the rate limit of the public Central endpoint.
+def centralHosts = ['repo.maven.apache.org', 'repo1.maven.org']
+def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def mirrorCentral = { repositories ->
+    repositories.withType(MavenArtifactRepository).all { repository ->
+        def repositoryUrl = repository.url
+        if (repositoryUrl?.scheme == 'https' && centralHosts.contains(repositoryUrl.host) &&
+                repositoryUrl.path in ['/maven2', '/maven2/']) {
+            repository.setUrl(centralMirror)
+        }
+    }
+}
+
+gradle.beforeProject { project ->
+    mirrorCentral(project.buildscript.repositories)
+    mirrorCentral(project.repositories)
+}
