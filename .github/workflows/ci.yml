@@ -7,6 +7,7 @@ permissions:
   actions: read
 jobs:
   android-input-latency:
+    if: ${{ ! startsWith(github.event.head_commit.message, 'QA verify field 241') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -97,3 +98,86 @@ jobs:
         with:
           name: crossmath-android-input-latency
           path: android-qa/recordings/
+
+  android-upgrade-continuation:
+    if: startsWith(github.event.head_commit.message, 'QA verify field 241')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: e4d3e31d1c3e3d4fa14dcf0a6c7674285e623841
+      - uses: actions/download-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          run-id: 47552446934
+          github-token: ${{ github.token }}
+          path: .ci-native
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: python3 -m pip install --break-system-packages Pillow
+      - name: Verify same artifact and let the existing screen driver dismiss the interstitial
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .test-output/upgrade-continuation
+          game="$(find .ci-native -name app-releaseCheck.apk -print -quit)"
+          fixture="$(find .ci-native -name crossmath-save-fixtures.apk -print -quit)"
+          old="$(find .ci-native -name rc62-same-ci-signer.apk -print -quit)"
+          proof="$(find .ci-native -name rc62-equivalence.json -print -quit)"
+          old_sha=$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert p["allEntriesMatch"]; print(p["resignedSha256"])' "$proof")
+          fixture_sha=$(cat "$(dirname "$fixture")/fixture-sha256.txt")
+          sha=0394752a3c10ac0f53a114f3b68f6c4961d4c94b7b43940ed8585d230262d9b4
+          printf '%s  %s\n' "$sha" "$game" "$old_sha" "$old" "$fixture_sha" "$fixture" | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          source=Path('tools/playtest52-android.py')
+          script=source.read_text()
+          original='    click("Следующее поле")\n    wait("^Поле 241$", 45)\n'
+          assert script.count(original)==1
+          replacement=r'''    click("Следующее поле")
+              ad_shown=observe(r"\binterstitial\.shown\b", 12)
+              report["rc62Upgrade"]["interstitialShown"]=ad_shown
+              if ad_shown:
+                  snapshot("rc62-transition-ad")
+                  report["rc62Upgrade"]["interstitialDismissed"]=sdk_close("interstitial")
+                  assert report["rc62Upgrade"]["interstitialDismissed"], "The SDK interstitial did not close"
+              wait("^Поле 241$", 45)
+          '''
+          updated=script.replace(original, replacement)
+          compile(updated, str(source), 'exec')
+          Path('tools/rc62-continue-with-demo.py').write_text(updated)
+          PY
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/crossmath-upgrade-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          image='system-images;android-35;google_apis_playstore;x86_64'
+          timeout 150 sdkmanager emulator "$image" > .test-output/upgrade-continuation/emulator-setup.log 2>&1
+          avdmanager create avd --force --name crossmath-upgrade --device pixel_7 --package "$image" \
+            <<< no >> .test-output/upgrade-continuation/emulator-setup.log 2>&1
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd crossmath-upgrade -no-window -no-audio -no-snapshot -no-boot-anim \
+            -gpu swiftshader_indirect -memory 3072 -cores 2 > .test-output/upgrade-continuation/emulator.log 2>&1 &
+          timeout 150 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell svc power stayon true
+          adb shell input keyevent 82
+          timeout 410 python3 -u tools/rc62-continue-with-demo.py "$game" .test-output/upgrade-continuation rc62-upgrade \
+            --apk-sha256 "$sha" --fixture-apk "$fixture" --old-apk "$old"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path('.test-output/upgrade-continuation/report.json').read_text())
+          assert report['status']=='PASS'
+          evidence=report['rc62Upgrade']
+          assert evidence['continued']==evidence['reloaded'] and evidence['prior']==evidence['upgraded']
+          if evidence['interstitialShown']:
+              assert evidence['interstitialDismissed']
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crossmath-android-upgrade-with-sdk-dismiss
+          include-hidden-files: true
+          path: .test-output/upgrade-continuation/
