@@ -49,5 +49,5 @@ for case in proofs:
             summary[key]={'count':len(bounds),'bounds':[round(median(r[i] for r in bounds),1) for i in [0,1]] if bounds else None}
         print(case,variant,'window median bounds',summary,flush=True)
         print(case,variant,'Next opening stages',[r['nextStage'] for r in rows],flush=True)
-        print(case,variant,'DOM medians',{k:round(median(r['domMs'][k] for r in rows),1) for k in keys},flush=True)
+        print(case,variant,'DOM medians',{k:round(median(r['domMs'][k] for r in rows),1) for k in rows[0]["domMs"]},flush=True)
 (folder/'window-results.json').write_text(json.dumps(records,indent=2)+'\n')
