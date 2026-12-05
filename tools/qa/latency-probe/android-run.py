@@ -76,7 +76,10 @@ if __name__=='__main__':
     boot['webview']=shell('dumpsys webviewupdate')
     (traces/'device.json').write_text(json.dumps(boot,indent=2))
     print(boot,flush=True)
-    shell('input','keyevent','82')
+    shell('input','keyevent','KEYCODE_WAKEUP')
+    shell('wm','dismiss-keyguard')
+    shell('settings','put','secure','immersive_mode_confirmations','confirmed')
+    assert shell('settings','get','secure','immersive_mode_confirmations')=='confirmed'
     shell('svc','wifi','disable')
     shell('svc','data','disable')
     shell('wm','size','480x960')
