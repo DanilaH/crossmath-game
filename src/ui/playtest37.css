@@ -62,6 +62,8 @@ body.dark #result-dim {--result-shade:#08090b;}
 #result-actions {display:grid;grid-template-columns:1fr 1fr;flex:none;gap:4px;padding:6px 12px 8px;border-top:1px solid var(--play-line);}
 #result-actions :is(#next,#result-home,#win-rv-bonus) {grid-column:1 / -1;max-width:none;width:100%;min-height:48px;font-size:15px;line-height:1.2;padding:6px 8px;border-radius:9px;}
 #result-actions #next:not([hidden]) {display:grid;place-content:center;gap:2px;justify-items:center;}
+/* Let a committed win advance while the board lands and before the card enters. */
+#result[data-stage="board-win"] #next:not(:disabled) {visibility:visible;}
 #next-board-detail {text-align:center;font-size:11px;font-weight:600;line-height:1.15;}
 #result-actions #win-rv-bonus {grid-row:2;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font-size:13px;}
 #result-actions :is(#result-main,#result-replay) {display:block;grid-column:auto;min-width:0;min-height:44px;margin:0;padding:3px;border:0;border-radius:8px;background:transparent;color:var(--action-ink);font-size:13px;font-weight:650;line-height:1.2;box-shadow:none;}

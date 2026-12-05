@@ -127,7 +127,10 @@ try{
        const t=get(),s=JSON.parse(localStorage.getItem('crossmath.save.v1'));
        if(timing.commit===undefined&&s.attempt.status==='won')timing.commit=t;
        const r=next.getBoundingClientRect();
-       if(timing.next===undefined&&!next.disabled&&r.width&&next.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))timing.next=t;
+       if(timing.next===undefined&&!next.disabled&&r.width&&next.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))){
+        timing.next=t;timing.nextStage=result.dataset.stage;
+        timing.nextRect=[r.x,r.y,r.width,r.height];
+       }
        if(timing.equation===undefined&&equation.checkVisibility({checkVisibilityCSS:true})&&getComputedStyle(body).opacity>=.8){
         timing.equation=t;timing.equationSize=parseFloat(getComputedStyle(equation).fontSize);
        }

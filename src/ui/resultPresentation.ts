@@ -137,6 +137,7 @@ export class ResultPresentation {
   private focus(id:string):void {
     if(this.focused===id)return;
     this.focused=id;
+    if($('result').contains(document.activeElement))return;
     $('result-title').focus({preventScroll:true});
   }
 

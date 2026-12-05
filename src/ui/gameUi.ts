@@ -1199,7 +1199,7 @@ export class GameUi {
       text($('next-label'),nextId?this.t('Следующее поле','Next board'):nextLabel);
       attr(next,'aria-label',$('next-label').textContent!);
       next.hidden = campaignClosed;
-      next.disabled = this.busy || (endless && run?.status !== 'active');
+      next.disabled = this.busy || this.blocked || this.session.writing || a.userPaused || (endless && run?.status !== 'active');
       resultHome.textContent = finished ? this.t('На главную', 'Home') : this.t('Пройденные поля', 'Completed boards');
       resultHome.hidden = !campaignClosed;
       resultMain.hidden=finished;

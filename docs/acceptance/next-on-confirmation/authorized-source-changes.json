@@ -1,0 +1,46 @@
+[
+  {
+    "path": "src/ui/gameUi.ts",
+    "beforeSha256": "5ae9989965545bceb79bb7a2788d9c2157b7ad3fbdcc7341a9b5deaca8968595",
+    "afterSha256": "cf5f589822c7c2e024205b1c930cf84824abaedc58435dae2088cbbf1f1a78cd",
+    "changes": [
+      {
+        "before": "      }\n      text($('next-label'),nextId?this.t('Следующее поле','Next board'):nextLabel);\n      attr(next,'aria-label',$('next-label').textContent!);\n      next.hidden = campaignClosed;\n      next.disabled = this.busy || (endless && run?.status !== 'active');\n      resultHome.textContent = finished ? this.t('На главную', 'Home') : this.t('Пройденные поля', 'Completed boards');\n      resultHome.hidden = !campaignClosed;\n      resultMain.hidden=finished;\n      resultMain.disabled=this.busy;\n",
+        "after": "      }\n      text($('next-label'),nextId?this.t('Следующее поле','Next board'):nextLabel);\n      attr(next,'aria-label',$('next-label').textContent!);\n      next.hidden = campaignClosed;\n      next.disabled = this.busy || this.blocked || this.session.writing || a.userPaused || (endless && run?.status !== 'active');\n      resultHome.textContent = finished ? this.t('На главную', 'Home') : this.t('Пройденные поля', 'Completed boards');\n      resultHome.hidden = !campaignClosed;\n      resultMain.hidden=finished;\n      resultMain.disabled=this.busy;\n"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/playtest37.css",
+    "beforeSha256": "6b2e5346896c36d72d31cf748b3305a6a164cb38debed83442e0baf1d7f1d1c7",
+    "afterSha256": "fd59f192e5357506284ee14a866df9e646ecbfb6a1a8b939963c24687c8c42ac",
+    "changes": [
+      {
+        "before": "#result-awards-close {margin-top:8px;}\n#result-actions {display:grid;grid-template-columns:1fr 1fr;flex:none;gap:4px;padding:6px 12px 8px;border-top:1px solid var(--play-line);}\n#result-actions :is(#next,#result-home,#win-rv-bonus) {grid-column:1 / -1;max-width:none;width:100%;min-height:48px;font-size:15px;line-height:1.2;padding:6px 8px;border-radius:9px;}\n#result-actions #next:not([hidden]) {display:grid;place-content:center;gap:2px;justify-items:center;}\n#next-board-detail {text-align:center;font-size:11px;font-weight:600;line-height:1.15;}\n#result-actions #win-rv-bonus {grid-row:2;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font-size:13px;}\n#result-actions :is(#result-main,#result-replay) {display:block;grid-column:auto;min-width:0;min-height:44px;margin:0;padding:3px;border:0;border-radius:8px;background:transparent;color:var(--action-ink);font-size:13px;font-weight:650;line-height:1.2;box-shadow:none;}\n#result-actions #result-replay {font-weight:500;text-decoration:underline;text-underline-offset:3px;}\n",
+        "after": "#result-awards-close {margin-top:8px;}\n#result-actions {display:grid;grid-template-columns:1fr 1fr;flex:none;gap:4px;padding:6px 12px 8px;border-top:1px solid var(--play-line);}\n#result-actions :is(#next,#result-home,#win-rv-bonus) {grid-column:1 / -1;max-width:none;width:100%;min-height:48px;font-size:15px;line-height:1.2;padding:6px 8px;border-radius:9px;}\n#result-actions #next:not([hidden]) {display:grid;place-content:center;gap:2px;justify-items:center;}\n/* Let a committed win advance while the board lands and before the card enters. */\n#result[data-stage=\"board-win\"] #next:not(:disabled) {visibility:visible;}\n#next-board-detail {text-align:center;font-size:11px;font-weight:600;line-height:1.15;}\n#result-actions #win-rv-bonus {grid-row:2;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font-size:13px;}\n#result-actions :is(#result-main,#result-replay) {display:block;grid-column:auto;min-width:0;min-height:44px;margin:0;padding:3px;border:0;border-radius:8px;background:transparent;color:var(--action-ink);font-size:13px;font-weight:650;line-height:1.2;box-shadow:none;}\n#result-actions #result-replay {font-weight:500;text-decoration:underline;text-underline-offset:3px;}\n"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/resultPresentation.ts",
+    "beforeSha256": "94e4c37c15fcbaa47785bd651e0d75b6a408a7129eb2ed8221259bd0b34b6aee",
+    "afterSha256": "6e59f9cd5bb990dd5f32120e83fd986a2df1593416450f8e261a6e8d00ec7945",
+    "changes": [
+      {
+        "before": "\n  private focus(id:string):void {\n    if(this.focused===id)return;\n    this.focused=id;\n    $('result-title').focus({preventScroll:true});\n  }\n\n  private render(s:Save,language:Language):void {\n",
+        "after": "\n  private focus(id:string):void {\n    if(this.focused===id)return;\n    this.focused=id;\n    if($('result').contains(document.activeElement))return;\n    $('result-title').focus({preventScroll:true});\n  }\n\n  private render(s:Save,language:Language):void {\n"
+      }
+    ]
+  },
+  {
+    "path": "android-project.json",
+    "beforeSha256": "60a2b114b3c9fc1485ed06c4baa934c231e4e4ed1ed4bbdce774a50e3949f974",
+    "afterSha256": "5592ba92fb20cf7d61ce717bcf3652236e30046911ee39bfb7adb179fd4be572",
+    "changes": [
+      {
+        "before": "  \"versionName\": \"0.5.59\",\n  \"versionCode\": 64,\n",
+        "after": "  \"versionName\": \"0.5.60\",\n  \"versionCode\": 65,\n"
+      }
+    ]
+  }
+]
