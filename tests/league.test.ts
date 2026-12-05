@@ -57,13 +57,13 @@ describe('LEAGUE-01 deterministic weekly model',()=>{
   const s=fresh();expect(recordLeagueWin(s,win(s),start)).toBe(1);
   advanceLeague(s,end);expect(s.active).toBeNull();expect(s.history).toHaveLength(1);
   const medal=s.history[0]!.medal;expect(medal.place).toBe(s.history[0]!.rank);
-  advanceLeague(s,end);advanceLeague(s,'2026-12-20T00:00:00Z');expect(s.history).toHaveLength(1);
+  advanceLeague(s,end);advanceLeague(s,'2026-12-06T00:00:00Z');expect(s.history).toHaveLength(1);
   expect(s.history[0]!.medal).toEqual(medal);
   expect(joinLeague(s,'profile','UTC',start)).toBeNull();
-  const next=joinLeague(s,'profile','UTC','2026-12-20T12:00:00Z')!;
-  expect(recordLeagueWin(next,win(next,{at:Date.parse('2026-12-20T12:00:00Z')}),'2026-12-20T12:00:00Z')).toBe(1);
+  const next=joinLeague(s,'profile','UTC','2026-12-06T12:00:00Z')!;
+  expect(recordLeagueWin(next,win(next,{at:Date.parse('2026-12-06T12:00:00Z')}),'2026-12-06T12:00:00Z')).toBe(1);
   const old=s.history[0]!.id;
-  expect(recordLeagueWin(next,win(next,{weekId:old,puzzleId:'late',at:Date.parse(start)}),'2026-12-20T12:00:00Z')).toBe(0);
+  expect(recordLeagueWin(next,win(next,{weekId:old,puzzleId:'late',at:Date.parse(start)}),'2026-12-06T12:00:00Z')).toBe(0);
   validateLeague(next,{id:'profile',timeZone:'UTC'});
  });
  it('does not count future, pre-admission, expired or backward-clock wins',()=>{

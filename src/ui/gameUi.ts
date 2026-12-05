@@ -198,8 +198,8 @@ export class GameUi {
     for(const id of ['retry-daily','result-replay'])$(id).onclick=()=>this.run(async()=>({committed:await session.restart()}),()=>{this.board.clearSelection();window.scrollTo(0,0);});
     $('undo').onclick=()=>this.command({type:'Undo'});$('sort').onclick=()=>this.command({type:'SortTray'});$('return').onclick=()=>this.board.returnSelected();
     $('pause').onclick=()=>this.openPause();$('resume').onclick=()=>this.resume();$('help').onclick=()=>this.openHelp();$('close-help').onclick=()=>this.closeHelp();
-    $('apply-help').onclick=()=>this.applyHelp(false);$('reveal').onclick=()=>this.applyHelp(true);
-    for(const [id,icon] of [['help-coins','coin'],['help-credits','hint'],['help-price','coin'],['reveal-price','coin']] as const){
+    $('apply-help').onclick=()=>this.applyHelp(false);$('reveal').onclick=()=>this.applyHelp(true);$('explain-manually').onclick=()=>this.applyHelp(false,true);
+    for(const [id,icon] of [['help-coins','coin'],['help-credits','hint'],['help-price','coin'],['reveal-price','coin'],['explain-price','coin']] as const){
       const value=document.createElement('span');
       value.dataset.amount='';
       $(id).append(menuIcon(icon),value);
@@ -326,6 +326,7 @@ export class GameUi {
   }
   private leaveWorkshop():void { this.navigate(this.session.state.meta.albumOrigin??'home'); }
   private leaveLeague():void { this.navigate(leagueBackScreen(this.session.state)); }
+  private leagueGainTimer:ReturnType<typeof setTimeout>|undefined;
   private readonly leagueKeyboardBack=(event:KeyboardEvent):void=>{
     if(event.key!=='Escape'||event.defaultPrevented||this.session.state.meta.screen!=='league'||document.querySelector('dialog[open]'))return;
     if(this.onBack())event.preventDefault();
@@ -708,7 +709,19 @@ export class GameUi {
       Object.assign(move.detail,this.victory?.detail);
       if(!this.blocked){this.freshRewardId=this.victory?.id;this.resultPresentation.prepare(before,this.session.state,this.victory?.quests??[]);}
     }
-    if(!this.blocked){this.race?.accepted(this.session.lastRaceGain,before);this.moveFeedback=move;}
+    if(!this.blocked){
+      this.race?.accepted(this.session.lastRaceGain,before);
+      this.moveFeedback=move;
+      const points=this.session.lastLeagueGain;
+      if(points&&this.session.state.attempt.status==='playing'){
+        const notice=$('league-move-points');
+        notice.dataset.attempt=this.session.state.attempt.id;
+        notice.textContent=this.t(`Лига · +${points}`,`League · +${points}`);
+        notice.hidden=false;
+        clearTimeout(this.leagueGainTimer);
+        this.leagueGainTimer=setTimeout(()=>notice.hidden=true,1400);
+      }
+    }
   }
 
   private finishReadouts():void {
@@ -832,11 +845,12 @@ export class GameUi {
       ['help-credits',profile.hintCredits,quantity(this.language,profile.hintCredits,'credit')],
       ['help-price',price,priceLabel],
       ['reveal-price',price,priceLabel],
+      ['explain-price',price,priceLabel],
     ] as const){
       text($(id).querySelector('[data-amount]')!,String(amount));
       attr($(id),'aria-label',label);
     }
-    for(const id of ['help-price','reveal-price']){
+    for(const id of ['help-price','reveal-price','explain-price']){
       const icon=$(id).querySelector('img')!;
       if(!icon.classList.contains('icon-'+currency))icon.replaceWith(menuIcon(currency));
     }
@@ -857,6 +871,10 @@ export class GameUi {
     primary.disabled=unavailable||!(fallback?this.revealPlan:outcome==='ready');
     secondary.hidden=fallback;
     secondary.disabled=unavailable||fallback||!neutral&&!this.revealPlan;
+    const manual=$<HTMLButtonElement>('explain-manually');
+    manual.hidden=neutral||outcome!=='ready'||this.session.state.league?.active?.policy.version!=='league-lab-4';
+    manual.disabled=unavailable||manual.hidden;
+    attr(manual,'aria-label',this.t('Объяснить без постановки','Explain without placing')+' · '+priceLabel);
     const dialog=$<HTMLDialogElement>('help-dialog');
     dialog.classList.toggle('help-short',missingCoins>0);
     const revealLabel=this.t('Поставить без объяснения','Place without explaining');
@@ -918,9 +936,9 @@ export class GameUi {
     this.board.explain(message,evidence,cellId);
   }
 
-  private applyHelp(reveal:boolean):void {
+  private applyHelp(reveal:boolean,manual=false):void {
     if(this.busy||this.session.writing||this.saveFailed||!$<HTMLDialogElement>('help-dialog').open||!this.helpMatches(this.helpSnapshot))return;
-    const action=$<HTMLButtonElement>(reveal?'reveal':'apply-help');
+    const action=$<HTMLButtonElement>(manual?'explain-manually':reveal?'reveal':'apply-help');
     if(action.disabled)return;
     const prepared=this.explanation;
     const plan=action.dataset.helpKind==='reveal'?this.revealPlan:prepared?.outcome==='ready'?prepared.plan:null;
@@ -935,7 +953,7 @@ export class GameUi {
     let before=this.session.state;
     this.run(async time=>{
       before=this.session.state;
-      const result=await this.session.help(plan.kind,operation,plan.boardRevision,plan,time);
+      const result=await this.session.help(plan.kind,operation,plan.boardRevision,plan,time,manual);
       applied=result.outcome==='applied';
       if(!applied)this.helpError=result.outcome==='insufficient_resource'
         ?this.t('Не хватает монет','You need more coins')
@@ -949,6 +967,7 @@ export class GameUi {
       $<HTMLDialogElement>('help-dialog').close();
       this.blocker('modal',false);
       this.showAppliedExplanation(puzzle,plan);
+      if(manual)return;
       this.presentMove(acceptedFeedback({type:'Help',cellId:plan.assignments[0]!.cellId},operation,before.attempt,attempt,'applied',
         attempt.status==='won'?'win':attempt.mode==='endless'?'place':'right'),before);
     });
@@ -1140,6 +1159,8 @@ export class GameUi {
     }
     $('life-count').textContent = this.t(`Жизни ${a.lives}/3`, `Lives ${a.lives}/3`);
     $('run-status').hidden = a.mode !== 'endless';
+    const leagueGain=$('league-move-points');
+    if(!playing||a.status!=='playing'||leagueGain.dataset.attempt!==a.id)leagueGain.hidden=true;
     const freshReward = s.result?.id !== undefined && this.freshRewardId === s.result.id && !this.busy && !this.blocked;
     const score = (value:number) => `${this.t('Очки', 'Score')} ${value}`;
     this.scoreReadout.update(`${this.language}:${run?.id}:${run?.score}`,run ? score(run.score) : '',
@@ -1159,6 +1180,12 @@ export class GameUi {
     const result = $('result');
     const showResult = playing && !!s.result && !this.saveFailed && (!this.busy || !result.hidden);
     result.hidden = !showResult;
+    const dailyBonus=$('result-league-daily-bonus');
+    dailyBonus.hidden=!showResult||!s.result?.league?.dailyBonus;
+    if(!dailyBonus.hidden){
+      const total=s.result?.league?.points;
+      text(dailyBonus,this.t(`Лига · +7 за сегодняшнюю задачу · всего +${total}`,`League · +7 for Today’s Daily · +${total} total`));
+    }
     if (!showResult) { this.meta.hideResultAwards(); }
     if (showResult && s.result) {
       const reward = s.result;
@@ -1232,5 +1259,5 @@ export class GameUi {
     if(this.pendingDailyOpen)queueMicrotask(()=>this.flushDailyOpen());
   }
   onBack():boolean{if(this.resultPresentation.skipOpening())return true;if(this.resources?.close())return true;if(this.race?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.cancelChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;this.race?.dispose();this.review?.dispose();this.detachReminder();$('shell').inert=false;this.cancelHelpPreparation();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  dispose():void{this.disposed=true;clearTimeout(this.leagueGainTimer);this.race?.dispose();this.review?.dispose();this.detachReminder();$('shell').inert=false;this.cancelHelpPreparation();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

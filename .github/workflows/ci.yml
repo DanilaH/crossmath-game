@@ -78,6 +78,7 @@ jobs:
       - run: node tools/monetization27-invariants.mjs
       - run: node tools/league22-model.mjs
       - run: node tools/league22-guru-model.mjs
+      - run: node tools/league-equations-balance.mjs
       - run: node tools/meta18-economy.mjs
       - run: npm run content:verify
       - name: Reproduce the published Campaign and Free expansion from accepted boards
@@ -134,6 +135,7 @@ jobs:
           RACE_CAPTURE=1 check node tools/star-race-browser.mjs
           UX61_VIDEO=1 check node tools/ux61-browser.mjs
           check node tools/rc62-feel-ux-browser.mjs
+          check node tools/league-equations-browser.mjs
           check node tools/playtest43-preflight.mjs
           check node tools/playtest44-browser.mjs
           check node tools/playtest45-browser.mjs
@@ -200,6 +202,7 @@ jobs:
             .test-output/league22-guru/
             .test-output/league22-ui/
             .test-output/league22-recording/
+            .test-output/league-equations/
             .test-output/meta18/
             .test-output/meta18-ui/
             .test-output/meta18-economy/

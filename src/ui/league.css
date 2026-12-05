@@ -36,3 +36,9 @@ body.calm .league-finish .medal-disc::after{display:none}
 
 .league-name:lang(ja){font-family:Rubik,'Noto Sans CJK JP','Noto Sans JP','Hiragino Sans',Meiryo,sans-serif}
 .league-name:lang(zh-Hans){font-family:Rubik,'Noto Sans CJK SC','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif}
+
+#league-move-points { position:absolute; right:0; bottom:100%; z-index:6; padding:3px 7px; border:1px solid var(--reward-edge); border-radius:6px; background:var(--reward-wash); color:var(--reward-ink); font-size:12px; font-weight:750; pointer-events:none; }
+#result-league-daily-bonus { margin:0; color:var(--reward-ink); font-size:12px; font-weight:700; }
+#result[data-stage="board-win"] #result-league-daily-bonus { visibility:hidden; }
+.daily-league-bonus { color:var(--reward-ink); font-weight:750; }
+.league-observation { margin:3px 0; color:var(--play-muted); font-size:12px; }

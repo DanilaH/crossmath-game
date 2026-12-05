@@ -1,20 +1,25 @@
 import {leagueAliases,leagueAliasPools,leagueAliasVersion} from './leagueAliases';
 import {leagueActivitySeconds,leagueActivityPatterns,leagueWindowQuotas,leagueDayBatches} from './leagueSchedule';
 import type {LeagueBatch,LeagueWindow} from './leagueSchedule';
-import {calendarDayIndex,dayFromIndex,profileDay} from './calendar';
+import {calendarDayIndex,dayFromIndex,isCalendarDay,profileDay} from './calendar';
 import type {Difficulty,Mode} from '../core/types';
 
 /** LEAGUE-01 experimental calibration, never a live Guru configuration. */
 export const leagueEnabled=__CROSSMATH_LEAGUE__;
 export interface LeaguePolicy {
- version:'league-lab-1'|'league-lab-2'|'league-lab-3'; planner?:'guru-batches-v1';weekend?:'frozen-normal-range'; weights:Record<Difficulty,number>; assisted:'include'; tie:'self-first';
+ version:'league-lab-1'|'league-lab-2'|'league-lab-3'|'league-lab-4'; planner?:'guru-batches-v1';weekend?:'frozen-normal-range'; weights:Record<Difficulty,number>; assisted:'include'; tie:'self-first';
  bands:readonly (readonly [number,number])[];medals:{gold:number;silver:number;bronze:number;minimumPoints:number};
 }
 export const legacyLeaguePolicy:LeaguePolicy={version:'league-lab-1',weights:{easy:1,standard:2,hard:3,expert:4},
  assisted:'include',tie:'self-first',medals:{gold:1,silver:2,bronze:3,minimumPoints:1},bands:[[6,11],[6,11],[4,8],[4,8],[3,6],[3,6],[1,4],[1,4],[1,4]]};
 export const v2LeaguePolicy:LeaguePolicy={...legacyLeaguePolicy,version:'league-lab-2'};
 export const leaguePolicy:LeaguePolicy={...legacyLeaguePolicy,version:'league-lab-3',planner:'guru-batches-v1',weekend:'frozen-normal-range',bands:[[5,10],[5,10],[3,8],[3,8],[2,6],[2,6],[1,4],[1,4],[1,4]]};
-const policyFor=(version:string)=>version==='league-lab-1'?legacyLeaguePolicy:version==='league-lab-2'?v2LeaguePolicy:version==='league-lab-3'?leaguePolicy:undefined;
+export const equationLeagueStart='2026-12-07';
+export const leagueDailyBonus=7;
+export const equationLeaguePolicy:LeaguePolicy={...leaguePolicy,version:'league-lab-4',bands:[[30,35],[22,28],[19,25],[16,22],[13,18],[10,15],[7,11],[4,8],[1,4]]};
+export const leaguePolicyForWeek=(startDay:string)=>startDay>=equationLeagueStart?equationLeaguePolicy:leaguePolicy;
+const batchPolicy=(version:string)=>version==='league-lab-3'||version==='league-lab-4';
+const policyFor=(version:string)=>version==='league-lab-1'?legacyLeaguePolicy:version==='league-lab-2'?v2LeaguePolicy:version==='league-lab-3'?leaguePolicy:version==='league-lab-4'?equationLeaguePolicy:undefined;
 // Frozen approximation used ONLY to keep existing v1/v2 plans compatible.
 const windows=[[490,660],[660,960],[960,1140],[1140,1380]] as const;
 const patterns=[[4,0,0,6],[0,5,5,0],[2,2,2,4],[0,3,3,4],[5,5,0,0],[0,0,4,6],[1,1,3,5],[4,2,4,0],[2,4,0,4]];
@@ -24,6 +29,7 @@ export interface LeagueContribution {receiptId:string;at:number;points:number;as
 export interface LeagueWeek {
  id:string;policy:LeaguePolicy;seed:number;startDay:string;endDay:string;startAt:number;endAt:number;joinedAt:number;
  rosterVersion?:typeof leagueAliasVersion;activityWindows?:LeagueWindow[][];planHash:number;bots:BotPlan[];contributions:Record<string,LeagueContribution>;
+ equationPoints?:Record<string,number>;dailyPoints?:Record<string,string>;
 }
 export interface LeagueRow {avatar?:number;id:string;name:readonly [string,string];points:number;place:number}
 export interface LeagueResult {
@@ -70,7 +76,7 @@ export const leagueNicknames=[
 function shuffled<T>(values:readonly T[],rng:()=>number):T[]{const list=[...values];for(let i=list.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[list[i],list[j]]=[list[j]!,list[i]!];}return list;}
 /** Reserve each script a place and choose the extra places independently each week. */
 export function leagueRoster(scope:string,version?:typeof leagueAliasVersion){
- const match=scope.match(/^(.*):(\d{4}-\d{2}-\d{2}):league-lab-[123]$/);if(!match)throw Error('Invalid roster scope');
+ const match=scope.match(/^(.*):(\d{4}-\d{2}-\d{2}):league-lab-[1234]$/);if(!match)throw Error('Invalid roster scope');
  const profile=match[1]!,week=Math.floor(calendarDayIndex(match[2]!)/7);
  const avatars=shuffled(Array.from({length:16},(_,i)=>i),random(hash('portraits:'+scope)));
  if(version===undefined){
@@ -103,7 +109,7 @@ function generateBots(week:Omit<LeagueWeek,'planHash'|'bots'|'contributions'>,zo
   const {name}=identity;
   const rng=random(hash(`${week.seed}:${index}`)),dailyTargets:number[]=[],due:number[]=[];
   const [min,max]=week.policy.bands[index]!,pattern=index;
-  if(week.policy.version==='league-lab-3'){
+  if(batchPolicy(week.policy.version)){
    const dailyPatterns:number[]=[],events:LeagueBatch[]=[];
    for(let day=0;day<7;day++){
     const target=min+Math.floor(rng()*(max-min)),selected=Math.floor(rng()*leagueActivityPatterns.length);
@@ -127,19 +133,26 @@ function generateBots(week:Omit<LeagueWeek,'planHash'|'bots'|'contributions'>,zo
  });
 }
 function makeWeek(profileId:string,zone:string,now:string):LeagueWeek{
- const period=leaguePeriod(now,zone),id=`${profileId}:${period.startDay}:${leaguePolicy.version}`;
+ const period=leaguePeriod(now,zone),policy=leaguePolicyForWeek(period.startDay),id=`${profileId}:${period.startDay}:${policy.version}`;
  const activityWindows=Array.from({length:7},(_,day)=>{const civil=dayFromIndex(calendarDayIndex(period.startDay)+day);return leagueActivitySeconds.map(([from,to])=>[leagueLocalInstant(civil,Math.floor(from/60),zone)+from%60*1000,leagueLocalInstant(civil,Math.floor(to/60),zone)+to%60*1000] as LeagueWindow);});
- const base:Omit<LeagueWeek,'bots'|'planHash'|'contributions'>={...period,id,policy:structuredClone(leaguePolicy),seed:hash(id),joinedAt:instant(now),activityWindows,rosterVersion:leagueAliasVersion};
- const week={...base,bots:generateBots(base,zone),contributions:{},planHash:0};week.planHash=planHash(week);return week;
+ const base:Omit<LeagueWeek,'bots'|'planHash'|'contributions'>={...period,id,policy:structuredClone(policy),seed:hash(id),joinedAt:instant(now),activityWindows,rosterVersion:leagueAliasVersion};
+ const week:LeagueWeek={...base,bots:generateBots(base,zone),contributions:{},planHash:0};
+ if(policy.version==='league-lab-4'){week.equationPoints={};week.dailyPoints={};}week.planHash=planHash(week);return week;
 }
 function planHash(week:LeagueWeek):number{
- const data:unknown[]=[week.id,week.policy,week.seed,week.startDay,week.endDay,week.startAt,week.endAt,week.joinedAt,week.bots];if(week.policy.version==='league-lab-3')data.push(week.activityWindows);if(week.rosterVersion)data.push(week.rosterVersion);return hash(JSON.stringify(data));
+ const data:unknown[]=[week.id,week.policy,week.seed,week.startDay,week.endDay,week.startAt,week.endAt,week.joinedAt,week.bots];if(batchPolicy(week.policy.version))data.push(week.activityWindows);if(week.rosterVersion)data.push(week.rosterVersion);return hash(JSON.stringify(data));
 }
 export function leagueBotEvents(bot:BotPlan):readonly LeagueBatch[]{return bot.events??bot.due!.map(at=>({at,points:1}));}
-export function leagueRows(week:LeagueWeek,at:number):LeagueRow[]{
- const rows=[{id:'self',name:['Вы','You'] as const,points:Object.values(week.contributions).reduce((n,c)=>n+c.points,0)},
+export const leaguePoints=(week:LeagueWeek)=>week.policy.version==='league-lab-4'
+ ? Object.values(week.equationPoints??{}).reduce((total,count)=>total+count,0)+Object.keys(week.dailyPoints??{}).length*leagueDailyBonus
+ : Object.values(week.contributions).reduce((n,c)=>n+c.points,0);
+export function leagueRows(week:LeagueWeek,at:number,selfPoints=leaguePoints(week)):LeagueRow[]{
+ const rows=[{id:'self',name:['Вы','You'] as const,points:selfPoints},
   ...week.bots.map(bot=>({...(bot.avatar===undefined?{}:{avatar:bot.avatar}),id:bot.id,name:bot.name,points:leagueBotEvents(bot).reduce((n,event)=>n+(event.at<=at?event.points:0),0)}))];
  return rows.map((row,index)=>({...row,index})).sort((a,b)=>b.points-a.points||a.index-b.index).map((row,index)=>({...(row.avatar===undefined?{}:{avatar:row.avatar}),id:row.id,name:row.name,points:row.points,place:index+1}));
+}
+export function leagueNearestRival(rows:LeagueRow[],self:LeagueRow):LeagueRow|undefined{
+ return rows.filter(row=>row.id!=='self').sort((a,b)=>Math.abs(a.points-self.points)-Math.abs(b.points-self.points)||a.place-b.place)[0];
 }
 function medalTier(policy:LeaguePolicy,points:number,place:number):LeagueResult['medal']['tier']{
  const m=policy.medals;return points<m.minimumPoints?'participant':place<=m.gold?'gold':place<=m.silver?'silver':place<=m.bronze?'bronze':'participant';
@@ -167,7 +180,7 @@ export function joinLeague(previous:LeagueState|undefined,profileId:string,zone:
 }
 export function recordLeagueWin(state:LeagueState,win:LeagueWin,now:string):number{
  const at=instant(now),week=state.active;
- if(!week||win.profileId!==state.profileId||win.weekId!==week.id||!['campaign','free','daily'].includes(win.mode)||
+ if(!week||week.policy.version==='league-lab-4'||win.profileId!==state.profileId||win.weekId!==week.id||!['campaign','free','daily'].includes(win.mode)||
   !win.receiptId.startsWith('win:')||!win.puzzleId||!Number.isFinite(win.at)||at<state.lastSeenAt||
   at>=week.endAt||win.at<week.joinedAt||win.at>=week.endAt||win.at>at||week.contributions[win.puzzleId]||Object.values(week.contributions).some(c=>c.receiptId===win.receiptId))return 0;
  const points=week.policy.weights[win.difficulty];if(!points)return 0;
@@ -190,7 +203,7 @@ export function validateLeague(state:LeagueState|undefined,profile:{id:string;ti
   if(new Date(startIndex*dayMs).getUTCDay()!==1||calendarDayIndex(result.endDay)-startIndex!==7||result.startDay<dayFromIndex(Math.floor(lastEnd/dayMs)))return fail();
   lastEnd=calendarDayIndex(result.endDay)*dayMs;ids.add(result.id);
   if(!finite(result.endAt)||result.settledAt<result.endAt)return fail();
-  if(result.rosterVersion!==undefined&&(result.rosterVersion!==leagueAliasVersion||result.policyVersion!=='league-lab-3'))return fail();
+  if(result.rosterVersion!==undefined&&(result.rosterVersion!==leagueAliasVersion||!batchPolicy(result.policyVersion)))return fail();
   const rowIds=new Set<string>(),aliases=new Set<string>();
   result.rows.forEach((row,index)=>{
    if(row.place!==index+1||!finite(row.points)||rowIds.has(row.id)||!['self',...botNames.map((_,i)=>`bot-${i}`)].includes(row.id)||
@@ -218,8 +231,8 @@ export function validateLeague(state:LeagueState|undefined,profile:{id:string;ti
   calendarDayIndex(week.endDay)-calendarDayIndex(week.startDay)!==7||
   new Date(calendarDayIndex(week.startDay)*dayMs).getUTCDay()!==1||
   !Array.isArray(week.bots)||week.bots.length!==9||!finite(week.planHash)||week.planHash!==planHash(week))return fail();
- if(week.rosterVersion!==undefined&&(week.rosterVersion!==leagueAliasVersion||week.policy.version!=='league-lab-3'))return fail();
- if(week.policy.version==='league-lab-3'){
+ if(week.rosterVersion!==undefined&&(week.rosterVersion!==leagueAliasVersion||!batchPolicy(week.policy.version)))return fail();
+ if(batchPolicy(week.policy.version)){
   if(!Array.isArray(week.activityWindows)||week.activityWindows.length!==7)return fail();
   let previous=week.startAt;
   for(const bounds of week.activityWindows){
@@ -231,7 +244,7 @@ export function validateLeague(state:LeagueState|undefined,profile:{id:string;ti
   const [min,max]=week.policy.bands[index]!,isLegacy=week.policy.version==='league-lab-1';
   if(!bot||bot.id!==`bot-${index}`||(isLegacy?JSON.stringify(bot.name)!==JSON.stringify(botNames[index]):!(week.rosterVersion?usesAlias(bot.name):leagueNicknames.some(name=>JSON.stringify(name)===JSON.stringify(bot.name)))||!finite(bot.avatar)||Number(bot.avatar)>15)||
    !Array.isArray(bot.dailyTargets)||bot.dailyTargets.length!==7||bot.dailyTargets.some(n=>!finite(n)||n<min||n>=max))return fail();
-  if(week.policy.version==='league-lab-3'){
+  if(batchPolicy(week.policy.version)){
    if(bot.pattern!==undefined||bot.due!==undefined||!Array.isArray(bot.dailyPatterns)||bot.dailyPatterns.length!==7||bot.dailyPatterns.some(p=>!finite(p)||p>8)||!Array.isArray(bot.events)||bot.events.length>bot.dailyTargets.reduce((a,b)=>a+b,0))return fail();
    const sums=Array.from({length:7},()=>[0,0,0,0]);
    bot.events.forEach((event,i)=>{
@@ -245,6 +258,13 @@ export function validateLeague(state:LeagueState|undefined,profile:{id:string;ti
  }
  if(new Set(week.bots.map(b=>JSON.stringify(b.name))).size!==9||week.policy.version!=='league-lab-1'&&new Set(week.bots.map(b=>b.avatar)).size!==9)return fail();
  if(!week.contributions||Array.isArray(week.contributions))return fail();
+ if(week.policy.version==='league-lab-4'){
+  if(week.startDay<equationLeagueStart||Object.keys(week.contributions).length||!week.equationPoints||Array.isArray(week.equationPoints)||!week.dailyPoints||Array.isArray(week.dailyPoints))return fail();
+  for(const [id,count] of Object.entries(week.equationPoints))if(!id||!finite(count)||count===0)return fail();
+  const dailyReceipts=Object.values(week.dailyPoints);
+  if(new Set(dailyReceipts).size!==dailyReceipts.length)return fail();
+  for(const [day,id] of Object.entries(week.dailyPoints))if(!isCalendarDay(day)||day>=week.endDay||typeof id!=='string'||!id.startsWith('win:'))return fail();
+ }else if(week.equationPoints!==undefined||week.dailyPoints!==undefined)return fail();
  const receipts=new Set<string>();
  for(const [puzzleId,c] of Object.entries(week.contributions)){
   if(!puzzleId||!c||!c.receiptId.startsWith('win:')||receipts.has(c.receiptId)||!finite(c.at)||c.at<week.joinedAt||c.at>=week.endAt||c.at>state.lastSeenAt||

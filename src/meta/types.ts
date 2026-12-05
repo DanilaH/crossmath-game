@@ -20,6 +20,7 @@ export interface QuestSlot { goalId:string; target:number; progress:number; paid
 export interface QuestSet { dayKey:string; configVersion:string; issueIndex:number; slots:QuestSlot[]; witness:Offer[]; replacements:{slot:number;from:string;to:string;oldProgress:number}[] }
 export interface SavedSlot { attempt:Attempt; result:Completion|null }
 export interface MetaState {
+  leagueSeenEquations?: Record<string,number[]>;
   version:1; screen:MetaScreen; activeSlot:string; inactive:Record<string,SavedSlot>; freeDifficulty:Difficulty; freeProgress?:Record<FreeTrack,number>;
   effectiveDay:string; issuedDays:number; quests:QuestSet|null; contributedIds:string[];
   assignments:Record<string,DailyAssignment>; completedDates:string[];

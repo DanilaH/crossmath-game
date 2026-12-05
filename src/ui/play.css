@@ -971,8 +971,8 @@ body.calm #board :is(.given,.cell,.tile) { transition:none; }
 #help-content > :not([hidden]) { flex: none; }
 html[data-host="browser"] #help-dialog { margin-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 .in-play #help-title { margin: 0; font-size: 1.13rem; }
-#help-dialog :is(#apply-help,#reveal) { display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:start; padding-inline:12px; }
-#apply-help { min-height:48px; }
+#help-dialog :is(#apply-help,#reveal,#explain-manually) { display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:start; padding-inline:12px; }
+#apply-help, #explain-manually { min-height:48px; }
 .help-price { background:var(--desk); color:var(--play-ink); border-radius:7px; padding:3px 6px; flex:none; }
 #help-dialog :is(#help-description,#help-shortage,#help-impact,#help-warning,#ad-hint-status) {
   font-size:.8rem;

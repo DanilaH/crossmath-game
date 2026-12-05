@@ -1,3 +1,4 @@
+import {dailyLeagueOffer} from '../meta/leagueScoring';
 import {raceUnlocked} from '../meta/starRace';
 import type {RaceSource} from '../meta/starRace';
 import {raceProfileSummary,raceTile} from './starRaceView';
@@ -380,9 +381,11 @@ export class MetaView {
     dateStatus.append(dayStatus);
     const dailyTitle=this.t('Задача на сегодня','Today’s Daily');
     dailyCopy.append(el('strong','',dailyTitle),dateStatus);
+    const leagueBonus=wins>=dailyWins&&dailyLeagueOffer(save,day);
+    if(leagueBonus)dailyCopy.append(el('small','daily-league-bonus',this.t('+7 в Лигу','+7 League points')));
     const calendarIcon=el('span','quick-day-icon');calendarIcon.setAttribute('aria-hidden','true');
     calendarIcon.append(menuIcon('calendar'));
-    daily.setAttribute('aria-label',`${dailyTitle} · ${this.dateLabel(day)} · ${dayStatus}`);
+    daily.setAttribute('aria-label',`${dailyTitle} · ${this.dateLabel(day)} · ${dayStatus}${leagueBonus?this.t(' · +7 в Лигу',' · +7 League points'):''}`);
     daily.append(date,calendarIcon,dailyCopy);
     today.append(daily);
     this.root.append(today);
@@ -771,6 +774,7 @@ export class MetaView {
     const copy=el('div','daily-selection-copy');
     const date=el('time','',title);date.dateTime=day;date.setAttribute('aria-label',this.dateLabel(day));
     copy.append(date,el('small','',caption));
+    if(!locked&&(dailyLeagueOffer(save,day)||current?.status==='playing'&&current.leagueDailyPromise))copy.append(el('small','daily-league-bonus',this.t('+7 в Лигу за завершение','+7 League points on completion')));
     const play=this.button(action,()=>archived?this.openArchivedDaily(day,archived):this.actions.daily(day),'daily-play',true);
     play.disabled=this.disabled||locked;
     hero.append(copy,play);

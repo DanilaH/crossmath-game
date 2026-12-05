@@ -9,6 +9,7 @@ import {validExpansion} from '../content/campaignExpansion';
 import type {CampaignExpansion} from '../content/campaignExpansion';
 import {advanceLeague,joinLeague,leagueEnabled,leagueRows,recordLeagueWin,validateLeague} from '../meta/league';
 import type {LeagueState} from '../meta/league';
+import {settleLeagueExamples} from '../meta/leagueScoring';
 import { bucketTurn, challengeUnlockWins, isFreeTrack } from '../content/rotation';
 import type { ContentVersion } from '../content/rotation';
 import { createAdState, validateAdState } from '../platform/adState';
@@ -44,7 +45,7 @@ export interface Completion {
   workshop?: WorkshopReceipt;
   interstitialRequested?: true;
   discoveryOffers?:DiscoveryKey[];
-  league?: {weekId:string;points:number;fromPoints?:number;toPoints?:number;fromPlace?:number;toPlace?:number;autoJoined?:true;gap?:number;observedPlace?:number};
+  league?: {weekId:string;points:number;fromPoints?:number;toPoints?:number;fromPlace?:number;toPlace?:number;autoJoined?:true;gap?:number;observedPlace?:number;equations?:number;dailyBonus?:number};
 }
 export type HelpOutcome = 'applied' | 'no_step' | 'stale_snapshot' | 'busy' | 'already_solved' | 'insufficient_resource' | 'invalid_proof';
 export interface HelpReceipt { outcome: HelpOutcome; kind: 'explain' | 'reveal'; costCoins: number; costCredits: number }
@@ -125,6 +126,7 @@ export function settleCompletion(save: Save, now=new Date().toISOString()): Save
   if (next.attempt.mode==='campaign' && profile.campaignCursor===campaign.length) {
     next.result.campaignFinished=previousCursor<campaign.length;
   }
+  const dailyWasComplete=Boolean(next.attempt.dayKey&&next.meta.completedDates.includes(next.attempt.dayKey));
   settleDailyAndQuests(next,next.result,now);
   settleTrackGoal(next,next.result,activeGoal);
   next.career.modes[next.attempt.mode].completions++;
@@ -137,7 +139,8 @@ export function settleCompletion(save: Save, now=new Date().toISOString()): Save
     const league=joinLeague(next.league,profile.id,profile.timeZone,now);
     if(league){next.league=league;autoJoined=true;}
   }
-  if(leagueEnabled&&next.league?.active){
+  if(next.league?.active?.policy.version==='league-lab-4')settleLeagueExamples(next,now,dailyWasComplete,autoJoined);
+  else if(leagueEnabled&&next.league?.active){
     const weekId=next.league.active.id;
     const before=leagueRows(next.league.active,Date.parse(now)).find(row=>row.id==='self')!;
     const points=recordLeagueWin(next.league,{profileId:profile.id,weekId,receiptId:next.result.id,puzzleId:p.puzzleId,
@@ -152,6 +155,7 @@ export function settleCompletion(save: Save, now=new Date().toISOString()): Save
       }:{weekId,points};
     }
   }
+  if(next.meta.leagueSeenEquations)delete next.meta.leagueSeenEquations[p.puzzleId];
   if(product.candidate&&next.attempt.mode!=='endless'){
     const offers=discoveryKeys.filter(key=>discoveryAvailable(next,key)&&!next.meta.discovery?.seen.includes(key));
     if(offers.length)next.result.discoveryOffers=offers;
@@ -198,6 +202,13 @@ export function decodeSave(input: unknown): Save {
   // Cosmetics alone may fall back; never discard a valid game or earned receipt.
   if(s.settings.avatarIndex!==undefined && (!Number.isInteger(s.settings.avatarIndex)||s.settings.avatarIndex<0||s.settings.avatarIndex>15))delete s.settings.avatarIndex;
   validateMeta(s);
+  if(s.meta.leagueSeenEquations!==undefined){
+    const journal=s.meta.leagueSeenEquations;
+    if(!journal||typeof journal!=='object'||Array.isArray(journal))return fail();
+    for(const [id,indexes] of Object.entries(journal)){
+      if(!id||!Array.isArray(indexes)||!indexes.length||indexes.some((index,at)=>!nonnegative(index)||(at>0&&index<=indexes[at-1]!)))return fail();
+    }
+  }
   validateRace(s);
   if(!validateCampaignPlan(s)||!validExpansion(s,previousCampaignRoute(s))||p.campaignCursor>campaignRoute(s).length)return fail();
   if(s.meta.freeProgress && ![s.meta.freeProgress.relax,s.meta.freeProgress.challenge].every(nonnegative)) return fail();
@@ -207,7 +218,15 @@ export function decodeSave(input: unknown): Save {
   validateAdState(s);
   if(s.leagueQuarantine!==undefined&&(!s.leagueQuarantine||s.leagueQuarantine.version!==1||!('raw' in s.leagueQuarantine)||s.league!==undefined))fail();
   if(s.league!==undefined){
-    try{validateLeague(s.league,s.profile);if(s.league.active)for(const [id,c] of Object.entries(s.league.active.contributions)){if(!s.profile.solvedIds.includes(id)||getPuzzle(id).difficulty!==c.difficulty)throw Error('Unmatched league contribution');}}
+    try{
+      validateLeague(s.league,s.profile);
+      const week=s.league.active;
+      if(week){
+        for(const [id,c] of Object.entries(week.contributions))if(!s.profile.solvedIds.includes(id)||getPuzzle(id).difficulty!==c.difficulty)throw Error('Unmatched league contribution');
+        for(const [id,count] of Object.entries(week.equationPoints??{}))if(count>getPuzzle(id).equations.length)throw Error('Invalid League equation total');
+        for(const day of Object.keys(week.dailyPoints??{}))if(!s.meta.completedDates.includes(day))throw Error('Unmatched League Daily bonus');
+      }
+    }
     catch{ s.leagueQuarantine={version:1,raw:structuredClone(s.league)};delete s.league; }
   }
   if(s.leagueReceiptQuarantine!==undefined&&(!s.leagueReceiptQuarantine||typeof s.leagueReceiptQuarantine!=='object'||Array.isArray(s.leagueReceiptQuarantine))){s.leagueReceiptQuarantine={legacy:structuredClone(s.leagueReceiptQuarantine)};}
@@ -216,18 +235,24 @@ export function decodeSave(input: unknown): Save {
     const value=result.league as unknown;
     let valid=false;
     if(value&&typeof value==='object'&&!Array.isArray(value)){
-      const r=value as NonNullable<Completion['league']>,match=typeof r.weekId==='string'&&r.weekId.match(/^(.*):(\d{4}-\d{2}-\d{2}):league-lab-[123]$/);
+      const r=value as NonNullable<Completion['league']>,match=typeof r.weekId==='string'&&r.weekId.match(/^(.*):(\d{4}-\d{2}-\d{2}):league-lab-[1234]$/);
       const expected={easy:1,standard:2,hard:3,expert:4}[getPuzzle(result.puzzleId).difficulty];
-      valid=!!match&&match[1]===p.id&&nonnegative(r.points)&&(r.points===0||r.points===expected);
+      const perEquation=Boolean(match&&r.weekId.endsWith(':league-lab-4'));
+      valid=!!match&&match[1]===p.id&&nonnegative(r.points)&&(perEquation
+        ? nonnegative(r.equations)&&r.equations!<=getPuzzle(result.puzzleId).equations.length&&(r.dailyBonus===0||r.dailyBonus===7)&&r.points===r.equations!+r.dailyBonus
+        : (r.points===0||r.points===expected)&&r.equations===undefined&&r.dailyBonus===undefined);
       const fields=[r.fromPoints,r.toPoints,r.fromPlace,r.toPlace];
       if(fields.some(v=>v!==undefined))valid=valid&&fields.every(nonnegative)&&(r.toPoints! - r.fromPoints!)===r.points&&r.fromPlace!>=1&&r.fromPlace!<=10&&r.toPlace!>=1&&r.toPlace!<=r.fromPlace!;
       valid=valid&&(r.autoJoined===undefined||r.autoJoined===true&&r.points>0)
         &&(r.gap===undefined||nonnegative(r.gap)&&r.gap>0&&r.toPlace!==undefined&&r.toPlace>1)
         &&(r.observedPlace===undefined||nonnegative(r.observedPlace)&&r.observedPlace>0&&r.fromPlace!==undefined&&r.observedPlace<r.fromPlace);
       const active=s.league?.active;
-      if(active&&active.id===r.weekId){const c=active.contributions[result.puzzleId];valid=valid&&!!c&&(r.points===0||c.receiptId===result.id&&c.points===r.points);}
+      if(active&&active.id===r.weekId){
+        if(perEquation)valid=valid&&r.equations!<=(active.equationPoints?.[result.puzzleId]??0)&&(!r.dailyBonus||Object.values(active.dailyPoints??{}).includes(result.id));
+        else {const c=active.contributions[result.puzzleId];valid=valid&&!!c&&(r.points===0||c.receiptId===result.id&&c.points===r.points);}
+      }
       else valid=valid&&(!!s.leagueQuarantine||!!s.league?.history.some(week=>week.id===r.weekId));
-      if(location==='endless')valid=false;
+      if(location==='endless'||r.dailyBonus&&!/^(daily|archive):/.test(location))valid=false;
     }
     if(!valid){(s.leagueReceiptQuarantine??={})[`${location}:${result.id}`]={location,resultId:result.id,raw:structuredClone(value)};delete result.league;}
   };
@@ -264,6 +289,7 @@ export function decodeSave(input: unknown): Save {
   if(!validateTierAttempt(s.meta,a))return fail();
   if(a.mode==='endless'?typeof a.runId!=='string'||!nonnegative(a.stageId):a.runId!==undefined||a.stageId!==undefined)fail();
   if(slot!==(a.mode==='daily'?`daily:${a.dayKey}`:a.mode)||a.mode==='daily'&&(!isCalendarDay(a.dayKey)||s.meta.assignments[a.dayKey]?.puzzleId!==a.puzzleId)||a.mode!=='daily'&&a.dayKey!==undefined)fail();
+  if(a.leagueDailyPromise!==undefined&&(a.leagueDailyPromise!==true||a.mode!=='daily'||a.dayKey!>s.meta.effectiveDay))return fail();
   if (typeof a.id !== 'string' || !a.id || a.contentVersion!==puzzle.contentVersion || a.rulesetVersion!==puzzle.rulesetVersion || !['campaign','free','daily','endless'].includes(a.mode) || !['playing','won','out-of-lives'].includes(a.status)) return fail();
   if (![a.boardRevision,a.hintsUsed,a.lives].every(nonnegative) || a.lives>3 || !Number.isFinite(a.elapsedPlaying) || a.elapsedPlaying<0 || typeof a.assisted!=='boolean' || typeof a.userPaused!=='boolean' || !(a.lastRejectedSignature===null || typeof a.lastRejectedSignature==='string')) return fail();
   if (!Array.isArray(a.history) || !Array.isArray(a.commandIds) || a.commandIds.some(id=>typeof id!=='string') || new Set(a.commandIds).size!==a.commandIds.length) return fail();

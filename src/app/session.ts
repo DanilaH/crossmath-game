@@ -15,6 +15,7 @@ import {buildCampaignExpansion} from '../content/campaignExpansion';
 import { disabledMeasurements } from '../analytics/events';
 import type { Measurements, MeasurementCause, EntrySource } from '../analytics/events';
 import {joinLeague,leagueEnabled,leagueUpdateDue} from '../meta/league';
+import {applyLeagueExamples,dailyLeagueOffer} from '../meta/leagueScoring';
 import { challengeUnlockWins } from '../content/rotation';
 import type { FreeTrack } from '../content/rotation';
 import { beginInterstitial, canRequestReward, createRewardRequest, settleInterstitial, settleReward } from '../platform/adState';
@@ -178,6 +179,7 @@ export class GameSession {
   }
   constructor(public state: Save, private readonly repository: SaveRepository, private readonly id:()=>string,private readonly now:()=>string=()=>new Date().toISOString(),public measurements:Measurements=disabledMeasurements) {}
   reviewProcess:string|undefined;
+  lastLeagueGain=0;
   private raceClock:{wall:number;monotonic:number}|undefined;
   lastRaceGain:RaceGain={stars:0,equations:[]};
   readonly raceSession=globalThis.crypto.randomUUID();
@@ -328,6 +330,7 @@ export class GameSession {
     if(abandonRace)forfeitRace(next,raceTime);
     refreshDay(next,timestamp);
     if(newDaily)refreshQuests(next);
+    const leagueGain=applyLeagueExamples(this.state,next,timestamp,raceEvent);
     next=settleCompletion(next,timestamp);
     raceAfterCompletion(this.state,next);
     const medal=leagueEnabled&&next.meta.screen==='league'?next.league?.history.at(-1):undefined;
@@ -337,6 +340,7 @@ export class GameSession {
     const before=this.state;
     this.state=await this.repository.commit(this.state,next);
     this.lastRaceGain=gain;
+    this.lastLeagueGain=leagueGain;
     if(this.reviewProcess&&(cause.type==='command'||cause.type==='help'&&cause.receipt.outcome==='applied')){
       this.reviewAction={attemptId:this.state.attempt.id,at:performance.now()};
     }
@@ -368,7 +372,7 @@ export class GameSession {
     const attempt = this.state.attempt;
     return prepareExplanation(getPuzzle(attempt.puzzleId),attempt);
   }
-  async help(kind:'explain'|'reveal', operationId:string, expectedRevision:number, plan:HintPlan|null, elapsed=0): Promise<HelpReceipt> {
+  async help(kind:'explain'|'reveal', operationId:string, expectedRevision:number, plan:HintPlan|null, elapsed=0,explainOnly=false): Promise<HelpReceipt> {
     const previous=this.state.helpReceipts[operationId]; if (previous) return previous;
     const quote=hintPayment(this.state.profile);this.measurements.helpRequested(this.state,kind,operationId,quote.costCoins,quote.costCredits,!!plan&&quote.missingCoins===0);
     const receipt=(outcome:HelpOutcome,costCoins=0,costCredits=0):HelpReceipt=>({outcome,kind,costCoins,costCredits});
@@ -381,12 +385,13 @@ export class GameSession {
       if (a.boardRevision!==expectedRevision) return await reject('stale_snapshot');
       if (!plan) return await reject('no_step');
       if (plan.attemptId!==a.id) return await reject('stale_snapshot');
+      if(explainOnly&&(kind!=='explain'||this.state.league?.active?.policy.version!=='league-lab-4'))return await reject('invalid_proof');
       if (plan.kind!==kind || plan.boardRevision!==a.boardRevision || plan.puzzleId!==p.puzzleId || kind==='explain' && !verifyExplanation(p,a,plan)) return await reject('invalid_proof');
       const layout=materializeHelp(p,a,plan); if (!layout) return await reject('invalid_proof');
       const {costCredits,costCoins,missingCoins}=hintPayment(this.state.profile);
       if (missingCoins > 0) return await reject('insufficient_resource');
       const next=structuredClone(this.state),result=receipt('applied',costCoins,costCredits);
-      next.attempt=applyHelpLayout(p,a,layout,operationId);next.profile.coins-=costCoins;next.profile.hintCredits-=costCredits;next.helpReceipts[operationId]=result;
+      next.attempt=applyHelpLayout(p,a,explainOnly?a:layout,operationId);next.profile.coins-=costCoins;next.profile.hintCredits-=costCredits;next.helpReceipts[operationId]=result;
       next.career.modes[a.mode][kind==='explain'?'explains':'reveals']++;if(a.mode==='endless')next.career.run!.assisted=true;
       await this.persist(next,elapsed,{type:'help',operation:operationId,receipt:result}); return result;
     } catch(error){this.measurements.helpError(this.state,kind,operationId);throw error;} finally { this.finishWrite(); }
@@ -428,7 +433,10 @@ export class GameSession {
       if(!this.canRestart(next))return false;
       const old=next.attempt, attempt=createAttempt(getPuzzle(old.puzzleId),this.id(),old.mode);
       const stats=next.career.modes[old.mode];stats.starts++;stats.restarts++;
-      if (old.dayKey) attempt.dayKey=old.dayKey;
+      if(old.dayKey){
+        attempt.dayKey=old.dayKey;
+        if(dailyLeagueOffer(next,old.dayKey))attempt.leagueDailyPromise=true;
+      }
       if(old.freeTierPolicy!==undefined){attempt.freeTierPolicy=old.freeTierPolicy;attempt.freeTierIndex=old.freeTierIndex!;}
       if (old.freeTrack) {
         attempt.freeTrack=old.freeTrack;
@@ -606,7 +614,10 @@ export class GameSession {
       if(!continuing)next.career.modes[offer.mode].starts++;
       if(replacing&&restartPlaying)next.career.modes[offer.mode].restarts++;
       next.attempt=structuredClone(target.attempt);next.result=structuredClone(target.result);next.attempt.userPaused=false;
-      if(offer.mode==='daily')next.attempt.dayKey=offer.dayKey!;
+      if(offer.mode==='daily'){
+        next.attempt.dayKey=offer.dayKey!;
+        if(dailyLeagueOffer(next,offer.dayKey!))next.attempt.leagueDailyPromise=true;
+      }
       if (track && assignment && !continuing) {
         next.attempt.freeTrack = track;
         next.attempt.freeIndex = assignment.index;

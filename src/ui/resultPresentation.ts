@@ -182,7 +182,8 @@ export class ResultPresentation {
     const gain=document.getElementById('result-league-gain'),place=document.getElementById('result-league-place');
     if($('result-league-open').hidden||!gain||!place)return;
     const ru=language==='ru',league=ru?'Лига':'League';
-    gain.textContent=settled&&r?.points?`${league} · +${r.points}`:league;
+    const points=r?.dailyBonus?r.equations:r?.points;
+    gain.textContent=settled&&points?`${league} · +${points}`:league;
     const at=settled?r?.toPlace:r?.fromPlace;
     const rise=settled&&at!==undefined&&r?.fromPlace!==undefined&&at<r.fromPlace;
     place.textContent=at===undefined?'':rise?(ru?`${r.fromPlace} → ${at} место`:`Places ${r.fromPlace} → ${at}`):ru?`${at} место`:`Place ${at}`;
