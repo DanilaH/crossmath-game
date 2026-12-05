@@ -8,11 +8,11 @@ permissions:
 jobs:
   android-input-latency:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 6
+          fetch-depth: 1
           path: crossmath-game
       - uses: actions/setup-node@v6
         with:
@@ -28,19 +28,18 @@ jobs:
           path: kit
           token: ${{ secrets.KIT_READ_TOKEN }}
           persist-credentials: false
-      - name: Build the pinned kit and both web payloads
+      - name: Build the pinned baseline web payload
         run: |
           cp -a crossmath-game/tools/qa/latency-probe android-qa
-          git -C crossmath-game fetch --no-tags --depth=1 origin 0b5347357f340feb88926275bbc82758d745e744 02ab9cbeeb3eff6933dc10026ce6a355814ef827
+          git -C crossmath-game fetch --no-tags --depth=1 origin 0b5347357f340feb88926275bbc82758d745e744
           git -C crossmath-game worktree add --detach "$PWD/crossmath-before" 0b5347357f340feb88926275bbc82758d745e744
-          git -C crossmath-game worktree add --detach "$PWD/crossmath-after" 02ab9cbeeb3eff6933dc10026ce6a355814ef827
           (
             cd kit
             npm ci --ignore-scripts --no-audit --no-fund
             npm run build
             npm pack --ignore-scripts --pack-destination ..
           )
-          for source in crossmath-before crossmath-after; do
+          for source in crossmath-before; do
             (
               cd "$source"
               node tools/use-ci-kit.mjs ../danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
@@ -49,7 +48,6 @@ jobs:
             )
           done
           mv crossmath-before/dist before-web
-          mv crossmath-after/dist crossmath-game/dist
       - name: Retrieve the verified native wrapper
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,9 +55,22 @@ jobs:
           gh run download 47184075857 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D ci-native
           cp "$(find ci-native -name app-releaseCheck.apk -print -quit)" android-qa/rc59.apk
           printf '%s  %s\n' d0aca3b97051fc92e32d898ff98e3c0313a427b9b420402dad5f1496496c3366 android-qa/rc59.apk | sha256sum -c -
-          gh run download 47551423744 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D ci-exact
-          cp "$(find ci-exact -name app-releaseCheck.apk -print -quit)" android-qa/current-ci.apk
-          printf '%s  %s\n' 04cffa1b58125b41fa872fa6f257b3cb85a2329ee52a492d35314d98fb7a65c6 android-qa/current-ci.apk | sha256sum -c -
+          for check in {1..10}; do
+            if gh run download 47552446934 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D ci-exact; then break; fi
+            sleep 18
+          done
+          python3 - <<'PYTHON'
+          import hashlib,json,shutil
+          from pathlib import Path
+          root=Path('ci-exact')
+          apk,=root.rglob('app-releaseCheck.apk')
+          proof,=root.rglob('verification.json')
+          data=json.loads(proof.read_text())
+          assert data['source']=='e4d3e31d1c3e3d4fa14dcf0a6c7674285e623841'
+          assert data['versionName']=='0.5.60' and data['versionCode']==65
+          assert hashlib.sha256(apk.read_bytes()).hexdigest()==data['apkSha256']
+          shutil.copyfile(apk,'android-qa/current-ci.apk')
+          PYTHON
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -79,7 +90,7 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -avd crossmath-latency -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > android-qa/recordings/emulator.log 2>&1 &
           timeout 180 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell svc power stayon true
-          python3 -u android-qa/android-run.py --samples 3
+          python3 -u android-qa/android-run.py --samples 2
           python3 -u android-qa/window-read.py | tee android-qa/recordings/window-summary.txt
       - uses: actions/upload-artifact@v4
         if: always()

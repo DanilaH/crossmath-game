@@ -65,7 +65,8 @@ if __name__=='__main__':
     print(adb('install','-r',qa/'fixture.apk'),flush=True)
     for n in range(args.samples):
         for variant in args.variants[::1 if n%2==0 else -1]:
-            print(adb('install','-r',qa/(variant+'.apk')),flush=True)
+            adb('uninstall',app,check=False)
+            print(adb('install',qa/(variant+'.apk')),flush=True)
             for case in args.cases:
                 baseline=record(variant,case,n)
                 if n==0:

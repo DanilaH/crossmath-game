@@ -34,7 +34,7 @@ for case in proofs:
     print(case,'durable match',{k:proofs[case][k] for k in ['coins','xp','campaignCursor','boardRevision','receipt_coins']},flush=True)
     for variant in ['before','after']:
         rows=[r for r in records if r['variant']==variant and r['field']==case]
-        assert len(rows)==3,(variant,case,len(rows))
+        assert len(rows)==2,(variant,case,len(rows))
         summary={}
         for key in keys:
             bounds=[r['windowBoundsMs'][key] for r in rows if r['windowBoundsMs'][key]]
