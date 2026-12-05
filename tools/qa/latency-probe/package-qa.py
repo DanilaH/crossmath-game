@@ -29,7 +29,7 @@ for name, web in [('before',root/'before-web'),('after',root/'crossmath-game/dis
 jar=qa/'android-36/android.jar'
 run('java','com.sun.tools.javac.Main','-source','8','-target','8','-classpath',jar,'-d',qa/'fixture-classes',qa/'SaveFixtureInstrumentation.java')
 run(sdk/'d8','--lib',jar,'--min-api','23','--output',qa/'fixture-dex',
-    qa/'fixture-classes/com/danilah/crossmath/qa/SaveFixtureInstrumentation.class')
+    *sorted((qa/'fixture-classes/com/danilah/crossmath/qa').glob('SaveFixtureInstrumentation*.class')))
 fixture=qa/'fixture-unsigned.apk'
 run(sdk/'aapt2','link','-I',jar,'--manifest',qa/'fixture-manifest.xml','--min-sdk-version','23',
     '--target-sdk-version','35','-A',qa/'fixture-assets','-o',fixture)

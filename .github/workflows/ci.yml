@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 5
+          fetch-depth: 6
           path: crossmath-game
       - uses: actions/setup-node@v6
         with:
@@ -59,7 +59,8 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Build disposable APKs and capture the Android display
+      - name: Build disposable APKs and sample Android window frames
+        shell: bash
         run: |
           mkdir -p android-qa/{fixture-classes,fixture-dex,recordings}
           sdkmanager 'build-tools;36.0.0' 'platforms;android-36' emulator 'system-images;android-35;google_apis_playstore;x86_64'
@@ -75,7 +76,7 @@ jobs:
           timeout 180 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell svc power stayon true
           python3 -u android-qa/android-run.py --samples 3
-          python3 -u android-qa/android-read.py | tee android-qa/recordings/frame-summary.txt
+          python3 -u android-qa/window-read.py | tee android-qa/recordings/window-summary.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

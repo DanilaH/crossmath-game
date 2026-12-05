@@ -4,10 +4,16 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.view.PixelCopy;
+import android.view.Window;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
@@ -38,6 +44,7 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
 
     @Override public void onStart() {
         Bundle result = new Bundle();
+        WindowSampler sampler = null;
         try {
             Context target = getTargetContext();
             File directory = new File(target.getNoBackupFilesDir(),"game-state-v1");
@@ -76,8 +83,11 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
             viewport.put("screenX",origin[0]).put("screenY",origin[1]);
             result.putString("viewport", viewport.toString());
             JSONArray moves = new JSONArray(asset(scenario+"-moves.json"));
-            android.util.Log.i("CrossmathLatency","READY "+scenario);
-            SystemClock.sleep(2500);
+            int[] windowOrigin = new int[2];
+            runOnMainSync(() -> web.getLocationInWindow(windowOrigin));
+            sampler = new WindowSampler(activity.getWindow(),windowOrigin,dpr);
+            sampler.start();
+            SystemClock.sleep(800);
             for (int i=0; i<moves.length(); i++) {
                 JSONArray move = moves.getJSONArray(i);
                 String cell = move.getString(0), token = move.getString(1);
@@ -91,6 +101,9 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
                 if (i+1<moves.length()) SystemClock.sleep(300);
             }
             await("Boolean(latencyProbe.next)");
+            long samplingDeadline=SystemClock.elapsedRealtime()+3500;
+            while(!sampler.complete()&&SystemClock.elapsedRealtime()<samplingDeadline)SystemClock.sleep(50);
+            result.putString("windowSamples",sampler.measurements().toString());
             result.putString("probe", js("latencyProbe"));
             result.putString("touches", touches.toString());
             result.putString("durable", durable(root).toString());
@@ -99,8 +112,78 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
         } catch (Throwable e) {
             result.putString("error", android.util.Log.getStackTraceString(e));
             finish(Activity.RESULT_CANCELED, result);
+        } finally {
+            if(sampler!=null)sampler.close();
         }
     }
+
+    private static final class WindowSampler {
+        private final int[] colors={0xffff00ff,0xff00ffff,0xffffff00,0xff00ff00,0xffff0000};
+        private final long[] lastMissing=new long[colors.length];
+        private final long[] firstSeen=new long[colors.length];
+        private final long[] lowerBound=new long[colors.length];
+        private final Window window;
+        private final Rect roi;
+        private final Bitmap pixels;
+        private final HandlerThread worker=new HandlerThread("CrossmathWindowSampler");
+        private Handler handler;
+        private volatile boolean stopped;
+        private int copies,errors;
+        WindowSampler(Window window,int[] origin,double density) {
+            this.window=window;
+            roi=new Rect(origin[0]+(int)Math.round(12*density),origin[1]+(int)Math.round(6*density),
+                origin[0]+(int)Math.round(72*density),origin[1]+(int)Math.round(18*density));
+            pixels=Bitmap.createBitmap(roi.width(),roi.height(),Bitmap.Config.ARGB_8888);
+        }
+        void start() {
+            worker.start();
+            handler=new Handler(worker.getLooper());
+            handler.post(this::sample);
+        }
+        void close() {
+            stopped=true;
+            worker.quitSafely();
+        }
+        private void sample() {
+            if(stopped)return;
+            final long started=SystemClock.elapsedRealtimeNanos();
+            PixelCopy.request(window,roi,pixels,status->{
+                long completed=SystemClock.elapsedRealtimeNanos();
+                collect(status,started,completed);
+                handler.postDelayed(this::sample,Math.max(0,16-(completed-started)/1000000));
+            },handler);
+        }
+        private synchronized void collect(int status,long started,long completed) {
+            if(status!=PixelCopy.SUCCESS){errors++;return;}
+            copies++;
+            for(int i=0;i<colors.length;i++){
+                if(firstSeen[i]!=0)continue;
+                int actual=pixels.getPixel((2*i+1)*pixels.getWidth()/(2*colors.length),pixels.getHeight()/2);
+                if(matches(actual,colors[i])){
+                    firstSeen[i]=completed;
+                    lowerBound[i]=lastMissing[i];
+                }else lastMissing[i]=started;
+            }
+        }
+        private static boolean matches(int pixel,int expected) {
+            return Math.abs((pixel>>16&255)-(expected>>16&255))<55
+                && Math.abs((pixel>>8&255)-(expected>>8&255))<55
+                && Math.abs((pixel&255)-(expected&255))<55;
+        }
+        synchronized boolean complete() {
+            for(long time:firstSeen)if(time==0)return false;
+            return true;
+        }
+        synchronized JSONObject measurements() throws Exception {
+            JSONArray bounds=new JSONArray();
+            for(int i=0;i<firstSeen.length;i++){
+                bounds.put(new JSONArray().put(lowerBound[i]).put(firstSeen[i]));
+            }
+            return new JSONObject().put("bounds",bounds).put("copies",copies).put("errors",errors)
+                .put("roi",new JSONArray().put(roi.left).put(roi.top).put(roi.right).put(roi.bottom));
+        }
+    }
+
     private WebView findWebView(View node) {
         if (node instanceof WebView) return (WebView)node;
         if (node instanceof ViewGroup) {

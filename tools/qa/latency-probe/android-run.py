@@ -29,40 +29,16 @@ def record(variant,case,n):
     basetag=traces/stem
     print(datetime.datetime.now().isoformat(),stem,flush=True)
     assert shell('pm','clear',app)=='Success'
-    adb('logcat','-c')
-    clip='/sdcard/crossmath-latency.mp4'
-    shell('rm','-f',clip)
-    install=subprocess.Popen(invoke(case),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
-    process=None
-    try:
-        until=time.monotonic()+90
-        while time.monotonic()<until and install.poll() is None:
-            logs=adb('logcat','-d','-s','CrossmathLatency:I','*:S')
-            if 'READY '+case in logs:
-                process=subprocess.Popen(['adb','shell','screenrecord','--time-limit','55','--bit-rate','1800000',clip],
-                                         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
-                break
-            time.sleep(.15)
-        out,_=install.communicate(timeout=110)
-        basetag.with_suffix('.txt').write_text(out)
-        result=extract(out)
-        basetag.with_suffix('.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
-        assert process is not None, 'Recording not armed'
-        for event in result['probe']['down']:
-            assert event[2:] == ['touch',True], event
-        assert len(result['touches'])==4
-        assert result['durable']['status']=='won' and len(result['durable']['placements'])==result['durable']['boardRevision']
-        assert len(result['probe']['visible'])==5
-    finally:
-        if process is not None:
-            pid=shell('pidof screenrecord',check=False)
-            if pid:
-                shell('kill','-INT',pid,check=False)
-            output,_=process.communicate(timeout=35)
-            basetag.with_suffix('.recorder.txt').write_text(output)
-            print(adb('pull',clip,basetag.with_suffix('.mp4')),flush=True)
-        if install.poll() is None:
-            install.kill()
+    out=adb(*invoke(case)[1:],timeout=80)
+    basetag.with_suffix('.txt').write_text(out)
+    result=extract(out)
+    basetag.with_suffix('.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
+    for event in result['probe']['down']:
+        assert event[2:] == ['touch',True], event
+    assert len(result['touches'])==4
+    assert result['durable']['status']=='won' and len(result['durable']['placements'])==result['durable']['boardRevision']
+    assert len(result['probe']['visible'])==5
+    assert all(a and b for a,b in result['windowSamples']['bounds']), result['windowSamples']
     return result
 
 if __name__=='__main__':
