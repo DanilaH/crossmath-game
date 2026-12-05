@@ -230,6 +230,14 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
         for (String key:new String[]{"quests","slotReceipts","setReceipts","contributedIds"}) result.put(key,meta.opt(key));
         JSONObject receipt=state.optJSONObject("result");
         if(receipt!=null)for(String key:new String[]{"id","coins","xp","taskCoins","setCoins","dailyCoins","tier","mode","puzzleId"})result.put("receipt_"+key,receipt.opt(key));
+        JSONObject league=state.optJSONObject("league"),week=league==null?null:league.optJSONObject("active");
+        if (week!=null) {
+            result.put("league_id",week.get("id"));
+            result.put("league_policy",week.getJSONObject("policy").get("version"));
+            result.put("league_contributions",week.get("contributions"));
+            result.put("league_plan_hash",week.get("planHash"));
+            result.put("league_archived_weeks",league.getJSONArray("history").length());
+        }
         JSONObject race=meta.optJSONObject("starRace");
         JSONObject resultReceipt=race==null?null:race.optJSONObject("last");
         if(resultReceipt!=null)for(String key:new String[]{"id","scores","prize","place","reason"})result.put("race_"+key,resultReceipt.opt(key));

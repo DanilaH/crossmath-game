@@ -1,12 +1,12 @@
-name: Crossmath Star Race Android acceptance
+name: Crossmath native upgrade from Star Race to League
 on:
   push:
-    branches: [qa/star-race-0.5.61]
+    branches: [qa/league-upgrade-0.5.62]
 permissions:
   contents: read
   actions: read
 jobs:
-  android-touch-and-finish:
+  android-league-upgrade:
     runs-on: ubuntu-24.04
     timeout-minutes: 21
     steps:
@@ -25,17 +25,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp -a crossmath-game/tools/qa/latency-probe android-qa
-          gh run download 47552446934 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D previous-ci
+          gh run download 47562530214 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D previous-ci
           for check in {1..20}; do
-            if gh run download 47562530214 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D current-ci; then break; fi
+            if gh run download 47568882252 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D current-ci; then break; fi
             sleep 15
           done
           python3 - <<'PY'
           import hashlib,json,shutil
           from pathlib import Path
           for folder,source,version in [
-              ('previous-ci','e4d3e31d1c3e3d4fa14dcf0a6c7674285e623841',65),
-              ('current-ci','dff9b6a4dd6e76d3cd9d2eb12db8e31c36c35995',66),
+              ('previous-ci','dff9b6a4dd6e76d3cd9d2eb12db8e31c36c35995',66),
+              ('current-ci','bdd1d5badf7dfae41816261358984f10494e74fe',67),
           ]:
               apk,=Path(folder).rglob('app-releaseCheck.apk')
               manifest,=Path(folder).rglob('verification.json')
@@ -45,7 +45,7 @@ jobs:
               print(source,proof['apkSha256'])
               shutil.copyfile(apk,Path('android-qa')/(folder+'.apk'))
           PY
-      - name: Sample Android frames and record joint finish
+      - name: Commit a v3 receipt on 0.5.61 and update without clearing data
         shell: bash
         run: |
           mkdir -p android-qa/{fixture-classes,fixture-dex,recordings}
@@ -61,10 +61,9 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -avd crossmath-star-race -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > android-qa/recordings/emulator.log 2>&1 &
           timeout 180 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell svc power stayon true
-          python3 -u android-qa/android-run.py --samples 2
-          python3 -u android-qa/window-read.py | tee android-qa/recordings/window-summary.txt
+          python3 -u android-qa/run-league-upgrade.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: crossmath-star-race-android
+          name: crossmath-league-upgrade-exact-apks
           path: android-qa/recordings/
