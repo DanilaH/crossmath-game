@@ -109,7 +109,10 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
             result.putString("probe", js("latencyProbe"));
             result.putString("touches", touches.toString());
             result.putString("durable", durable(root).toString());
-            SystemClock.sleep(1000);
+            if ("true".equals(args.getString("capture"))) {
+                await("document.querySelector('#result').dataset.stage==='settled' && !document.querySelector('#result-race-podium').hidden");
+                SystemClock.sleep(2400);
+            }
             finish(Activity.RESULT_OK,result);
         } catch (Throwable e) {
             result.putString("error", android.util.Log.getStackTraceString(e));

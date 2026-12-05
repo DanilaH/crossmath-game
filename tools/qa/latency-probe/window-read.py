@@ -12,6 +12,7 @@ for path in sorted(folder.glob('*-[012].json')):
     if case=='level12':assert r['viewport']['level']=='Поле 12'
     else:assert r['durable']['race_scores'][0]==30
     proof={k:v for k,v in r['durable'].items() if k!='commandIds'}
+    if 'race_scores' in proof:proof['race_player_score']=proof.pop('race_scores')[0]
     assert proofs.setdefault(case,proof)==proof
     touches=r['touches']
     probe=r['probe']

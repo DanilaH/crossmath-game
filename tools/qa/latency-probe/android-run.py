@@ -29,7 +29,9 @@ def record(variant,case,n):
     basetag=traces/stem
     print(datetime.datetime.now().isoformat(),stem,flush=True)
     assert shell('pm','clear',app)=='Success'
-    out=adb(*invoke(case)[1:],timeout=80)
+    command=invoke(case)
+    if variant=='video':command[-1:-1]=['-e','capture','true']
+    out=adb(*command[1:],timeout=90)
     basetag.with_suffix('.txt').write_text(out)
     result=extract(out)
     basetag.with_suffix('.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
