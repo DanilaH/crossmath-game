@@ -33,7 +33,7 @@ type Target=Source|{kind:'return';id:string};
 interface DragGeometry {
   watched: readonly {node:HTMLElement;rect:Rect}[];
   usable:Rect; screen:Rect; board:Rect|null; tray:Rect|null;
-  grid:Rect; pitch:number; hit:number;
+  grid:Rect; pitch:number; hit:number; face:number;
   targets?: {cells:readonly DragCell[];blocked:readonly Rect[]};
 }
 interface Gesture {
@@ -51,6 +51,7 @@ export class BoardView {
   private puzzle!:Puzzle;private attempt!:Attempt;private selected:Source|null=null;private gesture:Gesture|null=null;
   private readonly sortMotion=new OwnedDomMotion();
   private readonly motion=new OwnedDomMotion();private readonly cells=new Map<number,HTMLElement>();private signs:HTMLElement[][]=[];
+  private signPoints:Point[]=[];
   private readonly cellEquations=new Map<number,number[]>();
   private equationLines: HTMLElement[] = [];
   private readonly solvedMotion=new OwnedDomMotion();
@@ -486,6 +487,7 @@ export class BoardView {
     this.paintedSelection=undefined;
     this.cellEquations.clear();
     this.signs = [];
+    this.signPoints = [];
     this.equationLines = [];
 
     const squares = new Map<string, [number, number]>();
@@ -539,6 +541,7 @@ export class BoardView {
       for (let i = 0; i < 2; i++) {
         const a = nodes[i]!, b = nodes[i + 1]!;
         const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+        this.signPoints.push({x,y});
         const sign = this.part('span', 'op', x, y);
         sign.textContent = i === 0 ? operatorGlyph[eq.op] : '=';
         if(i===1)sign.dataset.equalsAxis=line.dataset.axis!;
@@ -784,29 +787,36 @@ export class BoardView {
     const viewport=this.visibleBounds(),usable=clipRect(area,viewport),screenClip=clipRect(view,viewport);
     if(!usable||!screenClip)return null;
     const clippedScroll=clipRect(scroll,usable),board=clippedScroll&&clipRect(grid,clippedScroll);
-    return {watched,usable,screen:screenClip,board,grid,tray:clipRect(tray,viewport),
-      pitch:parseFloat(this.board.style.getPropertyValue('--step')),hit:parseFloat(this.board.style.getPropertyValue('--hit'))};
+    const pitch=parseFloat(this.board.style.getPropertyValue('--step'));
+    const hit=parseFloat(this.board.style.getPropertyValue('--hit'));
+    const face=pitch-(this.board.classList.contains('is-packed')?2:4);
+    return {watched,usable,screen:screenClip,board,grid,tray:clipRect(tray,viewport),pitch,hit,face};
   }
-  private measureDragTargets(board:Rect): NonNullable<DragGeometry['targets']> {
+  private dragTargets({grid,pitch,hit,face}:DragGeometry,board:Rect): NonNullable<DragGeometry['targets']> {
     const cells:DragCell[]=[],blocked:Rect[]=[];
-    for(const [id,node] of this.cells){
-      const rect=clipRect(node.getBoundingClientRect(),board);
+    // Use the resting squares from the same grid as .part. A moving face must
+    // not change its hit target or make pointermove synchronously lay out the DOM.
+    const square=(x:number,y:number,size:number)=>{
+      const half=size/2,cx=grid.left+x*pitch+hit/2,cy=grid.top+y*pitch+hit/2;
+      return clipRect({left:cx-half,top:cy-half,right:cx+half,bottom:cy+half},board);
+    };
+    for(const {id,x,y,given} of this.puzzle.cells){
+      const fixed=given!==undefined,rect=square(x,y,fixed?face:hit);
       if(!rect)continue;
-      if(node.dataset.cell===undefined)blocked.push(rect);
-      else cells.push({id,rect,enabled:!(node as HTMLButtonElement).disabled});
+      if(fixed)blocked.push(rect);
+      else cells.push({id,rect,enabled:!(this.cells.get(id) as HTMLButtonElement).disabled});
     }
-    for(const signs of this.signs)for(const sign of signs){
-      const rect=clipRect(sign.getBoundingClientRect(),board);
+    for(const {x,y} of this.signPoints){
+      const rect=square(x,y,pitch*.65);
       if(rect)blocked.push(rect);
     }
     return {cells,blocked};
   }
   private pickup(start:Point,geometry:DragGeometry):TrayPickup|null{
-    const {board,grid,usable,tray,pitch,hit}=geometry;
+    const {board,grid,usable,tray,pitch,hit,face:size}=geometry;
     if(!board||!tray)return null;
     // The resting faces share the grid pitch. A landing animation on one face
     // must not change the position or size of the next pickup.
-    const size=pitch-(this.board.classList.contains('is-packed')?2:4);
     const half=size/2;
     let lowest=-Infinity;
     for(const {x,y} of this.puzzle.cells){
@@ -832,7 +842,7 @@ export class BoardView {
     const previous=g.target;
     g.target=undefined;
     if(board&&(held!==undefined||contains(board,center))){
-      const {cells,blocked}=g.geometry.targets??=this.measureDragTargets(board);
+      const {cells,blocked}=g.geometry.targets??=this.dragTargets(g.geometry,board);
       g.target=resolveDragTarget(center,cells,blocked,pitch,previous,held);
     }
     return g.target===undefined?null:{kind:'cell',id:String(g.target)};
