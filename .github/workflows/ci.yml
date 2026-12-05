@@ -146,6 +146,9 @@ jobs:
               wait("^Поле 241$", 45)
           '''
           updated=script.replace(original, replacement)
+          offline='    for radio in ("wifi", "data"):\n        shell("svc", radio, "disable")\n'
+          assert updated.count(offline)==1
+          updated=updated.replace(offline,'').replace('"network": "offline"','"network": "online"')
           compile(updated, str(source), 'exec')
           Path('tools/rc62-continue-with-demo.py').write_text(updated)
           PY
@@ -172,8 +175,8 @@ jobs:
           assert report['status']=='PASS'
           evidence=report['rc62Upgrade']
           assert evidence['continued']==evidence['reloaded'] and evidence['prior']==evidence['upgraded']
-          if evidence['interstitialShown']:
-              assert evidence['interstitialDismissed']
+          assert evidence['interstitialShown'], 'No SDK interstitial was observed'
+          assert evidence['interstitialDismissed']
           PY
       - uses: actions/upload-artifact@v4
         if: always()
