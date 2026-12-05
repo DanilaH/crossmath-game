@@ -15,6 +15,11 @@ def sign(src,dest):
         '--key-pass','pass:android','--v4-signing-enabled','false','--out',dest,aligned)
     aligned.unlink()
 for name, web in [('before',root/'before-web'),('after',root/'crossmath-game/dist')]:
+    if name=='after':
+        run(sdk/'apksigner','sign','--ks',key,'--ks-key-alias','androiddebugkey','--ks-pass','pass:android',
+            '--key-pass','pass:android','--v4-signing-enabled','false','--out',qa/'after.apk',qa/'current-ci.apk')
+        run('python3',root/'crossmath-game/tools/p4-apk-parity.py',qa/'current-ci.apk',qa/'after.apk')
+        continue
     unsigned=qa/'unsigned.tmp.apk'
     with zipfile.ZipFile(qa/'rc59.apk') as base, zipfile.ZipFile(unsigned,'w') as patched:
         for entry in base.infolist():

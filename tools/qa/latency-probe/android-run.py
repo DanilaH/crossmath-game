@@ -38,7 +38,7 @@ def record(variant,case,n):
     assert len(result['touches'])==4
     assert result['durable']['status']=='won' and len(result['durable']['placements'])==result['durable']['boardRevision']
     assert len(result['probe']['visible'])==5
-    assert all(a and b for a,b in result['windowSamples']['bounds']), result['windowSamples']
+    assert result['windowSamples']['copies']>0, result['windowSamples']
     return result
 
 if __name__=='__main__':

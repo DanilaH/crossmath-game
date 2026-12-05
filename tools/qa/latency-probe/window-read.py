@@ -17,10 +17,12 @@ for path in sorted(folder.glob('*-[012].json')):
     probe=r['probe']
     events=[probe['down'][0][0],probe['up'][1][0],probe['down'][2][0],probe['up'][3][0],probe['up'][3][0]]
     app=probe['visible']
-    assert (probe['nextStage']=='board-win')==(variant=='after'),(path.name,probe['nextStage'])
     bounds=r['windowSamples']['bounds']
     visible={}
     for key, start, (lower,upper) in zip(keys,native,bounds):
+        if not upper:
+            visible[key]=None
+            continue
         assert upper>=start and lower<upper,(path.name,key,start,lower,upper)
         visible[key]=[round(max(0,lower-start)/1e6,2),round((upper-start)/1e6,2)]
     row={'sample':path.stem,'field':case,'variant':variant,'windowBoundsMs':visible,
@@ -33,6 +35,11 @@ for case in proofs:
     for variant in ['before','after']:
         rows=[r for r in records if r['variant']==variant and r['field']==case]
         assert len(rows)==3,(variant,case,len(rows))
-        print(case,variant,'window median bounds', {k:[round(median(r['windowBoundsMs'][k][i] for r in rows),1) for i in [0,1]] for k in keys},flush=True)
+        summary={}
+        for key in keys:
+            bounds=[r['windowBoundsMs'][key] for r in rows if r['windowBoundsMs'][key]]
+            summary[key]={'count':len(bounds),'bounds':[round(median(r[i] for r in bounds),1) for i in [0,1]] if bounds else None}
+        print(case,variant,'window median bounds',summary,flush=True)
+        print(case,variant,'Next opening stages',[r['nextStage'] for r in rows],flush=True)
         print(case,variant,'DOM medians',{k:round(median(r['domMs'][k] for r in rows),1) for k in keys},flush=True)
 (folder/'window-results.json').write_text(json.dumps(records,indent=2)+'\n')

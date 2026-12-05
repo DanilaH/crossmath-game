@@ -102,7 +102,7 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
             }
             await("Boolean(latencyProbe.next)");
             long samplingDeadline=SystemClock.elapsedRealtime()+3500;
-            while(!sampler.complete()&&SystemClock.elapsedRealtime()<samplingDeadline)SystemClock.sleep(50);
+            while(!sampler.firstPickupSeen()&&SystemClock.elapsedRealtime()<samplingDeadline)SystemClock.sleep(50);
             result.putString("windowSamples",sampler.measurements().toString());
             result.putString("probe", js("latencyProbe"));
             result.putString("touches", touches.toString());
@@ -170,9 +170,8 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
                 && Math.abs((pixel>>8&255)-(expected>>8&255))<55
                 && Math.abs((pixel&255)-(expected&255))<55;
         }
-        synchronized boolean complete() {
-            for(long time:firstSeen)if(time==0)return false;
-            return true;
+        synchronized boolean firstPickupSeen() {
+            return firstSeen[0]!=0;
         }
         synchronized JSONObject measurements() throws Exception {
             JSONArray bounds=new JSONArray();

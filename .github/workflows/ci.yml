@@ -57,6 +57,9 @@ jobs:
           gh run download 47184075857 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D ci-native
           cp "$(find ci-native -name app-releaseCheck.apk -print -quit)" android-qa/rc59.apk
           printf '%s  %s\n' d0aca3b97051fc92e32d898ff98e3c0313a427b9b420402dad5f1496496c3366 android-qa/rc59.apk | sha256sum -c -
+          gh run download 47551423744 -R DanilaH/crossmath-game -n crossmath-build-check-EPHEMERAL-NOT-UPDATE -D ci-exact
+          cp "$(find ci-exact -name app-releaseCheck.apk -print -quit)" android-qa/current-ci.apk
+          printf '%s  %s\n' 04cffa1b58125b41fa872fa6f257b3cb85a2329ee52a492d35314d98fb7a65c6 android-qa/current-ci.apk | sha256sum -c -
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
