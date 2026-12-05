@@ -166,8 +166,16 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
         touches.put(new JSONObject().put("x",x).put("y",y).put("downNs",start).put("upNs",end));
     }
     private void inject(long down,long time,int action,float x,float y) {
-        MotionEvent event=MotionEvent.obtain(down,time,action,x,y,0);
-        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        MotionEvent.PointerProperties finger=new MotionEvent.PointerProperties();
+        finger.id=0;
+        finger.toolType=MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords coordinates=new MotionEvent.PointerCoords();
+        coordinates.x=x;
+        coordinates.y=y;
+        coordinates.pressure=action==MotionEvent.ACTION_UP?0:1;
+        coordinates.size=.07f;
+        MotionEvent event=MotionEvent.obtain(down,time,action,1,new MotionEvent.PointerProperties[]{finger},
+            new MotionEvent.PointerCoords[]{coordinates},0,0,1,1,0,0,InputDevice.SOURCE_TOUCHSCREEN,0);
         sendPointerSync(event);
         event.recycle();
     }

@@ -46,13 +46,13 @@ def record(variant,case,n):
         out,_=install.communicate(timeout=110)
         basetag.with_suffix('.txt').write_text(out)
         result=extract(out)
+        basetag.with_suffix('.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
         assert process is not None, 'Recording not armed'
         for event in result['probe']['down']:
             assert event[2:] == ['touch',True], event
         assert len(result['touches'])==4
         assert result['durable']['status']=='won' and len(result['durable']['placements'])==result['durable']['boardRevision']
         assert len(result['probe']['visible'])==5
-        basetag.with_suffix('.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
     finally:
         if process is not None:
             pid=shell('pidof screenrecord',check=False)

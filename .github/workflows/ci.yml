@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 3
+          fetch-depth: 5
           path: crossmath-game
       - uses: actions/setup-node@v6
         with:
@@ -32,21 +32,23 @@ jobs:
         run: |
           cp -a crossmath-game/tools/qa/latency-probe android-qa
           git -C crossmath-game worktree add --detach "$PWD/crossmath-before" e2bc89e9a3f9b4fa3ac98bb67c8d6ae15984d826
+          git -C crossmath-game worktree add --detach "$PWD/crossmath-after" 0b5347357f340feb88926275bbc82758d745e744
           (
             cd kit
             npm ci --ignore-scripts --no-audit --no-fund
             npm run build
             npm pack --ignore-scripts --pack-destination ..
           )
-          for source in crossmath-before crossmath-game; do
+          for source in crossmath-before crossmath-after; do
             (
               cd "$source"
               node tools/use-ci-kit.mjs ../danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
               npm install --ignore-scripts --no-audit --no-fund
-              npm run build:rc
+              GITHUB_SHA="$(git rev-parse HEAD)" npm run build:rc
             )
           done
           mv crossmath-before/dist before-web
+          mv crossmath-after/dist crossmath-game/dist
       - name: Retrieve the verified native wrapper
         env:
           GH_TOKEN: ${{ github.token }}
