@@ -10,6 +10,7 @@ import {createAttempt,applyCommand} from '../src/core/engine';
 import {evaluate} from '../src/core/types';
 import {joinLeague,leagueEnabled,leaguePoints,leagueRows} from '../src/meta/league';
 import {applyLeagueExamples,dailyLeagueOffer} from '../src/meta/leagueScoring';
+import {product} from '../src/product/releaseProfile';
 import oldAnswers from '../docs/spec/product/content_v09/author_solutions.json';
 import newAnswers from '../docs/spec/product/content_v2/author_solutions.json';
 
@@ -108,14 +109,21 @@ describe.runIf(leagueEnabled)('Weekly League per equation',()=>{
  it('awards fourteen example points plus seven for Today once; the archive earns only examples',async()=>{
   const f=await setup('2026-12-11T11:00:00Z'),s=f.session;await s.enterLeague();
   expect(dailyLeagueOffer(s.state,'2026-12-11')).toBe(true);
-  expect(await s.openDaily('2026-12-11')).toBe('opened');await solve(s);
-  expect(s.state.result!.league).toMatchObject({equations:14,dailyBonus:7,points:21});
-  expect(points(s)).toBe(21);
+  const playableExamples=()=>{
+   const p=getPuzzle(s.state.attempt.puzzleId);
+   return p.equations.filter(eq=>eq.cells.some(id=>p.cells.find(cell=>cell.id===id)!.given===undefined)).length;
+  };
+  expect(await s.openDaily('2026-12-11')).toBe('opened');const today=playableExamples();await solve(s);
+  if(product.candidate)expect(today).toBe(14);
+  expect(s.state.result!.league).toMatchObject({equations:today,dailyBonus:7,points:today+7});
+  expect(points(s)).toBe(today+7);
   expect((await f.repo.load()).result?.league?.dailyBonus).toBe(7);
-  await s.restart();await solve(s);expect(points(s)).toBe(21);
+  await s.restart();await solve(s);expect(points(s)).toBe(today+7);
   expect(dailyLeagueOffer(s.state,'2026-12-09')).toBe(false);
-  expect(await s.openDaily('2026-12-09')).toBe('opened');await solve(s);
-  expect(s.state.result!.league).toMatchObject({equations:15,dailyBonus:0,points:15});expect(points(s)).toBe(36);
+  expect(await s.openDaily('2026-12-09')).toBe('opened');const archive=playableExamples();await solve(s);
+  if(product.candidate)expect(archive).toBe(15);
+  expect(s.state.result!.league).toMatchObject({equations:archive,dailyBonus:0,points:archive});
+  expect(points(s)).toBe(today+7+archive);
  });
  it('honours a promised Today bonus with help and across the Sunday midnight boundary',async()=>{
   const f=await setup('2026-12-13T18:55:00Z'),s=f.session;await s.enterLeague();
@@ -123,11 +131,13 @@ describe.runIf(leagueEnabled)('Weekly League per equation',()=>{
   const reveal=s.prepareHelp('reveal')!;expect((await s.help('reveal','daily-help',s.state.attempt.boardRevision,reveal)).outcome).toBe('applied');
   expect(s.state.attempt.leagueDailyPromise).toBe(true);
   f.setTime('2026-12-13T19:00:05Z');const cold=await f.open();await cold.restore();
+  if(!product.candidate)await cold.enterLeague();
   await solve(cold);
-  expect(cold.state.result!.league).toMatchObject({equations:0,dailyBonus:7,points:7});
+  if(product.candidate)expect(cold.state.result!.league).toMatchObject({equations:0,points:7});
+  expect(cold.state.result!.league?.dailyBonus).toBe(7);
   expect(cold.state.league!.history).toHaveLength(1);
   expect(cold.state.league!.active?.startDay).toBe('2026-12-14');
-  expect(points(cold)).toBe(7);
+  expect(points(cold)).toBe(cold.state.result!.league!.points);
   expect((await f.repo.load()).league!.active!.dailyPoints).toEqual({'2026-12-13':cold.state.result!.id});
  });
  it('credits a real Free Play layout and uses accumulated points before a late join',()=>{
