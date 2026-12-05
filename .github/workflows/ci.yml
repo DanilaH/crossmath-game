@@ -31,8 +31,9 @@ jobs:
       - name: Build the pinned kit and both web payloads
         run: |
           cp -a crossmath-game/tools/qa/latency-probe android-qa
-          git -C crossmath-game worktree add --detach "$PWD/crossmath-before" e2bc89e9a3f9b4fa3ac98bb67c8d6ae15984d826
-          git -C crossmath-game worktree add --detach "$PWD/crossmath-after" 0b5347357f340feb88926275bbc82758d745e744
+          git -C crossmath-game fetch --no-tags --depth=1 origin 0b5347357f340feb88926275bbc82758d745e744 02ab9cbeeb3eff6933dc10026ce6a355814ef827
+          git -C crossmath-game worktree add --detach "$PWD/crossmath-before" 0b5347357f340feb88926275bbc82758d745e744
+          git -C crossmath-game worktree add --detach "$PWD/crossmath-after" 02ab9cbeeb3eff6933dc10026ce6a355814ef827
           (
             cd kit
             npm ci --ignore-scripts --no-audit --no-fund

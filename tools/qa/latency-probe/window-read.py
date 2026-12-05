@@ -17,6 +17,7 @@ for path in sorted(folder.glob('*-[012].json')):
     probe=r['probe']
     events=[probe['down'][0][0],probe['up'][1][0],probe['down'][2][0],probe['up'][3][0],probe['up'][3][0]]
     app=probe['visible']
+    assert (probe['nextStage']=='board-win')==(variant=='after'),(path.name,probe['nextStage'])
     bounds=r['windowSamples']['bounds']
     visible={}
     for key, start, (lower,upper) in zip(keys,native,bounds):
@@ -24,7 +25,7 @@ for path in sorted(folder.glob('*-[012].json')):
         visible[key]=[round(max(0,lower-start)/1e6,2),round((upper-start)/1e6,2)]
     row={'sample':path.stem,'field':case,'variant':variant,'windowBoundsMs':visible,
         'domMs':{key:round(app[str(i)]-events[i],2) for i,key in enumerate(keys)},
-        'copies':r['windowSamples']['copies'],'errors':r['windowSamples']['errors']}
+        'nextStage':probe['nextStage'],'copies':r['windowSamples']['copies'],'errors':r['windowSamples']['errors']}
     records.append(row)
     print(row,flush=True)
 for case in proofs:

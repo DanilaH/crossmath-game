@@ -47,9 +47,10 @@
     if (!ghost.hidden && probe.index >= 0) stamp(2 * probe.index);
   }).observe(ghost, {attributes:true,attributeFilter:['hidden']});
   const watchNext = () => {
-    if (!result.hidden && result.dataset.stage && result.dataset.stage !== 'board-win' && point('#next')) {
+    if (!result.hidden && result.dataset.stage && point('#next')) {
       stamp(4);
       probe.next = now();
+      probe.nextStage = result.dataset.stage;
       return;
     }
     requestAnimationFrame(watchNext);
