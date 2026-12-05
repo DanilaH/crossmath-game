@@ -1,3 +1,4 @@
+import shapeIndex from './staticBoardShapes.json';
 import additionalRaw from './additionalBoards.json';
 import expansionRaw from './expansionBoards.json';
 import tunedBoards from '../../docs/spec/product/content_v2/boards.json';
@@ -45,6 +46,11 @@ if(additionalBoards.length!==90||new Set(additionalBoards.map(p=>p.puzzleId)).si
 export const expansionBoards:readonly Puzzle[]=deepFreeze(expansionRaw.map(parsePuzzle));
 const byId = new Map([...boards,...referenceBoards,...additionalBoards,...expansionBoards].map(puzzle => [puzzle.puzzleId, puzzle]));
 if(expansionBoards.length!==700||expansionBoards.some(p=>p.contentVersion!==4||p.bucket==='daily')||byId.size!==1305)throw Error('Incomplete expansion bank');
+const shapeIds: Readonly<Record<string,number>> = shapeIndex.ids;
+export function staticBoardShape(puzzle: Puzzle): string | undefined {
+  // Only the immutable catalog object may use the offline key.
+  return byId.get(puzzle.puzzleId) === puzzle ? shapeIndex.keys[shapeIds[puzzle.puzzleId]!] : undefined;
+}
 const latestCampaign = deepFreeze(tunedCampaign);
 export const campaignSequence = (version: ContentVersion): readonly string[] => version === 'content-v2' ? latestCampaign : routes.campaignSequence;
 export const freeTrackPuzzle = (track: FreeTrack, index: number): Puzzle => trackPuzzle(track, index);

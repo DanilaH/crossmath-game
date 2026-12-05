@@ -275,6 +275,51 @@ try{
   assert.equal(await page.locator('#race-dialog').evaluate(node=>node.open),false);
   checks.push({scene:'race-cancel',board:(await save(page)).attempt.puzzleId});
  }finally{await context.close();}
+ {
+  const {page,context}=await episode(browser,web.url,winSeed,{width:390,height:844,protocol:4,config:{offline:true},now});
+  try {
+   const before=await save(page);
+   const cell='#board [data-cell="'+blanks[1].id+'"]';
+   await tap(page,'[data-token="t'+lastToken+'"]');
+   await page.evaluate(()=>{
+    const original=window.Capacitor.nativePromise;
+    window.Capacitor.nativePromise=(plugin,method,args)=>{
+     if(plugin!=='GameStorage'||method!=='compareAndSet')return original(plugin,method,args);
+     return new Promise((_,reject)=>{
+      window.rejectPlacement=()=>{
+       window.Capacitor.nativePromise=original;
+       reject(Error('Unconfirmed final placement'));
+      };
+     });
+    };
+   });
+   await page.locator(cell).tap();
+   await page.waitForFunction(()=>typeof window.rejectPlacement==='function');
+   assert.equal(await page.locator(cell).evaluate(node=>node.classList.contains('pending-placement')),true);
+   assert.equal(await page.locator(cell).evaluate(node=>node.classList.contains('placed')),false);
+   assert.equal(await page.locator('#result').isHidden(),true);
+   assert.equal(await page.locator('#help').isDisabled(),true);
+   assert.deepEqual(await save(page),before);
+   await page.evaluate(()=>window.rejectPlacement());
+   await page.locator('#save-error').waitFor();
+   assert.equal(await page.locator(cell).evaluate(node=>node.classList.contains('pending-placement')),false);
+   assert.equal(await page.locator('#result').isHidden(),true);
+   assert.deepEqual(await save(page),before);
+   await tap(page,'#retry');
+   await page.locator('#next').waitFor();
+   const confirmed=await save(page);
+   assert.equal(confirmed.attempt.boardRevision,before.attempt.boardRevision+1);
+   assert.equal(confirmed.result.id,'win:'+before.attempt.id);
+   assert.equal(confirmed.profile.coins,before.profile.coins+confirmed.result.coins);
+   await page.reload();
+   await ready(page);
+   const restored=await save(page);
+   assert.deepEqual(restored.result,confirmed.result);
+   assert.equal(restored.profile.coins,confirmed.profile.coins);
+   assert.equal(restored.profile.xp,confirmed.profile.xp);
+   checks.push({scene:'final-placement-write-failure',recovered:true,paidOnce:true});
+  }finally{await context.close();}
+ }
  await writeFile(out+'/measurements.json',JSON.stringify({rows,checks},null,2));
  console.log('RC62 Feel and UX PASS · '+rows.length+' wins · '+checks.length+' checks');
 }finally{await browser.close();web.close();await vite.close();}

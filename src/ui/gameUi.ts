@@ -639,7 +639,7 @@ export class GameUi {
     if(this.busy||this.board.hasGesture||!this.ready||this.saveFailed||this.elapsed<=0||this.session.state.attempt.status!=='playing')return;
     this.run(async time=>({committed:await this.session.checkpoint(time)}),undefined,undefined,false,'checkpoint');
   }
-  private run(operation:(elapsed:number)=>Promise<{committed:boolean}>,after:()=>void=()=>{},onFailure?:(error:unknown)=>void,userIntent=true,background?:'checkpoint'|'calendar'):void{
+  private run(operation:(elapsed:number)=>Promise<{committed:boolean}>,after:()=>void=()=>{},onFailure?:(error:unknown)=>void,userIntent=true,background?:'checkpoint'|'calendar',placementCell?:number):void{
     if(this.busy||this.session.writing||this.activityReasons.some(reason=>reason==='review'||reason==='notification-permission'))return;
     const acknowledge=userIntent?this.buttonFeel.defer():undefined;
     const recovering=this.saveFailed;
@@ -647,13 +647,14 @@ export class GameUi {
     this.tick();const time=this.elapsed,before=this.session.state;
     this.busy=true;
     if(!background){
-      if(this.board.hasPendingDrop){
+      if(placementCell!==undefined||this.board.hasPendingDrop){
+        if(placementCell!==undefined)this.board.beginPlacement(placementCell);
         for(const id of ['home','pause','help','undo','sort','return','submit','play-goals']){
           $<HTMLButtonElement>(id).disabled=true;
         }
       }else this.render();
     }
-    this.retryAction=()=>this.run(operation,after,onFailure,userIntent,background);
+    this.retryAction=()=>this.run(operation,after,onFailure,userIntent,background,placementCell);
     void operation(time).then(result=>{
       if(result.committed){
         if(background!=='calendar')this.elapsed=Math.max(0,this.elapsed-time);
@@ -671,6 +672,7 @@ export class GameUi {
       this.blocker('modal',false);this.blocker('user',false);
       $('save-error-text').textContent=this.t("Не удалось подтвердить запись. Сохранённые данные сохранены. Повторите действие или восстановите сохранение перед продолжением.", "The save could not be confirmed. Retry the action or reload your saved game.");$('save-error').hidden=false;$('save-error').scrollIntoView({block:'nearest'});
     }).finally(()=>{
+      if(placementCell!==undefined)this.board.endPlacement();
       this.busy=false;this.syncNavigation();this.tick();
       if((background==='checkpoint'||background==='calendar'&&this.session.state===before)&&!recovering&&!this.saveFailed)this.renderTime();
       else this.render();
@@ -693,7 +695,8 @@ export class GameUi {
       sortUnchanged=action.type==='SortTray'&&result.outcome==='no_change';
       committedFeedback = acceptedFeedback(action,identity.commandId,before.attempt,this.session.state.attempt,result.outcome,result.cue);
       return {committed:result.outcome === 'applied'};
-    }, () => {this.presentMove(committedFeedback,before);if(sortUnchanged)this.board.resetTrayPage();});
+    }, () => {this.presentMove(committedFeedback,before);if(sortUnchanged)this.board.resetTrayPage();},
+    undefined,true,undefined,action.type==='PlaceFromTray'?action.cellId:action.type==='MoveCell'?action.to:undefined);
   }
 
   private presentMove(move:MoveFeedback|undefined,before:Save):void {

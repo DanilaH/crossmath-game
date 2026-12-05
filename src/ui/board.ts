@@ -33,12 +33,12 @@ type Target=Source|{kind:'return';id:string};
 interface DragGeometry {
   watched: readonly {node:HTMLElement;rect:Rect}[];
   usable:Rect; screen:Rect; board:Rect|null; tray:Rect|null;
-  size:number; lowest:number; pitch:number; hit:number;
-  cells:readonly DragCell[]; blocked:readonly Rect[];
+  grid:Rect; pitch:number; hit:number;
+  targets?: {cells:readonly DragCell[];blocked:readonly Rect[]};
 }
 interface Gesture {
   pointer:number; source:Source; piece:HTMLElement; start:Point; point:Point;
-  drag:boolean; revision:number; commandId:string; type:string; size:number;
+  drag:boolean; revision:number; type:string; size:number;
   sourceRect:Rect; geometry:DragGeometry; pickup:TrayPickup|null; leftSource:boolean;
   target:number|undefined; center?:Point; frame:number|undefined;
 }
@@ -68,6 +68,9 @@ export class BoardView {
   private victoryShadow:SVGSVGElement|undefined;
   private pending: PendingDrop | undefined;
   private hovered: HTMLElement|null=null;
+  private paintedSelection:HTMLElement|undefined;
+  private linkedSelection=new Set<number>();
+  private pendingPlacement:HTMLElement|undefined;
   private lastFeedbackCommand: string | undefined;
   private consumedPointerClick = false;
   private freshErrors: number[] = [];
@@ -126,6 +129,7 @@ export class BoardView {
     this.attempt = attempt;
     if (changed) {
       this.clearPending();
+      this.endPlacement();
       this.lastFeedbackCommand = undefined;
       this.cancel();
       this.selected = null;
@@ -200,12 +204,15 @@ export class BoardView {
       const face = this.cells.get(cell.id)!.firstElementChild as HTMLElement;
       this.motion.cancel(face);
       const released = confirmedDrop?.cell === cell.id ? confirmedDrop : undefined;
-      const target = face.getBoundingClientRect();
-      if(!target.width)continue;
-      const start: Keyframe = released ? {
-        translate: `${released.center.x - target.left - target.width/2}px ${released.center.y - target.top - target.height/2}px`,
-        scale: String(released.size / target.width),
-      } : {translate: '0 -5px', scale: '1.045'};
+      let start:Keyframe={translate:'0 -5px',scale:'1.045'};
+      if(released){
+        const target=face.getBoundingClientRect();
+        if(!target.width)continue;
+        start={
+          translate:`${released.center.x - target.left - target.width/2}px ${released.center.y - target.top - target.height/2}px`,
+          scale:String(released.size / target.width),
+        };
+      }
       const main = cell.id === move.cell;
       const arrival = this.motion.animate(face, [start, {translate: '0 0', scale: '1'}],
         {duration: released ? 105 : 42, easing: released ? 'cubic-bezier(.24,.35,.68,1)' : 'linear', fill: 'backwards'}, {
@@ -475,6 +482,8 @@ export class BoardView {
     this.boardScroll.scrollTo(0, 0);
     this.tray.scrollTop = 0;
     this.cells.clear();
+    this.linkedSelection.clear();
+    this.paintedSelection=undefined;
     this.cellEquations.clear();
     this.signs = [];
     this.equationLines = [];
@@ -585,9 +594,7 @@ export class BoardView {
       const id=token.dataset.token!,hidden=used.has(id),disabled=this.disabled()||this.attempt.status!=='playing';
       if(token.hidden!==hidden)token.hidden=hidden;
       if(token.disabled!==disabled)token.disabled=disabled;
-      const active=this.selected?.kind==='token'&&this.selected.id===id;
-      token.classList.toggle('selected',active);
-      if(token.getAttribute('aria-pressed')!==String(active))token.setAttribute('aria-pressed',String(active));
+      if(!token.hasAttribute('aria-pressed'))token.setAttribute('aria-pressed','false');
       const label=this.t(`Число ${tokenValue(this.puzzle,id)}, экземпляр ${Number(id.slice(1))+1}`,`Number ${tokenValue(this.puzzle,id)}, piece ${Number(id.slice(1))+1}`);
       if(token.getAttribute('aria-label')!==label)token.setAttribute('aria-label',label);
     }
@@ -631,10 +638,9 @@ export class BoardView {
     const states=this.evaluated,conceal=a.mode==='endless'&&a.status!=='won',tints=equationTints(p,a,states);
     const equations=p.equations.map((_,i)=>equationText(p,a,i));
     const descriptions=equations.map((relation,i)=>!conceal&&states[i]==='invalid'?relation.replace(' = ',' ≠ '):relation);
-    const bad=new Set<number>(),linked=new Set<number>();
+    const bad=new Set<number>();
     p.equations.forEach((eq,i)=>{
       if(!conceal&&states[i]==='invalid')eq.cells.forEach(id=>bad.add(id));
-      if(this.selected?.kind==='cell'&&eq.cells.includes(Number(this.selected.id))||this.supportIndices.includes(i))eq.cells.forEach(id=>linked.add(id));
       const state = conceal ? 'neutral' : states[i]!;
       const equal = this.signs[i]![1]!;
       const sign=state === 'invalid' ? '≠' : '=';
@@ -645,7 +651,7 @@ export class BoardView {
       if (line.dataset.state === 'valid' && state !== 'valid') this.motion.cancel(line);
       if(line.dataset.state!==state)line.dataset.state=state;
     });
-    for(const cell of p.cells){const e=this.cells.get(cell.id)!,v=cellValue(p,a,cell.id);e.classList.toggle('linked',linked.has(cell.id));
+    for(const cell of p.cells){const e=this.cells.get(cell.id)!,v=cellValue(p,a,cell.id);
       const tint=tints.get(cell.id)!;
       const row=tint.row??tint.column??'neutral',column=tint.column??tint.row??'neutral';
       if(e.dataset.rowState!==row)e.dataset.rowState=row;
@@ -664,15 +670,36 @@ export class BoardView {
       tile.classList.toggle('two-digit',tile.textContent.length===2);
       tile.classList.toggle('three-digit',tile.textContent.length===3);
       e.classList.toggle('placed',v!==undefined);e.classList.toggle('empty',v===undefined);
-      const active=this.selected?.kind==='cell'&&Number(this.selected.id)===cell.id;e.classList.toggle('selected',active);if(e.getAttribute('aria-pressed')!==String(active))e.setAttribute('aria-pressed',String(active));
+      if(!e.hasAttribute('aria-pressed'))e.setAttribute('aria-pressed','false');
     }
     this.renderTray();
     this.sizeTray();
+    this.renderSelection();
+  }
+
+  private renderSelection():void {
+    const p=this.puzzle,a=this.attempt,states=this.evaluated;
+    const conceal=a.mode==='endless'&&a.status!=='won';
     const focused = this.selectedCell();
+    const indices=focused===undefined?[]:this.cellEquations.get(focused)??[];
+    const selected=this.selected?.kind==='token'
+      ? this.tray.querySelector<HTMLElement>(`[data-token="${this.selected.id}"]`)??undefined
+      : focused===undefined?undefined:this.cells.get(focused);
+    if(selected!==this.paintedSelection){
+      this.paintedSelection?.classList.remove('selected');
+      this.paintedSelection?.setAttribute('aria-pressed','false');
+      selected?.classList.add('selected');
+      selected?.setAttribute('aria-pressed','true');
+      this.paintedSelection=selected;
+    }
+    const linked=new Set([...indices,...this.supportIndices].flatMap(index=>p.equations[index]!.cells));
+    for(const id of this.linkedSelection)if(!linked.has(id))this.cells.get(id)!.classList.remove('linked');
+    for(const id of linked)if(!this.linkedSelection.has(id))this.cells.get(id)!.classList.add('linked');
+    this.linkedSelection=linked;
     const axisFirst = (indices: number[]): number | undefined =>
       indices.find(index => this.equationLines[index]!.dataset.axis === this.preferredAxis) ?? indices[0];
     const wrong = conceal ? -1 : axisFirst(this.freshErrors.filter(index => states[index] === 'invalid'))
-      ?? axisFirst(states.flatMap((state, index) => state === 'invalid' && focused !== undefined && p.equations[index]!.cells.includes(focused) ? [index] : []))
+      ?? axisFirst(indices.filter(index=>states[index]==='invalid'))
       ?? states.indexOf('invalid');
     const firstMove = p.puzzleId === 'cm-own-01-001' && a.mode === 'campaign' && a.boardRevision === 0 && a.status === 'playing';
     const showGuide = firstMove && !this.tutorialShown;
@@ -682,8 +709,8 @@ export class BoardView {
     this.why.hidden=!this.proofDetail||a.status!=='playing';
     if(this.proof.textContent!==this.proofDetail)this.proof.textContent=this.proofDetail;
     let note = this.explanation
-      || (wrong >= 0 ? conflictText(this.language(), this.equationLines[wrong]!.dataset.axis === 'row', equations[wrong]!)
-        : focused !== undefined ? (this.cellEquations.get(focused)?.map(i=>equations[i]).join(' · ')??'')
+      || (wrong >= 0 ? conflictText(this.language(), this.equationLines[wrong]!.dataset.axis === 'row', equationText(p,a,wrong))
+        : focused !== undefined ? indices.map(i=>equationText(p,a,i)).join(' · ')
         : this.selected?.kind === 'token' ? (this.boardScroll.scrollWidth > this.boardScroll.clientWidth + 1
           || this.boardScroll.scrollHeight > this.boardScroll.clientHeight + 1
           ? this.t('Можно сдвинуть поле и коснуться клетки', 'Pan the board, then tap a cell')
@@ -693,15 +720,13 @@ export class BoardView {
     if (conceal && !this.explanation && !this.selected && a.lastRejectedSignature && a.status === 'playing') {
       note = this.t('Измените числа и проверьте снова', 'Change the numbers and check again');
     }
-    if (this.note.textContent !== note) {
-      this.note.textContent = note;
-      this.resize();
-    }
+    if (this.note.textContent !== note) this.note.textContent = note;
     (document.querySelector('#return') as HTMLButtonElement).disabled =
       this.disabled() || a.status !== 'playing' || this.selected?.kind !== 'cell' || a.placements[this.selected.id] === undefined;
     if (showGuide && !this.tutorialTimer && !this.disabled() && !this.reduced()) this.tutorialTimer = setTimeout(() => this.demonstrateFirstMove(), 6000);
   }
   private dismissTutorial():void {
+    if(this.tutorialShown&&!this.board.classList.contains('first-move'))return;
     this.tutorialShown = true;
     this.board.classList.remove('first-move');
     this.tray.classList.remove('first-move');
@@ -759,40 +784,41 @@ export class BoardView {
     const viewport=this.visibleBounds(),usable=clipRect(area,viewport),screenClip=clipRect(view,viewport);
     if(!usable||!screenClip)return null;
     const clippedScroll=clipRect(scroll,usable),board=clippedScroll&&clipRect(grid,clippedScroll);
-    const cells:DragCell[]=[],blocked:Rect[]=[];
-    let size=0,lowest=-Infinity;
-    if(board){
-      for(const [id,node] of this.cells){
-        if(getComputedStyle(node).visibility==='hidden')continue;
-        const fixed=node.dataset.cell===undefined;
-        const rect=node.getBoundingClientRect();
-        const clipped=clipRect(rect,board);
-        if(!clipped)continue;
-        if(fixed)blocked.push(clipped);
-        else cells.push({id,rect:clipped,enabled:!(node as HTMLButtonElement).disabled});
-        const face=fixed?rect:node.firstElementChild!.getBoundingClientRect();
-        const visibleFace=clipRect(face,board);
-        if(visibleFace){
-          size=Math.max(size,face.width);
-          lowest=Math.max(lowest,Math.min(board.bottom,Math.max(board.top,face.top+face.height/2)));
-        }
-      }
-      for(const signs of this.signs)for(const sign of signs){
-        if(getComputedStyle(sign).visibility==='hidden')continue;
-        const rect=clipRect(sign.getBoundingClientRect(),board);
-        if(rect)blocked.push(rect);
-      }
-    }
-    return {watched,usable,screen:screenClip,board,tray:clipRect(tray,viewport),lowest,size,cells,blocked,
+    return {watched,usable,screen:screenClip,board,grid,tray:clipRect(tray,viewport),
       pitch:parseFloat(this.board.style.getPropertyValue('--step')),hit:parseFloat(this.board.style.getPropertyValue('--hit'))};
   }
+  private measureDragTargets(board:Rect): NonNullable<DragGeometry['targets']> {
+    const cells:DragCell[]=[],blocked:Rect[]=[];
+    for(const [id,node] of this.cells){
+      const rect=clipRect(node.getBoundingClientRect(),board);
+      if(!rect)continue;
+      if(node.dataset.cell===undefined)blocked.push(rect);
+      else cells.push({id,rect,enabled:!(node as HTMLButtonElement).disabled});
+    }
+    for(const signs of this.signs)for(const sign of signs){
+      const rect=clipRect(sign.getBoundingClientRect(),board);
+      if(rect)blocked.push(rect);
+    }
+    return {cells,blocked};
+  }
   private pickup(start:Point,geometry:DragGeometry):TrayPickup|null{
-    const {board,usable,tray,size,lowest,pitch}=geometry;
-    if(!board||!tray||!size||!Number.isFinite(lowest))return null;
-    return trayPickup(start,Math.min(size,board.right-board.left,board.bottom-board.top),board,usable,tray.top,lowest,pitch);
+    const {board,grid,usable,tray,pitch,hit}=geometry;
+    if(!board||!tray)return null;
+    // The resting faces share the grid pitch. A landing animation on one face
+    // must not change the position or size of the next pickup.
+    const size=pitch-(this.board.classList.contains('is-packed')?2:4);
+    const half=size/2;
+    let lowest=-Infinity;
+    for(const {x,y} of this.puzzle.cells){
+      const cx=grid.left+x*pitch+hit/2,cy=grid.top+y*pitch+hit/2;
+      if(cx+half>board.left&&cx-half<board.right&&cy+half>board.top&&cy-half<board.bottom)lowest=Math.max(lowest,cy);
+    }
+    if(!Number.isFinite(lowest))return null;
+    return trayPickup(start,Math.min(size,board.right-board.left,board.bottom-board.top),board,usable,tray.top,
+      Math.min(board.bottom,Math.max(board.top,lowest)),pitch);
   }
   private dragDrop(g:Gesture,pointer:Point):Target|null{
-    const {usable,board,tray,cells,blocked,pitch}=g.geometry;
+    const {usable,board,tray,pitch}=g.geometry;
     let intended:Point=pointer;
     if(g.type==='touch'&&g.source.kind==='cell'){
       intended={x:(g.sourceRect.left+g.sourceRect.right)/2+pointer.x-g.start.x,
@@ -803,7 +829,12 @@ export class BoardView {
     if(!contains(g.sourceRect,pointer))g.leftSource=true;
     const held=g.type==='touch'&&g.source.kind==='cell'&&!g.leftSource?Number(g.source.id):undefined;
     if(g.source.kind==='cell'&&tray&&contains(tray,pointer)){g.target=undefined;return {kind:'return',id:''};}
-    g.target=board&&(held!==undefined||contains(board,center))?resolveDragTarget(center,cells,blocked,pitch,g.target,held):undefined;
+    const previous=g.target;
+    g.target=undefined;
+    if(board&&(held!==undefined||contains(board,center))){
+      const {cells,blocked}=g.geometry.targets??=this.measureDragTargets(board);
+      g.target=resolveDragTarget(center,cells,blocked,pitch,previous,held);
+    }
     return g.target===undefined?null:{kind:'cell',id:String(g.target)};
   }
   private dispatch(action:BoardAction,metadata?:{commandId:string;expectedRevision:number}):void{this.selected=null;this.clearExplanation();this.action(action,metadata??{commandId:crypto.randomUUID(),expectedRevision:this.attempt.boardRevision});}
@@ -814,18 +845,18 @@ export class BoardView {
     else this.dispatch({type:'MoveCell',from:Number(source.id),to:Number(target.id)},metadata);
   }
   private tap(source:Source,metadata:{commandId:string;expectedRevision:number}):void{
-    if(this.selected?.kind===source.kind&&this.selected.id===source.id){this.selected=null;this.render();return;}
+    if(this.selected?.kind===source.kind&&this.selected.id===source.id){this.selected=null;this.renderSelection();return;}
     if(this.selected?.kind==='token'&&source.kind==='cell'){this.transfer(this.selected,source,metadata);return;}
     if(this.selected?.kind==='cell'&&source.kind==='token'){this.transfer(source,this.selected,metadata);return;}
     if(this.selected?.kind==='cell'&&this.attempt.placements[this.selected.id]!==undefined&&source.kind==='cell'){this.transfer(this.selected,source,metadata);return;}
     this.freshErrors=[];
     if (source.kind === 'cell') {
-      const links = this.puzzle.equations.flatMap((eq,index) => eq.cells.includes(Number(source.id)) ? [this.equationLines[index]!.dataset.axis] : []);
-      if (links.length === 1) this.preferredAxis = links[0] as 'row' | 'column';
+      const links = this.cellEquations.get(Number(source.id));
+      if (links?.length === 1) this.preferredAxis = this.equationLines[links[0]!]!.dataset.axis as 'row' | 'column';
     }
     this.selected=source;this.clearExplanation();
+    this.renderSelection();
     this.feedback.cue('pick',this.movable(source) ? {grasp:true} : undefined);
-    this.render();
   }
   private movable(source:Source):boolean{return source.kind==='token'||this.attempt.placements[source.id]!==undefined;}
   private showGhost(g:Gesture):void {
@@ -877,19 +908,19 @@ export class BoardView {
     this.dismissTutorial();
     if(this.movable(source))piece.classList.add('grasping');
     const g:Gesture={pointer:e.pointerId,source,piece,start,point:start,drag:false,revision:this.attempt.boardRevision,
-      commandId:crypto.randomUUID(),type:e.pointerType,size,sourceRect,leftSource:false,target:undefined,geometry,pickup,frame:undefined};
+      type:e.pointerType,size,sourceRect,leftSource:false,target:undefined,geometry,pickup,frame:undefined};
     this.gesture=g;
     document.body.setPointerCapture(e.pointerId);
     if(pickup){
       this.showGhost(g);
-      this.previewDrop(g);
+      this.placeGhost(g,pickup.origin);
     }
   };
   private move=(e:PointerEvent):void=>{
     const g=this.gesture;
     if(!g||g.pointer!==e.pointerId||this.disabled()||!this.movable(g.source))return;
     this.trackPointer(g,e.clientX,e.clientY);
-    if((g.drag||g.pickup)&&g.frame===undefined)g.frame=requestAnimationFrame(()=>{
+    if(g.drag&&g.frame===undefined)g.frame=requestAnimationFrame(()=>{
       g.frame=undefined;
       if(this.gesture===g&&!this.disabled())this.previewDrop(g);
     });
@@ -908,13 +939,13 @@ export class BoardView {
     if(g.drag&&completed&&g.source.kind==='cell'&&!drop)drop={kind:'return',id:''};
     const sameCell=drop?.kind==='cell'&&g.source.kind==='cell'&&drop.id===g.source.id;
     if(g.drag&&(!completed||!drop||sameCell))this.returnGhost(g);
+    const metadata={commandId:crypto.randomUUID(),expectedRevision:g.revision};
     if(completed&&!sameCell&&drop?.kind==='cell'&&g.center){
-      this.pending={cell:Number(drop.id),revision:g.revision,commandId:g.commandId,piece:g.piece,center:g.center,size:g.size};
+      this.pending={cell:Number(drop.id),revision:g.revision,commandId:metadata.commandId,piece:g.piece,center:g.center,size:g.size};
       this.ghost.classList.add('pending-drop');
     }
     this.stopGesture();
     if(!completed||sameCell)return;
-    const metadata={commandId:g.commandId,expectedRevision:g.revision};
     if(g.drag){if(drop)this.transfer(g.source,drop,metadata);return;}
     const under=this.source(document.elementFromPoint(e.clientX,e.clientY));
     if(under?.kind===g.source.kind&&under.id===g.source.id)this.tap(g.source,metadata);
@@ -944,7 +975,17 @@ export class BoardView {
     this.ghost.classList.remove('pending-drop');
   }
   cancel=():void=>{this.sortMotion.cancelAll();this.stopTutorial();this.stopGesture();};
-  suspend():void {this.clearPending();this.cancel();this.motion.cancelAll();this.cancelSolved();this.endVictory();}
+  beginPlacement(cell:number):void {
+    this.renderSelection();
+    if(this.pending)return;
+    this.pendingPlacement=this.cells.get(cell);
+    this.pendingPlacement?.classList.add('pending-placement');
+  }
+  endPlacement():void {
+    this.pendingPlacement?.classList.remove('pending-placement');
+    this.pendingPlacement=undefined;
+  }
+  suspend():void {this.endPlacement();this.clearPending();this.cancel();this.motion.cancelAll();this.cancelSolved();this.endVictory();}
   private pointerCancel=(e:PointerEvent):void=>{if(this.gesture?.pointer===e.pointerId)this.cancel();};
   private scroll=():void=>{if(this.gesture)this.cancel();};
   private updateBoardEdges=():void=>{

@@ -375,7 +375,7 @@ body.dark .impact-cracks { stroke:#a5b099; }
   background: var(--play-target);
 }
 
-.selected .tile, .cell.hover .tile, .first-move .cell.empty .tile {
+.selected .tile, .cell.hover .tile, .cell.pending-placement .tile, .first-move .cell.empty .tile {
   outline: 2px solid var(--play-outline);
   outline-offset: -2px;
 }

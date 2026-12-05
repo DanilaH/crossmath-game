@@ -1,5 +1,6 @@
+import { canonicalBoardShape } from './boardShape';
 import {productProfile} from '../product/releaseProfile';
-import { freeTrackBucket, getPuzzle, newFreeTrackPuzzle } from './catalog';
+import { freeTrackBucket, getPuzzle, newFreeTrackPuzzle, staticBoardShape } from './catalog';
 import { bucketTurn, isFreeTrack, rotations } from './rotation';
 import type { FreeTrack } from './rotation';
 import type { Attempt, Puzzle } from '../core/types';
@@ -33,21 +34,14 @@ function numericMix(puzzle:Puzzle):{ones:number;group:string} {
   return mix;
 }
 
-/** Canonical numeric-cell locations modulo translation, rotation and reflection. */
 export function boardShape(puzzle: Puzzle): string {
+  const prepared = staticBoardShape(puzzle);
+  if (prepared !== undefined) return prepared;
   const cached = shapes.get(puzzle);
   if (cached !== undefined) return cached;
-  const keys = Array.from({length:8},(_,transform)=>{
-    const points = puzzle.cells.map(({x,y})=>{
-      if (transform & 1) [x,y]=[y,x];
-      return [transform & 2 ? -x : x, transform & 4 ? -y : y] as const;
-    });
-    const left=Math.min(...points.map(([x])=>x)),top=Math.min(...points.map(([,y])=>y));
-    return points.map(([x,y])=>`${x-left},${y-top}`).sort().join(';');
-  });
-  const canonical=keys.sort()[0]!;
-  shapes.set(puzzle,canonical);
-  return canonical;
+  const shape = canonicalBoardShape(puzzle);
+  shapes.set(puzzle, shape);
+  return shape;
 }
 
 export function selectPilotPuzzle(
