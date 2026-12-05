@@ -121,7 +121,7 @@ body.dark #race-notice:is([data-kind="drop"],[data-kind="loss"],[data-kind="near
 #hub[data-screen="home"] .race-twins .home-league { margin:0; }
 .race-twins :is(.quick-arrow,.home-league .league-medal) { display:none; }
 .race-tile { display:flex; gap:6px; align-items:center; min-width:0; min-height:48px; text-align:left; }
-#modes-race-open { width:100%; }
+#modes-race-open { grid-column:1 / -1; width:100%; }
 .race-tile-copy, .race-person { display:grid; gap:2px; min-width:0; }
 .race-tile-copy small, .race-person small { font-size:11px; color:var(--play-muted); overflow-wrap:anywhere; }
 .race-stats p { margin:4px 0; }

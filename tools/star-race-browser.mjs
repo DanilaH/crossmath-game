@@ -273,6 +273,23 @@ try {
     if(video)await video.saveAs(`${out}/race-flow.webm`);
   }
 
+  for(const language of ['ru','en']){
+    const {page,context}=await open(seed(`wide-tile-${language}`,{screen:'modes',language}),{width:320,height:480,banner:true});
+    try{
+      const race=page.locator('#modes-race-open'),free=page.locator('#free-open');
+      const [raceBox,freeBox]=await Promise.all([race.boundingBox(),free.boundingBox()]);
+      assert.ok(raceBox&&freeBox);
+      assert.deepEqual([raceBox.x,raceBox.width],[freeBox.x,freeBox.width]);
+      await race.scrollIntoViewIfNeeded();
+      await tap(page,'#modes-race-open');
+      const button=page.locator('#race-close');
+      const [close,dialog]=await Promise.all([button.boundingBox(),page.locator('#race-dialog').boundingBox()]);
+      assert.ok(close&&dialog&&Math.abs(close.x+close.width/2-dialog.x-dialog.width/2)<1);
+      assert.equal(await button.textContent(),language==='ru'?'Закрыть':'Close');
+    }finally{await context.close();}
+  }
+  cases.push('Full-width Modes tile and centred Close in Russian and English');
+
   const firstSlots=new Set();
   for(const id of ['finder-a','finder-b']){
     const s=seed(id);
