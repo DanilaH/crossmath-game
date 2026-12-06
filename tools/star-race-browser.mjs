@@ -56,6 +56,20 @@ const dimensions=page=>page.evaluate(()=>{
     },
     board};
 });
+async function boardHorizontalFit(page){
+  const bounds=await page.evaluate(()=>{
+    const board=document.querySelector('#board'),viewport=board.closest('.board-scroll');
+    const {left,right}=viewport.getBoundingClientRect();
+    const parts=[...board.querySelectorAll('.cell,.op,.race-equation')].map(part=>part.getBoundingClientRect());
+    const frame=board.getBoundingClientRect();
+    return {overflow:viewport.scrollWidth-viewport.clientWidth,offset:viewport.scrollLeft,
+      leftGap:Math.min(...parts.map(part=>part.left))-left,rightGap:right-Math.max(...parts.map(part=>part.right)),
+      x:frame.left,width:frame.width};
+  });
+  assert.equal(bounds.offset,0,JSON.stringify(bounds));
+  assert.ok(bounds.overflow<=1&&bounds.leftGap>=-1&&bounds.rightGap>=-1,JSON.stringify(bounds));
+  return [bounds.x,bounds.width];
+}
 async function correct(page){
   const s=await save(page),puzzle=getPuzzle(s.attempt.puzzleId);
   const proof=prepareExplanation(puzzle,s.attempt);
@@ -209,6 +223,21 @@ try {
     }finally{await context.close();}
   }
   {
+    const dense=seed('compact-race-width',{puzzleId:'cm-own-02-220'});
+    const {page,context}=await open(dense,{width:320,height:480,banner:true,config:{commerce:true}});
+    try{
+      await page.waitForFunction(()=>innerHeight===430);
+      const before=await boardHorizontalFit(page);
+      await match(page);
+      await tap(page,'#race-start');
+      await page.locator('#race-strip[data-status=live]').waitFor();
+      await page.locator('.race-equation').first().waitFor();
+      await page.waitForFunction(()=>innerHeight===430);
+      assert.deepEqual(await boardHorizontalFit(page),before);
+      cases.push('Dense board at 320×430 with banner: all columns and stars fit, no horizontal shift on Race start');
+    }finally{await context.close();}
+  }
+  {
     const at=Date.parse(now);
     let staged,leadAt,passAt;
     for(let i=0;i<40&&!staged;i++){
@@ -244,6 +273,7 @@ try {
       await page.waitForFunction(()=>innerHeight===794);
       const before=await dimensions(page);
       assert.ok(await page.locator('.race-equation').count()>0);
+      const horizontal=await boardHorizontalFit(page);
       await correct(page);
       await correct(page);
       await page.locator('#race-notice[data-kind=lead]:visible').waitFor();
@@ -266,6 +296,7 @@ try {
       await page.waitForFunction(()=>document.getElementById('wallet-value').textContent==='170');
       await page.locator('#race-finish-dialog[open]').waitFor();
       assert.equal(await page.locator('.race-equation').count(),0);
+      assert.deepEqual(await boardHorizontalFit(page),horizontal);
       await page.screenshot({path:`${out}/terminal-feel.png`});
       await tap(page,'#race-finish-continue');
       cases.push('real taps and flights, lead, overtake, regained lead, mid-board 30-star finish and 50-coin payout');

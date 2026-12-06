@@ -1,0 +1,43 @@
+[
+  {
+    "path": "src/ui/board.ts",
+    "beforeSha256": "46a8de4dfeb38773fbd2d7b7a61d892e82aeb9b47ea20674fb86ea2e421302f4",
+    "afterSha256": "bf2d807197002f4040cc472c26dbc48b515eb93c4ff3c828c14eff5c18197a1f",
+    "changes": [
+      {
+        "before": "const victoryLift=1.065;\nconst victoryEffectReach=.54;\nconst svgNamespace='http://www.w3.org/2000/svg';\n\ntype Source={kind:'token'|'cell';id:string};\ntype Target=Source|{kind:'return';id:string};\n",
+        "after": "const victoryLift=1.065;\nconst victoryEffectReach=.54;\nconst svgNamespace='http://www.w3.org/2000/svg';\nconst boardMarkerGutter=26;\n\ntype Source={kind:'token'|'cell';id:string};\ntype Target=Source|{kind:'return';id:string};\n"
+      },
+      {
+        "before": "      this.why.setAttribute('aria-expanded',String(!this.proof.hidden));\n    };\n    this.boardScroll = board.closest<HTMLElement>('.board-scroll')!;\n    this.playArea = board.closest<HTMLElement>('.play-area')!;\n    this.tools = this.playArea.querySelector<HTMLElement>('.tools')!;\n    this.disposeToolTouch=installTouchActivation(this.tools,{resolveButton:target=>target instanceof Element?target.closest<HTMLButtonElement>('button'):null});\n",
+        "after": "      this.why.setAttribute('aria-expanded',String(!this.proof.hidden));\n    };\n    this.boardScroll = board.closest<HTMLElement>('.board-scroll')!;\n    this.boardScroll.style.setProperty('--board-marker-gutter',`${boardMarkerGutter}px`);\n    this.playArea = board.closest<HTMLElement>('.play-area')!;\n    this.tools = this.playArea.querySelector<HTMLElement>('.tools')!;\n    this.disposeToolTouch=installTouchActivation(this.tools,{resolveButton:target=>target instanceof Element?target.closest<HTMLButtonElement>('button'):null});\n"
+      },
+      {
+        "before": "    const widthStep = (width - preferredHit) / Math.max(1, p.width - 1);\n    const heightStep = p.height > 5 ? (innerHeight>=650?46:30) : innerHeight < 650 ? 36 : roomy ? 56 : 46;\n    const preferredStep = Math.max(preferredHit / 2, Math.min(widthStep, heightStep));\n    let step = preferredStep, hit = preferredHit;\n    if (this.playArea.parentElement!.classList.contains('is-solving')) {\n      const gap = parseFloat(getComputedStyle(this.playArea).rowGap);\n      const toolsMargin = parseFloat(getComputedStyle(this.tools).marginTop);\n      const height = this.playArea.clientHeight - this.note.parentElement!.offsetHeight - this.trayViewport.offsetHeight\n        - this.tools.offsetHeight - toolsMargin - 3 * gap;\n      if ((p.width - 1) * step + hit > width || (p.height - 1) * step + hit > height) {\n        // Packed cells use non-overlapping targets and the same pitch on both axes.\n        // Keep a readable minimum when an unusually small viewport still needs panning.\n        step = Math.max(18, Math.min(preferredStep, width / p.width, (height - 2) / p.height));\n        hit = step;\n      }\n    }\n    const geometry = {'--step': `${step}px`, '--hit': `${hit}px`, '--w': String(p.width), '--h': String(p.height)};\n    if (Object.entries(geometry).every(([key, value]) => this.board.style.getPropertyValue(key) === value)) {\n",
+        "after": "    const widthStep = (width - preferredHit) / Math.max(1, p.width - 1);\n    const heightStep = p.height > 5 ? (innerHeight>=650?46:30) : innerHeight < 650 ? 36 : roomy ? 56 : 46;\n    const preferredStep = Math.max(preferredHit / 2, Math.min(widthStep, heightStep));\n    // Keep the gutter in the fit calculation even before a race starts.\n    const availableWidth = width - boardMarkerGutter;\n    let availableHeight = Infinity;\n    let step = preferredStep, hit = preferredHit;\n    if (this.playArea.parentElement!.classList.contains('is-solving')) {\n      const gap = parseFloat(getComputedStyle(this.playArea).rowGap);\n      const toolsMargin = parseFloat(getComputedStyle(this.tools).marginTop);\n      availableHeight = this.playArea.clientHeight - this.note.parentElement!.offsetHeight - this.trayViewport.offsetHeight\n        - this.tools.offsetHeight - toolsMargin - 3 * gap;\n    }\n    if ((p.width - 1) * step + hit > availableWidth || (p.height - 1) * step + hit > availableHeight) {\n      // Packed cells use non-overlapping targets and the same pitch on both axes.\n      // Keep a readable minimum when an unusually small viewport still needs panning.\n      step = Math.max(18, Math.min(preferredStep, availableWidth / p.width, (availableHeight - 2) / p.height));\n      hit = step;\n    }\n    const geometry = {'--step': `${step}px`, '--hit': `${hit}px`, '--w': String(p.width), '--h': String(p.height)};\n    if (Object.entries(geometry).every(([key, value]) => this.board.style.getPropertyValue(key) === value)) {\n"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/play.css",
+    "beforeSha256": "337826d1dcbfef16c726d65de2bfb06cc6661ce5c878b19b5b0a871a642e5fe6",
+    "afterSha256": "c9d9f3273bee480d650dc40dec99c2bd333495c70499b0a4d97d8c2bedba3bb7",
+    "changes": [
+      {
+        "before": "  scrollbar-width: thin;\n  scrollbar-color: var(--play-line) transparent;\n  touch-action: pan-x pan-y;\n}\n\n.board-scroll .cell.empty { touch-action: pan-x pan-y; }\n\n.board-more {\n",
+        "after": "  scrollbar-width: thin;\n  scrollbar-color: var(--play-line) transparent;\n  touch-action: pan-x pan-y;\n  grid-template-columns: minmax(var(--board-marker-gutter, 0px), 1fr) auto minmax(0, 1fr);\n}\n\n.board-scroll > .board { grid-column: 2; }\n\n.board-scroll .cell.empty { touch-action: pan-x pan-y; }\n\n.board-more {\n"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/starRace.css",
+    "beforeSha256": "6c95dfcb85a236512dbc8851b6096b00e8a54081c3b624a22f70e59494e38795",
+    "afterSha256": "94b90743d9fc4e25c2d6b3fac2ba497b8d8914f7e9dbc6f558ca62ad7c1da2e0",
+    "changes": [
+      {
+        "before": "#result-rare:has(#result-race-dismiss) #result-awards-open { flex:1; width:auto; min-width:0; }\n#result-race-dismiss { min-height:44px; padding:3px 7px; font-size:12px; }\n\n.board.race-marked { margin-block-start:12px; margin-inline-start:26px; }\n.race-equation {\n  position:absolute;\n  left:calc(var(--race-x) * var(--step) + var(--board-inset));\n",
+        "after": "#result-rare:has(#result-race-dismiss) #result-awards-open { flex:1; width:auto; min-width:0; }\n#result-race-dismiss { min-height:44px; padding:3px 7px; font-size:12px; }\n\n.board.race-marked { margin-block-start:12px; }\n.race-equation {\n  position:absolute;\n  left:calc(var(--race-x) * var(--step) + var(--board-inset));\n"
+      }
+    ]
+  }
+]

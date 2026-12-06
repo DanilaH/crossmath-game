@@ -27,6 +27,7 @@ const victoryContact=.65;
 const victoryLift=1.065;
 const victoryEffectReach=.54;
 const svgNamespace='http://www.w3.org/2000/svg';
+const boardMarkerGutter=26;
 
 type Source={kind:'token'|'cell';id:string};
 type Target=Source|{kind:'return';id:string};
@@ -101,6 +102,7 @@ export class BoardView {
       this.why.setAttribute('aria-expanded',String(!this.proof.hidden));
     };
     this.boardScroll = board.closest<HTMLElement>('.board-scroll')!;
+    this.boardScroll.style.setProperty('--board-marker-gutter',`${boardMarkerGutter}px`);
     this.playArea = board.closest<HTMLElement>('.play-area')!;
     this.tools = this.playArea.querySelector<HTMLElement>('.tools')!;
     this.disposeToolTouch=installTouchActivation(this.tools,{resolveButton:target=>target instanceof Element?target.closest<HTMLButtonElement>('button'):null});
@@ -1039,18 +1041,21 @@ export class BoardView {
     const widthStep = (width - preferredHit) / Math.max(1, p.width - 1);
     const heightStep = p.height > 5 ? (innerHeight>=650?46:30) : innerHeight < 650 ? 36 : roomy ? 56 : 46;
     const preferredStep = Math.max(preferredHit / 2, Math.min(widthStep, heightStep));
+    // Keep the gutter in the fit calculation even before a race starts.
+    const availableWidth = width - boardMarkerGutter;
+    let availableHeight = Infinity;
     let step = preferredStep, hit = preferredHit;
     if (this.playArea.parentElement!.classList.contains('is-solving')) {
       const gap = parseFloat(getComputedStyle(this.playArea).rowGap);
       const toolsMargin = parseFloat(getComputedStyle(this.tools).marginTop);
-      const height = this.playArea.clientHeight - this.note.parentElement!.offsetHeight - this.trayViewport.offsetHeight
+      availableHeight = this.playArea.clientHeight - this.note.parentElement!.offsetHeight - this.trayViewport.offsetHeight
         - this.tools.offsetHeight - toolsMargin - 3 * gap;
-      if ((p.width - 1) * step + hit > width || (p.height - 1) * step + hit > height) {
-        // Packed cells use non-overlapping targets and the same pitch on both axes.
-        // Keep a readable minimum when an unusually small viewport still needs panning.
-        step = Math.max(18, Math.min(preferredStep, width / p.width, (height - 2) / p.height));
-        hit = step;
-      }
+    }
+    if ((p.width - 1) * step + hit > availableWidth || (p.height - 1) * step + hit > availableHeight) {
+      // Packed cells use non-overlapping targets and the same pitch on both axes.
+      // Keep a readable minimum when an unusually small viewport still needs panning.
+      step = Math.max(18, Math.min(preferredStep, availableWidth / p.width, (availableHeight - 2) / p.height));
+      hit = step;
     }
     const geometry = {'--step': `${step}px`, '--hit': `${hit}px`, '--w': String(p.width), '--h': String(p.height)};
     if (Object.entries(geometry).every(([key, value]) => this.board.style.getPropertyValue(key) === value)) {
