@@ -1,15 +1,25 @@
+import {freeTierOffer,freeTiers} from '../content/freeTiers';
+import {product} from '../product/releaseProfile';
+import {campaignRoute} from '../content/campaign47';
 import { challengeUnlockWins, freeTracks } from '../content/rotation';
-import { campaignSequence, config, freeTrackPuzzle, getPuzzle, routes } from '../content/catalog';
-import { calendarPuzzle } from './calendar';
+import { config, getPuzzle, routes } from '../content/catalog';
+import { resolveFreeAssignment } from '../content/freeIssuance';
+import type { FreeTrack } from '../content/rotation';
+import { calendarPuzzle, usesGeneratedDaily } from './calendar';
 import type { Save } from '../app/model';
 import type { Difficulty } from '../core/types';
 import type { Offer, QuestSet, QuestSlot } from './types';
+import { endlessEnabled } from '../content/modeAvailability';
 export const goals=new Map(config.goals.map(g=>[g.id,g]));
 export const mastered=(save:Save):Difficulty[]=>[...new Set(save.profile.solvedIds.map(id=>getPuzzle(id).difficulty))];
+export function freeTrackOffer(save: Save, track: FreeTrack, currentOnly = false): Offer | undefined {
+  const assignment = resolveFreeAssignment(save,track,undefined,currentOnly);
+  return assignment && {puzzleId:assignment.puzzleId,mode:'free',freeTrack:track,freeIndex:assignment.index};
+}
 export function nextEndlessStage(save:Save):number {const run=save.career.run,slot=save.meta.activeSlot==='endless'?save.attempt:save.meta.inactive.endless?.attempt;return run?.status==='active'?run.stage+Number(slot?.status==='won'):0;}
 export function availableOffers(save:Save):Offer[] {
   const {profile,meta}=save,offers:Offer[]=[];
-  const campaign = campaignSequence(save.contentVersion);
+  const campaign = campaignRoute(save);
   // Three successive campaign entries have real prerequisites; replays are already reachable.
   for(let i=0;i<Math.min(profile.campaignCursor+3,campaign.length);i++)offers.push({puzzleId:campaign[i]!,mode:'campaign',campaignPosition:i});
   if(save.contentVersion==='content-v1'&&profile.solvedIds.length>=config.unlockProposal.freePlayAfterNewWins)for(const band of mastered(save)){
@@ -17,14 +27,19 @@ export function availableOffers(save:Save):Offer[] {
     for(const id of remaining.length?remaining:pool)offers.push({puzzleId:id,mode:'free'});
     if(remaining.length>0&&remaining.length<3)for(const id of pool.filter(id=>profile.solvedIds.includes(id)))offers.push({puzzleId:id,mode:'free',requiresSolved:remaining});
   }
+  if(product.candidate)for(const tier of freeTiers){const offer=freeTierOffer(save,tier);if(offer)offers.push(offer);}
   for (const track of freeTracks) {
+    if(product.candidate&&!meta.quests?.witness.some(offer=>offer.freeTrack===track))continue;
     const threshold = track === 'challenge' ? challengeUnlockWins : config.unlockProposal.freePlayAfterNewWins;
     if (profile.solvedIds.length >= threshold) {
-      offers.push({puzzleId:freeTrackPuzzle(track, meta.freeProgress?.[track] ?? 0).puzzleId,mode:'free',freeTrack:track});
+      const offer = freeTrackOffer(save,track);
+      if (offer) offers.push(offer);
     }
   }
-  if(profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins&&!meta.completedDates.includes(meta.effectiveDay))offers.push({puzzleId:meta.assignments[meta.effectiveDay]?.puzzleId??calendarPuzzle(meta.effectiveDay),mode:'daily',dayKey:meta.effectiveDay});
-  if(profile.solvedIds.length>=config.unlockProposal.endlessAfterNewWins){const start=nextEndlessStage(save);
+  const daily=meta.assignments[meta.effectiveDay]?.puzzleId??(usesGeneratedDaily(meta.effectiveDay)?undefined:calendarPuzzle(meta.effectiveDay));
+  if(daily&&profile.solvedIds.length>=config.unlockProposal.dailyAfterNewWins&&!meta.completedDates.includes(meta.effectiveDay))
+    offers.push({puzzleId:daily,mode:'daily',dayKey:meta.effectiveDay});
+  if(endlessEnabled&&profile.solvedIds.length>=config.unlockProposal.endlessAfterNewWins){const start=nextEndlessStage(save);
     for(let stage=start;stage<start+3;stage++)offers.push({puzzleId:routes.endlessSequence[stage%routes.endlessSequence.length]!,mode:'endless',endlessStage:stage});
   }
   return offers;
@@ -80,8 +95,17 @@ export function resolveQuests(set:QuestSet,available:Offer[],cursor:number,seen:
 }
 export function refreshQuests(save:Save):void {
   const meta=save.meta;if(save.profile.solvedIds.length<config.unlockProposal.tasksAfterNewWins)return;
+  if(usesGeneratedDaily(meta.effectiveDay)&&!meta.assignments[meta.effectiveDay])return;
   const set:QuestSet=meta.quests??{dayKey:meta.effectiveDay,configVersion:config.configVersion,issueIndex:meta.issuedDays,
     slots:config.rotation[meta.issuedDays%config.rotation.length]!.map(id=>({goalId:id,target:goals.get(id)!.goal,progress:0,paid:false})),witness:[],replacements:[]};
   const next=resolveQuests(set,availableOffers(save),save.profile.campaignCursor,meta.contributedIds,nextEndlessStage(save));
   if(next){if(!meta.quests)meta.issuedDays++;meta.quests=next;}
+  else if (!endlessEnabled && meta.quests && needsEndlessQuestReview(meta.quests)) {
+    // No reachable equivalent remains today. Keep the ledger and suppress the stale route.
+    meta.quests.witness=[];
+  }
+}
+
+export function needsEndlessQuestReview(set:QuestSet):boolean {
+  return !endlessEnabled && (set.slots.some(slot=>!slot.paid&&slot.goalId==='endless') || set.witness.some(offer=>offer.mode==='endless'));
 }

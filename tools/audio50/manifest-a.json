@@ -1,0 +1,370 @@
+{
+  "palette": "A",
+  "format": "mono PCM16 22050 Hz; linear trim and fades; no pitch processing",
+  "samples": [
+    {
+      "file": "ui.wav",
+      "excerptsMs": [
+        [
+          "wood",
+          6188,
+          55
+        ]
+      ],
+      "durationMs": 55.01133786848072,
+      "peakDbFS": -8.435693984667301,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "1c51f640adf452f4d523e0c60185302e1b7e578c31dedcd296e0f519c094a505"
+    },
+    {
+      "file": "pick.wav",
+      "excerptsMs": [
+        [
+          "paper",
+          177,
+          60
+        ]
+      ],
+      "durationMs": 60.0,
+      "peakDbFS": -3.3098790285016024,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "59c66f1ab0f200dc2dee33b104b38437bb84b72ba5134204ab013e451ba0abb9"
+    },
+    {
+      "file": "wood0.wav",
+      "excerptsMs": [
+        [
+          "wood",
+          6506,
+          80
+        ]
+      ],
+      "durationMs": 80.0,
+      "peakDbFS": -8.092966640931996,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "785922040f43a40240fb66d073414cde50aa99bac90fe387fde51d1ac94b5b41"
+    },
+    {
+      "file": "wood1.wav",
+      "excerptsMs": [
+        [
+          "wood",
+          14678,
+          75
+        ]
+      ],
+      "durationMs": 75.01133786848072,
+      "peakDbFS": -6.68223584134655,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "a734234eb8dd237abb0d94f5669779059bf4603aca96c3324730212c8edab297"
+    },
+    {
+      "file": "wood2.wav",
+      "excerptsMs": [
+        [
+          "wood",
+          18837,
+          85
+        ]
+      ],
+      "durationMs": 84.98866213151928,
+      "peakDbFS": -9.72748507564856,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "a2630e8e06e82afd221602c345f5f4d18d74a5e430f7743e938c6218f161ed05"
+    },
+    {
+      "file": "swap.wav",
+      "excerptsMs": [
+        [
+          "paper",
+          176,
+          53
+        ],
+        [
+          "wood",
+          6506,
+          76,
+          48
+        ]
+      ],
+      "durationMs": 123.99092970521542,
+      "peakDbFS": -5.05669839498487,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "041ae10d5a66734a8299cacc721998117612b066b1cc80028381cd20d6cf7055"
+    },
+    {
+      "file": "right.wav",
+      "excerptsMs": [
+        [
+          "bell",
+          72,
+          175
+        ]
+      ],
+      "durationMs": 175.01133786848072,
+      "peakDbFS": -8.182578022026377,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "4e6dbffa7b002023123489b9a0c5b0ef9609495675c635ad5733687cadf67e85"
+    },
+    {
+      "file": "right-contact.wav",
+      "excerptsMs": [
+        [
+          "wood",
+          14678,
+          52
+        ],
+        [
+          "bell",
+          72,
+          165,
+          29
+        ]
+      ],
+      "durationMs": 193.96825396825398,
+      "peakDbFS": -6.596393610088839,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "45483b3d4c51b58941b88aaeaa029858b593cc41b8125840735e3a361673b277"
+    },
+    {
+      "file": "right-double.wav",
+      "excerptsMs": [
+        [
+          "wood",
+          18837,
+          54
+        ],
+        [
+          "bell",
+          72,
+          170,
+          35
+        ]
+      ],
+      "durationMs": 204.98866213151928,
+      "peakDbFS": -7.822514481925216,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "81095e1d928ba4b4ee0ba35dc10c17c2e55b0a7321a875b64b0cc5b1c81b3860"
+    },
+    {
+      "file": "right-swap.wav",
+      "excerptsMs": [
+        [
+          "paper",
+          174,
+          50
+        ],
+        [
+          "bell",
+          72,
+          172,
+          37
+        ]
+      ],
+      "durationMs": 209.0249433106576,
+      "peakDbFS": -5.432559754671543,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "cf33f75f3c200a78aa0736ec591615d8a7ce01583875609def5bf4f50bd83e29"
+    },
+    {
+      "file": "wrong.wav",
+      "excerptsMs": [
+        [
+          "wood",
+          23093,
+          97
+        ]
+      ],
+      "durationMs": 97.00680272108843,
+      "peakDbFS": -12.043639940754034,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "5895933637fe330ed3e6127c4d3568f3aabe763f34fec48f3b8c3fbc27cb995e"
+    },
+    {
+      "file": "wrong-contact.wav",
+      "excerptsMs": [
+        [
+          "wood",
+          18423,
+          97
+        ]
+      ],
+      "durationMs": 97.00680272108843,
+      "peakDbFS": -10.54183888572988,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "f2125922820c005e38af13016639e41d5ceafb66a6fae6b668a612c4c89a634d"
+    },
+    {
+      "file": "wrong-swap.wav",
+      "excerptsMs": [
+        [
+          "paper",
+          177,
+          50
+        ],
+        [
+          "wood",
+          23093,
+          86,
+          38
+        ]
+      ],
+      "durationMs": 123.99092970521542,
+      "peakDbFS": -8.471854040001185,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "e3ec3f789886d815ac34a714821764f752970aedd2cb3e315cde4f8977fe6a49"
+    },
+    {
+      "file": "return.wav",
+      "excerptsMs": [
+        [
+          "paper",
+          378,
+          110
+        ]
+      ],
+      "durationMs": 110.02267573696145,
+      "peakDbFS": -3.801497928711181,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "21fa6547a3eb037db26adf543f8a0a17427cca9ba305c1708ab87e791db33c77"
+    },
+    {
+      "file": "sort.wav",
+      "excerptsMs": [
+        [
+          "paper",
+          375,
+          158
+        ]
+      ],
+      "durationMs": 158.0045351473923,
+      "peakDbFS": -3.1015965938763577,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "f2c936d322c4e0e6977a23448099f63f8baedadd3a57a7b00e7763da87081c96"
+    },
+    {
+      "file": "undo.wav",
+      "excerptsMs": [
+        [
+          "paper",
+          177,
+          105
+        ]
+      ],
+      "durationMs": 104.98866213151928,
+      "peakDbFS": -3.8409891472052298,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "fdbf5bccfd0fbc9e930d6382b7635f9e0e80f2fe0058a5475bd005f2e466884e"
+    },
+    {
+      "file": "start.wav",
+      "excerptsMs": [
+        [
+          "paper",
+          34,
+          118
+        ]
+      ],
+      "durationMs": 118.00453514739229,
+      "peakDbFS": -2.8639795079421457,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "efa53e10d8a7d4b793ac8ed24b931e1f08c024acbdfe28582a83dbb49a1d8378"
+    },
+    {
+      "file": "win.wav",
+      "excerptsMs": [
+        [
+          "bell",
+          72,
+          210
+        ],
+        [
+          "softbell",
+          222,
+          290,
+          151
+        ]
+      ],
+      "durationMs": 440.99773242630386,
+      "peakDbFS": -7.188101028296263,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "196089b2b0e1fa30ff45477129e0b803ba83dcf4bca53ec05fce72e546bef295"
+    },
+    {
+      "file": "coin.wav",
+      "excerptsMs": [
+        [
+          "coin",
+          4365,
+          220
+        ]
+      ],
+      "durationMs": 220.0,
+      "peakDbFS": -2.383728154384173,
+      "rmsDbFS": -28.60967574459839,
+      "sha256": "1613107761763738c042003700e4e1fdfd4aef4825d0b8cad81d9a229c12e13a"
+    },
+    {
+      "file": "xp.wav",
+      "excerptsMs": [
+        [
+          "paper",
+          177,
+          100
+        ]
+      ],
+      "durationMs": 100.0,
+      "peakDbFS": -3.8770557280049474,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "64b6bd2991bb2a8797ace93f2a07742bec30547b521b331de6ced82f9b0734d8"
+    },
+    {
+      "file": "rank.wav",
+      "excerptsMs": [
+        [
+          "softbell",
+          221,
+          410
+        ],
+        [
+          "bell",
+          72,
+          386,
+          180
+        ]
+      ],
+      "durationMs": 565.9863945578231,
+      "peakDbFS": -6.9325482423020235,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "8cf02c4f3ebfbbfbe2db4d781c10c81a369f647987b6b940dd091b6f37056879"
+    },
+    {
+      "file": "league.wav",
+      "excerptsMs": [
+        [
+          "softbell",
+          224,
+          220
+        ]
+      ],
+      "durationMs": 220.0,
+      "peakDbFS": -9.908762155794605,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "2889afce19682b9c79a6b6865e0544c7b223860ae4423d1074920354bb6d672d"
+    },
+    {
+      "file": "award.wav",
+      "excerptsMs": [
+        [
+          "bell",
+          72,
+          230
+        ]
+      ],
+      "durationMs": 230.02267573696145,
+      "peakDbFS": -7.062298135958115,
+      "rmsDbFS": -24.15216621003492,
+      "sha256": "ae50a9cb51daf0064943c002316b01c8f624ead14f831d8d05bdcc8a2297b382"
+    }
+  ]
+}

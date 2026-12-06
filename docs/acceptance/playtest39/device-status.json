@@ -1,0 +1,11 @@
+{
+  "checkedAtUtc": "2026-11-29T21:10:21Z",
+  "adbDevices": [],
+  "kvmDevice": false,
+  "sdkRuntime": "NOT RUN",
+  "physicalAndroid": "NOT RUN",
+  "nativeCompile": "PASS: actual SDK8.7 typed API and optimized R8 APK",
+  "jvmTests": 47,
+  "sdkPaintImpressionEarned": "NOT RUN",
+  "note": "No emulator/physical Android runner is available; browser/native transport tests do not replace SDK runtime."
+}

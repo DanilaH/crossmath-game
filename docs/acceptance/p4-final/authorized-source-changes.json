@@ -1,0 +1,17 @@
+[
+  {
+    "path": "src/ui/metaView.ts",
+    "beforeSha256": "f03a0f3a58089f25747b12c17e5a67f97caaee4438c231f5556a90de247e028d",
+    "afterSha256": "16fa84cb4c8d91e560e7ca3e00d8030594ae12880dc3b60b611b4f499123feb0",
+    "changes": [
+      {
+        "before": "    if(award){\n      const {index,parts}=award;\n      const label=parts===partCount?this.t(`${this.toolTitle(index)} · собран`,`${this.toolTitle(index)} · assembled`)\n        :`${this.partName(index,parts-1)} · ${parts}/4`;\n      this.reward.replaceChildren(this.art(index,parts),el('span','instrument-reward-label',label));\n      labels.push(label);direct.push(this.reward);\n    }\n",
+        "after": "    if(award){\n      const {index,parts}=award;\n      const label=parts===partCount?this.t(`${this.toolTitle(index)} · собрано 4/4`,`${this.toolTitle(index)} · assembled 4/4`)\n        :`${this.partName(index,parts-1)} · ${parts}/4`;\n      const art=this.art(index,parts);\n      art.querySelector(`[data-part=\"${parts}\"]`)?.classList.add('fitted-now');\n      this.reward.dataset.complete=String(parts===partCount);\n      this.reward.replaceChildren(art,el('span','instrument-reward-label',label));\n      labels.push(label);direct.push(this.reward);\n    }\n"
+      },
+      {
+        "before": "      this.actions.blocking(true);\n      this.resultAwards.showModal();",
+        "after": "      this.resultAwards.showModal();\n      this.actions.blocking(true);"
+      }
+    ]
+  }
+]

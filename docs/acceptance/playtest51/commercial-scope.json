@@ -1,0 +1,1545 @@
+{
+  "sourceInventory": {
+    "commit": "95f01f566adb07f29100b9fac86f73c8149a2a22",
+    "blob": "52d9b909817656894b75ae5dba471bf722a47063",
+    "features": 729
+  },
+  "baseline": "475bd511afa44f9910775ef65e5ae9f997690c42 / 0.5.40 (45)",
+  "features": [
+    {
+      "sourceFeatureId": "guru-battle-ticket",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Вход расходует билет, есть восстановление и точка покупки билета",
+      "sourceEvidence": "G4:E12/E14; R2 consumeTickets | 25.11 granular restore cap/catchup/timer/three-ad-ticket/fallback rules added separately. Entry-spend and paid purchase still need exact receipt/UI audit. research/games/crossmath/porting/guru-economy-20261125/README.md | G4 2026-11-25: Type-dependent quantity, network/check gate, busy guard, store fallback and post-debit placement traced separately; paid/free rematch and crash refund still UNKNOWN. research/games/crossmath/porting/guru-battle-train-recovery-20261125/README.md",
+      "sourceTier": "Сохранённый разбор конкретного кода или встроенной конфигурации; см. локатор",
+      "baselineConsumerBehavior": "Входы в режимы свободны",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Entry qty1/2, separate availability guard, busy, store fallback and ad placement after successful debit now traced; actual refund/retry/price still UNKNOWN. | BATTLE-01 #23: refinement of existing M3; free fixed-plan lab, reactive path and tickets/streak/commerce separately gated. No owner scope approval.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-ad-protect",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Настраиваемый минимальный интервал interstitial и защита после rewarded",
+      "sourceEvidence": "G3/G4:E16, free_s/imp_gap_s; G4 iad_cd_extra_after_reward_s | VIDEO_OBSERVED 13-49-07.mp4 t=21–74s: full-screen playable ad before next Endless stage; only ONE instance, cannot infer cooldown or SDK impression. Build UNKNOWN. | NATIVE_STATIC Guru 4.17 AOT remote-config getters RemoteConfigExtension|getCrossMathInterstitialConfig; live remote values UNKNOWN. 23-family enumeration in full-system-audit-20261123/REMOTE_CONFIGS.json. | VIDEO_EVIDENCE_SHA256_FROM_MANIFEST: 13-49-07.mp4=0b0313f8f0351834a3a650636a4ad2ad835e19fef72d48c89f518308415a4bbe | 25.11: base fallback 60s, clamp 5–600s; positive extra adds to remaining deadline; <=0 resets using ordinary duration; onAdHidden routing includes _fallback suffix. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md",
+      "sourceTier": "Сохранённый разбор конкретного кода или встроенной конфигурации; см. локатор",
+      "baselineConsumerBehavior": "Shared ActionInterstitialGate: first five unique wins protected; a durable active-time deadline, 180s after shown, earned +120 capped at 420s without shortening prior protection, 30s retry on no-fill/refusal/cancellation, persisted reservation and result guard. Original clock, active config and real SDK differ or remain UNKNOWN.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "Validate actual selected Android ad provider, cancellation/no-fill, first five wins and earned/restart. Do not repeat the completed pilot.",
+      "candidatePlacement": "Interstitial by deliberate Next",
+      "policy": "DEMO",
+      "reasonOrVerification": "60 active seconds is a product candidate. Test real show/timeout and saved deadlines. Original live config/cadence UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-ad-retry",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "В конфиге имеются интервалы повторной попытки загрузки 10–100 с",
+      "sourceEvidence": "G3/G4:E16",
+      "sourceTier": "Сохранённый разбор конкретного кода или встроенной конфигурации; см. локатор",
+      "baselineConsumerBehavior": "Есть опциональный bridge, поведение реального SDK требует подключения",
+      "baselineComparison": "UNKNOWN",
+      "baselineNextAction": "Записать reload при обрыве сети и восстановлении | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Interstitial by deliberate Next",
+      "policy": "DEMO",
+      "reasonOrVerification": "60 active seconds is a product candidate. Test real show/timeout and saved deadlines. Original live config/cadence UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-ad-daily-restart",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "В обработчике ошибки Daily есть отдельное рекламное назначение",
+      "sourceEvidence": "G4:E16 GameCore.checkMistakeLimited/daily_error_restart",
+      "sourceTier": "Сохранённый разбор конкретного кода или встроенной конфигурации; см. локатор",
+      "baselineConsumerBehavior": "Повтор Daily не запускает отдельный interstitial по такому назначению",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "После потери жизней сравнить restart/cancel/no-fill; требуется решение по экономике | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Interstitial by deliberate Next",
+      "policy": "DEMO",
+      "reasonOrVerification": "60 active seconds is a product candidate. Test real show/timeout and saved deadlines. Original live config/cadence UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-ad-adventure-restart",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Ветка перезапуска Adventure размечена отдельным interstitial",
+      "sourceEvidence": "G4:E16 GameCore.checkMistakeLimited/adventure_error_restart",
+      "sourceTier": "Сохранённый разбор конкретного кода или встроенной конфигурации; см. локатор",
+      "baselineConsumerBehavior": "Нет Adventure и связанного рекламного перехода",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "При наличии главы проверить восстановление партии после незагруженной рекламы | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Inactive mode",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "The relevant product mode is off. Observe original trigger in the corresponding mode."
+    },
+    {
+      "sourceFeatureId": "guru-iap-premium",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Guru Premium: самостоятельный SKU, перечисленный в App Store US (условия entitlement UNKNOWN)",
+      "sourceEvidence": "G3/G4: lib/arm64-v8a/libapp.so static cm.a.iap.premium and cm.i.iap.premium; guru-commerce-issuance-20261123/README.md; public storefront https://apps.apple.com/us/app/math-puzzle-games-crossmath/id1671991909",
+      "sourceTier": "NATIVE_STATIC + STOREFRONT_LISTED (Apple US only); Android SKU activation, settlement and current price elsewhere UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 нет магазина, SKU, Play Billing или платёжного entitlement; есть собственные монеты, подсказки и атомарное сохранение. Ничего не продаётся.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале открыть Settings → Store, записать видимость guru-iap-premium, валюту/локаль/цену, условия доступа, закрытие; при санкционированной тестовой покупке проверить выдачу, восстановление и повтор. Для премиальный товар не переносить цену Apple US как Android-цену. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-iap-coin-1000",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Пакет 1000 монет: нативный SKU и карточка App Store US",
+      "sourceEvidence": "G3/G4: lib/arm64-v8a/libapp.so static cm.a.iap.coin.1000 and cm.i.iap.coin.1000; guru-commerce-issuance-20261123/README.md; public storefront https://apps.apple.com/us/app/math-puzzle-games-crossmath/id1671991909",
+      "sourceTier": "NATIVE_STATIC + STOREFRONT_LISTED (Apple US only); Android SKU activation, settlement and current price elsewhere UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 нет магазина, SKU, Play Billing или платёжного entitlement; есть собственные монеты, подсказки и атомарное сохранение. Ничего не продаётся.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале открыть Settings → Store, записать видимость guru-iap-coin-1000, валюту/локаль/цену, условия доступа, закрытие; при санкционированной тестовой покупке проверить выдачу, восстановление и повтор. Для пакет монет не переносить цену Apple US как Android-цену. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-iap-coin-4000",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Пакет 4000 монет: нативный SKU и карточка App Store US",
+      "sourceEvidence": "G3/G4: lib/arm64-v8a/libapp.so static cm.a.iap.coin.4000 and cm.i.iap.coin.4000; guru-commerce-issuance-20261123/README.md; public storefront https://apps.apple.com/us/app/math-puzzle-games-crossmath/id1671991909",
+      "sourceTier": "NATIVE_STATIC + STOREFRONT_LISTED (Apple US only); Android SKU activation, settlement and current price elsewhere UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 нет магазина, SKU, Play Billing или платёжного entitlement; есть собственные монеты, подсказки и атомарное сохранение. Ничего не продаётся.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале открыть Settings → Store, записать видимость guru-iap-coin-4000, валюту/локаль/цену, условия доступа, закрытие; при санкционированной тестовой покупке проверить выдачу, восстановление и повтор. Для пакет монет не переносить цену Apple US как Android-цену. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-iap-coin-8000",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Пакет 8000 монет: нативный SKU и карточка App Store US",
+      "sourceEvidence": "G3/G4: lib/arm64-v8a/libapp.so static cm.a.iap.coin.8000 and cm.i.iap.coin.8000; guru-commerce-issuance-20261123/README.md; public storefront https://apps.apple.com/us/app/math-puzzle-games-crossmath/id1671991909",
+      "sourceTier": "NATIVE_STATIC + STOREFRONT_LISTED (Apple US only); Android SKU activation, settlement and current price elsewhere UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 нет магазина, SKU, Play Billing или платёжного entitlement; есть собственные монеты, подсказки и атомарное сохранение. Ничего не продаётся.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале открыть Settings → Store, записать видимость guru-iap-coin-8000, валюту/локаль/цену, условия доступа, закрытие; при санкционированной тестовой покупке проверить выдачу, восстановление и повтор. Для пакет монет не переносить цену Apple US как Android-цену. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-iap-hint-10",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Пакет 10 подсказок: нативный SKU и карточка App Store US",
+      "sourceEvidence": "G3/G4: lib/arm64-v8a/libapp.so static cm.a.iap.hint.10 and cm.i.iap.hint.10; guru-commerce-issuance-20261123/README.md; public storefront https://apps.apple.com/us/app/math-puzzle-games-crossmath/id1671991909",
+      "sourceTier": "NATIVE_STATIC + STOREFRONT_LISTED (Apple US only); Android SKU activation, settlement and current price elsewhere UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 нет магазина, SKU, Play Billing или платёжного entitlement; есть собственные монеты, подсказки и атомарное сохранение. Ничего не продаётся.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале открыть Settings → Store, записать видимость guru-iap-hint-10, валюту/локаль/цену, условия доступа, закрытие; при санкционированной тестовой покупке проверить выдачу, восстановление и повтор. Для пакет подсказок не переносить цену Apple US как Android-цену. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-iap-hint-20",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Пакет 20 подсказок: только нативный SKU, в публичном списке US App Store отсутствует",
+      "sourceEvidence": "G3/G4: lib/arm64-v8a/libapp.so static cm.a.iap.hint.20 and cm.i.iap.hint.20; guru-commerce-issuance-20261123/README.md; public storefront https://apps.apple.com/us/app/math-puzzle-games-crossmath/id1671991909",
+      "sourceTier": "NATIVE_STATIC; Apple US has no matching listing in captured snapshot; active SKU/price/entitlement UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 нет магазина, SKU, Play Billing или платёжного entitlement; есть собственные монеты, подсказки и атомарное сохранение. Ничего не продаётся.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На Android с аккаунтом тестировщика запросить зарегистрированные SKU и проверить наличие hint.20; сравнить с iOS storefront в двух регионах. Не считать встроенный идентификатор действующим товаром. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-iap-hint-30",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Пакет 30 подсказок: нативный SKU и карточка App Store US",
+      "sourceEvidence": "G3/G4: lib/arm64-v8a/libapp.so static cm.a.iap.hint.30 and cm.i.iap.hint.30; guru-commerce-issuance-20261123/README.md; public storefront https://apps.apple.com/us/app/math-puzzle-games-crossmath/id1671991909",
+      "sourceTier": "NATIVE_STATIC + STOREFRONT_LISTED (Apple US only); Android SKU activation, settlement and current price elsewhere UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 нет магазина, SKU, Play Billing или платёжного entitlement; есть собственные монеты, подсказки и атомарное сохранение. Ничего не продаётся.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале открыть Settings → Store, записать видимость guru-iap-hint-30, валюту/локаль/цену, условия доступа, закрытие; при санкционированной тестовой покупке проверить выдачу, восстановление и повтор. Для пакет подсказок не переносить цену Apple US как Android-цену. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-iap-hint-100",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Пакет 100 подсказок: нативный SKU и карточка App Store US",
+      "sourceEvidence": "G3/G4: lib/arm64-v8a/libapp.so static cm.a.iap.hint.100 and cm.i.iap.hint.100; guru-commerce-issuance-20261123/README.md; public storefront https://apps.apple.com/us/app/math-puzzle-games-crossmath/id1671991909",
+      "sourceTier": "NATIVE_STATIC + STOREFRONT_LISTED (Apple US only); Android SKU activation, settlement and current price elsewhere UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 нет магазина, SKU, Play Billing или платёжного entitlement; есть собственные монеты, подсказки и атомарное сохранение. Ничего не продаётся.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале открыть Settings → Store, записать видимость guru-iap-hint-100, валюту/локаль/цену, условия доступа, закрытие; при санкционированной тестовой покупке проверить выдачу, восстановление и повтор. Для пакет подсказок не переносить цену Apple US как Android-цену. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-iap-tickets-30",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Пакет 30 билетов: нативный SKU и карточка App Store US",
+      "sourceEvidence": "G3/G4: lib/arm64-v8a/libapp.so static cm.a.iap.tickets.30 and cm.i.iap.tickets.30; guru-commerce-issuance-20261123/README.md; public storefront https://apps.apple.com/us/app/math-puzzle-games-crossmath/id1671991909",
+      "sourceTier": "NATIVE_STATIC + STOREFRONT_LISTED (Apple US only); Android SKU activation, settlement and current price elsewhere UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 нет магазина, SKU, Play Billing или платёжного entitlement; есть собственные монеты, подсказки и атомарное сохранение. Ничего не продаётся.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале открыть Settings → Store, записать видимость guru-iap-tickets-30, валюту/локаль/цену, условия доступа, закрытие; при санкционированной тестовой покупке проверить выдачу, восстановление и повтор. Для пакет билетов не переносить цену Apple US как Android-цену. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-iap-tickets-100",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Пакет 100 билетов: нативный SKU и карточка App Store US",
+      "sourceEvidence": "G3/G4: lib/arm64-v8a/libapp.so static cm.a.iap.tickets.100 and cm.i.iap.tickets.100; guru-commerce-issuance-20261123/README.md; public storefront https://apps.apple.com/us/app/math-puzzle-games-crossmath/id1671991909",
+      "sourceTier": "NATIVE_STATIC + STOREFRONT_LISTED (Apple US only); Android SKU activation, settlement and current price elsewhere UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 нет магазина, SKU, Play Billing или платёжного entitlement; есть собственные монеты, подсказки и атомарное сохранение. Ничего не продаётся.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале открыть Settings → Store, записать видимость guru-iap-tickets-100, валюту/локаль/цену, условия доступа, закрытие; при санкционированной тестовой покупке проверить выдачу, восстановление и повтор. Для пакет билетов не переносить цену Apple US как Android-цену. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-iap-tickets-200",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Пакет 200 билетов: нативный SKU и карточка App Store US",
+      "sourceEvidence": "G3/G4: lib/arm64-v8a/libapp.so static cm.a.iap.tickets.200 and cm.i.iap.tickets.200; guru-commerce-issuance-20261123/README.md; public storefront https://apps.apple.com/us/app/math-puzzle-games-crossmath/id1671991909",
+      "sourceTier": "NATIVE_STATIC + STOREFRONT_LISTED (Apple US only); Android SKU activation, settlement and current price elsewhere UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 нет магазина, SKU, Play Billing или платёжного entitlement; есть собственные монеты, подсказки и атомарное сохранение. Ничего не продаётся.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале открыть Settings → Store, записать видимость guru-iap-tickets-200, валюту/локаль/цену, условия доступа, закрытие; при санкционированной тестовой покупке проверить выдачу, восстановление и повтор. Для пакет билетов не переносить цену Apple US как Android-цену. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-rv-extra-chance",
+      "builds": [
+        "3.5.2 / 24070452"
+      ],
+      "sourceBehavior": "Rewarded placement cm_extra_chance, лог-литерал Guru 3.5.2; размер и доступность награды UNKNOWN",
+      "sourceEvidence": "G3/G4: literal showRewardedAd[...] in native ARM64 libapp.so; guru-commerce-issuance-20261123/README.md",
+      "sourceTier": "NATIVE_STATIC: compiled log literal; eligibility, ad impression, callback, reward and actual availability UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 есть собственный необязательный ad bridge со скриптовыми callback, но нет доказанного живого размещения Guru, ключа или соответствующего отдельного rewarded-предложения.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "guru-rv-extra-chance: На оригинале guru352 найти вход/показ, снять 1× до→тап→показ/отмена→подтверждённая выдача и перезапуск; отдельно no-fill, офлайн и cooldown. До ORIGINAL_RUNTIME метка UNKNOWN. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Daily extra life",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify SDK earned event restores one life on the exact eligible Daily attempt. Free retry remains."
+    },
+    {
+      "sourceFeatureId": "guru-rv-hint",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Rewarded placement get_hint, лог-литерал обеих сборок; пользовательская выдача UNKNOWN",
+      "sourceEvidence": "G3/G4: literal showRewardedAd[...] in native ARM64 libapp.so; guru-commerce-issuance-20261123/README.md | 25.11: specialized get_hint_fallback interstitial and cancellation exclusion verified; separate HintStoreController success gate verified; exact indirect dispatch linkage and live grant remain UNKNOWN. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md | 2026-11-27: Resolved GDT dispatch cid2444+4402→129c8c4. Native wrapper tail checks cause only; native c76884 grant gate requests offer amount on true. Prior specialized fallback/cancel static proof retained; SDK/live grant UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Свой rewarded запрос с availability и earned-only durable receipt; нет interstitial fallback. Нативная выдача оригинала ещё UNKNOWN.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Exact GDT and isolated grant gate resolved. Original SDK/device, policy and persistent receipt remain open; no fallback implementation.",
+      "candidatePlacement": "Help video",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +1 credit and retained Apply, no grant on ordinary dismissal."
+    },
+    {
+      "sourceFeatureId": "guru-rv-ticket",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Rewarded placement cm_get_ticket_free, лог-литерал Guru 4.17.0; получение билета UNKNOWN",
+      "sourceEvidence": "G3/G4: literal showRewardedAd[...] in native ARM64 libapp.so; guru-commerce-issuance-20261123/README.md | 25.11 store path true-gated +3 and specialized interstitial fallback found; see granular IDs; not live SDK evidence. research/games/crossmath/porting/guru-economy-20261125/README.md | 2026-11-27: Resolved GDT dispatch cid2448+4402→129b5bc. Native wrapper tail checks cause only; bcdb24 and bcdb8c success tail/controller request 3. Actual SDK/live grant UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "В 0.5.23 / 28 есть собственный необязательный ad bridge со скриптовыми callback, но нет доказанного живого размещения Guru, ключа или соответствующего отдельного rewarded-предложения.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Exact GDT and isolated +3 request resolved. Original SDK/device and persistence remain open; owner decision on ticket mode.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-rv-store",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Rewarded placement store: coin/hint local entry and grant requests resolved; live availability UNKNOWN",
+      "sourceEvidence": "G3/G4: literal showRewardedAd[...] in native ARM64 libapp.so; guru-commerce-issuance-20261123/README.md | 2026-11-25 Native store_coin and store_hint dispatch, success gates and explicit 10 coin / 1 hint request recovered; UI availability, callback binding, caps and actual settlement UNKNOWN. research/games/crossmath/porting/guru-store-noads-20261125/README.md | 2026-11-27: Native cad5dc 24 entry controls on hint/coin/unsupported, pending/animation/earned; real +10 request and callback-bound +1 request verified at isolated boundaries. UI reachability, SDK, caps and persistent grants UNKNOWN. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/UI boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "0.5.24/29 has own hint/continue earned receipt pipeline; no store placement or separate offer.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Isolated entry and exact callback binding resolved; verify original live availability/caps, SDK, actual persistent balance and interrupted/reopened store. #24 separate owner approval.",
+      "candidatePlacement": "Resources",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +10 once per effective day and +1 hint, with separate journal kinds. Original animation and live caps UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-ui-setting-store",
+      "builds": [
+        "4.18 video only"
+      ],
+      "sourceBehavior": "Настройки Guru содержат пункт Store и сервисные входы How to Play, Feedback, Redeem Code",
+      "sourceEvidence": "VIDEO_OBSERVED ORIGINAL_RUNTIME video_2026-11-23_13-49-51.mp4 t=80–81s; research/games/crossmath/porting/guru-runtime-418-20261123/README.md | VIDEO_EVIDENCE_SHA256_FROM_MANIFEST: 13-49-51.mp4=f7d373079401157bcc31b9ca475d68defddd5e985dc55d3bb70def6aed2b4f06",
+      "sourceTier": "VIDEO_OBSERVED ORIGINAL_RUNTIME; video 4.18.0 explicitly identified; exact touch, persistence, commerce SDK/availability, Android device metrics unverified where not visible.",
+      "baselineConsumerBehavior": "В нашей 0.5.23 нет магазина/покупок; ранее зарегистрированы 11 Guru IAP и 4 rewarded placement как отдельные исходные возможности.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "После решения владельца и легальной настройки billing проверить реальный Settings→Store, наличие/цены 11 SKU, no-fill, отмену, restore; не приравнивать Premium и RemoveAds без доказательств. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Resources",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +10 once per effective day and +1 hint, with separate journal kinds. Original animation and live caps UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-ui-endless-next-ad",
+      "builds": [],
+      "sourceBehavior": "После Next Stage в Endless наблюдался полноэкранный playable ad, затем возврат к результату и повторный Next Stage",
+      "sourceEvidence": "VIDEO_OBSERVED ORIGINAL_RUNTIME video_2026-11-23_13-49-07.mp4 t=18–24,72–79s; research/games/crossmath/porting/guru-runtime-418-20261123/README.md | VIDEO_EVIDENCE_SHA256_FROM_MANIFEST: 13-49-07.mp4=0b0313f8f0351834a3a650636a4ad2ad835e19fef72d48c89f518308415a4bbe",
+      "sourceTier": "VIDEO_OBSERVED ORIGINAL_RUNTIME; video build UNKNOWN; exact touch, persistence, commerce SDK/availability, Android device metrics unverified where not visible.",
+      "baselineConsumerBehavior": "В Crossmath есть опциональный ads.beforeNext перед session.next() со scripted callbacks; реальный провайдер отсутствует. После dismiss наш код продолжает сам, в оригинальном видео игрок повторно нажал Next Stage.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "На 4.18 проверить 3+ Next Stage online/offline с request/show/dismiss; видимое возвращение и точный момент открытия следующего поля. В нашей игре не вводить рекламную частоту без решения владельца и реальных SDK событий. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Inactive mode",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "The relevant product mode is off. Observe original trigger in the corresponding mode."
+    },
+    {
+      "sourceFeatureId": "guru-ui-gameplay-banner",
+      "builds": [],
+      "sourceBehavior": "Внизу поля наблюдаемая баннерная рекламная поверхность под игровыми инструментами",
+      "sourceEvidence": "VIDEO_OBSERVED ORIGINAL_RUNTIME video_2026-11-23_13-49-14.mp4 t=8–20s; video_2026-11-23_13-49-24.mp4 t=0–20s; research/games/crossmath/porting/guru-runtime-418-20261123/README.md | NATIVE_STATIC Guru 4.17 AOT remote-config getters RemoteConfigExtension|getAndroidBannerConfig; live remote values UNKNOWN. 23-family enumeration in full-system-audit-20261123/REMOTE_CONFIGS.json. | VIDEO_EVIDENCE_SHA256_FROM_MANIFEST: 13-49-14.mp4=5c27188e7b1822d0ff4bfb17cd983a024711d8ca9fff5dba38f89c6fa3b4f5fc; 13-49-24.mp4=2ba14648132520460f97fc8b383ecf80b638f002c15637e1c04c6280dbe0088b",
+      "sourceTier": "VIDEO_OBSERVED ORIGINAL_RUNTIME; video build UNKNOWN; exact touch, persistence, commerce SDK/availability, Android device metrics unverified where not visible.",
+      "baselineConsumerBehavior": "В 0.5.23 есть опциональный bridge управления баннером, но нет подтверждённого живого provider и платного impression. Макет поля не копирует оригинальный баннер.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "На Android 4.18 проверить banner show/hide на поле/в меню/в результате; в нашей release check - actual SDK и safe-area, не имитировать прибыль рекламного показa.",
+      "candidatePlacement": "Gameplay sticky",
+      "policy": "DEMO",
+      "reasonOrVerification": "Confirm real loaded/painted creative and bounds around viewport, foreground, modal and fullscreen. Original remote policy UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-ads-readiness-telemetry",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Отдельные метрики инициализации SDK до первой загрузки interstitial/rewarded",
+      "sourceEvidence": "G4.17: ads_sdk_init_to_first_interstitial_loaded; ads_sdk_init_to_first_rewarded_loaded; 3.5.2 exact identifier/asset comparison; guru-ux-telemetry-417/README.md; verify_guru_guide_analytics.py local source SHA check. | 2026-11-25: format load events, duration accumulation and raw 60000 threshold confirmed; init-to-first exact execution/units/live effect remain UNKNOWN. research/games/crossmath/porting/guru-analytics-transport-readiness-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC (exact AOT strings); UI reachability, remote enablement, persistence, analytics transmission and telemetry values UNKNOWN. Absent same exact spelling in Guru 3.5.2 is not absence of equivalent behavior.",
+      "baselineConsumerBehavior": "Проверенная игра 0.5.24/29: src/platform/ads.ts и androidAds.ts реализуют опциональный SDK bridge/callback и атомарные квитанции, но не содержат явно такой собственной телеметрии задержек SDK; live SDK не подключен.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Readiness accumulation, raw duration>=60000 branch and format-loaded events mapped. Verify actual init-to-first load, clock units and provider callbacks on Android.",
+      "candidatePlacement": "SDK diagnostics",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Separate load/show/impression/earned diagnostics; custom delivery remains disabled. Original telemetry delivery UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-remove-ads-purchase",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "В настройках/магазине предлагается отдельная разовая покупка Remove Ads",
+      "sourceEvidence": "DEVELOPER_RESPONSE official Google Play 2025-02-11 and 2026-08-19 Settings > Store one-time Remove Ads; NATIVE_STATIC both libs package:math_collections/ui/pages/settings/remove_ads/remove_ads_card.dart; Guru 4.17 has img_remove_ads.webp. Exact SKU/entitlement activation and effect on rewarded UNKNOWN. | research/games/crossmath/porting/full-system-audit-20261123/README.md | 2026-11-25 Shared No Ads state gates interstitial/MREC/banner load and late banner disposal; distinct result UI and restore gates recovered. SKU-to-entitlement binding, persistence/revocation and voluntary rewarded policy UNKNOWN. research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "DEVELOPER_RESPONSE + NATIVE_STATIC. One-time offering claimed by developer; not proven receipt/price, not equal to guru-iap-premium without verification.",
+      "baselineConsumerBehavior": "Магазина, Android Billing и RemoveAds entitlement в нашей 0.5.24 нет; рекламный bridge необязательный и без реального провайдера.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "G4 native No Ads gate for interstitial, MREC and banner request, plus late callback dispose; separate purchase result and restore gates. SKU binding and voluntary rewarded policy UNKNOWN. Verify original device before any owner-approved change. | NOADS-01 #25: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-mrec-fullscreen",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "В Guru 4.17 появился отдельный MREC/fullscreen рекламный экран с удалённой конфигурацией",
+      "sourceEvidence": "NATIVE_STATIC libapp.so Guru 4.17 package:math_collections/ui/pages/ads/single_full_mrec_ad_page.dart + RemoteConfigExtension|getMrecInterstitialConfig, exact strings absent in Guru 3.5.2. SDK/show/cadence UNKNOWN. | research/games/crossmath/porting/full-system-audit-20261123/README.md",
+      "sourceTier": "NATIVE_STATIC: candidate ad presentation, reachability and paid impression UNKNOWN.",
+      "baselineConsumerBehavior": "В нашей игре есть optional fullscreen interstitial API, но MREC-экран с соответствующим placement/remote configuration и реальным SDK не реализован.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале 4.17 найти пользовательский маршрут и активную конфигурацию MREC; зафиксировать request→show/dismiss/no-fill, ad refresh и возврат к игре. Пока только NATIVE_STATIC, не делать ложную рекламную кнопку. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Resources inline",
+      "policy": "DEMO",
+      "reasonOrVerification": "Original route and exact geometry UNKNOWN. Own SDK measured adaptive inline, verify bounds/paint; do not infer MREC parity."
+    },
+    {
+      "sourceFeatureId": "guru-redeem-code-route",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374",
+        "4.18 video only"
+      ],
+      "sourceBehavior": "В настройках есть отдельный вход Redeem Code и нативные обработчики кода/выдачи",
+      "sourceEvidence": "NATIVE_STATIC both Gurus: package:math_collections/ui/pages/settings/redeem/redeem_code_dialog.dart and redeem_firestore.dart; VIDEO_OBSERVED 4.18.0 owner clip video_2026-11-23_13-49-51.mp4 at t=80–81s visible Redeem Code menu item. Valid codes, eligibility, redemption reward and anti-replay UNKNOWN. | research/games/crossmath/porting/full-system-audit-20261123/README.md | VIDEO_EVIDENCE_SHA256_FROM_MANIFEST: 13-49-51.mp4=f7d373079401157bcc31b9ca475d68defddd5e985dc55d3bb70def6aed2b4f06",
+      "sourceTier": "NATIVE_STATIC in 3.5/4.17 + VIDEO_OBSERVED GUI 4.18 menu entry, actual claim UNKNOWN.",
+      "baselineConsumerBehavior": "В 0.5.24 нет UI активации подарочных кодов, проверки кода, атомарной выдачи от сервера или anti-replay; собственные бонусы выдаются из уже определённых игровых квитанций.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На установленном 4.18 видео есть Settings→Redeem Code, но не открыт. На оригинальном Android открыть форму, записать отказ на неверный код, региональную доступность, повторную попытку и политику расхода; никаких попыток подбора кодов. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-claim-coins-dialog",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Отдельный экран Claim Coins и удалённая конфигурация получения бесплатной награды",
+      "sourceEvidence": "NATIVE_STATIC both libs package:math_collections/ui/dialogs/claim_coin/claim_coins_dialog.dart; Guru 4.17 getClaimRewardsConfig string; 4.17 assets/images/store/pic_claim_reward_radial_light.webp. Calling trigger, amount, ad requirement and settlement UNKNOWN. | research/games/crossmath/porting/full-system-audit-20261123/README.md | NATIVE_STATIC Guru 4.17 AOT remote-config getters RemoteConfigExtension|getClaimRewardsConfig (AOT literal includes trailing c); live remote values UNKNOWN. 23-family enumeration in full-system-audit-20261123/REMOTE_CONFIGS.json. | 25.11 explicit 10-coin and 30-coin successful-ad grant paths and multi_rewards_enable parser; universal route and additive/replacement relationship UNKNOWN. research/games/crossmath/porting/guru-economy-20261125/README.md | 2026-11-25 Separate level_reward /claim_reward call and result selector recovered; prior +10/+30 evidence retained. Return offer trigger and live config UNKNOWN. research/games/crossmath/porting/guru-store-noads-20261125/README.md | 2026-11-27: Native result controller: offer and reward mask gates resolved, ordinary/multi grant commands verified. Other claim entry, active remote values and actual original device UI/settlement still UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "В собственной 0.5.24 нет отдельного Claim Coins modal и удалённого бесплатного рекламного оффера; wallet/timed rewards существуют только по утверждённым квитанциям.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Native offer/mask/claim branches resolved; live UI/remote/other entry paths still unknown. #14/#24 owner decision.",
+      "candidatePlacement": "Victory multiplier",
+      "policy": "DEMO",
+      "reasonOrVerification": "Candidate paid portion +2× base only; test exact source and denied/repeated/cancelled result. Original live settlement UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-privacy-consent-config",
+      "builds": [
+        "3.5.2 / 24070452",
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "У Guru есть отдельная удалённая конфигурация GDPR/согласия для персонализированных сервисов",
+      "sourceEvidence": "NATIVE_STATIC both ELF RemoteConfigExtension|getGdprConfig, app privacy policy https://crossmath.gurugame.ai/policy.html; screenshots of user's regional consent, actual opt-out, analytics/ads gating and data deletion UNKNOWN. | research/games/crossmath/porting/full-system-audit-20261123/README.md",
+      "sourceTier": "NATIVE_STATIC + PUBLIC_POLICY, no actual region-dependent consent flow recorded.",
+      "baselineConsumerBehavior": "0.5.36/41: actual age and consent are explicitly selected in optional Ads and data settings and durably read back in a separate native record before managed Yandex8.7 initialization; mandatory AppMetrica8.6 authorized by owner. Unknown choices fail closed. This is no reproduction of Guru remote GDPR policy or production CMP/legal acceptance; device network behavior NOT RUN.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "На оригинале Guru 3.5/4.17 сравнить применимые регионы, first run согласие/отказ/возврат к Settings, связь с объявлениями, telemetry and opt-out; для своей игры изучить действующие юридические требования перед SDK. | #39: complete actual demo/device gates in docs/acceptance/playtest39/README.md; retain original status/comparison until independent parity evidence. | #40 own0.5.37/42: protocol4 terminal-vs-admission and bounded optional-load recovery; see docs/acceptance/playtest40/README.md. Native SDK/phone NOT RUN; original parity/status unchanged. | P2 final own540/45: #40 CI600 / #41 CI604 software acceptance; #42/#43 exact CI and stable APK proof in PR4. Complete actual Android/SDK/update/physical feel from docs/acceptance/playtest43/PHONE_CHECKLIST_RU.md; no runtime/donor parity inferred. Real IDs/production/custom telemetry remain disabled and #35 PAUSED.",
+      "candidatePlacement": "Ads and data",
+      "policy": "DEMO",
+      "reasonOrVerification": "Explicit local choices before SDK activation. Verify readiness before/after; original policy variants UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-banner-during-fullscreen-load",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "В новой Guru есть отдельная remote-настройка баннера на время загрузки полноэкранной рекламы",
+      "sourceEvidence": "NATIVE_STATIC pinned Guru Crossmath 4.17.0 26101374 arm64 libapp.so SHA256 29dfb1e90815e021d737e806e9f2c19e7eb63e8ce12fbb49d165621ce28332b5 contains exact Dart AOT string RemoteConfigExtension|getBannerDuringFullscreenAdsLoadingConfig (1 occurrence); pinned Guru 3.5.2 24070452 libapp.so absent this exact name. Verified by distinct direct string scans. research/games/crossmath/porting/full-system-audit-20261123/REMOTE_CONFIGS.json. | 2026-11-26: Getter, observer, per-format synchronization and allowBanner computation traced; exact secondary state and device display UNKNOWN. research/games/crossmath/porting/guru-remote-consumers-20261126/README.md",
+      "sourceTier": "NATIVE_STATIC REMOTE CONFIG NAME ONLY: live server config/values, callback, original UI route, real ad/sound/vibration behavior and availability UNKNOWN; absence of exact name in older binary does not prove absent equivalent behavior.",
+      "baselineConsumerBehavior": "В нашей 0.5.24/29 опциональный Ad bridge не показывает альтернативный баннер при ожидании открытия полноэкранной рекламы, нет живого ad provider и отдельного remote config.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "В оригинале Guru 4.17.0 воспроизвести медленную загрузку interstitial/rewarded и проверить баннер на период запроса, dismiss/no-fill/timeouts; зафиксировать actual Android provider and server flag before any use in Crossmath. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Gameplay sticky",
+      "policy": "DEMO",
+      "reasonOrVerification": "Confirm real loaded/painted creative and bounds around viewport, foreground, modal and fullscreen. Original remote policy UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-free-reward-remote-config",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Отдельная конфигурация free_reward_config сохраняется после обучения и управляет предложением монет/подсказок; live UNKNOWN",
+      "sourceEvidence": "NATIVE_STATIC pinned Guru Crossmath 4.17.0 26101374 arm64 libapp.so SHA256 29dfb1e90815e021d737e806e9f2c19e7eb63e8ce12fbb49d165621ce28332b5 contains exact Dart AOT string RemoteConfigExtension|getFreeRewardConfig (1 occurrence); pinned Guru 3.5.2 24070452 libapp.so absent this exact name. Verified by distinct direct string scans. research/games/crossmath/porting/full-system-audit-20261123/REMOTE_CONFIGS.json. | 25.11: parsed keys celebrate_coin/default true and new_user_hint/default0, tutorial positive amount requests; not evidence of Claim Coins eligibility or live settlement. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md | 2026-11-27: Local consumer resolved: tutorial snapshot requested and GameOverController reads Math@free_reward_config; 32 tutorial/8 offer isolated controls. Live remote activation, persisted restart and grant still UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Фиксированные стартовые монеты/стоимость помощи, нет remote new_user_free_property/free_reward_config grant.",
+      "baselineComparison": "UNKNOWN",
+      "baselineNextAction": "Consumer and snapshot local branch resolved. Original live remote config, actual persisted state and grants remain UNKNOWN. Separate owner approval.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-rv-hint-interstitial-fallback",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Отдельный fallback interstitial после некоторых неуспешных результатов get_hint",
+      "sourceEvidence": "0x129c8c4, 0x129cf20–0x129cfc4: проверка gate, get_hint_fallback PP0x47420, BL 0x129d0cc и async return. 0x129d354–0x129d3c0: interstitial call, проверка status и тип результата. Фактическое получение награды UNKNOWN. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md | 2026-11-27: Previously verified fallback now linked to real caller by GDT cid2444+4402→129c8c4, cause-only wrapper and native grant gate. Specialized SDK path itself not executed this round. Actual fallback/provider eligibility UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Rewarded доступен только при availability; неуспешное завершение не запускает interstitial. Выдача только по earned событию, через durable request и receipt.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "GDT resolved; real provider activation and grant receipt unknown. Owner-deferred; no implicit fallback.",
+      "candidatePlacement": "Reward eligibility",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Native fallback is commercial evidence only. Only a verified SDK earned receipt pays. Test no-fill and close without earned."
+    },
+    {
+      "sourceFeatureId": "guru-rv-hint-cancel-no-fallback",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Отмена загрузки rewarded исключает резервный interstitial",
+      "sourceEvidence": "0x129ce5c–0x129cec4: status ref229232, rads_load_cancel; 0x129cf0c–0x129cf18: тот же статус ведёт к общей ветке ошибки 0x129cfc8 вместо fallback. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — exact ARM64 + decoded PP anchors; original execution and live config UNKNOWN",
+      "baselineConsumerBehavior": "Rewarded доступен только при availability; неуспешное завершение не запускает interstitial. Выдача только по earned событию, через durable request и receipt.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Разрешить indirect dispatch и снять оригинальную цепочку tap→load/cancel/failure→fallback→settled grant→restart. Не выдавать награду по одному Hidden; при одобрении согласовать UX, допустимость у провайдера, explicit receipt и idempotency. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Reward eligibility",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Native fallback is commercial evidence only. Only a verified SDK earned receipt pays. Test no-fill and close without earned."
+    },
+    {
+      "sourceFeatureId": "guru-rv-hint-success-gated-grant",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Выдача количества подсказок из оффера требует успешного результата рекламного wrapper",
+      "sourceEvidence": "0xc76884–0xc76970: get_hint, BL 0xb66c38, compare true 0xc768e8–0xc768f0, amount из fp-0x18, free/watch_ads, BL 0xa28de4. Wrapper 0xb66e50–0xb66e7c сопоставляет только status+0xb с ref229229; indirect dispatch до специализированного fallback ещё UNKNOWN. Durable receipt/amount active UNKNOWN. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md | 2026-11-27: Indirect dispatch resolved by exact GDT; native hint caller six scenarios amount1/3/10 × bool, grant requested only true. Actual receipt and remote offer amount UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Rewarded доступен только при availability; неуспешное завершение не запускает interstitial. Выдача только по earned событию, через durable request и receipt.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "GDT resolved; original amount-gated requests isolated; keep earned-only durable reward, no accept on Hidden or cause alone.",
+      "candidatePlacement": "Help video",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +1 credit and retained Apply, no grant on ordinary dismissal."
+    },
+    {
+      "sourceFeatureId": "guru-ad-cd-base-clamp",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Базовый interstitial cooldown имеет fallback 60 секунд и границы 5–600 секунд",
+      "sourceEvidence": "0x8fef38–0x8fefdc: lookup по полю+0x17, fallback поле+0x2f (imp_gap_s parser 0x915da8/0x915fdc), null→60, clamp 5–600; 0x8feeb4–0x8feeb8 ×1000. 0x8fd6bc markInterstitialShown сохраняет now+duration. Active remote values UNKNOWN. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — exact ARM64 + decoded PP anchors; original execution and live config UNKNOWN",
+      "baselineConsumerBehavior": "Unified ActionInterstitialGate; fixed consumer interval 180 active seconds; kit clamps the configured interval below at 0, not Guru's nullable per-placement lookup, 60-second fallback or 5–600-second clamp.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Preserve the owner-approved 180s pilot; only consider remote per-placement bounds after separate approval and confirmed original live configuration. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Interstitial by deliberate Next",
+      "policy": "DEMO",
+      "reasonOrVerification": "60 active seconds is a product candidate. Test real show/timeout and saved deadlines. Original live config/cadence UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-ad-cd-extra-nonnegative",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Дополнительный cooldown после rewarded неотрицательный; отсутствующее значение 0",
+      "sourceEvidence": "0x915f14–0x915f9c: iad_cd_extra_after_reward_s, default0, store+0x37; helper 0x9160d0–0x9160e4 clamps below zero. Original config enabled/value UNKNOWN. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — exact ARM64 + decoded PP anchors; original execution and live config UNKNOWN",
+      "baselineConsumerBehavior": "Unified gate; configured rewarded extension is 120 active seconds. Shared gate treats omitted/nonpositive extension as no-op. No Guru remote iad_cd_extra_after_reward_s parser or nonnegative coercion.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Validate owner-approved earned behavior on device. Remote parser/active source values remain separate research, no silent policy change. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Interstitial by deliberate Next",
+      "policy": "DEMO",
+      "reasonOrVerification": "60 active seconds is a product candidate. Test real show/timeout and saved deadlines. Original live config/cadence UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-ad-cd-reward-additive",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Положительное дополнительное время прибавляется к оставшемуся interstitial cooldown",
+      "sourceEvidence": "0x13d35ec–0x13d35f8: extra>0; 0x13d3690–0x13d3720: now+max(oldDeadline-now,0)+extra*1000; сохраняется deadline. onAdHidden routing, не доказательство earned receipt. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — exact ARM64 + decoded PP anchors; original execution and live config UNKNOWN",
+      "baselineConsumerBehavior": "Один дедлайн interstitial на часах активной игры. Подтверждённый earned добавляет 120 секунд к оставшейся защите, предел накопления 420 секунд. Снимок дедлайна и награда сохраняются с одной квитанцией.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "Проверить на Android с выбранным провайдером закрытие, no-fill, earned, уход в фон и перезапуск без повторной выплаты.",
+      "candidatePlacement": "Interstitial by deliberate Next",
+      "policy": "DEMO",
+      "reasonOrVerification": "60 active seconds is a product candidate. Test real show/timeout and saved deadlines. Original live config/cadence UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-ad-cd-zero-reset",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "При нулевой дополнительной защите используется обычная установка нового cooldown",
+      "sourceEvidence": "0x13d35f4–0x13d3678: extra<=0 -> markInterstitialShown 0x8fd6bc, а не no-op. Может сократить ранее продлённый интервал; это следствие формулы, не observed session. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — exact ARM64 + decoded PP anchors; original execution and live config UNKNOWN",
+      "baselineConsumerBehavior": "Unified gate; recordEarnedReward returns without changes when extension <=0. This intentionally differs from original ordinary cooldown reset and avoids shortening existing protection.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Retain the current pilot; do not port a zero-extra reset without explicit owner policy choice and evidence of original runtime. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Interstitial by deliberate Next",
+      "policy": "DEMO",
+      "reasonOrVerification": "60 active seconds is a product candidate. Test real show/timeout and saved deadlines. Original live config/cadence UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-ad-cd-fallback-hidden",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Закрытие рекламного сценария с суффиксом _fallback может идти через продление cooldown",
+      "sourceEvidence": "0x13d33c0 onAdHidden; class 0x8b9 -> extend; 0x8bc checks suffix _fallback at 0x13d34ec–0x13d3518; matches -> 0x13d3550 extend, otherwise 0x13d3598 ordinary mark. Class names/actual SDK events UNKNOWN; callback hidden is not earned. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — exact ARM64 + decoded PP anchors; original execution and live config UNKNOWN",
+      "baselineConsumerBehavior": "Unified gate; only matched earned reward receipt extends protection, shown interstitial sets ordinary deadline. No _fallback suffix routing or reward from Hidden.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Owner deferred rewarded→interstitial fallback. Verify real provider callbacks first; source route is not an earned receipt. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Reward eligibility",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Native fallback is commercial evidence only. Only a verified SDK earned receipt pays. Test no-fill and close without earned."
+    },
+    {
+      "sourceFeatureId": "guru-tutorial-free-property-hint",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "После tutorial отдельное начисление положительного new_user_free_property.hint",
+      "sourceEvidence": "0xb3a5d4 key, 0xb3a728 hint parser; 0xb3a2c0 null skip, 0xb3a2d0 <=0 skip; 0xb3a31c calls 0xa28de4 with rewards/tutorial_complete; independent following 0xb3a324 calls second source. Persisted amount/replay UNKNOWN. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md | 2026-11-27: 32 native tutorial matrix across missing/nonpositive/positive first and second configured hints plus flag. Independent positive calls, no final persisted sum; upstream repeat gate UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Собственные initialCoins=120, hintCostCoins=60 и существующие правила hint credit. Нет двух remote начислений после tutorial.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Native independent request confirmed; if adopted, separate receipt and atomic save; replay/restart and upstream eligibility need device.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-tutorial-free-reward-hint",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "После tutorial отдельно запрашивается положительное free_reward_config.new_user_hint",
+      "sourceEvidence": "0xb3a3a0, 0xb3a3c4 getter 0xb3a500; 0xae5030 parser new_user_hint, field+0xb; 0xb3a404 load, 0xb3a410 <=0 skip, 0xb3a45c grant routine with new_user_reward/tutorial_complete. Two positive configs request two grants, not proof of settled sum. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md | 2026-11-27: 32 native tutorial matrix; second independent positive hint then unconditional snapshot setter call. No proof of durable receipt/replay. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Собственные initialCoins=120, hintCostCoins=60 и существующие правила hint credit. Нет двух remote начислений после tutorial.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Native request and snapshot order confirmed. Separate one-shot receipt, no double grant on reload; owner approval.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-free-reward-default-config",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Пустой free_reward_config даёт объект с celebrate_coin=true и new_user_hint=0",
+      "sourceEvidence": "0xb3a500 getter; 0xb3a530/538 null/empty branches 0xb3a5b8→0xae4e84; 0xae4e90–0xae4e98 true/zero, 0xae4fbc–0xae50ec parser defaults. Error-log path also reaches same default, full exception scope UNKNOWN. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md | 25.11 exact isolate string ref29950 offset0x125fc4 contains {celebrate_coin:false,new_user_hint:1}; parser/empty object fallback true/0 from prior evidence is distinct. Which config reaches fresh install UNKNOWN. research/games/crossmath/porting/guru-economy-20261125/README.md | 2026-11-27: Actual local getter ae4d80 native null/empty tests both return true/0, distinct from embedded remote defaults false/1. JSON parsing/exception paths not executed this round. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Нет подтверждённого эквивалента этой remote-config записи. Локальная экономика фиксирована.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Local null/empty true/0 confirmed, distinct from remote default false/1. Validate versioned policy if selected; real config unknown.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-free-reward-celebrate-coin-flag",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "celebrate_coin включает монетное предложение результата (10), отдельно от команды начисления",
+      "sourceEvidence": "0xae4fbc PP0x3bff8 celebrate_coin; default true 0xae5014 and store+0x7 at 0xae50e4. Trigger/coin amount/claim behavior UNKNOWN; do not assume free store offer. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md | 26.11 closure audit: Exact recognized PP literal loads ae4f20,ae4fbc only; direct getter caller b3a3c4 reads +0xb at b3a404 and passes full config to later helper at b3a464. No proved linkage of celebrate_coin to actual grant; indirect/inlining not excluded. research/games/crossmath/porting/closure-audit-20261126/README.md | 2026-11-27: Resolved consumer ae4c78..ae4d18: true or debug true sets 10 coin offer, not immediate grant; both false does not rewrite previous amount. Local saved config read, not direct remote. Live flag UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "No configurable source-like celebration flag; own base coins settled atomically at completion, independent of result presentation.",
+      "baselineComparison": "UNKNOWN",
+      "baselineNextAction": "Local consumer and amount resolved; actual flag and real UI/settlement still need device; no silent economy change.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-free-hint-game-binding",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Флаг бесплатной помощи считывается для совпадающего gameId",
+      "sourceEvidence": "0xb43bd8 parser gameId/isFree stores +7/+0xb at 0xb43cb4/b43cbc. 0xb4399c–0xb439ec equality path assigns isFree or false if null; mismatch skips assignment. Storage key, lifetime, consumption and actual free hint UNKNOWN. research/games/crossmath/porting/guru-commerce-callbacks-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — exact ARM64 + decoded PP anchors; original execution and live config UNKNOWN",
+      "baselineConsumerBehavior": "Нет подтверждённого эквивалента этой remote-config записи. Локальная экономика фиксирована.",
+      "baselineComparison": "UNKNOWN",
+      "baselineNextAction": "Проследить lifecycle/потребителя поля и фактическое значение; при одобрении определить выдачу, expiry и повторные вызовы. Не утверждать активный оффер по parser. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-hint-target-before-payment",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Проверка подходящей цели до расхода помощи",
+      "sourceEvidence": "onClickHint b557b4: BL b6877c at b558a4; null exits b558d0 before BL b667b8 at b55968; fill b559cc. E36. research/games/crossmath/porting/guru-economy-20261125/README.md | 2026-11-26 exact branch replay: see research/games/crossmath/porting/guru-native-sampling-20261126/HINT_GATES.md. Granular target/return gates independently replayed, actual UI UNKNOWN.",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "Own proof/target/revision/resource validation before atomic Apply; Prepare separate.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "Preserve current atomic Apply, verify source eligibility/receipt before owner-approved changes; no automatic price increase. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-hint-guided-payment-bypass",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Направляющая бесплатная подсказка снимает флаг и обходит обычную оплату",
+      "sourceEvidence": "b558f0 branch, b558f8 clears field+0xf3, hint_expert_btn b55924, b55948 jumps b5599c past willUseProp. Not a global free hint promise. research/games/crossmath/porting/guru-economy-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "No verified identical guided one-shot bypass.",
+      "baselineComparison": "UNKNOWN",
+      "baselineNextAction": "Preserve current atomic Apply, verify source eligibility/receipt before owner-approved changes; no automatic price increase. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-hint-inventory-first",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "При обычной помощи сначала расходуется имеющаяся подсказка",
+      "sourceEvidence": "b6693c -> b685ec; b66940 success returns; positive balance b68650/b68654, hint PP15fe0 b68668, consume b68678 and task update b686ac. research/games/crossmath/porting/guru-economy-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "hintPayment consumes one hintCredit first; coin cost only when no credits.",
+      "baselineComparison": "MATCH",
+      "baselineNextAction": "Preserve existing policy and validate phone receipt; no duplicate development. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-hint-coin-price-120",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "При отсутствии подсказок обычная помощь стоит 120 монет",
+      "sourceEvidence": "hint enum price raw Smi 0xf0 at b66900, decoded b6691c =>120; b66958/5c funds check, b669c8 buy, b669dc success, b66a14 consume. E36. research/games/crossmath/porting/guru-economy-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "Own price60 not120; atomic Apply.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "Preserve current atomic Apply, verify source eligibility/receipt before owner-approved changes; no automatic price increase. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-hint-battle-shortage-refusal",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "В Battle недостаток монет не ведёт к рекламному получению помощи",
+      "sourceEvidence": "cm_battle PP1c670 b66a64; b66a7c separates branch, b66ac0 -> b66ba0 false. No claim of global ban on Battle ads. research/games/crossmath/porting/guru-economy-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "No Battle in approved initial build.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Original device/receipt, offline clock/cap, exact entry spend and offers; separate Battle owner approval. Atomic wallet+deadline, no core energy or fallback without approval. | BATTLE-01 #23: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-hint-shortage-grant-and-consume",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Вне Battle при разрешённом рекламном пути результат success запускает выдачу одной подсказки и попытку расхода",
+      "sourceEvidence": "b66ad4 requires non-null field+0xcf; b66af4 -> b66bc4, b66b0c tests true; b66b64 mov x3,#1; b66b70 grant a28de4; await b66b7c; b66b88 reject nontrue; b66b94 _useProp; b66b98 returns true. Full durable and fallback linkage UNKNOWN. research/games/crossmath/porting/guru-economy-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "Own earned receipt grants one credit followed by separate explicit Apply; no auto fill or fallback.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "Preserve current atomic Apply, verify source eligibility/receipt before owner-approved changes; no automatic price increase. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-hint-use-counter-after-permission",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Счётчик использованной помощи увеличивается после разрешения и до заполнения",
+      "sourceEvidence": "b55980 and guided branch b55948 converge b5599c; add one b559b0; fill b559cc. Does not prove full atomicity. research/games/crossmath/porting/guru-economy-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "Own help kind, payment and layout committed together after validation.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "Preserve current atomic Apply, verify source eligibility/receipt before owner-approved changes; no automatic price increase. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-coin-purchase-debit-guard",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Локальная покупка за монеты проверяет сумму и результат списания",
+      "sourceEvidence": "a8caa8 compares balance with price, a8caac b.lt and a8cab0 checks sign, a8cae4 debit a902c0; await a8caf0 and a8cafc success. IAP receipt and transaction atomicity separate. research/games/crossmath/porting/guru-economy-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "hintPayment missingCoins check, cloned state, persist; no generic store/IAP.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "Preserve current atomic Apply, verify source eligibility/receipt before owner-approved changes; no automatic price increase. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-win-coins-ten",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "В ветке получения награды за поле запрошено 10 монет",
+      "sourceEvidence": "ae6104 guard, ae6174 mov x2,#10, ae617c game_over, ae6180 BL ae61ac; second caller ef2318/ef2324. Universal per-win eligibility UNKNOWN. research/games/crossmath/porting/guru-economy-20261125/README.md Additional: ef222c level_reward_continue → ef2318/ef2324 direct 10, no rewarded call in handler. Other ae6044 callers ae5f5c/e807e4 pass false; dee4e8 passes captured bool. True skips grant at ae6104. Overall wallet total/eligibility UNKNOWN. | research/games/crossmath/porting/guru-reward-progression-20261125/README.md | 2026-11-27: Correction: ae6104 tbnz bit4 branches for FALSE, not true. Native executeFilingAnimation(true) requests10, false requests0; ordinary button calls through claim animation (static dee268/dee4e8). Universal repeat/mode eligibility UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Own unique first-win base10/15/20/25; repeats base0; source eligibility unknown.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "Native true requests10; false skips. Own base payout at completion; no second payment on Continue. #14 owner choice.",
+      "candidatePlacement": "Victory multiplier",
+      "policy": "DEMO",
+      "reasonOrVerification": "Candidate paid portion +2× base only; test exact source and denied/repeated/cancelled result. Original live settlement UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-win-coins-multi-thirty",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Рекламная ветка game_over_multi после успеха запрашивает выплату 30 монет",
+      "sourceEvidence": "deeecc PP41c60, deeed4 wrapper b66c38, deeeec success, deef8c mov #30, deef98 BL ae61ac; ef2bd0/ef2bdc second caller. Not evidence 10+30 total, always shown, or settled reward. research/games/crossmath/porting/guru-economy-20261125/README.md Additional: ef2b38 and deeeec require exact true; each success path issues 30 once at its direct callsite (not a proof of repeated callbacks). Separate ordinary continue handler ef21cc requests10; base grant can be skipped, all upstream wiring and final total UNKNOWN. | research/games/crossmath/porting/guru-reward-progression-20261125/README.md | 2026-11-27: 12 native tapClaimBtn scenarios × state/result/first marker. Other status + success requests30 (not +10 there); false or blocked states no coin. Full controller race/restart and total wallet UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "No game_over_multi victory reward.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Native successful branch requests30 standalone. #14 specify total vs extra explicitly; own base already paid, only approved delta, atomic idempotent receipt.",
+      "candidatePlacement": "Victory multiplier",
+      "policy": "DEMO",
+      "reasonOrVerification": "Candidate paid portion +2× base only; test exact source and denied/repeated/cancelled result. Original live settlement UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-win-coins-multi-config",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Умноженная награда имеет отдельный remote параметр multi_rewards_enable",
+      "sourceEvidence": "c472a8 PP3dff8 multi_rewards_config, c47440 PP3e018 multi_rewards_enable, c47490 field store; exact isolate string ref58822 offset0x1f8559 {multi_rewards_enable:true}. Live value/eligibility UNKNOWN. research/games/crossmath/porting/guru-economy-20261125/README.md Additional: c46ffc→c47014 extracts parsed bool, c47114–c4712c returns true if parsed config/field null. Explicit false returned unchanged. This proves local consumer default, not current Firebase assignment. | research/games/crossmath/porting/guru-reward-progression-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "No corresponding remote multiplier config.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Original consumer null→true fallback proven; explicit false retained. Live config unknown; own config proposal must have explicit safe default and owner choice. | WIN-RV-01 proposal #14: multiplier, eligibility and live policy require explicit approval. | WIN-RV-01 #14: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Victory multiplier",
+      "policy": "DEMO",
+      "reasonOrVerification": "Candidate paid portion +2× base only; test exact source and denied/repeated/cancelled result. Original live settlement UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-battle-ticket-auto-cap-ten",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Автоматическое восстановление билетов прекращается при балансе 10 и выше",
+      "sourceEvidence": "ac6334/38 and ac8530/34 compare #10; ac63d4/dc cap restoration. Not a total wallet cap. research/games/crossmath/porting/guru-economy-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "No ticket wallet or automatic restoration.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Original device/receipt, offline clock/cap, exact entry spend and offers; separate Battle owner approval. Atomic wallet+deadline, no core energy or fallback without approval. | BATTLE-01 #23: refinement of existing M3; free fixed-plan lab, reactive path and tickets/streak/commerce separately gated. No owner scope approval.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-battle-ticket-catchup-five-minutes",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "При инициализации просроченный ненулевой deadline компенсирует пяти­минутные интервалы до автоматического потолка",
+      "sourceEvidence": "ac6318 zero skip, ac63a0 date diff, ac63b0 sdiv microseconds by 1e6, ac63b8 positive skip, ac63c0 #300, ac63c8 division, ac63cc +1, cap10, ac63f8 clears, ac6424 grants. MODEL boundary may trigger <1s early from truncation. research/games/crossmath/porting/guru-economy-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "No ticket deadline or offline catchup.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Original device/receipt, offline clock/cap, exact entry spend and offers; separate Battle owner approval. Atomic wallet+deadline, no core energy or fallback without approval. | BATTLE-01 #23: refinement of existing M3; free fixed-plan lab, reactive path and tickets/streak/commerce separately gated. No owner scope approval.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-battle-ticket-timer-clear",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Отдельная ветка завершения таймера обнуляет deadline и запрашивает один ticket",
+      "sourceEvidence": "ac88c4 remaining<=0 -> ac88d8 call ac8994; ac89bc/c0 clear deadline; ac89f8 ticket, auto, battle_countdown ac8a08, ac8a0c #1, ac8a10 call ac8a30. At full balance ac8658 clears deadline. Exact scheduler object and durable atomicity UNKNOWN. research/games/crossmath/porting/guru-economy-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "No Battle timer.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Original device/receipt, offline clock/cap, exact entry spend and offers; separate Battle owner approval. Atomic wallet+deadline, no core energy or fallback without approval. | BATTLE-01 #23: refinement of existing M3; free fixed-plan lab, reactive path and tickets/streak/commerce separately gated. No owner scope approval.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-battle-ticket-reward-three",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Получение билетов по рекламе при успехе запрашивает три билета",
+      "sourceEvidence": "bcdb0c cm_get_ticket_free, bcdb14 wrapper, bcdb2c failure bypass, bcdb78 -> bcdb8c, bcdc04 #3, bcdc10 watch_ad, bcdc14 ac6448. No live settlement or max paid-wallet evidence. research/games/crossmath/porting/guru-economy-20261125/README.md | 2026-11-27: Native bcdb24 true/false tails and bcdb8c controller body: success requests3 and subject update; false no grant. Persistence/actual wallet not run. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "No rewarded ticket credit.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "True requests3; no real wallet proof. If approved, test capacity and durable ticket receipt.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-rv-ticket-interstitial-fallback",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "У получения билетов есть отдельный interstitial fallback",
+      "sourceEvidence": "129bc18 alternative gate, 129bc1c false bypass, 129bcb4 PP55580 cm_get_ticket_free_fallback, 129bcb8 BL129bdc4, 129c094 showInterstitial ads success. Indirect dispatch/complete earned settlement UNKNOWN. research/games/crossmath/porting/guru-economy-20261125/README.md | 2026-11-27: Previously verified fallback now linked by GDT cid2448+4402→129b5bc, cause-only wrapper and native ticket grant gate. Specialized SDK body not executed this round. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "No ticket ad or interstitial substitute; hint fallback explicitly deferred, ticket not automatically approved.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "GDT resolved; original SDK/eligibility and persisted settlement unknown; separate owner decision.",
+      "candidatePlacement": "Reward eligibility",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Native fallback is commercial evidence only. Only a verified SDK earned receipt pays. Test no-fill and close without earned."
+    },
+    {
+      "sourceFeatureId": "guru-rv-ticket-cancel-no-fallback",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Отмена загрузки rewarded при получении билетов обходит резервный сценарий",
+      "sourceEvidence": "129bba8 rads_load_cancel, 129bc08 status ref229232, 129bc10 b.eq 129bcc0 bypass. Static. research/games/crossmath/porting/guru-economy-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; live execution UNKNOWN",
+      "baselineConsumerBehavior": "Own cancelled/failed reward does not trigger substitute; no ticket route.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "Original device/receipt, offline clock/cap, exact entry spend and offers; separate Battle owner approval. Atomic wallet+deadline, no core energy or fallback without approval. | BATTLE-01 #23: refinement of existing M3; free fixed-plan lab, reactive path and tickets/streak/commerce separately gated. No owner scope approval. | BATTLE-01 #23: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Reward eligibility",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Native fallback is commercial evidence only. Only a verified SDK earned receipt pays. Test no-fill and close without earned."
+    },
+    {
+      "sourceFeatureId": "guru-economy-init-igc-config",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "init_igc в исходном Deployment 4.17.0 равен 0; фактический кошелёк зависит от других начислений",
+      "sourceEvidence": "f68b80 PP22008 init_igc, f68b88 reads field+0x1f. Initial wallet value, exact initializer and live assignment UNKNOWN. research/games/crossmath/porting/guru-economy-20261125/README.md | 2026-11-27: Resolved deployment initializer 1504338 sets field+1f zero (executed); f68b88 serializes same field. IgcManager init a71d5c..a71ddc calls accumulate(0) both first/repeated use; empty bundle native fixture returns zero. Actual startup wallet and external grants UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Own fixed initial120 coins,0 hints; original compiled init_igc=0 and isolated zero-delta init, actual full startup wallet UNKNOWN.",
+      "baselineComparison": "UNKNOWN",
+      "baselineNextAction": "Built-in zero and common delta0 resolved; actual startup wallet including all grants UNKNOWN. Preserve own initial120/0.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-win-multi-mode-exclusion",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "В двух обработчиках увеличенной награды разные исключения состояния режима до вызова рекламы",
+      "sourceEvidence": "deee5c/deee64, deee74/deee7c: refs 228761/228760; ef2ae8/ef2af0: ref228755. Semantics of each enum value UNKNOWN. | research/games/crossmath/porting/guru-reward-progression-20261125/README.md | 2026-11-27: Correction/clarification: exact PP41c00=multiCoinTextAnimation and PP41c08=buttonHideAnimation, both block deee14 before watch; 12 controls include both. Separate ef2a path not executed; do not conflate animation states with all mode exclusions. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Own #14 candidate only: Campaign/Free first-win proposal, separate from source enums. deee14 original guards are multiCoinTextAnimation/buttonHideAnimation per102-control native replay; separate ef2a path remains UNKNOWN. Our candidate waits for existing readout/Workshop presentation; main build has no offer.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Exact animation states now identified for deee14. Validate own result lifecycle, busy/duplicate/restart; separate other source route.",
+      "candidatePlacement": "Victory multiplier",
+      "policy": "DEMO",
+      "reasonOrVerification": "Candidate paid portion +2× base only; test exact source and denied/repeated/cancelled result. Original live settlement UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-win-multi-ad-icon",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "У кнопки рекламного получения награды есть отдельная иконка просмотра",
+      "sourceEvidence": "ef23bc/ef23c0 showButton branch, ef23d0 → ef245c, ef24d0 pool 41c38 assets/images/hint/ic_watch_ad.webp; Coins/Claim variants ef2584/ef25b4. Original rendered dimensions UNKNOWN. | research/games/crossmath/porting/guru-reward-progression-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; E38 historical behavior rechecked where indicated; runtime UNKNOWN",
+      "baselineConsumerBehavior": "No victory ad CTA; existing rewarded help/continue remain unchanged.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "If owner approves, show distinct ad-labeled button; ordinary continuation stays visible, offline/cancel does not block it. Test actual mobile layout. | WIN-RV-01 proposal #14: multiplier, eligibility and live policy require explicit approval. | WIN-RV-01 #14: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Victory multiplier",
+      "policy": "DEMO",
+      "reasonOrVerification": "Candidate paid portion +2× base only; test exact source and denied/repeated/cancelled result. Original live settlement UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-win-multi-first-claim-marker",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "После успешной рекламной ветки существует условное событие level_reward_multiple_first и запись флага",
+      "sourceEvidence": "deef98 → def670, deefb4 guard, deeff0 event, def000 → def600; second ef2bdc→ef2be0, ef2bf8, ef2c34/ef2c44. Same property ref224706, getter default true/sets false. Wallet call initiated, not proof of durable settlement or exactly-once under failure. | research/games/crossmath/porting/guru-reward-progression-20261125/README.md | 2026-11-27: 12 controls: first=true requests analytics+marker after grant call; first=false still requests30. Thus marker not a deduplication gate in this caller. Actual persisted marker/receipts and concurrent calls UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/device boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "No victory rewarded kind or first-victory-multiplier marker.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "First flag controls telemetry, not grant guard. Own receipt dedup cannot use analytics flag.",
+      "candidatePlacement": "Victory multiplier",
+      "policy": "DEMO",
+      "reasonOrVerification": "Candidate paid portion +2× base only; test exact source and denied/repeated/cancelled result. Original live settlement UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-win-multi-initial-telemetry-gate",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Отдельная ветка level_reward_first зависит от двух хранимых признаков и состояния",
+      "sourceEvidence": "c46fcc: c47020/c47034 reads refs224703/224704; c47054/c47060 guard; c47064 setter ref224703 true, c470c8 additional enum guard, c47104 event. Semantic property names/cohort assignment UNKNOWN; not proof first user-visible impression. | research/games/crossmath/porting/guru-reward-progression-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC — original ARM64; E38 historical behavior rechecked where indicated; runtime UNKNOWN",
+      "baselineConsumerBehavior": "No corresponding first-offer/cohort-specific marker or victory reward config.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Original property names/cohort assignments UNKNOWN; observe first and subsequent offers. Do not invent live A/B enrollment. | WIN-RV-01 proposal #14: multiplier, eligibility and live policy require explicit approval. | WIN-RV-01 #14: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Victory multiplier",
+      "policy": "DEMO",
+      "reasonOrVerification": "Candidate paid portion +2× base only; test exact source and denied/repeated/cancelled result. Original live settlement UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-battle-entry-ticket-type",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Battle: запрос списания одного или двух билетов по типу матча",
+      "sourceEvidence": "G4 NATIVE_STATIC bd7be4–bd7bfc compare enum ref228819; Smi 2/4 means quantity 1/2; bd675c/60 passes that enum to start. Exact enum display names UNKNOWN. | research/games/crossmath/porting/guru-battle-train-recovery-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; isolated arithmetic/semantic/SQL models where specified; original Android runtime UNKNOWN.",
+      "baselineConsumerBehavior": "Endless и обычные локальные режимы существуют; Battle, билеты, прогресс соперника и защищённая серия отсутствуют.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Decode exact type labels and entry/retry paths in original; if later approved, configure type-specific quantity with atomic admission receipt. | BATTLE-01 #23: refinement of existing M3; free fixed-plan lab, reactive path and tickets/streak/commerce separately gated. No owner scope approval.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-battle-entry-store-fallback",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Battle: отрицательный результат списания ведёт в магазин билетов",
+      "sourceEvidence": "G4 NATIVE_STATIC bd7c28–34 awaits exact true; otherwise bd7c50 calls route /ticket_store, isShowCountDown and from=battle_start_btn. Not proof every failure is no balance. | research/games/crossmath/porting/guru-battle-train-recovery-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; isolated arithmetic/semantic/SQL models where specified; original Android runtime UNKNOWN.",
+      "baselineConsumerBehavior": "Endless и обычные локальные режимы существуют; Battle, билеты, прогресс соперника и защищённая серия отсутствуют.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Observe insufficient funds and other failed debit cases; show honest failure route, not automatic purchase; no IAP without decision. | BATTLE-01 #23: refinement of existing M3; free fixed-plan lab, reactive path and tickets/streak/commerce separately gated. No owner scope approval.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-battle-entry-ad-after-debit",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Battle: рекламный placement cm_battle_new после успешного списания",
+      "sourceEvidence": "G4 NATIVE_STATIC bd68ac/68b8 consume/await; bd68c4 true; bd68fc/6904 placement call, awaited bd6910 before init bd6924/6950. Live impression, failure/refund UNKNOWN. | research/games/crossmath/porting/guru-battle-train-recovery-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; isolated arithmetic/semantic/SQL models where specified; original Android runtime UNKNOWN.",
+      "baselineConsumerBehavior": "Endless и обычные локальные режимы существуют; Battle, билеты, прогресс соперника и защищённая серия отсутствуют.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Verify original ad result/refund, pause and restart; own transactional admission or compensating recovery with existing cooldown and no duplicate cost. | BATTLE-01 #23: refinement of existing M3; free fixed-plan lab, reactive path and tickets/streak/commerce separately gated. No owner scope approval.",
+      "candidatePlacement": "Battle / tickets",
+      "policy": "BLOCKED",
+      "reasonOrVerification": "Current product has no active ticket balance or Battle. Verify original ticket routes with that mode active. No CTA."
+    },
+    {
+      "sourceFeatureId": "guru-noads-interstitial-gate",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Interstitial: проверка права No Ads перед показом",
+      "sourceEvidence": "G4 NATIVE_STATIC 903efc/903f04/903f08; log 903f1c; second path a2fd88/90/94/a8. Specific paths only; second path has ignoreNoAds argument branch, not universal suppression. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Check provider impression after actual entitlement, ignoreNoAds argument context and exceptional routes. Future own owner-approved entitlement gate at request and show; no forced ad after valid purchase. | NOADS-01 #25: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-noads-mrec-gate",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "MREC: проверка права No Ads перед показом",
+      "sourceEvidence": "G4 NATIVE_STATIC 91450c/14/18; log 91452c; same getter 877618 and field +0x1b. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Original MREC availability and actual entitlement test; own product has no mapped MREC. If approved later, central forced-format gate. | NOADS-01 #25: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-noads-banner-load-gate",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Banner: новая загрузка пропускается при No Ads",
+      "sourceEvidence": "G4 NATIVE_STATIC 13be108/110/114, log 13be128 and return 13be13c, alternative load 13be17c. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Verify original banner request suppression; future own entitlement disables new banner loads, resume reconciliation. | NOADS-01 #25: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-noads-banner-late-dispose",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Banner: проверка No Ads при callback загрузки и отдельная ветвь dispose",
+      "sourceEvidence": "G4 NATIVE_STATIC 13bdc40/48/54 captures getter result; 13bdd88/8c branch, 13bdda0 log, 13bdec8→13bdf00 dispose. No live SDK race test. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Test purchase while load in-flight, stale callbacks/old generation, hide/dispose before attachment, on resume and repeated callback. | NOADS-01 #25: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-store-coin-reward-ten",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Рекламное предложение store_coin запрашивает 10 монет после успешного ответа",
+      "sourceEvidence": "G4 NATIVE_STATIC cad6a8/ac, common store cad6bc/c0→cad6cc await and exact true cad6dc/e0/e4; coin branch cad784→cad7d0, qty10 cad83c, grant call cad858→a2654c await cad864. Actual wallet delta UNKNOWN. | research/games/crossmath/porting/guru-store-noads-20261125/README.md | 2026-11-27: Actual cad5dc success -> cad7d0 -> a2654c requests +10 reward/store; 4 finance/closed controls confirm prior snapshot and wait after financial boundary; real durable wallet UNKNOWN. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/UI boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Native +10 financial request before animation. Actual settlement/cap/live unknown. #24 choose amount explicitly; receipt and wallet first, visual independent.",
+      "candidatePlacement": "Resources",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +10 once per effective day and +1 hint, with separate journal kinds. Original animation and live caps UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-store-hint-reward-one",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Предложение store_hint: успешный ответ меняет состояние, отдельный обработчик запрашивает одну подсказку",
+      "sourceEvidence": "G4 NATIVE_STATIC cad69c/a0, store cad6c0, true gate cad6e4; hint branch cad78c–7bc updates flag +0x83. c9339c→c933b8, qty1 c93400, free c93404, store_watch_ad c9340c, grant c93410→a28de4, reset c93434. Full indirect binding and exactly-once UNKNOWN. | research/games/crossmath/porting/guru-store-noads-20261125/README.md | 2026-11-27: Static callback binding c927ec PP39228=c932f8, c92840 -> c3ab20 stores closure+23; native 146e970 invokes closure -> c933b8 -> a28de4 +1 free/store_watch_ad then clears pending; 6 direct controls. Real animation and grant UNKNOWN. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/UI boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Exact animation completion binding resolved; native +1 request. Verify Android cancellation/interruption/restart/balance; own grant cannot depend on animation.",
+      "candidatePlacement": "Resources",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +10 once per effective day and +1 hint, with separate journal kinds. Original animation and live caps UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-store-hint-pending-gate",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Store hint: состояние +0x83 проверяется до повторного обращения к rewarded",
+      "sourceEvidence": "G4 NATIVE_STATIC cad640/44 enum equality; cad64c/654/658 getter +0x83, false continues to common store, true bypasses (other enum check cad670/674); success sets true cad7bc; separate grant callback resets false c93428/34. UI duration and process recovery UNKNOWN. | research/games/crossmath/porting/guru-store-noads-20261125/README.md | 2026-11-27: 24 native entry controls confirm hint pending true skips new watch, success sets flag true; 6 completion controls clear flag. UI flag alone does not prove receipt or idempotence. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; SDK/storage/UI boundaries fixture or UNKNOWN",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Native true/false and callback reset verified. Use durable request identity and single-flight; test close/reopen/late callback, not just UI pending.",
+      "candidatePlacement": "Resources",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +10 once per effective day and +1 hint, with separate journal kinds. Original animation and live caps UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-noads-purchase-missing-product",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "No Ads: отсутствие модели товара ведёт к сетевому сообщению без вызова покупки",
+      "sourceEvidence": "G4 NATIVE_STATIC c764f4/f8 null guard, c76534 Network error, purchase wrapper only alternative c765d0. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Original missing product and price display; own unavailable product state with no fictitious price, no purchase request. | NOADS-01 #25: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-noads-purchase-success-callback",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "No Ads: успешный результат вызывает переданный callback либо обычное подтверждение",
+      "sourceEvidence": "G4 NATIVE_STATIC caf9fc/cafa00 iap_noads_clk→cafa24 c76478; c765d0 await c765dc; exact true c76620/24; optional callback c76630/40, alternate iap_noads_scs c76690 and Purchase succeeded c766d0/d8. Provider entitlement and receipt binding UNKNOWN. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Verify store SKU→entitlement and trusted receipt application, success vs animation, persistence; separate platform and owner choice. | NOADS-01 #25: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-noads-purchase-suspended",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "No Ads: отдельный ответ Transaction Suspended",
+      "sourceEvidence": "G4 NATIVE_STATIC nontrue branch c7671c/20 selects c76744/c7674c Transaction Suspended/iapSuspended. Exact platform result enum UNKNOWN. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Verify exact provider enum and pending/aborted semantics; own pending must not grant until valid confirmed result. | NOADS-01 #25: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-noads-purchase-network-error",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "No Ads: отдельный ответ Network error после неуспешного результата",
+      "sourceEvidence": "G4 NATIVE_STATIC c76720 alternative to c76768; c76788/90 Network error/networkError. Not a proof of all failure causes. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Verify error cause and retries; own no charge/entitlement assumptions, preserve pending receipts for reconciliation. | NOADS-01 #25: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-store-prop-purchase-result",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Покупка ресурса: отдельный обработчик успеха и приостановки",
+      "sourceEvidence": "G4 NATIVE_STATIC bcbeb0/4/8 true check, bcbf1c buy_prop, bcbfd4 Purchase succeeded, bcc09c/c0 Transaction Suspended. SKU/quantity/settlement not recovered here. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Verify each SKU's purchase type, quantity, receipt identity, consume/ack and duplicates. No payment SDK or new currency pack approved. | IAP-01 #26: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-iap-restore-service-gate",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Восстановление покупок пропускается при недоступном платёжном сервисе",
+      "sourceEvidence": "G4 NATIVE_STATIC a731b8 restorePurchases!, a731c8/d0/d4 service flag getter, a731e8 ignore restorePurchases! iap service not available!, a731fc return. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Verify original service initialization/offline/retry; own restore only if service ready, surface unavailable honestly. | NOADS-01 #25: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-iap-restore-repeat-gate",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Восстановление: отдельный флаг препятствует повторному запуску того же пути",
+      "sourceEvidence": "G4 NATIVE_STATIC a73204/0c reads and tests +0x2f, a73210/14 sets true before a73220→a73244, await a7322c; indirect dispatch a7328c. Reset/retry lifetime UNKNOWN. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Recover flag reset/lifetime and repeat semantics; future own single in-flight restore with explicit retry and idempotent trusted receipt replay. | NOADS-01 #25: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Paid catalog / entitlements",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Await SKU, payment, legal and entitlement approval. No paid CTA, prices, purchases, or restoration appearance."
+    },
+    {
+      "sourceFeatureId": "guru-claim-coins-level-route",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Отдельный маршрут выдачи награды уровня /claim_reward",
+      "sourceEvidence": "G4 NATIVE_STATIC ae66f8 level_reward, ae6720 claim_reward, ae672c /claim_reward, ae6734→91491c. Not a proven returning-user offer. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Record original level reward screen sequence; retain previous +10/+30 evidence, separate actual amount and additive/replacement relationship. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Victory multiplier",
+      "policy": "DEMO",
+      "reasonOrVerification": "Candidate paid portion +2× base only; test exact source and denied/repeated/cancelled result. Original live settlement UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-claim-coins-result-selector",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Выбор между двумя обработчиками результата по предикату состояния",
+      "sourceEvidence": "G4 NATIVE_STATIC c46c8c→ae0b0c, c46c90/98 vs c46ca4→aca66c; predicate ae0b30/34 checks cm_endless comparison (ae0d98), then ae0b3c/44/48 nonnull object and ae0b4c/50 nonzero field; exact meaning of +0x73/+0xf UNKNOWN. c46d70→c46fcc previous multi_rewards config. Do not infer actual offer timing or user cohort. | research/games/crossmath/porting/guru-store-noads-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, SDK and live config UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24 / 29 has optional ad bridge and RewardKind hint/continue with durable settlement; no store, payment entitlement, purchase/restore, or separate store/Claim Coins rewarded. No MREC.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Recover field semantics and active config, compare mode/first/repeat/assisted/Endless, screen routing. Return offer trigger remains UNKNOWN. | STORE-RV-01 #24: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Victory multiplier",
+      "policy": "DEMO",
+      "reasonOrVerification": "Candidate paid portion +2× base only; test exact source and denied/repeated/cancelled result. Original live settlement UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-ads-readiness-duration-accumulate",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Отдельный по типу рекламы аккумулятор duration складывает предыдущее значение и найденный интервал",
+      "sourceEvidence": "G4 NATIVE_STATIC: ARM64 13b9f58/13b9f60 class gates; 13ba1e0/13ba1ec/13ba1f0 missing ->0; 13ba234/13ba238/13ba23c prior missing ->0; 13ba260/13ba288 sum/store. | research/games/crossmath/porting/guru-analytics-transport-readiness-20261125/README.md",
+      "sourceTier": "NATIVE_STATIC; original Android, active config and sender/provider effects UNKNOWN.",
+      "baselineConsumerBehavior": "Crossmath 0.5.24/29 has the developer cooldown/atomic receipt pilot, but no mapped production readiness-duration or format-load analytics pipeline.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Track load/readiness per format using verified monotonic clock; no grant inference.",
+      "candidatePlacement": "SDK diagnostics",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Separate load/show/impression/earned diagnostics; custom delivery remains disabled. Original telemetry delivery UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-banner-loading-config-default",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Баннер при загрузке fullscreen: отдельная настройка с fallback false",
+      "sourceEvidence": "G4 NATIVE_STATIC: 14d78ac key banner_during_fullscreen_ads_loading_config; 14d78c4/14d78cc null/empty ->14d794c null; 14d7a24 parser missing enable false; init 14d7710/14d7738/14d774c defaults false, stores manager+17. | research/games/crossmath/porting/guru-remote-consumers-20261126/README.md",
+      "sourceTier": "NATIVE_STATIC; active config and original device effect UNKNOWN.",
+      "baselineConsumerBehavior": "Existing bridge and cooldown/receipt pilot, no mapped remote fullscreen-loading banner policy.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Do not change current banner/cooldown pilot. Compare only after real adapter acceptance. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Gameplay sticky",
+      "policy": "DEMO",
+      "reasonOrVerification": "Confirm real loaded/painted creative and bounds around viewport, foreground, modal and fullscreen. Original remote policy UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-banner-loading-config-observe",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Баннер при загрузке fullscreen: однократная инициализация наблюдателя и перерасчёт при обновлении",
+      "sourceEvidence": "G4 NATIVE_STATIC: 14d76bc/14d76c4/14d76dc initialized guard; 14d7754 key and 14d7780 observer; refresh stores +17 14d7edc, calls be418c at 14d7ee8. | research/games/crossmath/porting/guru-remote-consumers-20261126/README.md",
+      "sourceTier": "NATIVE_STATIC; active config and original device effect UNKNOWN.",
+      "baselineConsumerBehavior": "Existing bridge and cooldown/receipt pilot, no mapped remote fullscreen-loading banner policy.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Use one lifecycle-owned subscription, cancel on dispose; ensure config refresh does not show duplicate banner. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Gameplay sticky",
+      "policy": "DEMO",
+      "reasonOrVerification": "Confirm real loaded/painted creative and bounds around viewport, foreground, modal and fullscreen. Original remote policy UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-banner-loading-interstitial-rewarded-sync",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Баннер: синхронизация отдельных состояний interstitial и rewarded",
+      "sourceEvidence": "G4 NATIVE_STATIC: 14d7b80 and 14d7cb0 -> 13ba7fc, separate observe interstitial/rewarded error logs in surrounding methods; state identity compare 13ba8d8 and bool select 13ba8e4; changed-state path 13baa04 -> be418c. | research/games/crossmath/porting/guru-remote-consumers-20261126/README.md",
+      "sourceTier": "NATIVE_STATIC; active config and original device effect UNKNOWN.",
+      "baselineConsumerBehavior": "Existing bridge and cooldown/receipt pilot, no mapped remote fullscreen-loading banner policy.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Test overlapping load/cancel/error callbacks and adapter state transitions separately from impression/reward. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Gameplay sticky",
+      "policy": "DEMO",
+      "reasonOrVerification": "Confirm real loaded/painted creative and bounds around viewport, foreground, modal and fullscreen. Original remote policy UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-banner-loading-allow-policy",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Баннер: remote флаг используется в вычислении allowBanner, совместно с отдельным состоянием и счётчиками",
+      "sourceEvidence": "G4 NATIVE_STATIC: be41b8/+17 flag; be41c0 selects path; if enabled and accessor be41d4 returns false, be41e0 produces true; other path be41fc..be4214 checks equality of two state counts and produces bool. be422c publishes, be4240 logs allowBanner, be4278 -> downstream. Exact secondary observable and physical visibility UNKNOWN. | research/games/crossmath/porting/guru-remote-consumers-20261126/README.md",
+      "sourceTier": "NATIVE_STATIC; active config and original device effect UNKNOWN.",
+      "baselineConsumerBehavior": "Existing bridge and cooldown/receipt pilot, no mapped remote fullscreen-loading banner policy.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Before adaptation resolve state semantics and device transitions; separate banner permission from actual rendered banner, no ad cadence changes. | ADS-02 #27: staged commercial proposal, retain original proof/owner gates; see docs/porting/commerce-pilot-20261126/README.md.",
+      "candidatePlacement": "Gameplay sticky",
+      "policy": "DEMO",
+      "reasonOrVerification": "Confirm real loaded/painted creative and bounds around viewport, foreground, modal and fullscreen. Original remote policy UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-free-reward-tutorial-snapshot",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "При завершении обучения free_reward_config записывается локально независимо от положительного new_user_hint",
+      "sourceEvidence": "b3a3a0..b3a464; b3a480..b3a4dc serializes object and writes Math@free_reward_config; ae4d80 reads this property. 32 original tutorial controls request save after optional grant. Persistence boundary fixture, actual restart UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; device/storage/SDK UNKNOWN",
+      "baselineConsumerBehavior": "No separate source-like remote onboarding snapshot or dual grants.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "If owner chooses onboarding grants, persist immutable policy snapshot and distinct one-shot receipts atomically with completion; no tutorial regrant on restore.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-celebrate-coin-debug-override",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Монетное предложение результата устанавливается в 10 при celebrate_coin=true или локальном debug override",
+      "sourceEvidence": "ae4c78..ae4d18: 8 controls (flag/debug × previous offer0/7), writes tagged20, subject update. Both false leaves prior amount intact; no grant here. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; device/storage/SDK UNKNOWN",
+      "baselineConsumerBehavior": "No source celebration debug override; base reward settled independently.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Do not port debug override into release. Only an owner-approved explicit offer policy; reset UI from durable completion receipt.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-win-reward-mask-other-rewards",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Маска наград результата открывается при положительном coin subject или независимых наградах, если hasError=false",
+      "sourceEvidence": "ae5e68..ae5f90: 16 controls, amount0/10 × other none/+117/+113/+213 × hasError bool. When none, executeFilingAnimation(false) and finish; no coin request. Other field semantic labels remain unresolved. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; device/storage/SDK UNKNOWN",
+      "baselineConsumerBehavior": "Own0.5.38/43 reserves and masks future rare/progress leaves until their existing stage or final settlement, with inert/aria-hidden and a stable accessible settled summary. Actual committed grants remain independent; no donor-identical mask predicate or parity claim.",
+      "baselineComparison": "PARTIAL",
+      "baselineNextAction": "Keep own result presentation independent of settlement and handle other reward animations even if optional coin offer absent. Preserve FEEL-01. | #41 own538 candidate: verify docs/acceptance/playtest41/README.md and exact per-commit CI, then physical phone timing/feel; original source status/parity remains unchanged. | P2 final own540/45: #40 CI600 / #41 CI604 software acceptance; #42/#43 exact CI and stable APK proof in PR4. Complete actual Android/SDK/update/physical feel from docs/acceptance/playtest43/PHONE_CHECKLIST_RU.md; no runtime/donor parity inferred. Real IDs/production/custom telemetry remain disabled and #35 PAUSED.",
+      "candidatePlacement": "Victory multiplier",
+      "policy": "DEMO",
+      "reasonOrVerification": "Candidate paid portion +2× base only; test exact source and denied/repeated/cancelled result. Original live settlement UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-igc-init-zero-delta",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Первичная и повторная инициализация IGC сходятся к accumulateIgc(0), а пустой bundle при нулевой дельте запрашивает запись нулевого баланса",
+      "sourceEvidence": "a72228 first-use getInt default -1, a71d5c..a71ddc both branches delta0; a26fec..a271a0 empty property bundle with fixture storage and deployment → zero returned, setProperties requested. Real persisted startup wallet including later grants UNKNOWN. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; device/storage/SDK UNKNOWN",
+      "baselineConsumerBehavior": "Own fixed initial120/0 via new profile; no source IGC initializer.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Preserve initial120/0 and atomic versioned save; test fresh/offline/migration separately from any future onboarding grant.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-rv-wrapper-cause-only",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Общий watchReward преобразует результат рекламы в bool по AdCause.success без проверки AdType",
+      "sourceEvidence": "b66e44..b66e80 GDT cid+0x4402; 16 native dispatch-tail checks 4 classes × 2 cause × 2 formats (PP b480 rewarded, b490 interstitial, 21358 success,35d88 canceled), exact original branch. Specialized SDK result is fixture, not real ad. | research/games/crossmath/porting/guru-economy-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; device/storage/SDK UNKNOWN",
+      "baselineConsumerBehavior": "Own earned-event and request/receipt validation; no source cause-only fallback.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Do not port cause-only acceptance. Keep rewarded earned receipt tied to request identity and format; fallback remains owner-deferred.",
+      "candidatePlacement": "Original economy/resource policy",
+      "policy": "DEFERRED",
+      "reasonOrVerification": "Preserve current independent economy. No remote grants/config or UI behavior imported; where UNKNOWN, observe exact source callback and persist/close boundaries first."
+    },
+    {
+      "sourceFeatureId": "guru-store-hint-animation-image-gate",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Store hint: отсутствие pending/изображения блокирует создание анимации выдачи",
+      "sourceEvidence": "StorePage::_buildAddHintsAnimation c92340; builder c925e0..c92690: 6 native controls null/false/true pending × null/non-null image, only true+image reaches animation path; missing image returns empty SizedBox. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; Android/SDK/live settlement UNKNOWN",
+      "baselineConsumerBehavior": "Own optional hint/continue earned-event receipt and atomic settlement independent of animation; no dedicated store offer or source animation policy.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Do not copy grant dependence on image; acceptance: missing asset or reduced motion still settles earned receipt exactly once.",
+      "candidatePlacement": "Resources",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +10 once per effective day and +1 hint, with separate journal kinds. Original animation and live caps UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-store-hint-completion-unguarded",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Store hint: callback завершения напрямую запрашивает награду без проверки pending",
+      "sourceEvidence": "VisualFeastAnimationSet._complete 146e970 -> closure c932f8 -> c933b8 -> a28de4; clears +83. Six isolated controls pending false/true × callback count 0/1/2: each direct completion requests +1, even after prior completion. Ordinary update 146e5d4 exits on completed/paused/init (3 controls); actual duplicate reachability UNKNOWN. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; Android/SDK/live settlement UNKNOWN",
+      "baselineConsumerBehavior": "Own optional hint/continue earned-event receipt and atomic settlement independent of animation; no dedicated store offer or source animation policy.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Do not port direct grant on completion; repeat visual callbacks must not touch wallet. Device duplicate reachability unknown.",
+      "candidatePlacement": "Resources",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +10 once per effective day and +1 hint, with separate journal kinds. Original animation and live caps UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-store-close-no-hint-flush",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Закрытие StoreController закрывает subjects без явного завершения ожидающей выдачи подсказки",
+      "sourceEvidence": "8f2a24 -> 8f2b30, 2 native controls pending false/true; five subject close calls, no grant in inspected path. Parent AdsController onClose stubbed; end-to-end teardown and loss UNKNOWN. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; Android/SDK/live settlement UNKNOWN",
+      "baselineConsumerBehavior": "Own optional hint/continue earned-event receipt and atomic settlement independent of animation; no dedicated store offer or source animation policy.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Ensure closing/reopening store cannot drop pending earned receipt; own session durable delivery independent of UI.",
+      "candidatePlacement": "Resources",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +10 once per effective day and +1 hint, with separate journal kinds. Original animation and live caps UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-store-director-dispose-no-flush",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Dispose анимационного директора останавливает looper без явного вызова completion",
+      "sourceEvidence": "Director::dispose 140d214 -> 140d2a0; 2 native controls with/without looper; no grant/completion in inspected body. External looper stop stubbed; full lifecycle UNKNOWN. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; Android/SDK/live settlement UNKNOWN",
+      "baselineConsumerBehavior": "Own optional hint/continue earned-event receipt and atomic settlement independent of animation; no dedicated store offer or source animation policy.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Dispose visual lifecycle independently of durable settlement; test background/restart with late receipt.",
+      "candidatePlacement": "Resources",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +10 once per effective day and +1 hint, with separate journal kinds. Original animation and live caps UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-store-coin-animation-lifecycle",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Store coin: запрос +10 предшествует ожиданию анимации; сохранение прежнего баланса и отдельное завершение future",
+      "sourceEvidence": "cad7d0..cad8dc: prior balance snapshot +67, financial return true/false, wait flag +63 toggled only if subject open; awaits animation future; c939b4 sets animation +7f false, resolves/clears +8b without grant. 4 finance/closed and 2 completion controls. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; Android/SDK/live settlement UNKNOWN",
+      "baselineConsumerBehavior": "Own optional hint/continue earned-event receipt and atomic settlement independent of animation; no dedicated store offer or source animation policy.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Visualize committed before/after balance; cancellation resolves UI only; no second credit or blocked navigation after receipt.",
+      "candidatePlacement": "Resources",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +10 once per effective day and +1 hint, with separate journal kinds. Original animation and live caps UNKNOWN."
+    },
+    {
+      "sourceFeatureId": "guru-store-coin-no-pending-entry-gate",
+      "builds": [
+        "4.17.0 / 26101374"
+      ],
+      "sourceBehavior": "Внутренний обработчик store_coin не проверяет pending hint или активность coin animation перед рекламой",
+      "sourceEvidence": "cad5dc 24 native entry controls: hint/coin/unsupported × hint_pending × coin_animation × earned; coin requests watchReward in every tested state; hint blocked on pending; unsupported bypassed. Outer UI/provider concurrency UNKNOWN. | research/games/crossmath/porting/guru-store-ab-native-20261127/README.md",
+      "sourceTier": "NATIVE_ISOLATED + NATIVE_STATIC; Android/SDK/live settlement UNKNOWN",
+      "baselineConsumerBehavior": "Own optional hint/continue earned-event receipt and atomic settlement independent of animation; no dedicated store offer or source animation policy.",
+      "baselineComparison": "MISSING",
+      "baselineNextAction": "Use existing request/single-flight semantics; test duplicate taps and cross-offer overlap. Original outer concurrency unknown.",
+      "candidatePlacement": "Resources",
+      "policy": "DEMO",
+      "reasonOrVerification": "Verify explicit demo +10 once per effective day and +1 hint, with separate journal kinds. Original animation and live caps UNKNOWN."
+    }
+  ],
+  "unmappedFormats": {
+    "appOpen": "UNKNOWN, no authenticated Guru equivalent",
+    "nativeFeed": "UNKNOWN, no authenticated Guru equivalent"
+  },
+  "scope": "Guru rows from both monetization categories, including onboarding and base economy, plus cross-category ticket/ad dependencies and SDK diagnostics. Explain instructional banner is UI, not an ad."
+}

@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 def cfg=new groovy.json.JsonSlurper().parse(rootProject.file('../../android-project.json'))
+def analyticsTest=System.getenv('CROSSMATH_INTERNAL_ANALYTICS_TEST')=='1'
+def reviewQa=System.getenv('CROSSMATH_RUSTORE_REVIEW_QA')=='1'
+def analyticsKey=analyticsTest?System.getenv('CROSSMATH_TEST_APPMETRICA_KEY'):''
+if(analyticsTest && !(analyticsKey ==~ /[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}/)) {
+ throw new GradleException('An AppMetrica key for the isolated internal test application is required')
+}
 android {
  namespace cfg.appId
  compileSdk rootProject.ext.compileSdkVersion
@@ -12,11 +18,23 @@ android {
  buildTypes {
   debug { manifestPlaceholders=[hostAppLabel:'@string/app_preview_name'];applicationIdSuffix '.playtest';if(System.getenv('ANDROID_PREVIEW_KEYSTORE'))signingConfig signingConfigs.preview }
   release { debuggable false;minifyEnabled true;shrinkResources true;signingConfig signingConfigs.production;proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),'proguard-rules.pro' }
-  releaseCheck { initWith release;manifestPlaceholders=[hostAppLabel:'@string/app_check_name'];applicationIdSuffix '.releasecheck';signingConfig System.getenv('ANDROID_PREVIEW_KEYSTORE')?signingConfigs.preview:signingConfigs.debug;matchingFallbacks=['release'] }
+  releaseCheck { initWith release;manifestPlaceholders=[hostAppLabel:'@string/app_check_name'];applicationIdSuffix '.releasecheck';signingConfig System.getenv('ANDROID_PREVIEW_KEYSTORE')?signingConfigs.preview:signingConfigs.debug;matchingFallbacks=['release'];buildConfigField 'String','INTERNAL_ANALYTICS_KEY','"'+analyticsKey+'"' }
+ }
+ sourceSets {
+  debug.java.srcDir('src/reviewOff/java')
+  release.java.srcDir('src/reviewOff/java')
+  releaseCheck.java.srcDir(reviewQa?'src/reviewRuStore/java':'src/reviewOff/java')
  }
 }
-repositories { flatDir { dirs '../capacitor-cordova-android-plugins/src/main/libs','libs' } }
+dependencyLocking { lockAllConfigurations() }
+repositories {
+ maven { url='https://ads.maven.yandex.net/';content { includeGroup 'com.yandex.android';includeGroupByRegex 'com\\.yandex\\.ads(\\..*)?' } }
+ if(reviewQa)maven { url='https://nexus-external.rustore.ru/repository/maven-rustore-exposed'; content {includeGroupByRegex 'ru\\.rustore\\..*'} }
+ flatDir { dirs '../capacitor-cordova-android-plugins/src/main/libs','libs' } }
 dependencies {
+ releaseCheckImplementation 'com.yandex.android:mobileads:8.7.0'
+ releaseCheckImplementation 'io.appmetrica.analytics:analytics:8.6.0'
+ if(reviewQa)releaseCheckImplementation 'ru.rustore.sdk:review:10.5.2'
  implementation project(':capacitor-android')
  implementation project(':capacitor-cordova-android-plugins')
  implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
@@ -24,11 +42,41 @@ dependencies {
  implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
  testImplementation "junit:junit:$junitVersion"
 }
+if(reviewQa)configurations.configureEach {
+ if(name.startsWith('releaseCheck'))resolutionStrategy.deactivateDependencyLocking()
+}
 apply from: 'capacitor.build.gradle'
 tasks.configureEach { task ->
  if(task.name in ['preReleaseBuild','preReleaseCheckBuild'])task.doFirst {
+  // P2-43: SDK/provider and IDs are demo-only. Signing inputs or a legacy web stamp cannot activate production.
+  if(task.name=='preReleaseBuild')throw new GradleException('P2 production activation CLOSED: approve production provider, live IDs, privacy and store identity separately')
   def stamp=file('src/main/assets/public/native-build.json')
-  if(!stamp.isFile()||new groovy.json.JsonSlurper().parse(stamp).channel!='release')throw new GradleException('Run npm run android:sync:release before optimized variants')
+  def web=stamp.isFile()?new groovy.json.JsonSlurper().parse(stamp):null
+  if(web?.channel!='release')throw new GradleException('Run npm run android:sync:release before optimized variants')
+  if(task.name=='preReleaseCheckBuild') {
+   project.exec {workingDir rootProject.file('../..');commandLine 'node','tools/playtest-signing.mjs'}
+  }
+  if(task.name=='preReleaseBuild') {
+   if(web.releaseCandidate==true)throw new GradleException('Release candidate requires separate production activation approval')
+   if(web.winBonusCandidate==true)throw new GradleException('Win bonus candidate is exclusive to the playtest APK')
+   if(web.leagueLab==true)throw new GradleException('League lab is exclusive to the playtest APK')
+   if(web.contentLab==true)throw new GradleException('Content lab is exclusive to the playtest APK')
+   if(web.freeIssuancePolicy!='legacy')throw new GradleException('Issuance pilot is exclusive to the playtest APK')
+   project.exec {workingDir rootProject.file('../..');commandLine 'node','tools/release-config.mjs','--check'}
+  }
  }
- if(task.name=='preReleaseBuild')task.doFirst {project.exec {workingDir rootProject.file('../..');commandLine 'node','tools/release-config.mjs','--check'}}
+}
+
+// Actual resolved graph, distinct from module names in AppMetrica's optional compatibility code.
+tasks.register('verifyDemoDependencies') {
+ doLast {
+  def graph={ name -> configurations.getByName(name).incoming.resolutionResult.allComponents.collect { it.moduleVersion }.findAll { it!=null }.collect { it.toString() }.sort() }
+  def demo=graph('releaseCheckRuntimeClasspath'),debug=graph('debugRuntimeClasspath')
+  if(!demo.contains('com.yandex.android:mobileads:8.7.0')||!demo.contains('io.appmetrica.analytics:analytics:8.6.0'))throw new GradleException('Exact approved demo SDK dependencies required')
+  if(demo.any { it.startsWith('com.google.android.gms:play-services-ads:')||it.startsWith('com.google.ads.mediation:')||it.startsWith('com.applovin:')||it.startsWith('com.android.billingclient:') })throw new GradleException('Extra advertising network or billing SDK is outside this package')
+  if(debug.any { it.startsWith('com.yandex.android:mobileads:')||it.startsWith('io.appmetrica.analytics:') })throw new GradleException('Demo SDK leaked outside explicit releaseCheck variant')
+  def report=rootProject.file('../../.test-output/playtest39');report.mkdirs()
+  new File(report,'resolved-demo-dependencies.json').text=groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([demo:demo,debug:debug]))+'\n'
+  println 'Demo dependency graph PASS; debug unconfigured; no extra network/billing SDK'
+ }
 }

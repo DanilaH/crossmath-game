@@ -1,0 +1,190 @@
+[
+  {
+    "file": "tools/audio38/sources/impactWood_light_000.ogg",
+    "sourceUrl": "https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/34bbe8b525b5ceff3804915ea745532af11f6055/audio/impact-sounds/impactWood_light_000.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "eb45e35b4bed784d3f120de4afec4b0d6ac09d9e143cce8cfcb7d739e1b1f3c3",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "licenseEvidence": [
+      "https://kenney.nl/assets/impact-sounds",
+      "tools/audio38/licenses/Impact-mirror-ATTRIBUTION.md"
+    ]
+  },
+  {
+    "file": "tools/audio38/sources/impactWood_light_001.ogg",
+    "sourceUrl": "https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/34bbe8b525b5ceff3804915ea745532af11f6055/audio/impact-sounds/impactWood_light_001.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "4b76bf3ccc8e60d19188f3165b778a7817786faa6887c55d9049bcbeef3b425f",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "licenseEvidence": [
+      "https://kenney.nl/assets/impact-sounds",
+      "tools/audio38/licenses/Impact-mirror-ATTRIBUTION.md"
+    ]
+  },
+  {
+    "file": "tools/audio38/sources/impactWood_light_002.ogg",
+    "sourceUrl": "https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/34bbe8b525b5ceff3804915ea745532af11f6055/audio/impact-sounds/impactWood_light_002.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "b183cf7a5bd783817e0e4b82af34ac6658fa1927049089dadc8b15c2ecc771dc",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "licenseEvidence": [
+      "https://kenney.nl/assets/impact-sounds",
+      "tools/audio38/licenses/Impact-mirror-ATTRIBUTION.md"
+    ]
+  },
+  {
+    "file": "tools/audio38/sources/impactWood_medium_000.ogg",
+    "sourceUrl": "https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/34bbe8b525b5ceff3804915ea745532af11f6055/audio/impact-sounds/impactWood_medium_000.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "1723a9fd25103ed41af06054814e84e65f4a772bac86ab2dc927da93d9592ff5",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "licenseEvidence": [
+      "https://kenney.nl/assets/impact-sounds",
+      "tools/audio38/licenses/Impact-mirror-ATTRIBUTION.md"
+    ]
+  },
+  {
+    "file": "tools/audio38/sources/confirmation_001.ogg",
+    "sourceUrl": "https://opengameart.org/content/interface-sounds#confirmation_001.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "archive": {
+      "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+      "member": "Audio/confirmation_001.ogg",
+      "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+    }
+  },
+  {
+    "file": "tools/audio38/sources/confirmation_002.ogg",
+    "sourceUrl": "https://opengameart.org/content/interface-sounds#confirmation_002.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "33b17a9a9a2397c62b285c52c33a907fdffb476909c99e42dde603f6a7a8b12c",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "archive": {
+      "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+      "member": "Audio/confirmation_002.ogg",
+      "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+    }
+  },
+  {
+    "file": "tools/audio38/sources/confirmation_003.ogg",
+    "sourceUrl": "https://opengameart.org/content/interface-sounds#confirmation_003.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "3091bf0be0497f825769ee0733ca7bdc3bcd59bd6c6e8f2ba8f93d580ff38022",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "archive": {
+      "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+      "member": "Audio/confirmation_003.ogg",
+      "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+    }
+  },
+  {
+    "file": "tools/audio38/sources/confirmation_004.ogg",
+    "sourceUrl": "https://opengameart.org/content/interface-sounds#confirmation_004.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "568967a3d9f8a8f6af54ea01729c4882284308f2a27d78c07ffd7ee0d6951661",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "archive": {
+      "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+      "member": "Audio/confirmation_004.ogg",
+      "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+    }
+  },
+  {
+    "file": "tools/audio38/sources/glass_001.ogg",
+    "sourceUrl": "https://opengameart.org/content/interface-sounds#glass_001.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "183eebee20eb0a532b0b85104d139cbf2673eb66d95c3cc733ac9ea98362e7e8",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "archive": {
+      "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+      "member": "Audio/glass_001.ogg",
+      "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+    }
+  },
+  {
+    "file": "tools/audio38/sources/bong_001.ogg",
+    "sourceUrl": "https://opengameart.org/content/interface-sounds#bong_001.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "d21d0f0b782445db579d11e2506b24cd1ac9d664ee33aeaf807761aa7b6fd710",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "archive": {
+      "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+      "member": "Audio/bong_001.ogg",
+      "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+    }
+  },
+  {
+    "file": "tools/audio38/sources/maximize_001.ogg",
+    "sourceUrl": "https://opengameart.org/content/interface-sounds#maximize_001.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "fd3e75e1de2f2fda90aceeacaeb0427ac8bddd3b07a6ce2a8f9ba923df3771f9",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "archive": {
+      "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+      "member": "Audio/maximize_001.ogg",
+      "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+    }
+  },
+  {
+    "file": "tools/audio38/sources/click_001.ogg",
+    "sourceUrl": "https://opengameart.org/content/interface-sounds#click_001.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "ccfb7fa0cccdd9faec0eb16033c732b1e308d139d80f799161495d58f7adcdb9",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "archive": {
+      "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+      "member": "Audio/click_001.ogg",
+      "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+    }
+  },
+  {
+    "file": "tools/audio38/sources/click2.ogg",
+    "sourceUrl": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/ui-audio/Audio/click2.ogg",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "originalSha256": "c394b46bc6737f7f7edfbfa3031ce621b7a43d498d456d6198364eee9cd3e306",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "licenseEvidence": [
+      "https://kenney.nl/assets/ui-audio",
+      "tools/audio38/licenses/Kenney-UI.txt"
+    ]
+  },
+  {
+    "file": "tools/audio38/sources/solitaire-coins-arrive.wav",
+    "sourceUrl": "https://github.com/DanilaH/asoc-solitair/blob/1be918304b00391bd4ea80c41f6f599e85723f5d/public/audio/coins-arrive.wav",
+    "author": "Spring Spring (Solitaire CC0 derivative)",
+    "license": "CC0-1.0",
+    "originalSha256": "89ed39ffe8a523beb8d992182740149aef3ed7cfff654e6a31733092da47b064",
+    "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+    "originalWork": {
+      "sourceUrl": "https://opengameart.org/content/purchasing-sound-effect",
+      "author": "Spring Spring",
+      "file": "snd_purchase_0.wav",
+      "sha256": "091bfc1a3ee7ebd7713636ec631c940b79de715e141856e6c0daf09e8868486e",
+      "license": "CC0-1.0",
+      "priorProcessing": "Solitaire derivative: 630ms excerpt starting .49s; mono22050Hz; filtered and reshaped; see pinned source CREDITS.md"
+    }
+  }
+]

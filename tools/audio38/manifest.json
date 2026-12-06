@@ -1,0 +1,909 @@
+{
+  "schema": 1,
+  "license": "CC0-1.0",
+  "runtimeBytes": 196682,
+  "sources": [
+    {
+      "file": "tools/audio38/sources/impactWood_light_000.ogg",
+      "sourceUrl": "https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/34bbe8b525b5ceff3804915ea745532af11f6055/audio/impact-sounds/impactWood_light_000.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "eb45e35b4bed784d3f120de4afec4b0d6ac09d9e143cce8cfcb7d739e1b1f3c3",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "licenseEvidence": [
+        "https://kenney.nl/assets/impact-sounds",
+        "tools/audio38/licenses/Impact-mirror-ATTRIBUTION.md"
+      ]
+    },
+    {
+      "file": "tools/audio38/sources/impactWood_light_001.ogg",
+      "sourceUrl": "https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/34bbe8b525b5ceff3804915ea745532af11f6055/audio/impact-sounds/impactWood_light_001.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "4b76bf3ccc8e60d19188f3165b778a7817786faa6887c55d9049bcbeef3b425f",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "licenseEvidence": [
+        "https://kenney.nl/assets/impact-sounds",
+        "tools/audio38/licenses/Impact-mirror-ATTRIBUTION.md"
+      ]
+    },
+    {
+      "file": "tools/audio38/sources/impactWood_light_002.ogg",
+      "sourceUrl": "https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/34bbe8b525b5ceff3804915ea745532af11f6055/audio/impact-sounds/impactWood_light_002.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "b183cf7a5bd783817e0e4b82af34ac6658fa1927049089dadc8b15c2ecc771dc",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "licenseEvidence": [
+        "https://kenney.nl/assets/impact-sounds",
+        "tools/audio38/licenses/Impact-mirror-ATTRIBUTION.md"
+      ]
+    },
+    {
+      "file": "tools/audio38/sources/impactWood_medium_000.ogg",
+      "sourceUrl": "https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/34bbe8b525b5ceff3804915ea745532af11f6055/audio/impact-sounds/impactWood_medium_000.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "1723a9fd25103ed41af06054814e84e65f4a772bac86ab2dc927da93d9592ff5",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "licenseEvidence": [
+        "https://kenney.nl/assets/impact-sounds",
+        "tools/audio38/licenses/Impact-mirror-ATTRIBUTION.md"
+      ]
+    },
+    {
+      "file": "tools/audio38/sources/confirmation_001.ogg",
+      "sourceUrl": "https://opengameart.org/content/interface-sounds#confirmation_001.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "063564703b6094d70718a3e787a55cc9141611e4ecd6b6637f8828f79b4a8c3a",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "archive": {
+        "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+        "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+        "member": "Audio/confirmation_001.ogg",
+        "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+      }
+    },
+    {
+      "file": "tools/audio38/sources/confirmation_002.ogg",
+      "sourceUrl": "https://opengameart.org/content/interface-sounds#confirmation_002.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "33b17a9a9a2397c62b285c52c33a907fdffb476909c99e42dde603f6a7a8b12c",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "archive": {
+        "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+        "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+        "member": "Audio/confirmation_002.ogg",
+        "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+      }
+    },
+    {
+      "file": "tools/audio38/sources/confirmation_003.ogg",
+      "sourceUrl": "https://opengameart.org/content/interface-sounds#confirmation_003.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "3091bf0be0497f825769ee0733ca7bdc3bcd59bd6c6e8f2ba8f93d580ff38022",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "archive": {
+        "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+        "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+        "member": "Audio/confirmation_003.ogg",
+        "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+      }
+    },
+    {
+      "file": "tools/audio38/sources/confirmation_004.ogg",
+      "sourceUrl": "https://opengameart.org/content/interface-sounds#confirmation_004.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "568967a3d9f8a8f6af54ea01729c4882284308f2a27d78c07ffd7ee0d6951661",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "archive": {
+        "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+        "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+        "member": "Audio/confirmation_004.ogg",
+        "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+      }
+    },
+    {
+      "file": "tools/audio38/sources/glass_001.ogg",
+      "sourceUrl": "https://opengameart.org/content/interface-sounds#glass_001.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "183eebee20eb0a532b0b85104d139cbf2673eb66d95c3cc733ac9ea98362e7e8",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "archive": {
+        "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+        "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+        "member": "Audio/glass_001.ogg",
+        "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+      }
+    },
+    {
+      "file": "tools/audio38/sources/bong_001.ogg",
+      "sourceUrl": "https://opengameart.org/content/interface-sounds#bong_001.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "d21d0f0b782445db579d11e2506b24cd1ac9d664ee33aeaf807761aa7b6fd710",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "archive": {
+        "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+        "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+        "member": "Audio/bong_001.ogg",
+        "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+      }
+    },
+    {
+      "file": "tools/audio38/sources/maximize_001.ogg",
+      "sourceUrl": "https://opengameart.org/content/interface-sounds#maximize_001.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "fd3e75e1de2f2fda90aceeacaeb0427ac8bddd3b07a6ce2a8f9ba923df3771f9",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "archive": {
+        "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+        "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+        "member": "Audio/maximize_001.ogg",
+        "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+      }
+    },
+    {
+      "file": "tools/audio38/sources/click_001.ogg",
+      "sourceUrl": "https://opengameart.org/content/interface-sounds#click_001.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "ccfb7fa0cccdd9faec0eb16033c732b1e308d139d80f799161495d58f7adcdb9",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "archive": {
+        "url": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+        "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+        "member": "Audio/click_001.ogg",
+        "licenseText": "tools/audio38/licenses/Kenney-Interface.txt"
+      }
+    },
+    {
+      "file": "tools/audio38/sources/click2.ogg",
+      "sourceUrl": "https://raw.githubusercontent.com/GeorgeQLe/assets-sfx-ui/760afd035e8fc3cd7fb5bc58d49a967649875e3e/assets/kenney/ui-audio/Audio/click2.ogg",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "originalSha256": "c394b46bc6737f7f7edfbfa3031ce621b7a43d498d456d6198364eee9cd3e306",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "licenseEvidence": [
+        "https://kenney.nl/assets/ui-audio",
+        "tools/audio38/licenses/Kenney-UI.txt"
+      ]
+    },
+    {
+      "file": "tools/audio38/sources/solitaire-coins-arrive.wav",
+      "sourceUrl": "https://github.com/DanilaH/asoc-solitair/blob/1be918304b00391bd4ea80c41f6f599e85723f5d/public/audio/coins-arrive.wav",
+      "author": "Spring Spring (Solitaire CC0 derivative)",
+      "license": "CC0-1.0",
+      "originalSha256": "89ed39ffe8a523beb8d992182740149aef3ed7cfff654e6a31733092da47b064",
+      "licenseText": "tools/audio38/licenses/CC0-1.0.txt",
+      "originalWork": {
+        "sourceUrl": "https://opengameart.org/content/purchasing-sound-effect",
+        "author": "Spring Spring",
+        "file": "snd_purchase_0.wav",
+        "sha256": "091bfc1a3ee7ebd7713636ec631c940b79de715e141856e6c0daf09e8868486e",
+        "license": "CC0-1.0",
+        "priorProcessing": "Solitaire derivative: 630ms excerpt starting .49s; mono22050Hz; filtered and reshaped; see pinned source CREDITS.md"
+      }
+    }
+  ],
+  "clips": [
+    {
+      "key": "wood0",
+      "path": "public/audio/wood0.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_000.ogg",
+          "startMs": 0.0,
+          "endMs": 78.0,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 3484,
+      "sha256": "d22c3961ad8c097340b775f11bcca4e8e46219db39b8756023e3f0830406aada",
+      "durationMs": 78.00453514739229,
+      "peakDbFS": -5.316227788386008,
+      "audition": false
+    },
+    {
+      "key": "wood1",
+      "path": "public/audio/wood1.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 78.0454,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 3484,
+      "sha256": "15ba45738513c2a4861834efd908f3e06cbf587ff49498624abca2b75b40497d",
+      "durationMs": 78.00453514739229,
+      "peakDbFS": -8.411194759061342,
+      "audition": false
+    },
+    {
+      "key": "wood2",
+      "path": "public/audio/wood2.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_002.ogg",
+          "startMs": 0.0454,
+          "endMs": 78.0454,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 3484,
+      "sha256": "414acfec51013faccd7dc1b02ca195c1dd1d903917cd235ecfe8765e05120404",
+      "durationMs": 78.00453514739229,
+      "peakDbFS": -4.6978865390688735,
+      "audition": false
+    },
+    {
+      "key": "ui",
+      "path": "public/audio/ui.wav",
+      "parts": [
+        {
+          "source": "click2.ogg",
+          "startMs": 0.0,
+          "endMs": 56.0,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 2514,
+      "sha256": "79d823c893e4c4bfaa1d3e6a48bc2048cc0f6543b95202cc3fda91db75da2aa0",
+      "durationMs": 56.00907029478458,
+      "peakDbFS": -4.152234616063158,
+      "audition": false
+    },
+    {
+      "key": "pick",
+      "path": "public/audio/pick.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_002.ogg",
+          "startMs": 0.0454,
+          "endMs": 55.0454,
+          "gain": 0.6,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 2470,
+      "sha256": "eed95b0ef6358d1d80be6beb129605b2886c0769560c30c6237dd8f5c3d0fc41",
+      "durationMs": 55.01133786848072,
+      "peakDbFS": -9.13516504280976,
+      "audition": false
+    },
+    {
+      "key": "swap",
+      "path": "public/audio/swap.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_000.ogg",
+          "startMs": 0.0,
+          "endMs": 75.0,
+          "gain": 1,
+          "offsetMs": 0
+        },
+        {
+          "source": "impactWood_light_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 70.0454,
+          "gain": 0.85,
+          "offsetMs": 32
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 4544,
+      "sha256": "4fe1c16890326131a827ee18a3de4a79ef249ec6d89923bc454808b5a27d1cef",
+      "durationMs": 102.04081632653062,
+      "peakDbFS": -5.316227788386008,
+      "audition": false
+    },
+    {
+      "key": "return",
+      "path": "public/audio/return.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_002.ogg",
+          "startMs": 0.0454,
+          "endMs": 55.0454,
+          "gain": 0.55,
+          "offsetMs": 0
+        },
+        {
+          "source": "impactWood_light_000.ogg",
+          "startMs": 0.0,
+          "endMs": 78.0,
+          "gain": 0.8,
+          "offsetMs": 40
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 5248,
+      "sha256": "0794416491de5e48173d5a11afe13343b924e2dfae2a267962637ef86ede09c2",
+      "durationMs": 118.00453514739229,
+      "peakDbFS": -7.160467803585357,
+      "audition": false
+    },
+    {
+      "key": "undo",
+      "path": "public/audio/undo.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 65.0454,
+          "gain": 0.65,
+          "offsetMs": 0
+        },
+        {
+          "source": "impactWood_light_002.ogg",
+          "startMs": 0.0454,
+          "endMs": 62.0454,
+          "gain": 0.65,
+          "offsetMs": 65
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 5644,
+      "sha256": "a5c46d7e5cb2db10de6333a3cf79bc9536ce72162cfdfcce18e777a7fbcc4e96",
+      "durationMs": 126.98412698412697,
+      "peakDbFS": -8.439864549222285,
+      "audition": false
+    },
+    {
+      "key": "sort",
+      "path": "public/audio/sort.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_002.ogg",
+          "startMs": 0.0454,
+          "endMs": 55.0454,
+          "gain": 0.55,
+          "offsetMs": 0
+        },
+        {
+          "source": "impactWood_light_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 55.0454,
+          "gain": 0.6,
+          "offsetMs": 45
+        },
+        {
+          "source": "impactWood_light_000.ogg",
+          "startMs": 0.0,
+          "endMs": 55.0,
+          "gain": 0.7,
+          "offsetMs": 90
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 6438,
+      "sha256": "c082f30ce6b3c2ead9e08d8c893ce281f553d6a90ed0d3c8d56f2448df3b1ea6",
+      "durationMs": 144.98866213151928,
+      "peakDbFS": -8.255523288215825,
+      "audition": false
+    },
+    {
+      "key": "start",
+      "path": "public/audio/start.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 105.0454,
+          "gain": 0.7,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 4674,
+      "sha256": "0d975d629faa1403eb6d322839f611edb05cedfc8a1c6dce2d25eba29d53f60e",
+      "durationMs": 104.98866213151928,
+      "peakDbFS": -11.509632888167635,
+      "audition": false
+    },
+    {
+      "key": "right",
+      "path": "public/audio/right.wav",
+      "parts": [
+        {
+          "source": "confirmation_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 180.0454,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 7982,
+      "sha256": "1a82a4e6925da949b7e94183e8aec57ae5baacf5ec6a63b743a7d29de283be1b",
+      "durationMs": 180.0,
+      "peakDbFS": -4.226084443918611,
+      "audition": false
+    },
+    {
+      "key": "right-contact",
+      "path": "public/audio/right-contact.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_000.ogg",
+          "startMs": 0.0,
+          "endMs": 78.0,
+          "gain": 0.85,
+          "offsetMs": 0
+        },
+        {
+          "source": "confirmation_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 180.0454,
+          "gain": 0.8,
+          "offsetMs": 30
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 9306,
+      "sha256": "d1fbd65e0c853504f5540924951fd383e1745630db22dbd85375917b5a4acf35",
+      "durationMs": 210.02267573696145,
+      "peakDbFS": -5.847910435612253,
+      "audition": false
+    },
+    {
+      "key": "right-double",
+      "path": "public/audio/right-double.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_000.ogg",
+          "startMs": 0.0,
+          "endMs": 68.0,
+          "gain": 0.6,
+          "offsetMs": 0
+        },
+        {
+          "source": "confirmation_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 170.0454,
+          "gain": 0.85,
+          "offsetMs": 20
+        },
+        {
+          "source": "glass_001.ogg",
+          "startMs": 0.0,
+          "endMs": 145.0,
+          "gain": 0.6,
+          "offsetMs": 60
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 9084,
+      "sha256": "46c61e41eb1b00725c92f8b436aeee7463f105b95cfb39c17109df2845ace1f3",
+      "durationMs": 204.98866213151928,
+      "peakDbFS": -5.101845866471315,
+      "audition": false
+    },
+    {
+      "key": "right-swap",
+      "path": "public/audio/right-swap.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_000.ogg",
+          "startMs": 0.0,
+          "endMs": 75.0,
+          "gain": 0.8,
+          "offsetMs": 0
+        },
+        {
+          "source": "impactWood_light_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 70.0454,
+          "gain": 0.7,
+          "offsetMs": 32
+        },
+        {
+          "source": "confirmation_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 170.0454,
+          "gain": 0.8,
+          "offsetMs": 35
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 9084,
+      "sha256": "f149132c990d85dcf60d81c27b887b1c7aec9973ac09591d88b1453991a25ac2",
+      "durationMs": 204.98866213151928,
+      "peakDbFS": -5.8074674666665125,
+      "audition": false
+    },
+    {
+      "key": "wrong",
+      "path": "public/audio/wrong.wav",
+      "parts": [
+        {
+          "source": "bong_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 125.0454,
+          "gain": 0.7,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 5556,
+      "sha256": "f98864c893b937e2f66aa7ca3481541dbc309f1769f7fa0528d9929895b26ba2",
+      "durationMs": 124.98866213151926,
+      "peakDbFS": -7.292642301161024,
+      "audition": false
+    },
+    {
+      "key": "wrong-contact",
+      "path": "public/audio/wrong-contact.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 78.0454,
+          "gain": 0.6,
+          "offsetMs": 0
+        },
+        {
+          "source": "bong_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 125.0454,
+          "gain": 0.7,
+          "offsetMs": 28
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 6790,
+      "sha256": "8bb5a365abad562d88895dcffd640ac7529956249bdd663c15bab353e45bd671",
+      "durationMs": 152.97052154195012,
+      "peakDbFS": -7.0762490851025515,
+      "audition": false
+    },
+    {
+      "key": "wrong-swap",
+      "path": "public/audio/wrong-swap.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_000.ogg",
+          "startMs": 0.0,
+          "endMs": 75.0,
+          "gain": 0.6,
+          "offsetMs": 0
+        },
+        {
+          "source": "impactWood_light_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 70.0454,
+          "gain": 0.6,
+          "offsetMs": 32
+        },
+        {
+          "source": "bong_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 125.0454,
+          "gain": 0.7,
+          "offsetMs": 32
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 6968,
+      "sha256": "91f520df037cdacec775dc2ef9be8f79dc544ce4cadcd136c13ab53fd089a5a1",
+      "durationMs": 157.00680272108843,
+      "peakDbFS": -8.54415002896292,
+      "audition": false
+    },
+    {
+      "key": "win",
+      "path": "public/audio/win.wav",
+      "parts": [
+        {
+          "source": "confirmation_004.ogg",
+          "startMs": 2.5397,
+          "endMs": 492.5397,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 21652,
+      "sha256": "aadcd516d62013805886f9d9303973ec7f4a343a93a9826e151a8716f0165386",
+      "durationMs": 489.97732426303855,
+      "peakDbFS": -4.152234616063158,
+      "audition": false
+    },
+    {
+      "key": "coin",
+      "path": "public/audio/coin.wav",
+      "parts": [
+        {
+          "source": "solitaire-coins-arrive.wav",
+          "startMs": 4.3991,
+          "endMs": 404.3991,
+          "gain": 0.85,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 17684,
+      "sha256": "d985d5ead81b796d8c97afa6f842d644b23601dc7fa80af2958ec6574f033b2c",
+      "durationMs": 400.0,
+      "peakDbFS": -5.564157899509757,
+      "audition": false
+    },
+    {
+      "key": "xp",
+      "path": "public/audio/xp.wav",
+      "parts": [
+        {
+          "source": "maximize_001.ogg",
+          "startMs": 5.3061,
+          "endMs": 255.3061,
+          "gain": 0.8,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 11068,
+      "sha256": "28b09cce9c92bbff9301fd2444f65c93e54b3d5948a9fcbfc0bc41c9935c18ec",
+      "durationMs": 249.97732426303853,
+      "peakDbFS": -6.921388792955368,
+      "audition": false
+    },
+    {
+      "key": "rank",
+      "path": "public/audio/rank.wav",
+      "parts": [
+        {
+          "source": "confirmation_002.ogg",
+          "startMs": 0.0,
+          "endMs": 540.0,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 23858,
+      "sha256": "871d212c511204c67ef85bd36d4625d4d5ba6e11e75cab577b7d72cadfe0cc8f",
+      "durationMs": 540.0,
+      "peakDbFS": -4.340671097968468,
+      "audition": false
+    },
+    {
+      "key": "award",
+      "path": "public/audio/award.wav",
+      "parts": [
+        {
+          "source": "confirmation_003.ogg",
+          "startMs": 0.0,
+          "endMs": 320.0,
+          "gain": 0.9,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 14156,
+      "sha256": "32e45fbd4690b2e2b522e3d057e2cd49f831576110148cfd16274e948fb08e42",
+      "durationMs": 320.0,
+      "peakDbFS": -5.287433409514323,
+      "audition": false
+    },
+    {
+      "key": "league",
+      "path": "public/audio/league.wav",
+      "parts": [
+        {
+          "source": "glass_001.ogg",
+          "startMs": 0.0,
+          "endMs": 260.0,
+          "gain": 0.85,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 11510,
+      "sha256": "bd8b756195fdafa272cfbffaab703560f45fb5ab24756ca9207ea2adfe508f9b",
+      "durationMs": 260.0,
+      "peakDbFS": -7.6394979624325146,
+      "audition": false
+    },
+    {
+      "key": "ui-B",
+      "path": "docs/acceptance/playtest38/auditions/ui-B.wav",
+      "parts": [
+        {
+          "source": "click_001.ogg",
+          "startMs": 0.0,
+          "endMs": 90.0,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 4012,
+      "sha256": "4dc48ed47138c53ff57acb597fa598205ed74bdc186436b8a902ff2394989ac5",
+      "durationMs": 89.97732426303854,
+      "peakDbFS": -6.583436630287012,
+      "audition": true
+    },
+    {
+      "key": "wood-B",
+      "path": "docs/acceptance/playtest38/auditions/wood-B.wav",
+      "parts": [
+        {
+          "source": "impactWood_medium_000.ogg",
+          "startMs": 0.0454,
+          "endMs": 95.0454,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 4234,
+      "sha256": "d26fc10eeae32d808b2b27d16aa0e54ae912bd132515792b56448afa62a0d354",
+      "durationMs": 95.01133786848072,
+      "peakDbFS": -4.152234616063158,
+      "audition": true
+    },
+    {
+      "key": "right-B",
+      "path": "docs/acceptance/playtest38/auditions/right-B.wav",
+      "parts": [
+        {
+          "source": "glass_001.ogg",
+          "startMs": 0.0,
+          "endMs": 200.0,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 8864,
+      "sha256": "3c128e37eccb0b9b773f73e2be2914ff2654940b3cda42096ec556ec3ab8f3b1",
+      "durationMs": 200.0,
+      "peakDbFS": -6.227684850144789,
+      "audition": true
+    },
+    {
+      "key": "win-B",
+      "path": "docs/acceptance/playtest38/auditions/win-B.wav",
+      "parts": [
+        {
+          "source": "confirmation_002.ogg",
+          "startMs": 0.0,
+          "endMs": 490.0,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 21652,
+      "sha256": "bf4257aced3792c868ec94b3f666a3d989f19bafdb6f3578b4e166d88a2ccee7",
+      "durationMs": 489.97732426303855,
+      "peakDbFS": -4.340671097968468,
+      "audition": true
+    },
+    {
+      "key": "ui-A",
+      "path": "docs/acceptance/playtest38/auditions/ui-A.wav",
+      "parts": [
+        {
+          "source": "click2.ogg",
+          "startMs": 0.0,
+          "endMs": 56.0,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 2514,
+      "sha256": "79d823c893e4c4bfaa1d3e6a48bc2048cc0f6543b95202cc3fda91db75da2aa0",
+      "durationMs": 56.00907029478458,
+      "peakDbFS": -4.152234616063158,
+      "audition": true
+    },
+    {
+      "key": "wood-A",
+      "path": "docs/acceptance/playtest38/auditions/wood-A.wav",
+      "parts": [
+        {
+          "source": "impactWood_light_000.ogg",
+          "startMs": 0.0,
+          "endMs": 78.0,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 3484,
+      "sha256": "d22c3961ad8c097340b775f11bcca4e8e46219db39b8756023e3f0830406aada",
+      "durationMs": 78.00453514739229,
+      "peakDbFS": -5.316227788386008,
+      "audition": true
+    },
+    {
+      "key": "right-A",
+      "path": "docs/acceptance/playtest38/auditions/right-A.wav",
+      "parts": [
+        {
+          "source": "confirmation_001.ogg",
+          "startMs": 0.0454,
+          "endMs": 180.0454,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 7982,
+      "sha256": "1a82a4e6925da949b7e94183e8aec57ae5baacf5ec6a63b743a7d29de283be1b",
+      "durationMs": 180.0,
+      "peakDbFS": -4.226084443918611,
+      "audition": true
+    },
+    {
+      "key": "win-A",
+      "path": "docs/acceptance/playtest38/auditions/win-A.wav",
+      "parts": [
+        {
+          "source": "confirmation_004.ogg",
+          "startMs": 2.5397,
+          "endMs": 492.5397,
+          "gain": 1,
+          "offsetMs": 0
+        }
+      ],
+      "processing": "ffmpeg mono 22050Hz; relative 1.2% onset trim; peak .62; 1.5ms attack/8ms release; composite peak cap .62; PCM16",
+      "compositeScale": 1,
+      "bytes": 21652,
+      "sha256": "aadcd516d62013805886f9d9303973ec7f4a343a93a9826e151a8716f0165386",
+      "durationMs": 489.97732426303855,
+      "peakDbFS": -4.152234616063158,
+      "audition": true
+    }
+  ],
+  "conservativeFourVoicePeakDbFS": -2.007966817077555
+}

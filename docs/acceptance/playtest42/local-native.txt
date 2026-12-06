@@ -1,0 +1,7 @@
+LOCAL COMPILE ONLY / NOT Android SDK RUNTIME
+Java21 compiler against official Android36r02 android.jar, actual Yandex mobileads8.7.0 classes, actual AppMetrica analytics8.6.0 classes and locked Kotlin stdlib2.0.21:
+CrossmathAdProvider, AdReceiptJournal, AdLoadSlot, PrivacyChoices, DemoPrivacyControl, SdkInitGate, SdkShowToken, FullscreenOutcome, AdDiagnostic, ProductAnalytics, YandexDemoProvider, AppMetricaMapping: PASS.
+Actual AppMetrica API: reportEvent(java.lang.String,java.util.Map<java.lang.String,java.lang.Object>), private compile map only; no report/activate invocation.
+AAR SHA256: b9b93b57adb47e30da3cc55e1790986d7633c3a9fb383823da4039b200631c4b.
+JUnit4.13.2 ProductAnalyticsTest: OK (2 tests).
+Full app plugin/native integration and R8/dependency graph require the exact-head project Gradle CI.

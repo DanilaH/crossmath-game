@@ -1,0 +1,51 @@
+{
+  "wood": {
+    "source": "https://freesound.org/people/alec_mackay/sounds/463651/",
+    "preview": "https://cdn.freesound.org/previews/463/463651_6551032-hq.mp3",
+    "creator": "alec_mackay",
+    "license": "CC0-1.0",
+    "sourceSha256": "32e606ae8901666d8d8c722f7f96705c327b3e6b5e9453aaf9125688098a0c27"
+  },
+  "ceramic": {
+    "source": "https://freesound.org/people/bbrocer/sounds/382643/",
+    "preview": "https://cdn.freesound.org/previews/382/382643_4297074-hq.mp3",
+    "creator": "bbrocer",
+    "license": "CC0-1.0",
+    "sourceSha256": "30ec47284d38050c458f74d5665f40a09e00ad1e530c3200f5177b7ee8aa7d55"
+  },
+  "pencil": {
+    "source": "https://freesound.org/people/HarryPeeks/sounds/339951/",
+    "preview": "https://cdn.freesound.org/previews/339/339951_2979316-hq.mp3",
+    "creator": "HarryPeeks",
+    "license": "CC0-1.0",
+    "sourceSha256": "73f7700e485e2ba0138f158b686b2c189cbe8e5efd6f05ab0d6bed49ed80096d"
+  },
+  "paper": {
+    "source": "https://freesound.org/people/Breviceps/sounds/447918/",
+    "preview": "https://cdn.freesound.org/previews/447/447918_9159316-hq.mp3",
+    "creator": "Breviceps",
+    "license": "CC0-1.0",
+    "sourceSha256": "b06ba6978d1980619e08ccb2771bf4f2f59580ae4d6b6e76a66f294d88a34135"
+  },
+  "bell": {
+    "source": "https://freesound.org/people/Sadiquecat/sounds/791477/",
+    "preview": "https://cdn.freesound.org/previews/791/791477_5287430-hq.mp3",
+    "creator": "Sadiquecat",
+    "license": "CC0-1.0",
+    "sourceSha256": "3d13ee28bc4e317885eebe3b4980a3ec553e33cbda8b1b270aaf57895745ddc9"
+  },
+  "softbell": {
+    "source": "https://freesound.org/people/Sadiquecat/sounds/791484/",
+    "preview": "https://cdn.freesound.org/previews/791/791484_5287430-hq.mp3",
+    "creator": "Sadiquecat",
+    "license": "CC0-1.0",
+    "sourceSha256": "265600cf2bee94c96de91db0bf80f045ed73cbe692c4f01e63ebba5dd556590b"
+  },
+  "coin": {
+    "source": "https://freesound.org/people/nicoproson/sounds/776504/",
+    "preview": "https://cdn.freesound.org/previews/776/776504_457982-hq.mp3",
+    "creator": "nicoproson",
+    "license": "CC0-1.0",
+    "sourceSha256": "789a308bab0be2ccf046fc8d109584ab7507e5647b21bb528ca35b352119b51a"
+  }
+}

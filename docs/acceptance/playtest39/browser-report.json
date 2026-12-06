@@ -1,0 +1,338 @@
+{
+  "status": "PASS",
+  "cases": [
+    {
+      "case": "actual choice UI, failed write, decline, reload, unchanged game economy",
+      "width": 320,
+      "height": 480,
+      "language": "ru",
+      "dims": [
+        {
+          "id": "privacy-age-child",
+          "height": 48,
+          "width": 108
+        },
+        {
+          "id": "privacy-age-adult",
+          "height": 48,
+          "width": 108
+        },
+        {
+          "id": "privacy-consent-yes",
+          "height": 48,
+          "width": 108
+        },
+        {
+          "id": "privacy-consent-no",
+          "height": 48,
+          "width": 108
+        },
+        {
+          "id": "privacy-close",
+          "height": 48,
+          "width": 119
+        },
+        {
+          "id": "privacy-save",
+          "height": 63.1875,
+          "width": 119
+        }
+      ],
+      "scope": "Scripted native transport, not SDK paint or device proof"
+    },
+    {
+      "case": "actual choice UI, failed write, decline, reload, unchanged game economy",
+      "width": 320,
+      "height": 480,
+      "language": "en",
+      "dims": [
+        {
+          "id": "privacy-age-child",
+          "height": 48,
+          "width": 108
+        },
+        {
+          "id": "privacy-age-adult",
+          "height": 48,
+          "width": 108
+        },
+        {
+          "id": "privacy-consent-yes",
+          "height": 48,
+          "width": 108
+        },
+        {
+          "id": "privacy-consent-no",
+          "height": 48,
+          "width": 108
+        },
+        {
+          "id": "privacy-close",
+          "height": 48,
+          "width": 119
+        },
+        {
+          "id": "privacy-save",
+          "height": 63.1875,
+          "width": 119
+        }
+      ],
+      "scope": "Scripted native transport, not SDK paint or device proof"
+    },
+    {
+      "case": "actual choice UI, failed write, decline, reload, unchanged game economy",
+      "width": 360,
+      "height": 640,
+      "language": "ru",
+      "dims": [
+        {
+          "id": "privacy-age-child",
+          "height": 48,
+          "width": 128
+        },
+        {
+          "id": "privacy-age-adult",
+          "height": 48,
+          "width": 128
+        },
+        {
+          "id": "privacy-consent-yes",
+          "height": 48,
+          "width": 128
+        },
+        {
+          "id": "privacy-consent-no",
+          "height": 48,
+          "width": 128
+        },
+        {
+          "id": "privacy-close",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "id": "privacy-save",
+          "height": 63.1875,
+          "width": 139
+        }
+      ],
+      "scope": "Scripted native transport, not SDK paint or device proof"
+    },
+    {
+      "case": "actual choice UI, failed write, decline, reload, unchanged game economy",
+      "width": 360,
+      "height": 640,
+      "language": "en",
+      "dims": [
+        {
+          "id": "privacy-age-child",
+          "height": 48,
+          "width": 128
+        },
+        {
+          "id": "privacy-age-adult",
+          "height": 48,
+          "width": 128
+        },
+        {
+          "id": "privacy-consent-yes",
+          "height": 48,
+          "width": 128
+        },
+        {
+          "id": "privacy-consent-no",
+          "height": 48,
+          "width": 128
+        },
+        {
+          "id": "privacy-close",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "id": "privacy-save",
+          "height": 48,
+          "width": 139
+        }
+      ],
+      "scope": "Scripted native transport, not SDK paint or device proof"
+    },
+    {
+      "case": "actual choice UI, failed write, decline, reload, unchanged game economy",
+      "width": 390,
+      "height": 844,
+      "language": "ru",
+      "dims": [
+        {
+          "id": "privacy-age-child",
+          "height": 48,
+          "width": 143
+        },
+        {
+          "id": "privacy-age-adult",
+          "height": 48,
+          "width": 143
+        },
+        {
+          "id": "privacy-consent-yes",
+          "height": 48,
+          "width": 143
+        },
+        {
+          "id": "privacy-consent-no",
+          "height": 48,
+          "width": 143
+        },
+        {
+          "id": "privacy-close",
+          "height": 48,
+          "width": 154
+        },
+        {
+          "id": "privacy-save",
+          "height": 63.1875,
+          "width": 154
+        }
+      ],
+      "scope": "Scripted native transport, not SDK paint or device proof"
+    },
+    {
+      "case": "actual choice UI, failed write, decline, reload, unchanged game economy",
+      "width": 390,
+      "height": 844,
+      "language": "en",
+      "dims": [
+        {
+          "id": "privacy-age-child",
+          "height": 48,
+          "width": 143
+        },
+        {
+          "id": "privacy-age-adult",
+          "height": 48,
+          "width": 143
+        },
+        {
+          "id": "privacy-consent-yes",
+          "height": 48,
+          "width": 143
+        },
+        {
+          "id": "privacy-consent-no",
+          "height": 48,
+          "width": 143
+        },
+        {
+          "id": "privacy-close",
+          "height": 48,
+          "width": 154
+        },
+        {
+          "id": "privacy-save",
+          "height": 48,
+          "width": 154
+        }
+      ],
+      "scope": "Scripted native transport, not SDK paint or device proof"
+    },
+    {
+      "case": "actual choice UI, failed write, decline, reload, unchanged game economy",
+      "width": 412,
+      "height": 915,
+      "language": "ru",
+      "dims": [
+        {
+          "id": "privacy-age-child",
+          "height": 48,
+          "width": 153.625
+        },
+        {
+          "id": "privacy-age-adult",
+          "height": 48,
+          "width": 153.640625
+        },
+        {
+          "id": "privacy-consent-yes",
+          "height": 48,
+          "width": 153.625
+        },
+        {
+          "id": "privacy-consent-no",
+          "height": 48,
+          "width": 153.640625
+        },
+        {
+          "id": "privacy-close",
+          "height": 48,
+          "width": 164.625
+        },
+        {
+          "id": "privacy-save",
+          "height": 63.1875,
+          "width": 164.640625
+        }
+      ],
+      "scope": "Scripted native transport, not SDK paint or device proof"
+    },
+    {
+      "case": "actual choice UI, failed write, decline, reload, unchanged game economy",
+      "width": 412,
+      "height": 915,
+      "language": "en",
+      "dims": [
+        {
+          "id": "privacy-age-child",
+          "height": 48,
+          "width": 153.625
+        },
+        {
+          "id": "privacy-age-adult",
+          "height": 48,
+          "width": 153.640625
+        },
+        {
+          "id": "privacy-consent-yes",
+          "height": 48,
+          "width": 153.625
+        },
+        {
+          "id": "privacy-consent-no",
+          "height": 48,
+          "width": 153.640625
+        },
+        {
+          "id": "privacy-close",
+          "height": 48,
+          "width": 164.625
+        },
+        {
+          "id": "privacy-save",
+          "height": 48,
+          "width": 164.640625
+        }
+      ],
+      "scope": "Scripted native transport, not SDK paint or device proof"
+    },
+    {
+      "case": "saved explicit combination",
+      "ageRestricted": false,
+      "consent": false
+    },
+    {
+      "case": "saved explicit combination",
+      "ageRestricted": false,
+      "consent": true
+    },
+    {
+      "case": "saved explicit combination",
+      "ageRestricted": true,
+      "consent": false
+    },
+    {
+      "case": "saved explicit combination",
+      "ageRestricted": true,
+      "consent": true
+    }
+  ],
+  "nativeSdk": "NOT RUN: scripted transport only"
+}

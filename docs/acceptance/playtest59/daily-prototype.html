@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru" data-host="android"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Crossmath · Daily UX</title>
+<style>
+/* GAME_STYLES */
+:root { --fixture-strip:36px; --fixture-banner:50px; }
+body { height:calc(100dvh - var(--fixture-strip) - var(--fixture-banner)); }
+#prototype { position:fixed; top:0; inset-inline:0; height:var(--fixture-strip); display:flex; align-items:center;
+  padding-inline:8px; gap:8px; background:#172820; color:#fff; z-index:20; font:600 12px system-ui,sans-serif; }
+#prototype select,#prototype button { min-height:26px; max-width:100%; padding:2px 6px; font:inherit; }
+#prototype select { color:#172820; background:white; }
+#prototype + #view { position:fixed; inset:var(--fixture-strip) 0 var(--fixture-banner); overflow:auto; }
+#prototype-banner { position:fixed; bottom:0; inset-inline:0; height:var(--fixture-banner); display:grid; place-items:center;
+  background:#d7d8d4; color:#30302d; font:12px system-ui,sans-serif; }
+#view #shell { height:100%; }
+#view #play-screen { height:auto; }
+#view #root-tabs,#view #result { bottom:var(--fixture-banner); }
+#daily-streak { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:0; }
+#daily-prototype-details .primary,#prototype-reminder-offer button { min-height:44px; }
+#prototype-reminder-offer { gap:6px; padding:10px; }
+dialog.daily-prototype { max-height:calc(100dvh - var(--fixture-strip) - var(--fixture-banner) - 24px); overflow:auto; }
+.daily-prototype .profile-records { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
+.daily-prototype .profile-record { padding:8px; font-weight:650; }
+@media (max-width:340px) { #prototype { gap:4px; padding-inline:4px; } }
+</style></head>
+<body>
+<div id="prototype" aria-label="Управление тестовыми данными">
+  <strong>ПРОТОТИП</strong>
+  <select id="fixture" aria-label="Тестовое состояние"><option value="first">Первый день</option><option value="continue" selected>Серия 3 дня</option><option value="won">Сегодня решено</option><option value="missed">Пропущен день</option><option value="parked">Тап по уведомлению</option></select>
+  <button id="prototype-language" type="button">EN</button>
+  <button id="prototype-theme" type="button" aria-label="Сменить тему">◐</button>
+</div>
+<div id="view"></div>
+<div id="prototype-banner">Резерв баннера · 50 px · симуляция</div>
+<script>
+const fixtures=/* GAME_FIXTURES */;
+const fixture=document.querySelector('#fixture');
+const $=id=>document.getElementById(id);
+let language='ru', theme='light', screen='calendar', archived=false, reminder='unasked';
+const t=(ru,en)=>language==='ru'?ru:en;
+function dialog(id,title){
+  const modal=document.createElement('dialog');
+  modal.id=id;modal.className='daily-prototype';modal.setAttribute('aria-labelledby',id+'-title');
+  const h=document.createElement('h2');h.id=id+'-title';h.textContent=title;modal.append(h);
+  modal.addEventListener('close',()=>modal.remove(),{once:true});
+  document.body.append(modal);return modal;
+}
+function button(label,action,style='hub-button'){
+  const el=document.createElement('button');el.type='button';el.className=style;el.textContent=label;el.onclick=action;return el;
+}
+function paragraph(text){
+  const el=document.createElement('p');el.textContent=text;return el;
+}
+function details(){
+  const modal=dialog('daily-prototype-details',t('Серия задач дня','Daily streak'));
+  const counts=document.createElement('div');counts.className='profile-records';
+  for(const [label,value] of [[t('Сейчас','Current'),current()],[t('Рекорд','Best'),best()]]){
+    const record=document.createElement('div');record.className='profile-record';record.textContent=label+' · '+value;counts.append(record);
+  }
+  modal.append(counts,paragraph(t('Решайте задачу в её день, чтобы продолжить серию.','Solve each Daily on its date to keep the streak.')));
+  if(fixture.value==='missed')modal.append(paragraph(t('Серия прервалась. Рекорд сохранён.','Your streak ended. Your best is saved.')));
+  modal.append(button(t('Готово','Done'),()=>modal.close(),'primary'));
+  modal.showModal();
+}
+function offerReminder(streak){
+  const offer=document.createElement('section');
+  offer.id='prototype-reminder-offer';offer.className='hub-panel';
+  const choose=()=>{
+    reminder='asked';offer.remove();
+    const native=dialog('prototype-os-permission',t('Разрешить уведомления Crossmath?','Allow Crossmath notifications?'));
+    const finish=()=>{native.close();$('daily-streak').focus();};
+    native.append(paragraph(t('Имитация ответа Android','Simulated Android permission')),
+      button(t('Разрешить','Allow'),finish,'primary'),button(t('Запретить','Deny'),finish));
+    native.showModal();
+  };
+  offer.append(paragraph(t('Напомнить завтра, если задача ещё не решена?','Get a reminder tomorrow if the Daily is still unsolved?')),
+    button(t('Разрешить уведомления','Allow notifications'),choose,'primary'),
+    button(t('Не сейчас','Not now'),()=>{reminder='declined';offer.remove();$('daily-streak').focus();}));
+  streak.after(offer);
+}
+function current(){return {first:0,continue:3,won:4,missed:0,parked:3}[fixture.value];}
+function best(){return fixture.value==='first'?0:9;}
+const streakLabel=()=>current()?t('Серия · '+current()+' дня','Streak · '+current()+' days'):t('Серия задач дня','Daily streak');
+function render(){
+  const state=fixtures[language+':'+screen];
+  document.body.className=state.classes+(theme==='dark'?' dark':'');
+  document.body.dataset.screen=state.screen??screen;
+  document.documentElement.lang=language;
+  $('prototype-language').textContent=language==='ru'?'EN':'RU';
+  $('view').innerHTML=state.shell+state.settings+state.card;
+  // Captures can contain fixture-locked buttons or prior DOM focus. The named actions below are interactive.
+  const go=target=>{screen=target;archived=false;render();};
+  $('tab-calendar').onclick=()=>go('calendar');
+  $('tab-profile').onclick=()=>go('profile');
+  for(const id of ['tab-home','tab-modes'])$(id).disabled=true;
+  $('home').onclick=()=>go('calendar');
+  $('pause').onclick=()=>{
+    $('settings-options').open=true;
+    $('resume').onclick=()=>$('pause-dialog').close();
+    $('pause-dialog').showModal();
+  };
+  if(screen==='calendar'||screen==='profile'){
+    const streak=button(streakLabel(),details);streak.id='daily-streak';streak.setAttribute('aria-haspopup','dialog');
+    const chevron=document.createElement('span');chevron.textContent='›';chevron.setAttribute('aria-hidden','true');streak.append(chevron);
+    if(screen==='calendar'){
+      $('daily-play').closest('.daily-selection').after(streak);
+      const date=[...document.querySelectorAll('.month-day[data-day]:not([disabled])')];
+      const today=date.find(el=>el.hasAttribute('aria-current'));
+      for(const day of date)day.onclick=()=>{
+        archived=day!==today;
+        for(const tile of date){tile.classList.toggle('selected-date',tile===day);tile.setAttribute('aria-pressed',String(tile===day));}
+        document.querySelector('.daily-selection-copy strong').textContent=archived?t('Выбранная дата','Selected date'):t('Сегодня','Today');
+        document.querySelector('.daily-selection-copy span').textContent=day.getAttribute('aria-label')?.split(' · ')[0]??'';
+        $('daily-play').textContent=!archived&&fixture.value==='won'?t('Открыть результат','View result'):t('Играть','Play');
+      };
+      if(fixture.value==='won'){
+        if(reminder==='unasked')offerReminder(streak);
+        today?.setAttribute('data-state','solved');
+        if(today)today.querySelector('.month-day-mark').textContent='✓';
+        $('daily-play').textContent=t('Открыть результат','View result');
+        document.querySelector('.daily-selection-copy small').textContent=t('Решено ✓','Solved ✓');
+      }
+      $('daily-play').onclick=()=>go(!archived&&fixture.value==='won'?'result':'play');
+    }else $('hub').append(streak);
+  }
+  if(screen==='result'){
+    const subtitle=$('result-meta-line')??$('result-subtitle')??$('result-kicker');
+    if(subtitle)subtitle.textContent=t('Задача дня · серия 4 дня','Daily · 4-day streak');
+    $('next').onclick=()=>go('calendar');
+    $('result-home').onclick=()=>go('calendar');
+  }
+}
+function notification(){
+  const modal=dialog('prototype-notification',t('Вернуться к задаче дня','Return to Daily'));
+  modal.append(paragraph(t('У вас открыта другая партия.','You have another puzzle open.')),
+    button(t('Оставить партию','Keep playing'),()=>modal.close(),'primary'),
+    button(t('Открыть День','Open Daily'),()=>{modal.close();screen='calendar';render();}));
+  modal.showModal();
+}
+fixture.onchange=()=>{if(fixture.value==='parked'){screen='play';render();notification();}else{screen='calendar';render();}};
+$('prototype-language').onclick=()=>{language=language==='ru'?'en':'ru';render();};
+$('prototype-theme').onclick=()=>{theme=theme==='light'?'dark':'light';render();};
+render();
+</script></body></html>

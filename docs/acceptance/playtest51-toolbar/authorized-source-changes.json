@@ -1,0 +1,13 @@
+[
+  {
+    "path": "src/ui/playtest47.css",
+    "beforeSha256": "b489264b13818462f575aee31ce29d5e7b3cafb1dbbd1a726f36e0e5edc51e19",
+    "afterSha256": "953ac408a325b203f37daa7d67ecf7c006817021c679bfc3cef5cf2c9cd29c6c",
+    "changes": [
+      {
+        "before": "#game-choice[data-choice=\"difficulty\"] [data-difficulty=\"hard\"] .menu-icon { color:var(--campaign-hard-ink); }\n#game-choice[data-choice=\"difficulty\"] [data-difficulty=\"expert\"] .menu-icon { color:var(--campaign-expert-ink); }\n\n#play-screen.is-solving .tools:has(#play-goals:not([hidden])) {\n  grid-template-columns:repeat(5,minmax(0,1fr));\n}\n#play-screen.is-solving #play-goals { color:var(--action-ink); }\n#play-goals .menu-icon { width:21px; height:21px; }\n#result-meta { display:grid; gap:4px; }\n",
+        "after": "#game-choice[data-choice=\"difficulty\"] [data-difficulty=\"hard\"] .menu-icon { color:var(--campaign-hard-ink); }\n#game-choice[data-choice=\"difficulty\"] [data-difficulty=\"expert\"] .menu-icon { color:var(--campaign-expert-ink); }\n\n#play-screen.is-solving .tools:has(#play-goals:not([hidden])) {\n  grid-template-columns:minmax(0,1fr) minmax(0,1.38fr) repeat(3,minmax(0,1fr));\n}\n#play-screen.is-solving #play-goals { color:var(--action-ink); }\n#play-goals .menu-icon { width:21px; height:21px; }\n#result-meta { display:grid; gap:4px; }\n"
+      }
+    ]
+  }
+]
