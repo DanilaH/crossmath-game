@@ -187,7 +187,10 @@ body.calm .race-meter i { transition:none; }
 #result-rare:has(#result-race-dismiss) #result-awards-open { flex:1; width:auto; min-width:0; }
 #result-race-dismiss { min-height:44px; padding:3px 7px; font-size:12px; }
 
-.board.race-marked { margin-block-start:12px; }
+.board-scroll:has(> .race-marked) {
+  grid-template-columns:minmax(var(--board-marker-gutter),1fr) auto minmax(0,1fr);
+}
+.board.race-marked { grid-column:2; margin-block-start:12px; }
 .race-equation {
   position:absolute;
   left:calc(var(--race-x) * var(--step) + var(--board-inset));

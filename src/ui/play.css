@@ -168,10 +168,7 @@ html[data-host="browser"] body.in-play #shell {
   scrollbar-width: thin;
   scrollbar-color: var(--play-line) transparent;
   touch-action: pan-x pan-y;
-  grid-template-columns: minmax(var(--board-marker-gutter, 0px), 1fr) auto minmax(0, 1fr);
 }
-
-.board-scroll > .board { grid-column: 2; }
 
 .board-scroll .cell.empty { touch-action: pan-x pan-y; }
 
