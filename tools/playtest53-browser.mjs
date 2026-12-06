@@ -3,7 +3,7 @@ import {mkdir, writeFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {createServer} from 'vite';
 import {episode, save, serve} from './qa/rc30-harness.mjs';
-import {pickupGeometry} from './qa/touch34.mjs';
+import {pickupGeometry,fingerForTarget} from './qa/touch34.mjs';
 
 const path = process.env.PT53_WEB ?? 'dist';
 const label = process.env.PT53_LABEL ?? 'candidate';
@@ -196,7 +196,7 @@ try {
       const target = targets.filter(t => t.y >= g.top + g.size/2 - 1 && t.y <= g.bottom - g.size/2 + 1 &&
         t.x >= g.left + g.size/2 - 1 && t.x <= g.right - g.size/2 + 1).sort((a, b) => a.y - b.y)[0];
       assert.ok(target, puzzleId);
-      const aim = {x: start.x + target.x - g.origin.x, y: start.y + (target.y - g.origin.y) / g.gain};
+      const aim = fingerForTarget(target,start,g,oldPickup||label==='baseline');
       const touch = (type, point) => client.send('Input.dispatchTouchEvent', {type, touchPoints: point ? [point] : []});
       const nextFrame = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
       const ghost = () => page.locator('#ghost').evaluate(n => {
@@ -365,7 +365,7 @@ try {
       });
       assert.ok(initial.gap>=3.8&&Math.abs(initial.center-g.origin.y)<=1.25);
       await touch('touchMove',{x:start.x,y:start.y-12});
-      await touch('touchMove',{x:start.x+target.x-g.origin.x,y:start.y+(target.y-g.origin.y)/g.gain});
+      await touch('touchMove',fingerForTarget(target,start,g,oldPickup||label==='baseline'));
       await frame();
       assert.equal(await page.locator('.cell.hover').getAttribute('data-cell'),target.id);
       await touch('touchCancel');

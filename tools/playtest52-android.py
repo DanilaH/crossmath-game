@@ -15,7 +15,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("apk", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("scenario", nargs="?", default="candidate",
-                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "startup", "ux61", "ux61-win-ad", "rc62-upgrade"))
+                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "startup", "ux61", "ux61-win-ad", "rc62-upgrade", "hint-coins"))
 parser.add_argument("--fixture-apk", type=Path)
 parser.add_argument("--apk-sha256")
 parser.add_argument("--old-apk", type=Path)
@@ -26,9 +26,9 @@ parser.add_argument("--legacy-choices", choices=("valid", "corrupt"),
 args = parser.parse_args()
 apk, out, scenario = args.apk, args.output, args.scenario
 seeded = args.fixture_apk is not None
-if seeded and (scenario not in {"fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "ux61", "ux61-win-ad", "rc62-upgrade"} or not args.apk_sha256):
+if seeded and (scenario not in {"fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "ux61", "ux61-win-ad", "rc62-upgrade", "hint-coins"} or not args.apk_sha256):
     parser.error("Fixture mode requires an acceptance scenario and the exact game APK SHA-256")
-if scenario in {"banner","upgrade","rewarded","league","ux61","ux61-win-ad","rc62-upgrade"} and not seeded:
+if scenario in {"banner","upgrade","rewarded","league","ux61","ux61-win-ad","rc62-upgrade","hint-coins"} and not seeded:
     parser.error("The acceptance scenario requires the fixture APK")
 if scenario in {"upgrade","rc62-upgrade"} and not args.old_apk:
     parser.error("The in-place upgrade must start from its pinned APK")
@@ -187,7 +187,7 @@ def install_fixture():
     for path in (args.old_apk if scenario in {"upgrade","rc62-upgrade"} else apk, args.fixture_apk):
         if "Success" not in adb("install", str(path), timeout=60).decode():
             raise AssertionError("Could not install " + path.name)
-    if scenario in {"upgrade","ux61"}:
+    if scenario in {"upgrade","ux61","hint-coins"}:
         return
     instrument = fixture_package + "/.SaveFixtureInstrumentation"
     receipt = shell("am", "instrument", "-w", "-e", "scenario", scenario, instrument, timeout=30)
@@ -212,6 +212,8 @@ def inspect_save(*, stopped=False):
     if scenario in {"ux61-win-ad","rc62-upgrade"}:
         result.update(coins=int(metric("coins", r"\d+")), attemptId=metric("attemptId", r"[^\r\n]+"),
                       resultId=metric("resultId", r"[^\r\n]+"))
+    if scenario=="hint-coins":
+        result.update({name: int(metric(name, r"\d+")) for name in ("coins","hintsUsed","helpReceipts")})
     return result
 
 
@@ -918,6 +920,54 @@ def focus_scenes():
                 "bannerBacking":(0,2250), "bottomWeb":(3,2180)}.items()}
 
 
+def pt64_hint_coins():
+    """Real Android UI taps with an exact seeded balance and durable save readback."""
+    instrument = "com.danilah.crossmath.qa/.SaveFixtureInstrumentation"
+    rows = report["paidHints"] = []
+    for radio in ("wifi", "data"):
+        shell("svc", radio, "disable")
+    try:
+        for name, coins, credits in (("pt64-coins",60,0),("pt64-poor",59,0),("pt64-credit",60,1)):
+            assert shell("pm","clear",package) == "Success"
+            receipt = shell("am","instrument","-w","-e","scenario",name,instrument,timeout=45)
+            assert "INSTRUMENTATION_CODE: -1" in receipt and f"INSTRUMENTATION_RESULT: fixture={name}" in receipt
+            before = inspect_save()
+            assert before["coins"] == coins and before["credits"] == credits, before
+            launch_game()
+            wait(r"^Число \d+, экземпляр",45)
+            open_help()
+            if coins == 59 and credits == 0:
+                button = wait(r"Поставить число.*60 монет", enabled=False)
+                assert button.get("enabled") == "false"
+                wait(r"Не хватает 1 монеты",enabled=False)
+                snapshot(name+"-blocked")
+                tap(button)
+                wait(r"Не хватает 1 монеты",enabled=False)
+                return_from_help()
+                expected = (59,0,0)
+            else:
+                button = wait(r"Поставить число.*"+(r"1 кредит" if credits else r"60 монет"))
+                snapshot(name+"-ready")
+                tap(button)
+                wait(hint_button)
+                expected = (coins if credits else coins-60,0,1)
+            snapshot(name+"-board")
+            after = inspect_save()
+            c,h,delta=expected
+            assert (after["coins"],after["credits"]) == (c,h), after
+            for key in ("boardRevision","placements","hintsUsed","helpReceipts"):
+                assert after[key] == before[key]+delta, (key,before,after)
+            launch_game()
+            wait(hint_button)
+            reopened=inspect_save()
+            assert reopened==after,"The paid hint changed across process restart"
+            rows.append({"fixture":name,"before":before,"after":after,"reopened":reopened})
+            checkpoint()
+    finally:
+        for radio in ("wifi","data"):
+            shell("svc",radio,"enable")
+
+
 def ux61_native():
     """Measure observed UI and durable state on the exact disposable APK."""
     instrument = "com.danilah.crossmath.qa/.SaveFixtureInstrumentation"
@@ -1088,6 +1138,10 @@ try:
     adb("logcat","-c")
     log_file=(out/"stream.log").open("wb")
     logger=subprocess.Popen(["adb","logcat","-v","monotonic","-s",*sdk_tags],stdout=log_file)
+    if scenario=="hint-coins":
+        pt64_hint_coins()
+        report["status"]="PASS"
+        sys.exit(0)
     if scenario=="ux61":
         ux61_native()
         report["status"]="PASS"

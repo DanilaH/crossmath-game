@@ -10,7 +10,7 @@ const model=await createServer({mode:'release-candidate',server:{middlewareMode:
 const {createSave}=await model.ssrLoadModule('/src/app/model.ts');
 const host=await serve(process.env.P5_WEB),browser=await chromium.launch(),views=[];
 const finished=page=>page.locator('#result[data-stage=settled]:visible').waitFor();
-const paid=page=>page.locator('#apply-help:enabled').waitFor();
+const paid=page=>page.locator('#apply-help[data-help-kind="explain"]:enabled').waitFor();
 async function prices(page,amount,currency){
   for(const id of ['help-price','reveal-price']){
     const price=page.locator('#'+id);

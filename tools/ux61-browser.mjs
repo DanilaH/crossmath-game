@@ -3,7 +3,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {createServer} from 'vite';
 import {episode,ready,save,serve,tap} from './qa/rc30-harness.mjs';
-import {pickupGeometry} from './qa/touch34.mjs';
+import {pickupGeometry,fingerForTarget} from './qa/touch34.mjs';
 
 const out=process.env.UX61_OUT??'.test-output/ux61';
 const baseline=process.env.UX61_BEFORE;
@@ -106,10 +106,10 @@ async function bottomCells(page,context,cells){
   await tap(page,'#undo');
   assert(!(await exposed()).includes(id));
   const from=await center(page.locator(source)),to=await center(page.locator(target));
-  const {origin,gain}=await pickupGeometry(page,from);
+  const geometry=await pickupGeometry(page,from);
   await touch('touchStart',from);
   await touch('touchMove',{x:from.x,y:from.y-22});
-  await touch('touchMove',{x:from.x+to.x-origin.x,y:from.y+(to.y-origin.y)/gain});
+  await touch('touchMove',fingerForTarget(to,from,geometry));
   await page.locator(target+'.hover').waitFor();
   await touch('touchEnd');
   await page.waitForFunction(cell=>Boolean(JSON.parse(localStorage.getItem('crossmath.save.v1')).attempt.placements[cell]),id);
@@ -271,7 +271,7 @@ try {
     await tap(page,'#help');
     await page.locator('#apply-help:enabled').waitFor();
     await shot(page,helpKey);
-    if(name==='after')assert.match(await page.locator('#apply-help').getAttribute('aria-label'),/Поставить и объяснить.*монет/);
+    if(name==='after')assert.match(await page.locator('#apply-help').getAttribute('aria-label'),/Поставить число.*монет/);
     await tap(page,'#close-help');
     assert.equal((await save(page)).profile.coins,before.profile.coins);
     assert.deepEqual((await save(page)).helpReceipts,before.helpReceipts);

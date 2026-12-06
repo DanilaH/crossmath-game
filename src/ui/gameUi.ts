@@ -94,7 +94,9 @@ export class GameUi {
   private revealPlan:HintPlan|null=null;
   private helpSnapshot:ExplainPreparation['snapshot']|undefined;
   private helpTarget:number|undefined;
-  private helpFrame:number|undefined;
+  private helpWorker:Worker|undefined;
+  private helpProofTimeout:ReturnType<typeof setTimeout>|undefined;
+  private helpProofFailed=false;
   private helpError='';
   private clock:ReturnType<typeof setInterval>;private timer:ReturnType<typeof setInterval>;private retryAction:(()=>void)|null=null;
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
@@ -647,6 +649,7 @@ export class GameUi {
     if(!background)this.finishReadouts();
     this.tick();const time=this.elapsed,before=this.session.state;
     this.busy=true;
+    if(background&&$<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
     if(!background){
       if(placementCell!==undefined||this.board.hasPendingDrop){
         if(placementCell!==undefined)this.board.beginPlacement(placementCell);
@@ -675,8 +678,11 @@ export class GameUi {
     }).finally(()=>{
       if(placementCell!==undefined)this.board.endPlacement();
       this.busy=false;this.syncNavigation();this.tick();
-      if((background==='checkpoint'||background==='calendar'&&this.session.state===before)&&!recovering&&!this.saveFailed)this.renderTime();
-      else this.render();
+      if((background==='checkpoint'||background==='calendar'&&this.session.state===before)&&!recovering&&!this.saveFailed){
+        this.renderTime();
+        // A background save can finish while Help is open, without a full render.
+        if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
+      }else this.render();
       if(!this.saveFailed&&this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused&&!$<HTMLDialogElement>('pause-dialog').open){this.showPause();}if(this.blocked&&this.elapsed>0&&!this.retryAction)this.checkpoint();});
   }
   private command(action:BoardAction,metadata?:{commandId:string;expectedRevision:number}):void{
@@ -809,8 +815,14 @@ export class GameUi {
   }
 
   private cancelHelpPreparation():void {
-    if(this.helpFrame!==undefined)cancelAnimationFrame(this.helpFrame);
-    this.helpFrame=undefined;
+    if(this.helpProofTimeout!==undefined)clearTimeout(this.helpProofTimeout);
+    this.helpProofTimeout=undefined;
+    const worker=this.helpWorker;
+    this.helpWorker=undefined;
+    if(worker){
+      worker.onmessage=worker.onerror=worker.onmessageerror=null;
+      worker.terminate();
+    }
   }
 
   private prepareHelpSheet():void {
@@ -820,17 +832,32 @@ export class GameUi {
     const snapshot={attemptId,puzzleId,boardRevision};
     this.helpSnapshot=snapshot;
     this.revealPlan=this.session.prepareHelp('reveal',this.helpTarget);
+    this.helpProofFailed=false;
     if(this.helpMatches(this.explanation?.snapshot))return;
     this.explanation=null;
-    // Let the sheet paint before running the solver's bounded proof search.
-    this.helpFrame=requestAnimationFrame(()=>{
-      this.helpFrame=requestAnimationFrame(()=>{
-        this.helpFrame=undefined;
-        if(this.disposed||!$<HTMLDialogElement>('help-dialog').open||this.helpSnapshot!==snapshot||!this.helpMatches(snapshot))return;
-        this.explanation=this.session.prepareExplanation();
+    // Direct Reveal is independent. Proof search must not block Android's input thread.
+    const current=()=>!this.disposed&&$<HTMLDialogElement>('help-dialog').open
+      &&this.helpSnapshot===snapshot&&this.helpMatches(snapshot);
+    try{
+      const worker=new Worker(new URL('../help/hintProofWorker.ts',import.meta.url),{type:'module'});
+      this.helpWorker=worker;
+      const settle=(result:ExplainPreparation|null)=>{
+        if(this.helpWorker!==worker)return;
+        this.cancelHelpPreparation();
+        if(!current())return;
+        if(result&&this.helpMatches(result.snapshot))this.explanation=result;
+        else this.helpProofFailed=true;
         this.updateHelpPrice();
-      });
-    });
+      };
+      worker.onmessage=(event:MessageEvent<ExplainPreparation>)=>settle(event.data);
+      worker.onerror=event=>{event.preventDefault();settle(null);};
+      worker.onmessageerror=()=>settle(null);
+      this.helpProofTimeout=setTimeout(()=>settle(null),8000);
+      worker.postMessage({puzzle:getPuzzle(puzzleId),attempt:this.session.state.attempt});
+    }catch{
+      this.cancelHelpPreparation();
+      this.helpProofFailed=true;
+    }
   }
 
   private updateHelpPrice():void {
@@ -863,14 +890,14 @@ export class GameUi {
 
     const outcome=this.explanation?.outcome;
     const neutral=attempt.mode==='endless';
-    const fallback=!neutral&&outcome!==undefined&&outcome!=='ready';
+    const fallback=!neutral&&outcome!=='ready';
     const primary=$<HTMLButtonElement>('apply-help');
     const secondary=$<HTMLButtonElement>('reveal');
     const unavailable=this.busy||this.session.writing||this.saveFailed||missingCoins>0;
     primary.dataset.helpKind=fallback?'reveal':'explain';
     primary.disabled=unavailable||!(fallback?this.revealPlan:outcome==='ready');
     secondary.hidden=fallback;
-    secondary.disabled=unavailable||fallback||!neutral&&!this.revealPlan;
+    secondary.disabled=unavailable||fallback||!this.revealPlan;
     const manual=$<HTMLButtonElement>('explain-manually');
     manual.hidden=neutral||outcome!=='ready'||this.session.state.league?.active?.policy.version!=='league-lab-4';
     manual.disabled=unavailable||manual.hidden;
@@ -878,11 +905,12 @@ export class GameUi {
     const dialog=$<HTMLDialogElement>('help-dialog');
     dialog.classList.toggle('help-short',missingCoins>0);
     const revealLabel=this.t('Поставить без объяснения','Place without explaining');
-    const actionLabel=fallback?revealLabel:this.t('Поставить и объяснить','Place and explain');
+    // One stable primary intent: place now, with a proof if it is already ready.
+    const actionLabel=neutral?this.t('Поставить и объяснить','Place and explain'):this.t('Поставить число','Place a number');
     text($('help-action'),actionLabel);
     attr(primary,'aria-label',actionLabel+' · '+priceLabel);
     attr(secondary,'aria-label',revealLabel+' · '+priceLabel);
-    const description=this.helpError||(!outcome?this.t('Ищем ход…','Looking for a move…')
+    const description=this.helpError||(this.helpProofFailed?this.t('Не удалось подготовить объяснение','Could not prepare an explanation'):!outcome?this.t('Ищем ход…','Looking for a move…')
       :outcome==='ready'?''
       :neutral?this.t('Нет доступной подсказки','No hint available')
       :outcome==='incompatible_position'?this.t('Проверьте числа на поле','Check the numbers on the board')
@@ -941,7 +969,7 @@ export class GameUi {
     const action=$<HTMLButtonElement>(manual?'explain-manually':reveal?'reveal':'apply-help');
     if(action.disabled)return;
     const prepared=this.explanation;
-    const plan=action.dataset.helpKind==='reveal'?this.revealPlan:prepared?.outcome==='ready'?prepared.plan:null;
+    const plan=reveal||action.dataset.helpKind==='reveal'?this.revealPlan:prepared?.outcome==='ready'?prepared.plan:null;
     if(!plan){
       this.helpError=this.t('Нет доступной подсказки','No hint available');
       this.updateHelpPrice();

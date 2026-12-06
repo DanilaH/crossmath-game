@@ -3,7 +3,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {createServer} from 'vite';
 import {serve,episode,save} from './qa/rc30-harness.mjs';
-import {pickupGeometry} from './qa/touch34.mjs';
+import {pickupGeometry,fingerForTarget} from './qa/touch34.mjs';
 
 const out='.test-output/playtest45';
 await mkdir(out,{recursive:true});
@@ -62,7 +62,7 @@ try {
    const visible=targets.filter(t=>t.x>=geo.left+geo.size/2-1&&t.x<=geo.right-geo.size/2+1&&t.y>=geo.top+geo.size/2-1&&t.y<=geo.bottom-geo.size/2+1);
    const target=visible.sort((a,b)=>a.y-b.y)[0];
    assert.ok(target);
-   const aim={x:start.x+target.x-geo.origin.x,y:start.y+(target.y-geo.origin.y)/geo.gain};
+   const aim=fingerForTarget(target,start,geo);
    await gesture('touchStart',start);await gesture('touchMove',aim);await frame(page);
    assert.equal((await read()).target,target.id);
    await gesture('touchEnd');await page.waitForFunction(revision=>JSON.parse(localStorage.getItem('crossmath.save.v1')).attempt.boardRevision===revision,previous.attempt.boardRevision+1);

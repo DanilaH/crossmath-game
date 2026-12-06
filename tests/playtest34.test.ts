@@ -55,6 +55,31 @@ describe('PT01 exact rendered-centre resolver',()=>{
   for(const cell of grid)expect(resolveDragTarget({x:(cell.rect.left+cell.rect.right)/2,y:(cell.rect.top+cell.rect.bottom)/2},grid,[],20)).toBe(cell.id);
  });
 });
+describe('PT64 directional horizontal pickup',()=>{
+ it('keeps the half-pitch fine zone, accelerates toward the far edge and reverses without drift',()=>{
+  const board={left:30,right:360,top:100,bottom:388},size=30,pitch=40;
+  const left=trayPickup({x:45,y:500},size,board,bounds,440,372,pitch)!;
+  const right=trayPickup({x:345,y:500},size,board,bounds,440,372,pitch)!;
+  for(const sign of [-1,1]){
+   const p=sign>0?left:right;
+   const x=(d:number)=>trayDragCenter({x:p.start.x+sign*d,y:p.start.y},p).x;
+   for(const d of [0,1,10,20])expect(x(d)).toBe(p.origin.x+sign*d);
+   expect(Math.abs(x(40)-p.origin.x)).toBeGreaterThan(40);
+   expect(Math.abs(x(200)-p.origin.x)).toBeCloseTo(300,6);
+   const stopped=x(100);x(150);expect(x(100)).toBe(stopped);
+   expect(x(0)).toBe(p.origin.x);
+   let last=0;
+   for(let d=0;d<=300;d+=.5){
+    const current=sign*(x(d)-p.origin.x);expect(current).toBeGreaterThanOrEqual(last-1e-9);expect(current).toBeLessThanOrEqual(300);last=current;
+   }
+  }
+  const middle=trayPickup({x:90,y:500},size,board,bounds,440,372,pitch)!;
+  const near=middle.origin.x-trayDragCenter({x:60,y:500},middle).x;
+  const far=trayDragCenter({x:120,y:500},middle).x-middle.origin.x;
+  expect(far).toBeGreaterThan(near);
+  expect(near).toBeLessThan(31);
+ });
+});
 describe('PT11 packed stable physical IDs',()=>{
  const p={...getPuzzle('cm-own-01-007'),tray:[9,7,2,6,2]} as Puzzle;
  it('sorts only unplaced IDs, appends placed IDs, and restores exact Undo',()=>{

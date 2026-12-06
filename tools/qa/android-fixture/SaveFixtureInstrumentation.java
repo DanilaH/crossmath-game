@@ -51,7 +51,8 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
             if (!"fullscreen".equals(scenario) && !"daily".equals(scenario) && !"banner".equals(scenario)
                     && !"rewarded".equals(scenario) && !"inspect".equals(scenario) && !"league".equals(scenario)) {
                 if (!"ux61-short".equals(scenario) && !"ux61-dense".equals(scenario)
-                        && !"ux61-win-ad".equals(scenario) && !"rc62-upgrade".equals(scenario) && !"inspect-rc62".equals(scenario)) {
+                        && !"ux61-win-ad".equals(scenario) && !"rc62-upgrade".equals(scenario) && !"inspect-rc62".equals(scenario)
+                        && !"pt64-coins".equals(scenario) && !"pt64-poor".equals(scenario) && !"pt64-credit".equals(scenario)) {
                     throw new IllegalArgumentException("Unknown fixture");
                 }
             }
@@ -139,6 +140,8 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
         result.putInt("boardRevision", attempt.getInt("boardRevision"));
         result.putInt("placements", attempt.getJSONObject("placements").length());
         result.putInt("history", attempt.getJSONArray("history").length());
+        result.putInt("hintsUsed", attempt.getInt("hintsUsed"));
+        result.putInt("helpReceipts", save.getJSONObject("helpReceipts").length());
     }
 
 }

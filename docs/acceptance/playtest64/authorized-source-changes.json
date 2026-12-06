@@ -1,0 +1,79 @@
+[
+  {
+    "path": "src/ui/gameUi.ts",
+    "beforeSha256": "4286de29c64ad2bc841486d88396637dcc84281d783962d3309751e3602b1eb1",
+    "afterSha256": "686f5525abdd13216e0918d3b43444901d73fa73fe0ed614c469d5b4b96e88e3",
+    "changes": [
+      {
+        "before": "  private helpFrame:number|undefined;",
+        "after": "  private helpWorker:Worker|undefined;\n  private helpProofTimeout:ReturnType<typeof setTimeout>|undefined;\n  private helpProofFailed=false;"
+      },
+      {
+        "before": "  private cancelHelpPreparation():void {\n    if(this.helpFrame!==undefined)cancelAnimationFrame(this.helpFrame);\n    this.helpFrame=undefined;\n  }",
+        "after": "  private cancelHelpPreparation():void {\n    if(this.helpProofTimeout!==undefined)clearTimeout(this.helpProofTimeout);\n    this.helpProofTimeout=undefined;\n    const worker=this.helpWorker;\n    this.helpWorker=undefined;\n    if(worker){\n      worker.onmessage=worker.onerror=worker.onmessageerror=null;\n      worker.terminate();\n    }\n  }"
+      },
+      {
+        "before": "    this.revealPlan=this.session.prepareHelp('reveal',this.helpTarget);\n    if(this.helpMatches(this.explanation?.snapshot))return;\n    this.explanation=null;\n    // Let the sheet paint before running the solver's bounded proof search.\n    this.helpFrame=requestAnimationFrame(()=>{\n      this.helpFrame=requestAnimationFrame(()=>{\n        this.helpFrame=undefined;\n        if(this.disposed||!$<HTMLDialogElement>('help-dialog').open||this.helpSnapshot!==snapshot||!this.helpMatches(snapshot))return;\n        this.explanation=this.session.prepareExplanation();\n        this.updateHelpPrice();\n      });\n    });",
+        "after": "    this.revealPlan=this.session.prepareHelp('reveal',this.helpTarget);\n    this.helpProofFailed=false;\n    if(this.helpMatches(this.explanation?.snapshot))return;\n    this.explanation=null;\n    // Direct Reveal is independent. Proof search must not block Android's input thread.\n    const current=()=>!this.disposed&&$<HTMLDialogElement>('help-dialog').open\n      &&this.helpSnapshot===snapshot&&this.helpMatches(snapshot);\n    try{\n      const worker=new Worker(new URL('../help/hintProofWorker.ts',import.meta.url),{type:'module'});\n      this.helpWorker=worker;\n      const settle=(result:ExplainPreparation|null)=>{\n        if(this.helpWorker!==worker)return;\n        this.cancelHelpPreparation();\n        if(!current())return;\n        if(result&&this.helpMatches(result.snapshot))this.explanation=result;\n        else this.helpProofFailed=true;\n        this.updateHelpPrice();\n      };\n      worker.onmessage=(event:MessageEvent<ExplainPreparation>)=>settle(event.data);\n      worker.onerror=event=>{event.preventDefault();settle(null);};\n      worker.onmessageerror=()=>settle(null);\n      this.helpProofTimeout=setTimeout(()=>settle(null),8000);\n      worker.postMessage({puzzle:getPuzzle(puzzleId),attempt:this.session.state.attempt});\n    }catch{\n      this.cancelHelpPreparation();\n      this.helpProofFailed=true;\n    }"
+      },
+      {
+        "before": "const fallback=!neutral&&outcome!==undefined&&outcome!=='ready';",
+        "after": "const fallback=!neutral&&outcome!=='ready';"
+      },
+      {
+        "before": "secondary.disabled=unavailable||fallback||!neutral&&!this.revealPlan;",
+        "after": "secondary.disabled=unavailable||fallback||!this.revealPlan;"
+      },
+      {
+        "before": "const actionLabel=fallback?revealLabel:this.t('Поставить и объяснить','Place and explain');",
+        "after": "// One stable primary intent: place now, with a proof if it is already ready.\n    const actionLabel=neutral?this.t('Поставить и объяснить','Place and explain'):this.t('Поставить число','Place a number');"
+      },
+      {
+        "before": "const description=this.helpError||(!outcome?",
+        "after": "const description=this.helpError||(this.helpProofFailed?this.t('Не удалось подготовить объяснение','Could not prepare an explanation'):!outcome?"
+      },
+      {
+        "before": "const plan=action.dataset.helpKind==='reveal'?this.revealPlan:prepared?.outcome==='ready'?prepared.plan:null;",
+        "after": "const plan=reveal||action.dataset.helpKind==='reveal'?this.revealPlan:prepared?.outcome==='ready'?prepared.plan:null;"
+      },
+      {
+        "before": "    this.busy=true;\n    if(!background){",
+        "after": "    this.busy=true;\n    if(background&&$<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();\n    if(!background){"
+      },
+      {
+        "before": "      if((background==='checkpoint'||background==='calendar'&&this.session.state===before)&&!recovering&&!this.saveFailed)this.renderTime();\n      else this.render();",
+        "after": "      if((background==='checkpoint'||background==='calendar'&&this.session.state===before)&&!recovering&&!this.saveFailed){\n        this.renderTime();\n        // A background save can finish while Help is open, without a full render.\n        if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();\n      }else this.render();"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/dragTarget.ts",
+    "beforeSha256": "b9b109b14140adeab75aa1894c22e1ebf00a8e2455e9b2bbe51413d69bc5f9cb",
+    "afterSha256": "b3563bf1d6c1f86bb9f5d641fff0bb01a6b28a9552d91d0f9c7e3bdf24111c27",
+    "changes": [
+      {
+        "before": "size:number; bounds:Rect }",
+        "after": "size:number; bounds:Rect; pitch:number }"
+      },
+      {
+        "before": "return {origin,start,gain,size,bounds};",
+        "after": "return {origin,start,gain,size,bounds,pitch};"
+      },
+      {
+        "before": "export function trayDragCenter(pointer:Point,pickup:TrayPickup):Point {\n const {origin,start,gain,size,bounds}=pickup;\n return clampDragCenter({x:origin.x+pointer.x-start.x,y:origin.y+(pointer.y-start.y)*gain},size,bounds);\n}",
+        "after": "// Integral of smoothstep: position and its derivative remain continuous.\nexport function horizontalDrag(delta:number,pitch:number,reach:number,span:number):number {\n const distance=Math.abs(delta),dead=pitch/2,ramp=Math.max(1,1.5*pitch);\n const extra=Math.max(0,distance-dead),t=Math.min(1,extra/ramp);\n const integral=ramp*(t*t*t-.5*t*t*t*t)+Math.max(0,extra-ramp);\n const gain=Math.max(0,Math.min(1,reach/Math.max(1,span)));\n return Math.sign(delta)*(distance+gain*integral);\n}\nexport function trayDragCenter(pointer:Point,pickup:TrayPickup):Point {\n const {origin,start,gain,size,bounds,pitch}=pickup;\n const delta=pointer.x-start.x,left=origin.x-(bounds.left+size/2),right=bounds.right-size/2-origin.x;\n const dx=horizontalDrag(delta,pitch,delta<0?left:right,left+right);\n return clampDragCenter({x:origin.x+dx,y:origin.y+(pointer.y-start.y)*gain},size,bounds);\n}"
+      }
+    ]
+  },
+  {
+    "path": "android-project.json",
+    "beforeSha256": "ad3ff3046f97a95e6dbb09e04b200eae664ce9a963ef475ac5b0c427be169afe",
+    "afterSha256": "78d94f5c15cf8289ef1fa285ca7830262ef9c5b0f4409048bab9d5e815e6c362",
+    "changes": [
+      {
+        "before": "\"versionName\": \"0.5.63\",\n  \"versionCode\": 68",
+        "after": "\"versionName\": \"0.5.64\",\n  \"versionCode\": 69"
+      }
+    ]
+  }
+]

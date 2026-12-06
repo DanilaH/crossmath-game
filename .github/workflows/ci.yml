@@ -22,7 +22,7 @@ on:
       android_scenario:
         description: 'Native check to run on that exact APK'
         type: choice
-        options: [fullscreen, daily, banner, upgrade, rewarded, rewarded-restore, league, system-ui, ux61, ux61-upgrade, ux61-win-ad]
+        options: [fullscreen, daily, banner, upgrade, rewarded, rewarded-restore, league, system-ui, ux61, ux61-upgrade, ux61-win-ad, hint-coins]
         default: fullscreen
 permissions:
   contents: read
@@ -123,6 +123,7 @@ jobs:
           check node tools/playtest38-browser.mjs
           check node tools/playtest39-browser.mjs
           check node tools/playtest-p5-browser.mjs
+          check node tools/playtest64-browser.mjs
           check node tools/playtest40-browser.mjs
           check node tools/playtest41-browser.mjs
           check npx vitest run --mode release-candidate tests/playtest42.test.ts tests/playtest59-review.test.ts tests/playtest59-daily.test.ts --reporter=default --reporter=json --outputFile=.test-output/playtest42/unit.json
@@ -232,6 +233,7 @@ jobs:
             .test-output/playtest44/
             .test-output/playtest45/
             .test-output/ux61/
+            .test-output/playtest64/
             .test-output/rc62-feel-ux/
             .test-output/playtest46/
             .test-output/playtest47/
@@ -433,7 +435,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [upgrade, banner, rewarded, rewarded-restore, fullscreen, daily, league, ux61, ux61-upgrade, ux61-win-ad, rc62-upgrade]
+        scenario: [upgrade, banner, rewarded, rewarded-restore, fullscreen, daily, league, ux61, ux61-upgrade, ux61-win-ad, rc62-upgrade, hint-coins]
     env:
       SCENARIO: ${{ matrix.scenario }}
       QA_OUTPUT: .test-output/p4-android

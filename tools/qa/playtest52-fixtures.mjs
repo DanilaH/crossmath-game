@@ -86,6 +86,16 @@ try {
   dense.attempt = createAttempt(getPuzzle('cm-own-02-220'),'qa-ux61-dense-board');
   await write('ux61-dense',dense,state=>state.attempt.puzzleId==='cm-own-02-220');
 
+  for (const [name,coins,credits] of [['pt64-coins',60,0],['pt64-poor',59,0],['pt64-credit',60,1]]) {
+    const fixture=structuredClone(dense);
+    fixture.profile.id='qa-'+name;
+    fixture.attempt.id='qa-'+name+'-board';
+    fixture.profile.coins=coins;
+    fixture.profile.hintCredits=credits;
+    fixture.settings.language='ru';
+    await write(name,fixture,state=>state.attempt.status==='playing'&&state.profile.coins===coins&&state.profile.hintCredits===credits);
+  }
+
   const upgrade=createSave('qa-rc62-upgrade',now,'UTC','qa-rc62-field240');
   upgrade.campaignPlan=buildCampaignPlan(upgrade);
   upgrade.campaignExpansion=buildCampaignExpansion(upgrade,campaignRoute(upgrade));
