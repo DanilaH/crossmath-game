@@ -18,7 +18,7 @@ export function trackName(language: Language, track: FreeTrack): string {
 }
 
 export function dailyName(language: Language): string {
-  return localize(language, 'Задача дня', 'Daily challenge');
+  return localize(language, 'Ежедневная головоломка', 'Daily puzzle');
 }
 
 // Historical completions stored only "endless" at the shared Challenge/Endless milestone.
@@ -56,6 +56,7 @@ const nouns = {
   coin: { ru: ['монета', 'монеты', 'монет'], en: ['coin', 'coins'] },
   credit: { ru: ['кредит', 'кредита', 'кредитов'], en: ['credit', 'credits'] },
   point: { ru: ['очко', 'очка', 'очков'], en: ['point', 'points'] },
+  win: {ru:['разная победа','разные победы','разных побед'],en:['unique win','unique wins']},
 };
 const russianPlural = new Intl.PluralRules('ru');
 

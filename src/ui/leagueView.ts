@@ -99,11 +99,13 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
    for(const [i,identity] of roster.entries()){const face=leagueAvatar('bot-'+i,identity.avatar);face.title=identity.name[en?1:0];faces.append(face);}invite.append(faces);root.append(invite);
   }
   if(!last||last.startDay!==current.startDay)root.append(button(last?t('В новую неделю','Join the new week'):t('Участвовать','Join the league')));
+  else {const left=Math.max(0,current.endAt-Date.parse(now)),days=Math.floor(left/86_400_000),hours=Math.floor(left%86_400_000/3_600_000);
+    const next=el('p','league-countdown',t(`До новой недели: ${days} д ${hours} ч`,`New week in ${days}d ${hours}h`));next.id='league-next-week-remaining';root.append(next);}
   if(last)root.append(table(last.rows,last.id));
  }
  if(product.candidate){
   const rules=el('details','league-info');rules.id='league-rules';
-  const summary=el('summary','',pointsRule);
+  const summary=el('summary','',!week&&!last?t('Правила лиги','League rules'):pointsRule);
   summary.setAttribute('aria-label',t('О правилах Лиги','About League rules'));
   rules.append(summary,el('p','',byEquation
     ?t('Кампания, Свободная игра и архив дэйликов. Пример засчитывается один раз. Объяснение сохраняет очко, автоподстановка расходует зачёт. Соперники набирают очки с понедельника.',

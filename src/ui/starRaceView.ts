@@ -134,6 +134,7 @@ export class StarRaceView {
     this.drawDialog();
     navigationFocus(node('race-close'));
     this.session.measurements.raceOffer(this.save,source);
+    if(afterModeChoice&&raceAdmission(this.save)==='ready')this.beginMatching();
   }
   close(force=false):boolean {
     if(!this.dialog.open)return this.closeFinish();
@@ -191,6 +192,7 @@ export class StarRaceView {
     if(key===this.viewKey)return;
     this.viewKey=key;
     const focused=document.activeElement?.id;
+    const rulesOpen=this.content.querySelector<HTMLDetailsElement>('#race-rules')?.open??false;
     const body=document.createDocumentFragment();
     const computed=()=>raceAdmission(save);
     const surrender=()=>{
@@ -250,19 +252,23 @@ export class StarRaceView {
       }
     } else {
       const fee=racePrice(save),admission=computed();
-      body.append(element('p','',this.t('До 30 звёзд с двумя соперниками.','Race two opponents to 30 stars.')),
-        this.prizeRow(),element('p','race-weights',this.t('В верном примере: 1, 2 или 3 пустые клетки → столько же звёзд.','A correct equation earns one star per original blank cell.')),
-        element('p','',this.t('Соперники продолжают игру, пока вас нет.','Opponents keep playing while you’re away.')),
+      body.append(element('h3','race-entry-target',this.t('Цель · 30 ★','Target · 30 ★')),
+        this.prizeRow(),
         element('p','race-entry-cost',fee?this.t(`Вход · ${fee} монет. У вас ${save.profile.coins}.`,`Entry · ${fee} coins. You have ${save.profile.coins}.`)
           :this.t(`Первый вход бесплатный. У вас ${save.profile.coins} монет.`,`First entry is free. You have ${save.profile.coins} coins.`)));
       if(admission==='funds')body.append(element('p','muted',this.t('Для входа нужно 20 монет.','You need 20 coins to enter.')));
       if(admission==='exhausted')body.append(element('p','muted',this.t('Осталось мало новых полей для гонки. Можно продолжить обычную игру.','There aren’t enough new boards left for a race. You can keep playing.')));
       if(admission==='board') {
         body.append(element('p','muted',this.t('Откройте новое или начатое нерешённое поле Кампании или Свободной игры.','Open a new or unfinished Campaign or Free Play board.')),
-          this.button(this.t('К режимам','Go to modes'),'race-modes',()=>{this.close();this.actions.modes(this.source);},true));
+          this.button(this.t('Выбрать подходящее поле','Choose a board'),'race-modes',()=>{this.close();this.actions.modes(this.source);},true));
       } else if(admission==='ready') {
         body.append(this.button(this.t('Подобрать соперников','Find opponents'),'race-match',()=>this.beginMatching(),true));
       }
+      const rules=element('details','race-rules');rules.id='race-rules';rules.open=rulesOpen;
+      rules.append(element('summary','',this.t('Правила гонки','Race rules')),
+        element('p','race-weights',this.t('Два соперника. В верном примере: 1, 2 или 3 пустые клетки → столько же звёзд.','Two opponents. A correct equation earns one star per original blank cell.')),
+        element('p','',this.t('Соперники продолжают игру, пока вас нет.','Opponents keep playing while you’re away.')));
+      body.append(rules);
     }
     this.content.replaceChildren(body);
     if(focused&&focused!=='race-close')this.content.querySelector<HTMLButtonElement>(`#${CSS.escape(focused)}:enabled`)?.focus({preventScroll:true});

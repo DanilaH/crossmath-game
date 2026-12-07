@@ -484,13 +484,13 @@ export class GameSession {
     return this.navigate('league',0,undefined,false,'home',{origin,seen});
   }
 
-  async navigate(screen:MetaScreen,elapsed=0,calendarTrophyMonth?:string,today=false,resultAction:'home'|'next'='home',leagueEntry?:{origin:LeagueResultReturn;seen:boolean}):Promise<boolean>{
+  async navigate(screen:MetaScreen,elapsed=0,calendarTrophyMonth?:string,today=false,resultAction:'home'|'next'='home',leagueEntry?:{origin:LeagueResultReturn;seen:boolean},calendarDay?:string):Promise<boolean>{
     if(this.busy||screen==='league'&&!leagueEnabled||screen==='play'&&this.suspendedAttempt)return false;
     if(leagueEntry&&(screen!=='league'||this.state.meta.screen!=='play'||!matchesLeagueResult(this.state,leagueEntry.origin)))return false;
     this.busy=true;
     try{
       const next=structuredClone(this.state);next.meta.screen=screen;next.attempt.userPaused=false;
-      if(screen==='calendar'&&today){refreshDay(next,this.now());next.meta.calendarSelectedDay=next.meta.effectiveDay;}
+      if(screen==='calendar'&&(today||calendarDay)){refreshDay(next,this.now());next.meta.calendarSelectedDay=calendarDay??next.meta.effectiveDay;}
       if(screen!=='league'||this.state.meta.screen!=='league')delete next.meta.leagueResultReturn;
       if(screen==='league'&&this.state.meta.screen!=='league'){
         next.meta.leagueOrigin=this.state.meta.screen==='home'?'home':'profile';

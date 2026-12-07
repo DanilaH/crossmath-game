@@ -144,6 +144,7 @@ export class MetaView {
   private readonly dialog=document.getElementById('card-dialog') as HTMLDialogElement;
   private readonly reward = document.getElementById('instrument-reward') as HTMLButtonElement;
   private returnTarget: string | undefined;
+  private cardReturnScroll:number|undefined;
   private readonly resultAwards=document.getElementById('result-awards') as HTMLDialogElement;
   private readonly choiceDialog = document.getElementById('game-choice') as HTMLDialogElement;
   private readonly choiceOptions = document.getElementById('game-choice-options')!;
@@ -162,6 +163,8 @@ export class MetaView {
     this.dialog.addEventListener('close',()=>{
       actions.blocking(false);
       if (this.returnTarget) navigationFocus(document.getElementById(this.returnTarget));
+      if(this.cardReturnScroll!==undefined&&this.root.dataset.screen==='album')this.root.scrollTop=this.cardReturnScroll;
+      this.cardReturnScroll=undefined;
       this.returnTarget = undefined;
     });document.getElementById('close-card')!.onclick=()=>this.dialog.close();
     document.getElementById('game-choice-close')!.onclick = () => this.cancelChoice();
@@ -355,10 +358,9 @@ export class MetaView {
       stage.append(el('p', 'resume-context', contexts[mode]),heading,previewButton);
     } else stage.append(el('p', 'resume-context', contexts[mode]),
       el('h1', '', this.t('Маршрут завершён', 'Campaign complete')));
-    const newGame=this.button(this.t('Выбрать режим','Choose mode'),()=>this.showChoice(save,'new',newGame),'new-game');
+    const newGame=this.button(this.t('Выбрать режим','Choose mode'),()=>product.candidate?this.actions.navigate('modes'):this.showChoice(save,'new',newGame),'new-game');
     newGame.prepend(menuIcon('modes'));
-    newGame.setAttribute('aria-haspopup','dialog');
-    newGame.setAttribute('aria-controls','game-choice');
+    if(!product.candidate){newGame.setAttribute('aria-haspopup','dialog');newGame.setAttribute('aria-controls','game-choice');}
     const actions = el('div', 'resume-actions');
     actions.append(primary, newGame);
     stage.append(actions);
@@ -379,13 +381,15 @@ export class MetaView {
     const dateStatus = el('span', 'quick-status');
     if (wins >= dailyWins && status === this.t('Сегодня','Today')) dateStatus.append(menuIcon('life-full'));
     dateStatus.append(dayStatus);
-    const dailyTitle=this.t('Задача на сегодня','Today’s Daily');
+    const dailyTitle=dailyName(this.language),locked=wins<dailyWins;
+    daily.classList.toggle('locked-entry',locked);
     dailyCopy.append(el('strong','',dailyTitle),dateStatus);
+    if(locked)dailyCopy.append(el('small','locked-calendar-action',this.t('Посмотреть календарь','View calendar')));
     const leagueBonus=wins>=dailyWins&&dailyLeagueOffer(save,day);
     if(leagueBonus)dailyCopy.append(el('small','daily-league-bonus',this.t('+7 в Лигу','+7 League points')));
     const calendarIcon=el('span','quick-day-icon');calendarIcon.setAttribute('aria-hidden','true');
     calendarIcon.append(menuIcon('calendar'));
-    daily.setAttribute('aria-label',`${dailyTitle} · ${this.dateLabel(day)} · ${dayStatus}${leagueBonus?this.t(' · +7 в Лигу',' · +7 League points'):''}`);
+    daily.setAttribute('aria-label',`${dailyTitle} · ${this.dateLabel(day)} · ${dayStatus}${locked?this.t(' · Посмотреть календарь',' · View calendar'):''}${leagueBonus?this.t(' · +7 в Лигу',' · +7 League points'):''}`);
     daily.append(date,calendarIcon,dailyCopy);
     today.append(daily);
     this.root.append(today);
@@ -405,6 +409,7 @@ export class MetaView {
     album.classList.add('quick-workshop');
     const albumWins = config.collection.fragmentWinThresholds[0]!;
     album.disabled = disabledOrLocked(this.disabled, wins < albumWins);
+    album.classList.toggle('locked-entry',wins<albumWins);
     const index = Math.min(config.cards.length - 1, Math.floor(profile.fragments / partCount));
     const parts = partsOnShelf(profile.fragments, index);
     const art = this.art(index, parts, 'next');
@@ -439,7 +444,8 @@ export class MetaView {
   }
 
   private unlockText(wins: number): string {
-    return this.t(`После ${wins} разных побед`, `After ${wins} unique wins`);
+    const left=Math.max(0,wins-(this.renderedSave?.profile.solvedIds.length??0));
+    return this.t(`Ещё ${quantity('ru',left,'win')}`,`${quantity('en',left,'win')} to go`);
   }
 
   private arrow(): HTMLElement {
@@ -550,6 +556,7 @@ export class MetaView {
     const button=this.modeButton('relax',id,label,
       locked?this.unlockText(config.unlockProposal.freePlayAfterNewWins):'',()=>this.openDifficulty(save,button));
     button.classList.add('mode-option--wide');
+    button.classList.toggle('locked-entry',locked);
     button.disabled=this.disabled||locked;
     button.setAttribute('aria-haspopup','dialog');
     return button;
@@ -765,7 +772,7 @@ export class MetaView {
       : archived||current?.status==='won' ? this.t('Открыть результат','View result')
       : current?.status==='out-of-lives' ? this.t('Открыть итог','View attempt') : this.t('Играть','Play');
     const lifeCount=current?.lives ?? config.dailyLives;
-    const caption=locked ? this.unlockText(config.unlockProposal.dailyAfterNewWins)
+    const caption=locked ? dailyName(this.language)
       : current?.status==='playing'&&lifeCount>0 ? this.remainingLives(lifeCount)
       : current||archived ? this.dayStatus(save,day)
       : quantity(this.language,lifeCount,'life');
@@ -775,8 +782,9 @@ export class MetaView {
     const date=el('time','',title);date.dateTime=day;date.setAttribute('aria-label',this.dateLabel(day));
     copy.append(date,el('small','',caption));
     if(!locked&&(dailyLeagueOffer(save,day)||current?.status==='playing'&&current.leagueDailyPromise))copy.append(el('small','daily-league-bonus',this.t('+7 в Лигу за завершение','+7 League points on completion')));
-    const play=this.button(action,()=>archived?this.openArchivedDaily(day,archived):this.actions.daily(day),'daily-play',true);
+    const play=this.button(locked?this.unlockText(config.unlockProposal.dailyAfterNewWins):action,()=>archived?this.openArchivedDaily(day,archived):this.actions.daily(day),'daily-play',true);
     play.disabled=this.disabled||locked;
+    hero.classList.toggle('locked-entry',locked);
     hero.append(copy,play);
     if(day!==save.meta.effectiveDay) {
       const today=this.button(this.t('Сегодня','Today'),()=>this.actions.selectDay(save.meta.effectiveDay),'daily-today');
@@ -1084,9 +1092,7 @@ export class MetaView {
       identity.append(recent);
     } else {
       const first = config.achievements.find(badge=>badge.metric==='distinctWins');
-      if (first) identity.append(el('p','achievement-goal',this.t(
-        `${first.titleRU} · ${achievementValue(save,first.metric)}/${first.threshold}`,
-        `${first.titleEN} · ${achievementValue(save,first.metric)}/${first.threshold}`)));
+      if (first) identity.append(el('p','achievement-goal',this.t('Решите первое поле','Solve your first board')));
     }
     header.append(leagueAvatar('self',save.settings.avatarIndex??0),identity);
     this.root.append(header);
@@ -1123,7 +1129,11 @@ export class MetaView {
     workshop.append(menuIcon('workshop'),workshopCopy);
     workshop.append(this.arrow());
     workshop.disabled=this.disabled||p.solvedIds.length<config.collection.fragmentWinThresholds[0]!;
-    if(workshop.disabled&&!this.disabled)workshop.setAttribute('aria-label',this.t('Мастерская','Workshop')+' · '+this.unlockText(config.collection.fragmentWinThresholds[0]!));
+    if(workshop.disabled&&!this.disabled){
+      const remaining=this.unlockText(config.collection.fragmentWinThresholds[0]!);
+      workshop.classList.add('locked-entry');workshopCopy.querySelector('.quick-status')!.textContent=remaining;
+      workshop.setAttribute('aria-label',this.t('Мастерская','Workshop')+' · '+remaining);
+    }
     this.root.append(overview);
     if(leagueEnabled)this.root.append(leagueEntry(save,()=>this.actions.navigate('league'),this.disabled,'profile'));
     const raceSummary=this.actions.race&&raceProfileSummary(save);
@@ -1174,7 +1184,7 @@ export class MetaView {
       row.classList.toggle('earned', !!earned);
       const value=Math.min(badge.threshold,achievementValue(save,badge.metric));
       const metric={distinctWins:this.t('Разные решённые поля','Different boards solved'),dailyDates:this.t('Решённые даты','Daily dates solved'),fullSets:this.t('Полные планы дня','Full daily goal sets'),bestBoardsInRun:this.t('Полей за один забег','Boards in one run'),completedCards:this.t('Собранные приборы','Instruments collected'),rank:this.t('Достигнутый ранг','Rank reached')}[badge.metric]??this.t('Прогресс','Progress');
-      row.append(achievementIcon(badge.id,!!earned),el('strong','',`${earned ? '✓ ' : ''}${this.t(badge.titleRU,badge.titleEN)}`),
+      row.append(achievementIcon(badge.id,!!earned),el('strong','',!earned&&badge.id==='first'?this.t('Решите первое поле','Solve your first board'):`${earned ? '✓ ' : ''}${this.t(badge.titleRU,badge.titleEN)}`),
         el('span','muted',earned ? this.t(`Получено · ${this.dateLabel(profileDay(earned.earnedAt,p.timeZone))}`,`Earned · ${this.dateLabel(profileDay(earned.earnedAt,p.timeZone))}`)
           : `${metric} · ${value} / ${badge.threshold}`));
       if(!earned)row.append(this.progressMeter(value,badge.threshold,metric));
@@ -1274,8 +1284,14 @@ export class MetaView {
 
   private showCard(trigger: string): void {
     this.returnTarget = trigger;
+    this.cardReturnScroll=this.root.dataset.screen==='album'?this.root.scrollTop:undefined;
     this.actions.blocking(true);
     this.dialog.showModal();
+    const title=document.getElementById('card-title')!;
+    title.tabIndex=-1;
+    navigationFocus(title);
+    this.dialog.scrollTop=0;
+    document.getElementById('card-body')!.scrollTop=0;
   }
 
   hideInstrumentReward(): void {
@@ -1331,6 +1347,11 @@ export class MetaView {
     const workshop=candidate&&unseen('workshop');
     const showLeague=leagueEnabled&&discoveryAvailable(save,'league')&&!save.leagueReceiptQuarantine?.[r.id]&&!save.leagueReceiptQuarantine?.[`${save.meta.activeSlot}:${r.id}`]&&
       (!!r.league||candidate&&unseen('league'));
+    const dailyResult=save.attempt.mode==='daily';
+    const trophyPrimary=dailyResult&&Boolean(r.dailyTrophyMonth);
+    const risePrimary=dailyResult&&!trophyPrimary&&showLeague&&r.league?.fromPlace!==undefined&&r.league.toPlace!==undefined&&r.league.toPlace<r.league.fromPlace;
+    const featured=trophyPrimary||risePrimary;
+    const resultBody=document.getElementById('result-body')!,rewards=document.getElementById('result-rewards')!;
     const race=save.meta.starRace;
     const raceOutcome=this.actions.race&&race?.last?.attemptId===save.attempt.id?race.last:undefined;
     const raceDiscovery=Boolean(this.actions.race&&unseen('race'));
@@ -1339,7 +1360,7 @@ export class MetaView {
     league.disabled=disabled;
     summary.disabled=disabled;
     this.reward.disabled=disabled&&!this.resultAwards.open;
-    for(const button of panel.querySelectorAll('button'))button.disabled=disabled;
+    for(const button of panel.querySelectorAll('button'))button.disabled=disabled&&!this.resultAwards.open;
     if(this.resultRenderKey===key)return;
     this.resultRenderKey=key;
 
@@ -1372,6 +1393,13 @@ export class MetaView {
       panel.append(cluster);
     }
     panel.hidden=!panel.childElementCount;
+    const closeAwards=document.getElementById('result-awards-close')!;
+    if(featured&&panel.parentElement!==this.resultAwards)this.resultAwards.insertBefore(panel,closeAwards);
+    else if(!featured&&panel.parentElement!==resultBody)resultBody.append(panel);
+    slot.classList.toggle('result-featured-trophy',trophyPrimary);
+    league.classList.toggle('result-featured-league',risePrimary);
+    if(trophyPrimary)resultBody.insertBefore(slot,rewards);else resultBody.append(slot);
+    if(risePrimary)resultBody.insertBefore(league,rewards);else document.getElementById('result-race-podium')!.after(league);
 
     const labels:string[]=[];
     const direct:HTMLButtonElement[]=[];
@@ -1440,8 +1468,9 @@ export class MetaView {
     }
     discoveries.hidden=!discoveries.childElementCount;
 
-    const single=labels.length===1?direct[0]:undefined;
-    const caption=labels.length<=1?labels[0]??'':this.t(`Новые награды · ${labels.length}`,`New rewards · ${labels.length}`);
+    if(featured&&!panel.hidden)labels.push(this.t('Календарь и задания','Calendar and goals'));
+    const single=labels.length===1&&!featured?direct[0]:undefined;
+    const caption=trophyPrimary?labels[0]!:labels.length<=1?labels[0]??'':this.t(`Новые награды · ${labels.length}`,`New rewards · ${labels.length}`);
     slot.hidden=!labels.length;
     slot.dataset.labels=JSON.stringify(labels);
     summary.dataset.caption=caption;

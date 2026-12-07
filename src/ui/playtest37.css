@@ -105,3 +105,11 @@ body.calm :is(.result-overlay,.result-card,.result-chip) {animation:none;transit
 #store-inline-ad:not([hidden]) {height:min(250px,38dvh);margin-top:10px;background:color-mix(in srgb,var(--play-ink) 5%,transparent);border-radius:9px;}
 #wallet[role=button]{cursor:pointer;}
 #pause-dialog :is(#settings-resources,#privacy-open):not([hidden]) {width:100%;min-height:44px;}
+
+/* #63: visual priority without changing rewards or board geometry. */
+.result-featured-trophy #result-awards-open,.result-featured-league {font-weight:750;}
+#result-awards #result-meta .result-meta-row {display:flex;flex-wrap:wrap;gap:6px;}
+#result-awards #result-meta .result-meta-row button {flex:1;min-width:110px;min-height:44px;}
+.locked-calendar-action {display:block;color:var(--muted);font-size:.82em;}
+.race-entry-target {margin:0;text-align:center;font-size:1.45rem;}
+.race-rules p+p {margin-top:.35rem;}

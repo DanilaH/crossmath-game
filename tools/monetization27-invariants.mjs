@@ -6,7 +6,7 @@ const sha=data=>createHash('sha256').update(data).digest('hex');
 // #34 explicitly authorizes these exact input/Sort/tint changes over 0.5.31.
 // Reverse only their frozen spans, then retain every older MON27/UI32/RC check.
 const p1Scopes=['playtest36','playtest37','playtest38','playtest39','playtest41','playtest42','playtest44','playtest45','playtest46','playtest47','playtest48','playtest49','playtest50','playtest51','playtest51-fix','playtest51-toolbar','playtest52','playtest53','playtest54','playtest55','p4-final','p5-final','p5-phone','p5-depth','playtest59','star-race'];
-const p1Changes=await Promise.all([...p1Scopes,'content04','ux61','rc62-feel-ux','play-goals-top','input-latency','next-on-confirmation','race-finish','league-equations','race-board-width','playtest64'].map(async scope=>JSON.parse(await readFile(`docs/acceptance/${scope}/authorized-source-changes.json`,'utf8'))));
+const p1Changes=await Promise.all([...p1Scopes,'content04','ux61','rc62-feel-ux','play-goals-top','input-latency','next-on-confirmation','race-finish','league-equations','race-board-width','playtest64','audit63'].map(async scope=>JSON.parse(await readFile(`docs/acceptance/${scope}/authorized-source-changes.json`,'utf8'))));
 const retired=new Set(p1Changes.flat().filter(edit=>edit.removed).map(edit=>edit.path));
 async function current(path){
  try{

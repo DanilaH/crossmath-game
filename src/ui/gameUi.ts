@@ -97,6 +97,10 @@ export class GameUi {
   private helpWorker:Worker|undefined;
   private helpProofTimeout:ReturnType<typeof setTimeout>|undefined;
   private helpProofFailed=false;
+  private helpTouchController=new AbortController();
+  private helpPointer:number|undefined;
+  private helpTouchTimer:ReturnType<typeof setTimeout>|undefined;
+  private helpProofPublish:(()=>void)|undefined;
   private helpError='';
   private clock:ReturnType<typeof setInterval>;private timer:ReturnType<typeof setInterval>;private retryAction:(()=>void)|null=null;
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
@@ -192,7 +196,7 @@ export class GameUi {
     $('home-from-pause').onclick=()=>this.navigate('home');
     $('result-main').onclick=()=>this.navigate('home');
     $('result-home').onclick=()=>campaignResultStatus(session.state)==='finish' ? this.navigate('home') : this.navigate('modes',true);
-    $('defeat-calendar').onclick = () => this.navigate('calendar');
+    $('defeat-calendar').onclick = () => this.navigate('calendar',false,false,undefined,this.session.state.attempt.dayKey);
     $('instrument-reward').onclick = () => {const wasOpen=$<HTMLDialogElement>('card-dialog').open;this.meta.openInstrumentReward(session.state);if(!wasOpen&&$<HTMLDialogElement>('card-dialog').open)session.measurements.resultAction(session.state,'detail');};
     $('play-goals').prepend(menuIcon('calendar'));
     $('play-goals').onclick=()=>{if(!this.busy&&!session.writing)this.meta.openGoals(session.state,'play-goals');};
@@ -247,10 +251,24 @@ export class GameUi {
     $('restart-yes').onclick=()=>this.run(async()=>({committed:await session.restart()}),()=>{$<HTMLDialogElement>('pause-dialog').close();this.blocker('user',false);$('restart-confirm').hidden=true;window.scrollTo(0,0);});
     $<HTMLDialogElement>('pause-dialog').addEventListener('cancel',e=>{e.preventDefault();if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();});
     const helpDialog=$<HTMLDialogElement>('help-dialog');
+    const signal=this.helpTouchController.signal;
+    helpDialog.addEventListener('pointerdown',event=>{
+      if(!event.isPrimary)return;
+      clearTimeout(this.helpTouchTimer);this.helpPointer=event.pointerId;
+    },{capture:true,signal});
+    const release=(event:PointerEvent)=>{
+      if(this.helpPointer!==event.pointerId)return;
+      clearTimeout(this.helpTouchTimer);
+      this.helpTouchTimer=setTimeout(()=>this.releaseHelpTouch(),event.type==='pointercancel'?0:450);
+    };
+    document.addEventListener('pointerup',release,{capture:true,signal});
+    document.addEventListener('pointercancel',release,{capture:true,signal});
+    helpDialog.addEventListener('click',()=>queueMicrotask(()=>this.releaseHelpTouch()),{signal});
     helpDialog.addEventListener('cancel',e=>{e.preventDefault();this.closeHelp();});
     helpDialog.addEventListener('close',()=>{
       if (!helpDialog.open) {
         this.cancelHelpPreparation();
+        this.releaseHelpTouch(false);
         this.helpSnapshot=undefined;
         this.revealPlan=null;
       }
@@ -343,7 +361,7 @@ export class GameUi {
       requestAnimationFrame(()=>navigationFocus($('deep-title')));
     });
   }
-  private navigate(screen: MetaScreen, campaignHistory = false, today = false, raceSource?:RaceSource): void {
+  private navigate(screen: MetaScreen, campaignHistory = false, today = false, raceSource?:RaceSource, calendarDay?:string): void {
     const from=this.session.state.meta.screen;
     if(this.busy||this.session.writing||this.saveFailed)return;
     if(from===screen){
@@ -355,7 +373,7 @@ export class GameUi {
     const discoveries=this.visibleDiscoveries();
     this.run(async time=>{
       await this.writeDiscoveries(discoveries);
-      return {committed:await this.session.navigate(screen,time,undefined,today)};
+      return {committed:await this.session.navigate(screen,time,undefined,today,'home',undefined,calendarDay)};
     },()=>{
       this.leaveModal();
       if(screen==='modes')this.raceBoardChoice=raceSource;
@@ -674,7 +692,7 @@ export class GameUi {
       this.saveFailed=true;this.board.suspend();this.race?.close(true);this.race?.clearVisuals();
       for(const id of ['end-run-dialog','help-dialog','pause-dialog']){const dialog=$<HTMLDialogElement>(id);if(dialog.open)dialog.close();}
       this.blocker('modal',false);this.blocker('user',false);
-      $('save-error-text').textContent=this.t("Не удалось подтвердить запись. Сохранённые данные сохранены. Повторите действие или восстановите сохранение перед продолжением.", "The save could not be confirmed. Retry the action or reload your saved game.");$('save-error').hidden=false;$('save-error').scrollIntoView({block:'nearest'});
+      $('save-error-text').textContent=this.t("Не удалось подтвердить сохранение последнего действия.", "Could not confirm that the last action was saved.");$('save-error').hidden=false;$('save-error').scrollIntoView({block:'nearest'});
     }).finally(()=>{
       if(placementCell!==undefined)this.board.endPlacement();
       this.busy=false;this.syncNavigation();this.tick();
@@ -797,6 +815,7 @@ export class GameUi {
   private openHelp(): void {
     const dialog=$<HTMLDialogElement>('help-dialog');
     if (dialog.open||this.busy||this.session.writing||this.saveFailed||this.session.state.attempt.status!=='playing') return;
+    this.releaseHelpTouch(false);
     this.helpSnapshot=undefined;
     this.helpTarget=this.board.selectedCell();
     this.helpError='';
@@ -812,6 +831,12 @@ export class GameUi {
   private helpMatches(snapshot:ExplainPreparation['snapshot']|undefined):boolean {
     const {attempt}=this.session.state;
     return snapshot?.attemptId===attempt.id&&snapshot.puzzleId===attempt.puzzleId&&snapshot.boardRevision===attempt.boardRevision;
+  }
+
+  private releaseHelpTouch(publish=true):void {
+    clearTimeout(this.helpTouchTimer);this.helpTouchTimer=undefined;this.helpPointer=undefined;
+    const pending=this.helpProofPublish;this.helpProofPublish=undefined;
+    if(publish)pending?.();
   }
 
   private cancelHelpPreparation():void {
@@ -844,10 +869,13 @@ export class GameUi {
       const settle=(result:ExplainPreparation|null)=>{
         if(this.helpWorker!==worker)return;
         this.cancelHelpPreparation();
-        if(!current())return;
-        if(result&&this.helpMatches(result.snapshot))this.explanation=result;
-        else this.helpProofFailed=true;
-        this.updateHelpPrice();
+        const publish=()=>{
+          if(!current())return;
+          if(result&&this.helpMatches(result.snapshot))this.explanation=result;
+          else this.helpProofFailed=true;
+          this.updateHelpPrice();
+        };
+        if(this.helpPointer!==undefined)this.helpProofPublish=publish;else publish();
       };
       worker.onmessage=(event:MessageEvent<ExplainPreparation>)=>settle(event.data);
       worker.onerror=event=>{event.preventDefault();settle(null);};
@@ -904,9 +932,9 @@ export class GameUi {
     attr(manual,'aria-label',this.t('Объяснить без постановки','Explain without placing')+' · '+priceLabel);
     const dialog=$<HTMLDialogElement>('help-dialog');
     dialog.classList.toggle('help-short',missingCoins>0);
-    const revealLabel=this.t('Поставить без объяснения','Place without explaining');
-    // One stable primary intent: place now, with a proof if it is already ready.
-    const actionLabel=neutral?this.t('Поставить и объяснить','Place and explain'):this.t('Поставить число','Place a number');
+    const revealLabel=this.t('Только поставить','Only place');
+    const actionLabel=fallback?this.t('Поставить число','Place a number'):this.t('Поставить и объяснить','Place and explain');
+    text(secondary.querySelector('span')!,revealLabel);
     text($('help-action'),actionLabel);
     attr(primary,'aria-label',actionLabel+' · '+priceLabel);
     attr(secondary,'aria-label',revealLabel+' · '+priceLabel);
@@ -1201,9 +1229,9 @@ export class GameUi {
     if (formattedDate && a.status==='out-of-lives') $('defeat-detail').prepend(dateTicket(a.dayKey!,this.language,true));
     $('retry-daily').hidden = !canRetry;
     $<HTMLButtonElement>('retry-daily').disabled = this.busy || this.saveFailed;
-    $('defeat-calendar').hidden = canRetry;
+    $('defeat-calendar').hidden = a.mode!=='daily';
     $<HTMLButtonElement>('defeat-calendar').disabled = this.busy || this.saveFailed;
-    if(a.mode==='endless')$('defeat-detail').textContent=this.t(`В забеге ${run?.score??0} очков. Сохраните итог или начните новый забег бесплатно.`, `Run score: ${run?.score??0}. Save your result or start a new run for free.`);$('retry-daily').textContent=a.mode==='endless'?this.t("Новый забег · бесплатно", "New run · free"):this.t("Ещё попытка · бесплатно", "Retry · free");$('finish-run').hidden=a.mode!=='endless';$<HTMLButtonElement>('finish-run').disabled=this.busy||this.saveFailed;
+    if(a.mode==='endless')$('defeat-detail').textContent=this.t(`В забеге ${run?.score??0} очков. Сохраните итог или начните новый забег бесплатно.`, `Run score: ${run?.score??0}. Save your result or start a new run for free.`);$('retry-daily').textContent=a.mode==='endless'?this.t("Новый забег · бесплатно", "New run · free"):this.t("Начать заново · бесплатно", "Restart · free");$('finish-run').hidden=a.mode!=='endless';$<HTMLButtonElement>('finish-run').disabled=this.busy||this.saveFailed;
     const unavailable=this.busy||this.session.writing||this.blocked||this.saveFailed||a.status!=='playing';for(const id of ['help','sort'])$<HTMLButtonElement>(id).disabled=unavailable;$<HTMLButtonElement>('undo').disabled=unavailable||!a.history.length;
     const result = $('result');
     const showResult = playing && !!s.result && !this.saveFailed && (!this.busy || !result.hidden);
@@ -1287,5 +1315,5 @@ export class GameUi {
     if(this.pendingDailyOpen)queueMicrotask(()=>this.flushDailyOpen());
   }
   onBack():boolean{if(this.resultPresentation.skipOpening())return true;if(this.resources?.close())return true;if(this.race?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.cancelChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;clearTimeout(this.leagueGainTimer);this.race?.dispose();this.review?.dispose();this.detachReminder();$('shell').inert=false;this.cancelHelpPreparation();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  dispose():void{this.disposed=true;clearTimeout(this.leagueGainTimer);this.race?.dispose();this.review?.dispose();this.detachReminder();$('shell').inert=false;this.cancelHelpPreparation();this.releaseHelpTouch(false);this.helpTouchController.abort();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }
