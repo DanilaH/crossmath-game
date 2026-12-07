@@ -230,8 +230,11 @@ def launch_game():
 
 def place_on_board(level):
     route=json.loads(Path("src/content/campaign47.json").read_text())["route"]
-    root=Path("docs/spec/product/content_v09")
-    puzzle=next(p for p in json.loads((root/"boards.json").read_text()) if p["puzzleId"]==route[level-1])
+    for bank in ("content_v09","content_v2"):
+        root=Path("docs/spec/product")/bank
+        puzzle=next((p for p in json.loads((root/"boards.json").read_text()) if p["puzzleId"]==route[level-1]),None)
+        if puzzle is not None: break
+    assert puzzle is not None, "Missing campaign board fixture"
     cell=next(c for c in puzzle["cells"] if "given" not in c)
     answer=json.loads((root/"author_solutions.json").read_text())[puzzle["puzzleId"]]["answer"][cell["id"]]
     token=puzzle["tray"].index(answer)
