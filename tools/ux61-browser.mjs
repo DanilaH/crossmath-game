@@ -235,11 +235,15 @@ try {
     const before=await save(page);
     await tap(page,'#new-game');
     await shot(page,menuKey);
-    if(name==='after')assert.match(await page.locator('#choice-campaign').innerText(),/Начать поле заново/);
-    await tap(page,'#choice-campaign');
-    await page.locator('#replace-dialog[open]').waitFor();
-    await page.evaluate(()=>window.rc30.back());
-    await page.locator('#replace-dialog:not([open])').waitFor({state:'attached'});
+    if(name==='after'){
+      await page.locator('#hub[data-screen=modes]').waitFor();
+      assert.equal(await page.locator('#game-choice').isHidden(),true);
+      await tap(page,'#tab-home');await page.locator('#hub[data-screen=home]').waitFor();
+      await tap(page,'#continue-game');await page.locator('#board:visible').waitFor();
+    }else{
+      await tap(page,'#choice-campaign');await page.locator('#replace-dialog[open]').waitFor();
+      await page.evaluate(()=>window.rc30.back());await page.locator('#replace-dialog:not([open])').waitFor({state:'attached'});
+    }
     assert.deepEqual((await save(page)).attempt.placements,before.attempt.placements);
     assert.equal((await save(page)).attempt.id,before.attempt.id);
    });
@@ -271,7 +275,7 @@ try {
     await tap(page,'#help');
     await page.locator('#apply-help:enabled').waitFor();
     await shot(page,helpKey);
-    if(name==='after')assert.match(await page.locator('#apply-help').getAttribute('aria-label'),/Поставить число.*монет/);
+    if(name==='after')assert.match(await page.locator('#apply-help').getAttribute('aria-label'),/Поставить (?:число|и объяснить).*монет/);
     await tap(page,'#close-help');
     assert.equal((await save(page)).profile.coins,before.profile.coins);
     assert.deepEqual((await save(page)).helpReceipts,before.helpReceipts);

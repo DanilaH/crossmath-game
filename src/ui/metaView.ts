@@ -691,10 +691,10 @@ export class MetaView {
   private goalsEntry(save:Save,id:string):HTMLButtonElement {
     const set=save.meta.quests,paid=set?.slots.filter(slot=>slot.paid).length??0;
     const row=this.button('',()=>this.openGoals(save,id),id);row.classList.add('goals-entry');
-    row.setAttribute('aria-haspopup','dialog');row.setAttribute('aria-controls','goals-dialog');
+    row.setAttribute('aria-haspopup','dialog');row.setAttribute('aria-controls','goals-dialog');row.classList.toggle('locked-entry',!set&&save.profile.solvedIds.length<5);
     const copy=el('span','goals-copy');copy.append(el('strong','',this.t('Задания дня','Daily goals')));
     copy.append(el('small','',set?(paid===set.slots.length?this.t('Выполнено','Complete'):''):
-      save.profile.solvedIds.length<5?this.t('После 5 разных побед','After 5 unique wins'):this.t('Продолжайте маршрут','Continue the campaign')));
+      save.profile.solvedIds.length<5?this.unlockText(5):this.t('Продолжайте маршрут','Continue the campaign')));
     row.append(menuIcon('calendar'),copy);
     if(set){const progress=el('span','goal-segments');progress.setAttribute('aria-hidden','true');for(const slot of set.slots)progress.append(el('i',slot.paid?'paid':''));row.append(el('strong','',`${paid}/${set.slots.length}`),progress);}
     else {const locked=save.profile.solvedIds.length<5,mark=locked?toolIcon('lock'):el('span','','—');mark.setAttribute('aria-hidden','true');row.append(mark);}
@@ -732,7 +732,7 @@ export class MetaView {
       summary.append(copy,count);
     }else summary.append(copy);
     panel.append(summary);
-    if(!set){panel.append(el('p','muted',save.profile.solvedIds.length<5?this.t("Откроются после пяти разных побед.", "Solve five different boards to unlock goals."):this.t("Сегодня можно продолжить маршрут.", "You can continue the campaign today.")));destination.append(panel);return;}
+    if(!set){panel.append(el('p','muted',save.profile.solvedIds.length<5?this.unlockText(5):this.t("Сегодня можно продолжить маршрут.", "You can continue the campaign today.")));destination.append(panel);return;}
     for (const [i,slot] of set.slots.entries()) {
       if (!endlessEnabled && !slot.paid && slot.goalId==='endless') continue;
       const goal = goals.get(slot.goalId)!;
@@ -1099,7 +1099,7 @@ export class MetaView {
     const overview = el('dl','profile-overview');
     for (const [label, value] of [
       [this.t('Кампания','Campaign'), `${p.campaignCursor}/${campaignRoute(save).length}`],
-      [this.t('Задачи дня','Daily'), String(save.meta.completedDates.length)],
+      [this.t('Головоломки дня','Daily puzzles'), String(save.meta.completedDates.length)],
       [this.t('Приборы','Instruments'), `${Math.floor(p.fragments/partCount)}/${config.cards.length}`],
     ] as const) {
       const item = el('div');
@@ -1389,7 +1389,7 @@ export class MetaView {
       }
       if(quests)cluster.append(make('result-goals',this.t(`Задания ${paid}/3`,`Goals ${paid}/3`),'goals',
         ()=>this.openGoals(save,'result-goals')));
-      for(const button of cluster.querySelectorAll('button'))button.disabled=disabled;
+      for(const button of cluster.querySelectorAll('button'))button.disabled=disabled&&!this.resultAwards.open;
       panel.append(cluster);
     }
     panel.hidden=!panel.childElementCount;

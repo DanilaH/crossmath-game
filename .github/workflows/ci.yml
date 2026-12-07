@@ -124,6 +124,7 @@ jobs:
           check node tools/playtest39-browser.mjs
           check node tools/playtest-p5-browser.mjs
           check node tools/playtest64-browser.mjs
+          check node tools/audit63-browser.mjs
           check node tools/playtest40-browser.mjs
           check node tools/playtest41-browser.mjs
           check npx vitest run --mode release-candidate tests/playtest42.test.ts tests/playtest59-review.test.ts tests/playtest59-daily.test.ts --reporter=default --reporter=json --outputFile=.test-output/playtest42/unit.json
@@ -234,6 +235,7 @@ jobs:
             .test-output/playtest45/
             .test-output/ux61/
             .test-output/playtest64/
+            .test-output/audit63/
             .test-output/rc62-feel-ux/
             .test-output/playtest46/
             .test-output/playtest47/

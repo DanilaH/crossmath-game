@@ -490,7 +490,7 @@ export class GameSession {
     this.busy=true;
     try{
       const next=structuredClone(this.state);next.meta.screen=screen;next.attempt.userPaused=false;
-      if(screen==='calendar'&&(today||calendarDay)){refreshDay(next,this.now());next.meta.calendarSelectedDay=calendarDay??next.meta.effectiveDay;}
+      if(screen==='calendar'&&(today||calendarDay)){refreshDay(next,this.now());next.meta.calendarSelectedDay=calendarDay&&dailyDayAvailable(next,calendarDay)?calendarDay:next.meta.effectiveDay;}
       if(screen!=='league'||this.state.meta.screen!=='league')delete next.meta.leagueResultReturn;
       if(screen==='league'&&this.state.meta.screen!=='league'){
         next.meta.leagueOrigin=this.state.meta.screen==='home'?'home':'profile';

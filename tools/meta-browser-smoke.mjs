@@ -56,12 +56,18 @@ try{
  await tap('#tab-home');
  const beforeSheet=await snapshot();
  await tap('#new-game');
- await page.locator('#game-choice[open]').waitFor();
- assert.equal(await page.locator('#game-choice-options button').count(),1);
- await page.keyboard.press('Escape');
- await page.locator('#game-choice').waitFor({state:'hidden'});
- assert.deepEqual(await snapshot(),beforeSheet);
- await page.waitForFunction(()=>document.activeElement?.id==='new-game');
+ if(p3){
+  await page.locator('#hub[data-screen=modes]').waitFor();
+  assert.equal(await page.locator('#game-choice').isHidden(),true);
+  await tap('#tab-home');await page.locator('#hub[data-screen=home]').waitFor();
+  const after=await snapshot();assert.deepEqual(after.attempt.placements,beforeSheet.attempt.placements);assert.equal(after.attempt.id,beforeSheet.attempt.id);assert.deepEqual(after.profile,beforeSheet.profile);
+ }else{
+  await page.locator('#game-choice[open]').waitFor();
+  assert.equal(await page.locator('#game-choice-options button').count(),1);
+  await page.keyboard.press('Escape');await page.locator('#game-choice').waitFor({state:'hidden'});
+  assert.deepEqual(await snapshot(),beforeSheet);
+  await page.waitForFunction(()=>document.activeElement?.id==='new-game');
+ }
  await tap('#continue-game');
  for(let win=1;win<=5;win++){
   if(win>1)await tap('#next');await solve();const s=await snapshot();

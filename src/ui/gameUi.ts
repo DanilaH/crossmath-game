@@ -15,7 +15,7 @@ import {ForegroundTransition} from '../platform/foregroundTransition';
 import {dateTicket,humanDate} from './dateTicket';
 import {leagueAvatar} from './leagueView';
 import {toolIcon} from './toolIcon';
-import {leagueEnabled} from '../meta/league';
+import {leagueEnabled,leaguePeriod} from '../meta/league';
 import { AdsController } from '../platform/ads';
 import {androidReview} from '../platform/androidReview';
 import {androidReminder} from '../platform/androidReminder';
@@ -620,6 +620,12 @@ export class GameUi {
       const days=Math.floor(left/86_400_000),hours=Math.floor(left%86_400_000/3_600_000);
       text(remaining,this.t(`До итога: ${days} д ${hours} ч`,`Ends in ${days}d ${hours}h`));
     }
+    const nextWeek=document.getElementById('league-next-week-remaining');
+    if(nextWeek){
+      const now=Date.now(),period=leaguePeriod(new Date(now).toISOString(),this.session.state.profile.timeZone);
+      const left=Math.max(0,period.endAt-now),days=Math.floor(left/86_400_000),hours=Math.floor(left%86_400_000/3_600_000);
+      text(nextWeek,this.t(`До новой недели: ${days} д ${hours} ч`,`New week in ${days}d ${hours}h`));
+    }
     const a=this.session.state.attempt,node=$('play-time');
     const hidden=!this.session.state.settings.timerVisible||a.mode==='daily'||a.mode==='endless';
     if(node.hidden!==hidden)node.hidden=hidden;
@@ -836,7 +842,7 @@ export class GameUi {
   private releaseHelpTouch(publish=true):void {
     clearTimeout(this.helpTouchTimer);this.helpTouchTimer=undefined;this.helpPointer=undefined;
     const pending=this.helpProofPublish;this.helpProofPublish=undefined;
-    if(publish)pending?.();
+    if(publish){pending?.();if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();}
   }
 
   private cancelHelpPreparation():void {
@@ -889,6 +895,7 @@ export class GameUi {
   }
 
   private updateHelpPrice():void {
+    if(this.helpPointer!==undefined&&!this.busy&&!this.session.writing&&!this.saveFailed)return;
     this.prepareHelpSheet();
     const {profile,attempt,career}=this.session.state;
     const {costCredits,costCoins,missingCoins}=hintPayment(profile);

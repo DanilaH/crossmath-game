@@ -102,6 +102,7 @@ jobs:
           check node tools/playtest54-browser.mjs
           check node tools/playtest55-browser.mjs
           PT64_WEB="$candidate" check node tools/playtest64-browser.mjs
+          AUDIT63_WEB="$candidate" check node tools/audit63-browser.mjs
           check node tools/monetization27-invariants.mjs
           exit "$status"
       - uses: actions/upload-artifact@v4
@@ -116,3 +117,4 @@ jobs:
             .test-output/playtest54/
             .test-output/playtest55/
             .test-output/playtest64/
+            .test-output/audit63/

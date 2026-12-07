@@ -117,10 +117,11 @@ try {
   const nav=await page.locator('#root-tabs').boundingBox();
   assert.ok(nav && nav.y+nav.height<=height+1);
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).fontSize),'16px');
-  await tap(page,'#new-game');await page.locator('#game-choice[open]').waitFor();await shot('new-game');
-  assert.equal(await page.locator('#choice-endless').count(),before?1:0);
-  await page.keyboard.press('Escape');await page.locator('#game-choice').waitFor({state:'hidden'});
-  await tap(page,'#tab-modes');await page.locator('#hub[data-screen=modes]').waitFor();await shot('modes');
+  await tap(page,'#new-game');
+  if(p3&&!before){await page.locator('#hub[data-screen=modes]').waitFor();await shot('new-game');assert.equal(await page.locator('#game-choice').isHidden(),true);}
+  else{await page.locator('#game-choice[open]').waitFor();await shot('new-game');assert.equal(await page.locator('#choice-endless').count(),before?1:0);
+   await page.keyboard.press('Escape');await page.locator('#game-choice').waitFor({state:'hidden'});await tap(page,'#tab-modes');}
+  await page.locator('#hub[data-screen=modes]').waitFor();await shot('modes');
   assert.equal(await page.locator('#endless-open').count(),before?1:0);
   const freePicker=await page.locator('#challenge-open').count()===0;
   assert.equal(await page.locator(freePicker?'#free-open':'#challenge-open').isEnabled(),true);
@@ -255,9 +256,9 @@ try {
   const native=await open(android,oldRun('en','dark'));
   assert.equal(await native.locator('html').getAttribute('data-host'),'android');
   const back=()=>native.evaluate(()=>window.testBack());
-  await tap(native,'#new-game');await native.locator('#game-choice[open]').waitFor();
-  await back();await native.locator('#game-choice').waitFor({state:'hidden'});
-  await tap(native,'#tab-modes');await native.locator('#hub[data-screen=modes]').waitFor();
+  await tap(native,'#new-game');
+  if(p3){await native.locator('#hub[data-screen=modes]').waitFor();assert.equal(await native.locator('#game-choice').isHidden(),true);}
+  else{await native.locator('#game-choice[open]').waitFor();await back();await native.locator('#game-choice').waitFor({state:'hidden'});await tap(native,'#tab-modes');await native.locator('#hub[data-screen=modes]').waitFor();}
   await back();await native.locator('#hub[data-screen=home]').waitFor();
   await tap(native,'#continue-game');await native.locator('#board:visible').waitFor();
   await back();await native.locator('#pause-dialog[open]').waitFor();

@@ -28,10 +28,10 @@ try{
   try{
    await page.evaluate(()=>{
     const WorkerBase=window.Worker;
-    window.pt64Held=0;
+    window.pt64Held=0;window.pt64Release=undefined;
     window.Worker=class extends WorkerBase{
      constructor(url,opts){super(url,opts);this.hold=String(url).includes('hintProofWorker');}
-     postMessage(...args){if(this.hold){window.pt64Held++;return;}return super.postMessage(...args);}
+     postMessage(...args){if(this.hold){window.pt64Held++;window.pt64Release=()=>super.postMessage(...args);return;}return super.postMessage(...args);}
     };
    });
    const before=await save(page);
@@ -56,7 +56,16 @@ try{
     await page.waitForFunction(()=>!document.querySelector('#apply-help').disabled);
     assert.equal(await primary.getAttribute('data-help-kind'),'reveal');
     await page.screenshot({path:out+'/'+name+'.png'});
-    await tap(page,'#apply-help');
+    if(name==='coins'){
+     const rect=await primary.boundingBox(),client=await context.newCDPSession(page);
+     const pt={x:Math.round(rect.x+rect.width/2),y:Math.round(rect.y+rect.height/2)};
+     await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pt]});
+     await page.evaluate(()=>window.pt64Release());
+     await page.waitForTimeout(700);
+     assert.equal(await primary.getAttribute('data-help-kind'),'reveal');
+     assert.deepEqual(await primary.boundingBox(),rect);
+     await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    }else await tap(page,'#apply-help');
     await page.locator('#help-dialog:not([open])').waitFor({state:'attached'});
     await page.waitForFunction(rev=>JSON.parse(localStorage.getItem('crossmath.save.v1')).attempt.boardRevision===rev,before.attempt.boardRevision+1);
     const after=await save(page);

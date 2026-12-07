@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -227,10 +228,10 @@ def launch_game():
     shell("am", "start", "-W", "-n", activity, "--ez", "crossmath_banner_qa", "true", timeout=30)
 
 
-def place_on_second_board():
+def place_on_board(level):
     route=json.loads(Path("src/content/campaign47.json").read_text())["route"]
     root=Path("docs/spec/product/content_v09")
-    puzzle=next(p for p in json.loads((root/"boards.json").read_text()) if p["puzzleId"]==route[1])
+    puzzle=next(p for p in json.loads((root/"boards.json").read_text()) if p["puzzleId"]==route[level-1])
     cell=next(c for c in puzzle["cells"] if "given" not in c)
     answer=json.loads((root/"author_solutions.json").read_text())[puzzle["puzzleId"]]["answer"][cell["id"]]
     token=puzzle["tray"].index(answer)
@@ -238,6 +239,10 @@ def place_on_second_board():
     click(token_label)
     click(rf"Строка {cell['y']+1}, столбец {cell['x']+1}\. Пустая клетка")
     return token_label
+
+
+def place_on_second_board():
+    return place_on_board(2)
 
 
 def seeded_rc62_upgrade():
@@ -257,15 +262,17 @@ def seeded_rc62_upgrade():
     capture("rc62-after", False)
     current = inspect_save()
     assert current == prior, "Upgrade changed the result, a saved mode or issued Daily"
-    report["rc62Upgrade"] = {"prior": prior, "upgraded": current,
+    report["rc62Upgrade"] = {"migrationVerified": True, "prior": prior, "upgraded": current,
                              "previousApkSha256": hashlib.sha256(args.old_apk.read_bytes()).hexdigest(),
                              "network": "offline"}
+    checkpoint()
     launch_game()
     wait("Поле 240 пройдено", 45)
     click("Следующее поле")
     if observe(r"\binterstitial\.shown\b",12):
         report["rc62Upgrade"]["interstitialDismissed"] = sdk_close("interstitial")
-        assert report["rc62Upgrade"]["interstitialDismissed"], "SDK interstitial did not close"
+        if not report["rc62Upgrade"]["interstitialDismissed"]:
+            raise Inconclusive("Migration verified; SDK interstitial dismissal unobserved")
     wait("^Поле 241$", 45)
     capture("rc62-continued", False)
     continued = inspect_save()
@@ -307,15 +314,15 @@ def seeded_upgrade():
         check_legacy_choices("legacy-inspect",False)
     launch_game()
     wait("^Поле 2$")
-    click("^Отмена$")
+    click("^(Отмена|Ход назад)$")
     try:
         wait(token_label, 9)
     except TimeoutError:
         # This fixture contains exactly one move. A still-enabled Undo and the
         # missing token identify the same unconsumed command after a lost tap.
-        wait("^Отмена$", 8)
+        wait("^(Отмена|Ход назад)$", 8)
         snapshot("undo-before-retry")
-        click("^Отмена$")
+        click("^(Отмена|Ход назад)$")
         wait(token_label, 24)
     undo=inspect_save()
     report["update"]["undo"]=undo
@@ -432,6 +439,32 @@ def creative_ready():
         time.sleep(.25)
     raise Inconclusive("SDK view did not paint a creative in the visible slot")
 
+@contextmanager
+def screen_record(name):
+    remote="/sdcard/crossmath-"+name+".mp4"
+    shell("rm","-f",remote)
+    proc=subprocess.Popen(["adb","shell","screenrecord","--size","540x1200","--bit-rate","2000000","--time-limit","180",remote],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    start=time.monotonic()
+    time.sleep(.5)
+    try:
+        yield
+    finally:
+        elapsed=time.monotonic()-start
+        try:
+            if proc.poll() is None:
+                shell("pkill","-INT","-x","screenrecord")
+                proc.wait(timeout=12)
+            path=out/(name+".mp4")
+            adb("pull",remote,str(path),timeout=25)
+            report.setdefault("recordings",{})[name]={"file":path.name,"bytes":path.stat().st_size,"seconds":round(elapsed,1),"coversEnd":elapsed<178}
+            if elapsed>=178 or path.stat().st_size<1024:
+                report["recordings"][name]["warning"]="Recording duration or contents need review"
+        except (OSError,subprocess.SubprocessError):
+            report.setdefault("recordings",{})[name]={"status":"unavailable"}
+        finally:
+            if proc.poll() is None: proc.terminate()
+            checkpoint()
+
 def seeded_fullscreen():
     wait(r"Поле 6 пройдено|^Отлично!$")
     if not observe(r"\binterstitial.loaded\b", 30):
@@ -445,15 +478,25 @@ def seeded_fullscreen():
     if not report["interstitial"]["shown"]:
         raise Inconclusive("SDK did not confirm an interstitial show")
     capture("interstitial", False)
-    report["interstitial"]["dismissed"] = sdk_close("interstitial")
-    report["interstitial"]["impression"] = observe(r"\binterstitial.impression\b", 2)
-    if not report["interstitial"]["dismissed"]:
-        raise Inconclusive("Interstitial SDK dismissal was not observed")
+    with screen_record("ad-return-next-move"):
+        report["interstitial"]["dismissed"] = sdk_close("interstitial")
+        report["interstitial"]["impression"] = observe(r"\binterstitial.impression\b", 2)
+        if not report["interstitial"]["dismissed"]:
+            raise Inconclusive("Interstitial SDK dismissal was not observed")
+        wait("^Поле 7$")
+        if not game_foreground():
+            raise AssertionError("The seventh board must be in the foreground")
+        creative_ready()
+        capture("interstitial-return", True)
+        place_on_board(7)
+        wait(r"^(Помощь|Подсказка)$")
+        snapshot("interstitial-next-move")
+    committed=inspect_save()
+    assert committed["boardRevision"]>=1 and committed["placements"]>=1, committed
+    report["interstitial"]["nextMoveCommitted"]=committed
+    launch_game()
     wait("^Поле 7$")
-    if not game_foreground():
-        raise AssertionError("The seventh board must be in the foreground")
-    creative_ready()
-    capture("interstitial-return", True)
+    assert inspect_save()==committed,"Next move was lost after recreation"
 
 def seeded_daily():
     wait("Жизни закончились")
@@ -632,11 +675,31 @@ def seeded_banner():
 hint_button = r"^(Помощь|Подсказка)$"
 
 def open_help():
+    close=r"^(К полю|Вернуться к полю)$"
     click(hint_button)
-    wait(r"^(К полю|Вернуться к полю)$")
+    try:
+        wait(close,8)
+    except TimeoutError:
+        nodes=hierarchy()
+        if any(re.search(close,label(n),re.I) for n in nodes):
+            wait(close)
+            return
+        if not game_foreground() or not any(re.search(hint_button,label(n),re.I) and n.get("enabled")=="true" for n in nodes):
+            raise
+        report.setdefault("helpOpenRetries",[]).append("board visible after first tap")
+        snapshot("help-open-first-tap")
+        click(hint_button)
+        wait(close)
 
 def return_from_help():
-    click(r"^(К полю|Вернуться к полю)$")
+    close=r"^(К полю|Вернуться к полю)$"
+    try:
+        click(close,8)
+    except TimeoutError:
+        nodes=hierarchy()
+        if not game_foreground() or any(re.search(close,label(n),re.I) for n in nodes):
+            raise
+        report.setdefault("helpReturnObservations",[]).append("already returned to game")
     wait(hint_button)
 
 def solve(level):
@@ -755,6 +818,14 @@ def sdk_visual_control(kind):
             light_cross=max(space_levels)<=85 and min(stroke_levels)-max(space_levels)>=70
             if dark_cross or light_cross:
                 return "close", (1014,y)
+        # Observed in CI 753 rc62-upgrade: right-edge half-pill with a triangle and bar.
+        # The center varies with the creative, so require the complete glyph and dark backing.
+        for y in range(400,2000):
+            strokes=((1040,y-8),(1040,y),(1040,y+8),(1047,y),(1050,y),(1058,y-8),(1058,y),(1058,y+8))
+            spaces=((1030,y),(1054,y),(1066,y),(1048,y-10),(1048,y+10),(1058,y-16),(1058,y+16))
+            level=[pixels.getpixel(point) for point in spaces]
+            if max(level)<65 and min(pixels.getpixel(point) for point in strokes)>max(level)+65:
+                return "skip", (1050,y)
         for rows, background in [(range(168,238),0),(range(1200,1350),255)]:
             for y in rows:
                 glyph=((1006,y-7),(1006,y+7),(1010,y),(1016,y),(1025,y-7),(1025,y+7))
@@ -935,9 +1006,16 @@ def pt64_hint_coins():
             assert before["coins"] == coins and before["credits"] == credits, before
             launch_game()
             wait(r"^Число \d+, экземпляр",45)
-            open_help()
-            if coins == 59 and credits == 0:
-                button = wait(r"Поставить число.*60 монет", enabled=False)
+            if name=="pt64-coins":
+                with screen_record("hint-payment"):
+                    open_help()
+                    tap(wait(r"Поставить (?:число|и объяснить).*60 монет"))
+                    wait(hint_button)
+                    snapshot(name+"-recorded-board")
+                expected=(0,0,1)
+            elif coins == 59 and credits == 0:
+                open_help()
+                button = wait(r"Поставить (?:число|и объяснить).*60 монет", enabled=False)
                 assert button.get("enabled") == "false"
                 wait(r"Не хватает 1 монеты",enabled=False)
                 snapshot(name+"-blocked")
@@ -946,7 +1024,8 @@ def pt64_hint_coins():
                 return_from_help()
                 expected = (59,0,0)
             else:
-                button = wait(r"Поставить число.*"+(r"1 кредит" if credits else r"60 монет"))
+                open_help()
+                button = wait(r"Поставить (?:число|и объяснить).*"+(r"1 кредит" if credits else r"60 монет"))
                 snapshot(name+"-ready")
                 tap(button)
                 wait(hint_button)
