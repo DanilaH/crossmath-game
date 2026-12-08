@@ -9,7 +9,8 @@ const web=await serve(process.env.AUDIT63_R_WEB??'dist'),browser=await chromium.
 const vite=await createServer({mode:'release-candidate',server:{middlewareMode:true,hmr:false,watch:null}});
 const {createSave,decodeSave}=await vite.ssrLoadModule('/src/app/model.ts');
 const {createAttempt,applyCommand}=await vite.ssrLoadModule('/src/core/engine.ts');
-const {getPuzzle,routes}=await vite.ssrLoadModule('/src/content/catalog.ts');
+const {getPuzzle,routes,dailyVersion}=await vite.ssrLoadModule('/src/content/catalog.ts');
+const {calendarPuzzle}=await vite.ssrLoadModule('/src/meta/calendar.ts');
 const {leagueTimeLeft}=await vite.ssrLoadModule('/src/ui/leagueView.ts');
 const {fixtures}=JSON.parse(await readFile('.test-output/meta18/fixtures.json','utf8'));
 const rows=[],errors=[];
@@ -94,7 +95,7 @@ try{
    const ctl=await reachable(p,'#race-start');await screenshot(p,id);
    const before=await save(p);await tap(p,'#race-start');await p.waitForFunction(()=>JSON.parse(localStorage.getItem('crossmath.save.v1')).meta.starRace?.active);
    assert.equal((await save(p)).profile.coins,before.profile.coins);
-   await tap(p,'#race-strip');await tap(p,'#race-forfeit');assert.equal(await p.locator('#race-dialog-title').textContent(),language==='ru'?'Выйти из гонки?':'Leave the race?');
+   await p.locator('#race-dialog').waitFor({state:'hidden'});await tap(p,'#race-strip');await tap(p,'#race-forfeit');assert.equal(await p.locator('#race-dialog-title').textContent(),language==='ru'?'Выйти из гонки?':'Leave the race?');
    assert.doesNotMatch(await p.locator('#race-dialog-content').innerText(),/Взнос|entry fee/i);
    await screenshot(p,id+'-leave');await tap(p,'#race-keep');
    assert.ok((await save(p)).meta.starRace.active);return {ctl};
@@ -109,7 +110,7 @@ try{
    assert.equal((await save(p)).profile.coins,60);
    await tap(p,'#race-start');await p.waitForFunction(()=>JSON.parse(localStorage.getItem('crossmath.save.v1')).meta.starRace?.active);
    assert.equal((await save(p)).profile.coins,40);
-   await tap(p,'#race-strip');await tap(p,'#race-forfeit');
+   await p.locator('#race-dialog').waitFor({state:'hidden'});await tap(p,'#race-strip');await tap(p,'#race-forfeit');
    assert.match(await p.locator('#race-dialog-content').innerText(),language==='ru'?/Взнос не вернётся/:/fee won’t be refunded/);
    await screenshot(p,id+'-leave');await tap(p,'#race-abandon');
    await p.waitForFunction(()=>!JSON.parse(localStorage.getItem('crossmath.save.v1')).meta.starRace.active);
@@ -120,6 +121,64 @@ try{
    await tap(p,'#race-strip');assert.equal(await p.locator('#race-match').count(),0);
    assert.match(await p.locator('#race-dialog-content').innerText(),/20/);await screenshot(p,id);
    assert.equal((await save(p)).profile.coins,19);return {noDebit:true};
+  });
+  if(width===320&&banner){
+   const board=getPuzzle('cm-own-03-041'),compact=seed('r03-'+language,'play',20);
+   compact.meta.assignments['2026-11-28']={puzzleId:board.puzzleId,calendarVersion:'calendar-v3'};
+   compact.meta.inactive.campaign={attempt:compact.attempt,result:null};
+   compact.attempt=createAttempt(board,'r03-bottom','daily');compact.attempt.dayKey='2026-11-28';compact.meta.activeSlot='daily:2026-11-28';
+   await scene('R03-bottom',compact,{...options,record:true},async(p,id)=>{
+    await p.waitForFunction(()=>innerHeight===430);
+    const hole=board.cells.filter(c=>c.given===undefined).sort((a,b)=>b.y-a.y||b.x-a.x)[0];
+    const port=p.locator('.board-scroll'),bounds=await port.boundingBox(),grid=await p.locator('#board').boundingBox();
+    const target='#board [data-cell="'+hole.id+'"]';
+    await screenshot(p,id+'-initial');
+    const cdp=await p.context().newCDPSession(p),x=Math.round(bounds.x+Math.max(4,Math.min(12,(grid.x-bounds.x)/2))),y=Math.round(bounds.y+bounds.height*.8);
+    const swipe=async()=>{await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=8;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-i*bounds.height*.075}]});await p.waitForTimeout(24);}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(250);};
+    try{
+     await tap(p,'[data-token="t0"]');await swipe();
+     const top=await port.evaluate(n=>n.scrollTop);assert.ok(top>0,'raw swipe moved the scroll port');
+     await screenshot(p,id+'-swiped');
+     await tap(p,target);await p.locator('#undo:enabled').waitFor();
+     assert.equal((await save(p)).attempt.placements[hole.id],'t0');
+     await screenshot(p,id+'-placed');
+     await tap(p,'#undo');assert.equal((await save(p)).attempt.placements[hole.id],undefined);
+     await screenshot(p,id+'-undo');
+     return {cell:hole.id,scrollTop:top,placed:true,undo:true};
+    }finally{await cdp.detach();}
+   });
+  }
+  const lost=seed('r11-'+language,'calendar',20);
+  const daily='2026-11-06',dailyPuzzle=calendarPuzzle(daily);
+  lost.meta.assignments[daily]={puzzleId:dailyPuzzle,calendarVersion:dailyVersion};
+  lost.meta.inactive.campaign={attempt:lost.attempt,result:null};
+  lost.attempt=createAttempt(getPuzzle(dailyPuzzle),'r11-lost','daily');
+  Object.assign(lost.attempt,{dayKey:daily,lives:0,status:'out-of-lives'});
+  lost.meta.activeSlot='daily:'+daily;
+  lost.meta.calendarSelectedDay=daily;
+  await scene('R11-lost',lost,{...options,record:width===320&&banner},async(p,id)=>{
+   const btn=p.locator('#daily-play');
+   assert.equal(await btn.textContent(),language==='ru'?'К попытке':'View attempt');
+   await screenshot(p,id);await btn.scrollIntoViewIfNeeded();await tap(p,'#daily-play');
+   await p.locator('#loss:visible, #failure:visible, #daily-failure:visible, #retry:visible, #daily-retry:visible').first().waitFor({timeout:3000}).catch(()=>{});
+   assert.equal((await save(p)).attempt.status,'out-of-lives');
+   assert.equal((await save(p)).attempt.dayKey,daily);
+   await screenshot(p,id+'-attempt');
+   return {day:daily,status:'out-of-lives'};
+  });
+  await scene('R07-replace',seed('r07-'+language,'modes',20),{...options,record:width===320&&!banner},async(p,id)=>{
+   await tap(p,'#free-open');await tap(p,'#free-tier-easy');
+   const current=await save(p),puzzle=getPuzzle(current.attempt.puzzleId),hole=puzzle.cells.find(c=>c.given===undefined);
+   await tap(p,'[data-token="t0"]');await tap(p,'#board [data-cell="'+hole.id+'"]');
+   const first=await save(p);assert.equal(first.attempt.placements[hole.id],'t0');
+   await tap(p,'#home');await tap(p,'#tab-modes');await tap(p,'#free-open');await tap(p,'#free-tier-standard');
+   await p.locator('#replace-dialog[open]').waitFor();
+   assert.equal(await p.locator('#replace-title').textContent(),language==='ru'?'Начать новое поле?':'Start a new board?');
+   assert.equal(await p.locator('#replace-description').textContent(),language==='ru'?'Текущие ходы сбросятся':'Current moves will be lost');
+   const controls=[await reachable(p,'#keep-board'),await reachable(p,'#replace-board')];
+   await screenshot(p,id);await tap(p,'#keep-board');
+   assert.deepEqual((await save(p)).attempt.placements,first.attempt.placements);
+   return {controls,kept:true};
   });
   const trophy=structuredClone(fixtures['trophy-result']);
   await scene('R10-trophy',trophy,{...options,now:'2026-11-30T12:00:00Z'},async(p,id)=>{

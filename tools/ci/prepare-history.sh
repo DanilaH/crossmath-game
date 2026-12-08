@@ -17,7 +17,7 @@ node tools/rc30-baselines.mjs --prepare
 paths=()
 for root in ../rc30-baselines/*; do
   name=$(basename "$root")
-  for item in dist artifact-web fixtures.json provenance.json src package.json tsconfig.json vite.config.ts docs/spec/product docs/experiments/content03; do
+  for item in dist artifact-web fixtures.json provenance.json src package.json android-project.json index.html tsconfig.json vite.config.ts docs/spec/product docs/experiments/content03; do
     if [ -e "$root/$item" ]; then paths+=("$name/$item"); fi
   done
 done
