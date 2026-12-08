@@ -106,7 +106,7 @@ if(process.argv.includes('--prepare')){
    execFileSync('python3',['-m','zipfile','-e',archive,root+'/artifact-web']);
    provenance.artifact={apkSha256:'aae1f10dfd607c2da8371019f6789b84e1ae55a13ec374142940924eb5847445',versionName:'0.5.28',versionCode:33,webArchiveSha256:hash(await readFile(archive)),scope:'Exact delivered RC-QA web; native installation not simulated'};
   }
-  const modules=await createServer({root,mode,server:{middlewareMode:true,watch:null},appType:'custom'});
+  const modules=await createServer({root,mode,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom'});
   try{
    const {createSave,decodeSave}=await modules.ssrLoadModule('/src/app/model.ts'),{GameSession}=await modules.ssrLoadModule('/src/app/session.ts'),{SaveRepository}=await modules.ssrLoadModule('/src/app/saveRepository.ts'),{getPuzzle}=await modules.ssrLoadModule('/src/content/catalog.ts');
    const answers={...JSON.parse(await readFile(root+'/docs/spec/product/content_v09/author_solutions.json','utf8')),...JSON.parse(await readFile(root+'/docs/spec/product/content_v2/author_solutions.json','utf8'))};

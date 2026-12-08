@@ -1,0 +1,41 @@
+name: Pinned Crossmath CI Node environment
+description: Install dependencies using the exact private kit, without persisting its credentials
+inputs:
+  kit-token:
+    description: Read-only private kit token
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Require kit read access
+      shell: bash
+      env:
+        KIT_READ_TOKEN: ${{ inputs.kit-token }}
+      run: test -n "$KIT_READ_TOKEN"
+    - uses: actions/checkout@v6
+      with:
+        repository: DanilaH/mini-games-kit
+        ref: b1bf2026eda7dd68a5ccbc883946191e03d235af
+        path: .test-output/kit
+        token: ${{ inputs.kit-token }}
+        persist-credentials: false
+    - uses: actions/setup-node@v6
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          .test-output/kit/package-lock.json
+    - name: Pack exact private runtime
+      shell: bash
+      working-directory: .test-output/kit
+      run: |
+        test "$(git rev-parse HEAD)" = "b1bf2026eda7dd68a5ccbc883946191e03d235af"
+        npm ci --ignore-scripts --no-audit --no-fund
+        npm run build
+        npm pack --ignore-scripts --pack-destination ..
+    - name: Install project dependencies
+      shell: bash
+      run: |
+        node tools/use-ci-kit.mjs .test-output/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
+        npm install --no-audit --no-fund

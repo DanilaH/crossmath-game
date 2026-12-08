@@ -253,11 +253,12 @@ try{
   const {page,context}=await episode(browser,web.url,seed,{width:390,height:844,protocol:4,config:{offline:true},now});
   try{
    const before=await save(page);
-   await tap(page,'#race-strip');await tap(page,'#race-modes');
+   await tap(page,'#race-strip');
+   assert.match(await page.locator('.race-entry-cost').innerText(),paid?/20 монет/:/бесплатный/);
+   await tap(page,'#race-modes');
    await page.locator('#hub[data-screen="modes"]').waitFor();
    await tap(page,'#free-open');await tap(page,'#free-tier-easy');
-   await page.locator('#race-dialog[open] #race-match').waitFor();
-   assert.match(await page.locator('.race-entry-cost').innerText(),paid?/20 монет/:/бесплатный/);
+   await page.locator('#race-dialog[open] #race-start:enabled').waitFor();
    const chosen=await save(page);
    assert.equal(chosen.profile.coins,before.profile.coins);
    const parked=chosen.meta.inactive['daily:'+archived].attempt;

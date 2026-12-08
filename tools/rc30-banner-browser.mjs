@@ -36,7 +36,10 @@ async function measure(page){
 }
 const host=await serve(),browser=await chromium.launch(),rows=[],errors=[];
 try{
- const tuples=[480,568].flatMap(height=>['ru','en'].flatMap(language=>['light','dark'].map(theme=>({height,language,theme}))));
+ const requested=process.env.RC30_BANNER_HEIGHT;
+ assert.ok(!requested||['480','568'].includes(requested),'Unsupported banner shard height');
+ assert.ok(!requested||!process.env.RC30_LAYOUT_ACK_ONLY,'Cannot combine board and delayed-layout shards');
+ const tuples=(requested?[Number(requested)]:[480,568]).flatMap(height=>['ru','en'].flatMap(language=>['light','dark'].map(theme=>({height,language,theme}))));
  async function runTuple({height,language,theme}){
   const {page,context}=await episode(browser,host.url,seed(banks[0],language,theme),{height,banner:true});
   page.on('pageerror',e=>errors.push(e.message));const cdp=await context.newCDPSession(page);
@@ -67,7 +70,7 @@ try{
  }
  if(!process.env.RC30_LAYOUT_ACK_ONLY)for(let i=0;i<tuples.length;i+=4)await Promise.all(tuples.slice(i,i+4).map(runTuple));
  const layoutFaults=[];
- for(const language of ['ru','en'])for(const theme of ['light','dark']){
+ if(!requested)for(const language of ['ru','en'])for(const theme of ['light','dark']){
   const p=banks.find(p=>p.puzzleId==='cm-own-03-052');
   const {page,context}=await episode(browser,host.url,seed(p,language,theme),{height:568,banner:true,config:{layoutGate:true}});
   page.on('pageerror',e=>errors.push(e.message));await page.waitForFunction(()=>innerHeight===518);await measure(page);
@@ -79,7 +82,9 @@ try{
   await page.screenshot({path:`${out}/delayed-layout-${language}-${theme}.png`});
   layoutFaults.push({puzzleId:p.puzzleId,language,theme,geometry,resizeNotificationsWithheld:true});await context.close();
  }
+ assert.equal(rows.length,process.env.RC30_LAYOUT_ACK_ONLY?0:banks.length*tuples.length);
+ assert.equal(layoutFaults.length,requested?0:4);
  assert.deepEqual(errors,[]);const report={status:'PASS',cases:rows.length,rows,layoutFaults,errors,scope:'All 90 integrated fields, 50px scripted native sibling reservation; viewport430/518. Actual UI + touch/drag and delayed-resize fault injection. NOT rendered SDK banner or device proof.'};
  await writeFile(out+(process.env.RC30_LAYOUT_ACK_ONLY?'/layout-fault-report.json':'/report.json'),JSON.stringify(report,null,2));
- console.log('RC-02 delayed layout acknowledgement: 4 cases PASS');
+ console.log('RC-02: '+rows.length+' board cases, '+layoutFaults.length+' delayed layout cases PASS');
 }finally{await browser.close();host.close();await modules.close();}
