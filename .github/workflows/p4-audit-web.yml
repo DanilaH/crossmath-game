@@ -47,7 +47,8 @@ jobs:
           persist-credentials: false
       - name: Install Chromium and CJK fonts
         run: |
-          npx playwright install chromium
+          npx playwright install --with-deps chromium
+          sudo apt-get -o Acquire::Retries=2 update
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 install -y --no-install-recommends fonts-noto-cjk
       - uses: actions/download-artifact@v4
         with:
@@ -95,6 +96,7 @@ jobs:
           check node tools/playtest55-browser.mjs
           PT64_WEB="$candidate" check node tools/playtest64-browser.mjs
           AUDIT63_WEB="$candidate" check node tools/audit63-browser.mjs
+          AUDIT63_R_WEB="$candidate" check node tools/audit63-r-browser.mjs
           check node tools/monetization27-invariants.mjs
           exit "$status"
       - uses: actions/upload-artifact@v4
@@ -110,3 +112,4 @@ jobs:
             .test-output/playtest55/
             .test-output/playtest64/
             .test-output/audit63/
+            .test-output/audit63-r/

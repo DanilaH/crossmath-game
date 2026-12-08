@@ -56,7 +56,8 @@
         "RACE_CAPTURE=1 node tools/star-race-browser.mjs",
         "UX61_VIDEO=1 node tools/ux61-browser.mjs",
         "node tools/rc62-feel-ux-browser.mjs",
-        "node tools/league-equations-browser.mjs"
+        "node tools/league-equations-browser.mjs",
+        "node tools/audit63-r-browser.mjs"
       ],
       "history": false
     },

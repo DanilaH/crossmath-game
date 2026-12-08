@@ -7,6 +7,9 @@ if [ "${1:-}" = restore ]; then
   sha256sum -c "$digest"
   mkdir -p ../rc30-baselines
   tar -xf "$archive" -C ../rc30-baselines
+  for root in ../rc30-baselines/*; do
+    if [ -d "$root/src" ] && [ ! -e "$root/node_modules" ]; then ln -s "$PWD/node_modules" "$root/node_modules"; fi
+  done
   exit 0
 fi
 node tools/rc30-baselines.mjs --prepare
@@ -14,7 +17,7 @@ node tools/rc30-baselines.mjs --prepare
 paths=()
 for root in ../rc30-baselines/*; do
   name=$(basename "$root")
-  for item in dist artifact-web fixtures.json provenance.json; do
+  for item in dist artifact-web fixtures.json provenance.json src package.json tsconfig.json vite.config.ts docs/spec/product docs/experiments/content03; do
     if [ -e "$root/$item" ]; then paths+=("$name/$item"); fi
   done
 done

@@ -6,7 +6,7 @@ const workflow=await readFile('.github/workflows/ci.yml','utf8');
 const sorted=a=>[...a].sort();
 assert.deepEqual(sorted(Object.keys(plan.groups)),sorted(base.groups));
 const cmds=['rc-core','rc-results','rc-social','rc-layout','rc-upgrades'].flatMap(name=>plan.groups[name].commands);
-assert.deepEqual(sorted(cmds),sorted(base.expectedRC));
+assert.deepEqual(sorted(cmds),sorted([...base.expectedRC,'node tools/audit63-r-browser.mjs']));
 assert.deepEqual(plan.groups.standard.commands,base.standardBrowser);
 assert.deepEqual(plan.groups['rc-final-smoke'].commands,base.standardBrowser);
 assert.deepEqual(plan.groups['rc-final-meta'].commands,base.originalFinal.filter(x=>x!=='npm run test:browser'&&x!=='node tools/meta18-fixtures.mjs'));

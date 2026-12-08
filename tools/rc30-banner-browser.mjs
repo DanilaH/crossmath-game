@@ -19,6 +19,17 @@ function seed(p,language,theme){
  else{s.attempt.freeTrack='relax';s.attempt.freeIndex=0;s.attempt.freeAssignmentVersion=1;s.meta.freeProgress={relax:0,challenge:0};}
  return decodeSave(s);
 }
+async function swipeBoard(page,direction){
+ const port=page.locator('.board-scroll'),cdp=await page.context().newCDPSession(page);
+ try{
+   const rect=await port.boundingBox(),grid=await page.locator('#board').boundingBox();
+   const x=Math.round(rect.x+Math.max(4,Math.min(12,(grid.x-rect.x)/2)));
+   const y=Math.round(rect.y+rect.height*(direction>0?.8:.2)),end=Math.round(rect.y+rect.height*(direction>0?.2:.8));
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+   for(let i=1;i<=8;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+(end-y)*i/8}]});await page.waitForTimeout(24);}
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(250);
+ }finally{await cdp.detach();}
+}
 async function measure(page){
  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
  const data=await page.evaluate(()=>{
@@ -36,30 +47,21 @@ async function measure(page){
  });
  if(!data.fits&&data.verticalPan){
   const port=page.locator('.board-scroll'),start=await port.evaluate(n=>n.scrollTop);
-  const cdp=await page.context().newCDPSession(page);
-  const swipe=async direction=>{
-   const rect=await port.boundingBox(),grid=await page.locator('#board').boundingBox();
-   const x=Math.round(rect.x+Math.max(4,Math.min(12,(grid.x-rect.x)/2)));
-   const y=Math.round(rect.y+rect.height*(direction>0?.8:.2)),end=Math.round(rect.y+rect.height*(direction>0?.2:.8));
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-   for(let i=1;i<=8;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+(end-y)*i/8}]});await page.waitForTimeout(24);}
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(250);
-  };
   const hit=()=>page.locator('#board [data-cell]').evaluateAll(nodes=>nodes.filter(n=>{const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}).map(n=>n.dataset.cell));
-  try{
-   if(start>1)await swipe(-1);
+  {
+   if(start>1)await swipeBoard(page,-1);
    await page.waitForFunction(()=>document.querySelector('.board-scroll').scrollTop<=1);
    assert.equal(await page.locator('#board-more').isVisible(),true,'Visible pan instruction');
    const visible=new Set(await hit());
-   await swipe(1);
+   await swipeBoard(page,1);
    const moved=await port.evaluate(n=>n.scrollTop);
    assert.ok(moved>1,'Physical touch must move the board');
    for(const id of await hit())visible.add(id);
    assert.equal(visible.size,data.totalCells,'Every cell reachable in top or bottom touch position');
    data.panVerified=true;data.scrollDistance=moved;data.cellsHit=true;
-   await swipe(-1);
+   await swipeBoard(page,-1);
    await page.waitForFunction(()=>document.querySelector('.board-scroll').scrollTop<=1);
-  }finally{await cdp.detach();}
+  }
  }
  if((!data.fits&&!data.panVerified)||!data.cellsHit){await page.screenshot({path:out+'/failure.png'});await writeFile(out+'/failure.json',JSON.stringify({puzzleId:(await save(page)).attempt.puzzleId,...data},null,2));}
  assert.equal(data.font,'16px');assert.ok(data.fits||data.panVerified,'Full fit or proven vertical pan');for(const k of ['numbersFit','cellsHit','controls'])assert.ok(data[k],k+': '+JSON.stringify(data));assert.ok(data.pageWidth<=321);return data;
@@ -79,10 +81,16 @@ try{
    await page.waitForFunction(h=>innerHeight===h,height-50);const geometry=await measure(page);
    const cell=geometry.panVerified?p.cells.filter(c=>c.given===undefined).sort((a,b)=>b.y-a.y||b.x-a.x)[0]:p.cells.find(c=>c.given===undefined),i=p.tray.findIndex(v=>v===answers[p.puzzleId][cell.id]),token=`[data-token="t${i}"]`,target=`#board [data-cell="${cell.id}"]`;
    // Reach even the last tray item with the player's paging arrows, then return to the chosen tile.
-   await tap(page,`[data-token="t${p.tray.length-1}"]`);if(i!==p.tray.length-1)await tap(page,token);await tap(page,target);await page.locator('#undo:enabled').waitFor();
-   assert.equal((await save(page)).attempt.placements[cell.id],'t'+i);await tap(page,'#undo');await page.locator('#help:enabled').waitFor();
+   await tap(page,`[data-token="t${p.tray.length-1}"]`);if(i!==p.tray.length-1)await tap(page,token);
+   if(geometry.panVerified)await swipeBoard(page,1);
+   if(p.puzzleId==='cm-own-03-041'&&height===480)await page.screenshot({path:out+'/R03-'+language+'-'+theme+'-bottom.png'});
+   await tap(page,target);await page.locator('#undo:enabled').waitFor();
+   assert.equal((await save(page)).attempt.placements[cell.id],'t'+i);
+   if(p.puzzleId==='cm-own-03-041'&&height===480)await page.screenshot({path:out+'/R03-'+language+'-'+theme+'-placed.png'});
+   await tap(page,'#undo');await page.locator('#help:enabled').waitFor();
    assert.equal((await save(page)).attempt.placements[cell.id],undefined);
-   await tap(page,token);const a=await page.locator(token).boundingBox(),b=await page.locator(target).boundingBox(),from={x:a.x+a.width/2,y:a.y+a.height/2},to=await fingerForGhost(page,{x:b.x+b.width/2,y:b.y+b.height/2},from);
+   await tap(page,token);if(geometry.panVerified)await swipeBoard(page,1);
+   const a=await page.locator(token).boundingBox(),b=await page.locator(target).boundingBox(),from={x:a.x+a.width/2,y:a.y+a.height/2},to=await fingerForGhost(page,{x:b.x+b.width/2,y:b.y+b.height/2},from);
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]});
    await page.waitForTimeout(40);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:(from.x+to.x)/2,y:(from.y+to.y)/2}]});
    await page.waitForTimeout(40);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.locator('#undo:enabled').waitFor();
@@ -94,7 +102,7 @@ try{
     await page.screenshot({path:`${out}/${p.puzzleId}-${height}-${language}-${theme}.png`});await page.reload();await ready(page);await page.waitForFunction(h=>innerHeight===h,height-50);
     assert.deepEqual((await save(page)).attempt.placements,played.attempt.placements);
    }
-   rows.push({puzzleId:p.puzzleId,fullHeight:height,language,theme,geometry,tap:true,drag:true,undo:true,lastTrayItem:true,bannerHideShowRetained:true});
+   rows.push({puzzleId:p.puzzleId,fullHeight:height,language,theme,geometry,targetCell:cell.id,panBeforeBottomTap:Boolean(geometry.panVerified),tap:true,drag:true,undo:true,lastTrayItem:true,bannerHideShowRetained:true});
   }
   await context.close();console.log(`RC-02 ${height} ${language} ${theme}: 90 fields PASS`);
  }
