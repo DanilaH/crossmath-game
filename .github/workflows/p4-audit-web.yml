@@ -79,7 +79,14 @@ jobs:
       - name: P4 browser gates on the exact packaged web
         run: |
           status=0
-          check() { "$@" || status=1; }
+          check() {
+            local start=$SECONDS result=0
+            echo "::group::P4 $*"
+            "$@" || result=$?
+            echo "::endgroup::"
+            printf 'P4 %ss exit=%s %s\n' "$((SECONDS-start))" "$result" "$*"
+            if [ "$result" -ne 0 ]; then status=1; fi
+          }
           candidate=.test-output/p4-audit/web/candidate
           PT52_WEB="$candidate" PT52_BASELINE=.test-output/p4-audit/web/baseline check node tools/playtest52-browser.mjs
           PT53_WEB="$candidate" PT53_COUNT=4 PT53_IDLE=0 PT53_GATE=1 PT53_FAULTS=1 check node tools/playtest53-browser.mjs
