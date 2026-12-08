@@ -1306,6 +1306,12 @@ except (AssertionError,TimeoutError,subprocess.SubprocessError) as failure:
         report["status"] = "FAIL"
     report["interruption"]=str(failure)[:240]
     try:
+        state=adb("get-state",timeout=5).decode(errors="replace").strip()
+        report["adbStateAtFailure"]=state
+        if state!="device": report["failureDomain"]="emulator/ADB unavailable; game outcome not established"
+    except subprocess.SubprocessError:
+        report["failureDomain"]="emulator/ADB unavailable; game outcome not established"
+    try:
         snapshot("interruption")
     except subprocess.SubprocessError:
         pass

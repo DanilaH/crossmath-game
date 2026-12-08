@@ -3,6 +3,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {createServer} from 'vite';
 import {episode,save,serve,tap} from './qa/rc30-harness.mjs';
+import {reachBySwipe} from './qa/touch-scroll.mjs';
 const out='.test-output/audit63-r';
 await mkdir(out,{recursive:true});
 const web=await serve(process.env.AUDIT63_R_WEB??'dist'),browser=await chromium.launch();
@@ -53,20 +54,28 @@ try{
   const options={width,height,banner,language};
   await scene('R05-before-join',seed('r05-'+language,'league',20),options,async(p,id)=>{
    await p.locator('#league-join').waitFor();
+   await reachable(p,'#league-join');
    const time=await p.locator('#league-remaining').textContent();
    assert.match(time,language==='ru'?/42 мин/:/42 min/);
    await screenshot(p,id);
    await p.clock.setFixedTime(new Date('2026-12-06T23:59:20Z'));
    await p.waitForFunction(()=>document.querySelector('#league-remaining').textContent.includes('<1'));
    await screenshot(p,id+'-last-minute');
-   return {time,lastMinute:await p.locator('#league-remaining').textContent()};
+   const lastMinute=await p.locator('#league-remaining').textContent();
+   await p.clock.setFixedTime(new Date('2026-12-07T00:00:01Z'));
+   await p.waitForFunction(()=>!document.querySelector('#league-remaining').textContent.includes('<1'));
+   assert.match(await p.locator('#league-remaining').textContent(),language==='ru'?/6 д 23 ч/:/6d 23h/);
+   await reachable(p,'#league-join');await tap(p,'#league-join');await p.locator('#league-table').waitFor();
+   const joined=await save(p);assert.equal(joined.league.active.startDay,'2026-12-07');
+   await screenshot(p,id+'-new-week');return {time,lastMinute,newWeek:joined.league.active.startDay};
   });
-  await scene('R09-locked',seed('r09-'+language,'home'),options,async(p,id)=>{
+  await scene('R09-locked',seed('r09-'+language,'home'),{...options,record:width===320&&banner},async(p,id)=>{
+   const scroll=await reachBySwipe(p,'#home-goals');
    await tap(p,'#home-goals');await p.locator('#goals-dialog[open]').waitFor();
    const copy=await p.locator('#goals-dialog').innerText();
    assert.equal((copy.match(language==='ru'?/Задания дня/g:/Daily goals/g)||[]).length,1);
    assert.match(copy,language==='ru'?/Ещё 5 побед/:/5 wins to go/);
-   await screenshot(p,id);return {copy};
+   await screenshot(p,id);return {copy,scroll};
   });
   const active=seed('r08-'+language,'play',1);
   active.profile.campaignCursor=1;
@@ -159,26 +168,39 @@ try{
   await scene('R11-lost',lost,{...options,record:width===320&&banner},async(p,id)=>{
    const btn=p.locator('#daily-play');
    assert.equal(await btn.textContent(),language==='ru'?'К попытке':'View attempt');
-   await screenshot(p,id);await btn.scrollIntoViewIfNeeded();await tap(p,'#daily-play');
-   await p.locator('#loss:visible, #failure:visible, #daily-failure:visible, #retry:visible, #daily-retry:visible').first().waitFor({timeout:3000}).catch(()=>{});
+   await reachBySwipe(p,'#daily-play');await screenshot(p,id);await tap(p,'#daily-play');
+   await p.locator('#defeat:visible').waitFor();
    assert.equal((await save(p)).attempt.status,'out-of-lives');
    assert.equal((await save(p)).attempt.dayKey,daily);
-   await screenshot(p,id+'-attempt');
-   return {day:daily,status:'out-of-lives'};
+   assert.equal(await p.locator('#retry-daily').textContent(),language==='ru'?'Начать заново · бесплатно':'Restart · free');
+   assert.equal(await p.locator('#defeat-calendar').textContent(),language==='ru'?'В календарь':'Back to calendar');
+   await reachable(p,'#retry-daily');await reachable(p,'#defeat-calendar');await screenshot(p,id+'-attempt');
+   await tap(p,'#defeat-calendar');await p.locator('#hub[data-screen=calendar]').waitFor();
+   assert.equal((await save(p)).meta.calendarSelectedDay,daily);
+   await reachBySwipe(p,'#daily-play');await tap(p,'#daily-play');
+   await p.locator('#defeat:visible').waitFor();const prior=await save(p);
+   await tap(p,'#retry-daily');await p.locator('#board:visible').waitFor();
+   const restarted=await save(p);assert.equal(restarted.attempt.dayKey,daily);assert.equal(restarted.attempt.status,'playing');
+   assert.equal(restarted.profile.coins,prior.profile.coins);assert.deepEqual(restarted.attempt.placements,{});
+   await screenshot(p,id+'-restarted');return {day:daily,returned:true,restarted:true};
   });
   await scene('R07-replace',seed('r07-'+language,'modes',20),{...options,record:width===320&&!banner},async(p,id)=>{
-   await tap(p,'#free-open');await tap(p,'#free-tier-easy');
+   const firstScroll=await reachBySwipe(p,'#free-open');await tap(p,'#free-open');await tap(p,'#free-tier-easy');
    const current=await save(p),puzzle=getPuzzle(current.attempt.puzzleId),hole=puzzle.cells.find(c=>c.given===undefined);
    await tap(p,'[data-token="t0"]');await tap(p,'#board [data-cell="'+hole.id+'"]');
    const first=await save(p);assert.equal(first.attempt.placements[hole.id],'t0');
-   await tap(p,'#home');await tap(p,'#tab-modes');await tap(p,'#free-open');await tap(p,'#free-tier-standard');
+   await tap(p,'#home');await tap(p,'#tab-modes');const secondScroll=await reachBySwipe(p,'#free-open');await tap(p,'#free-open');await tap(p,'#free-tier-standard');
    await p.locator('#replace-dialog[open]').waitFor();
    assert.equal(await p.locator('#replace-title').textContent(),language==='ru'?'Начать новое поле?':'Start a new board?');
    assert.equal(await p.locator('#replace-description').textContent(),language==='ru'?'Текущие ходы сбросятся':'Current moves will be lost');
    const controls=[await reachable(p,'#keep-board'),await reachable(p,'#replace-board')];
    await screenshot(p,id);await tap(p,'#keep-board');
    assert.deepEqual((await save(p)).attempt.placements,first.attempt.placements);
-   return {controls,kept:true};
+   await tap(p,'#home');await tap(p,'#tab-modes');await reachBySwipe(p,'#free-open');await tap(p,'#free-open');await tap(p,'#free-tier-standard');
+   await p.locator('#replace-dialog[open]').waitFor();await tap(p,'#replace-board');
+   const replaced=await save(p);assert.notEqual(replaced.attempt.id,first.attempt.id);assert.deepEqual(replaced.attempt.placements,{});
+   assert.equal(getPuzzle(replaced.attempt.puzzleId).difficulty,'standard');
+   await screenshot(p,id+'-replaced');return {controls,kept:true,replaced:true,firstScroll,secondScroll};
   });
   const trophy=structuredClone(fixtures['trophy-result']);
   await scene('R10-trophy',trophy,{...options,now:'2026-11-30T12:00:00Z'},async(p,id)=>{
@@ -187,8 +209,32 @@ try{
    assert.match(caption,language==='ru'?/Трофей за ноябрь/:/November trophy/i);
    const labels=await p.locator('#result-rare').evaluate(n=>JSON.parse(n.dataset.labels));
    if(labels.length>1)assert.match(caption,new RegExp(String(labels.length-1)));
-   await reachable(p,'#result-awards-open',{line:false});
+   await reachable(p,'#result-awards-open',{line:false});await reachable(p,'#next',{line:false,min:48});
    await screenshot(p,id);return {caption,labels};
+  });
+  const unlocked=structuredClone(fixtures['after-5']);unlocked.meta.screen='home';
+  await scene('R09-unlocked',unlocked,{...options,now:'2026-11-23T12:00:00Z'},async(p,id)=>{
+   const scroll=await reachBySwipe(p,'#home-goals');await tap(p,'#home-goals');
+   const modal=p.locator('#goals-dialog[open]');await modal.waitFor();
+   const copy=await modal.innerText();assert.equal((copy.match(language==='ru'?/Задания дня/g:/Daily goals/g)||[]).length,1);
+   const goals=modal.locator('[data-quest]');assert.equal(await goals.count(),3);
+   for(const g of await goals.all())assert.match(await g.innerText(),/\d+\s*\/\s*\d+/);
+   await screenshot(p,id);return {goals:await goals.count(),scroll};
+  });
+  const singleTrophy=structuredClone(fixtures['trophy-result']);singleTrophy.result.badges=[];
+  await scene('R10-trophy-only',singleTrophy,{...options,now:'2026-11-30T12:00:00Z'},async(p,id)=>{
+   await p.locator('#result[data-stage=settled]').waitFor();
+   const caption=await p.locator('#result-awards-open').textContent();
+   assert.match(caption,language==='ru'?/^Трофей за ноябрь$/:/^November trophy$/i);
+   await reachable(p,'#result-awards-open',{line:false});await reachable(p,'#next',{line:false,min:48});
+   await screenshot(p,id);return {caption,fixture:'presentation-only receipt variant; no live payout claim'};
+  });
+  const won=structuredClone(fixtures['trophy-calendar']);won.meta.screen='calendar';won.meta.calendarSelectedDay='2026-11-30';delete won.meta.calendarTrophyMonth;
+  await scene('R11-won',won,{...options,now:'2026-11-30T12:00:00Z'},async(p,id)=>{
+   await p.locator('#daily-play').waitFor();assert.equal(await p.locator('#daily-play').textContent(),language==='ru'?'Открыть результат':'View result');
+   await reachBySwipe(p,'#daily-play');await screenshot(p,id);await tap(p,'#daily-play');
+   await p.locator('#result:visible,#card-dialog[open]').first().waitFor();
+   return {won:true};
   });
  }
  await writeFile(out+'/report.json',JSON.stringify({status:rows.every(r=>r.status==='PASS')&&!errors.length?'PASS':'FAIL',scope:'actual Chromium inputs, not Android SDK or physical phone',rows,errors},null,2)+'\n');

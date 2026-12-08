@@ -1,4 +1,5 @@
 import {fingerForGhost} from './qa/touch34.mjs';
+import {reachTrayToken,scrollSettled} from './qa/touch-scroll.mjs';
 import {chromium} from '@playwright/test';
 import {createServer as viteServer} from 'vite';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
@@ -27,7 +28,7 @@ async function swipeBoard(page,direction){
    const y=Math.round(rect.y+rect.height*(direction>0?.8:.2)),end=Math.round(rect.y+rect.height*(direction>0?.2:.8));
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
    for(let i=1;i<=8;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+(end-y)*i/8}]});await page.waitForTimeout(24);}
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(250);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await scrollSettled(page,'.board-scroll');
  }finally{await cdp.detach();}
 }
 async function measure(page){
@@ -89,11 +90,31 @@ try{
    if(p.puzzleId==='cm-own-03-041'&&height===480)await page.screenshot({path:out+'/R03-'+language+'-'+theme+'-placed.png'});
    await tap(page,'#undo');await page.locator('#help:enabled').waitFor();
    assert.equal((await save(page)).attempt.placements[cell.id],undefined);
-   await tap(page,token);if(geometry.panVerified)await swipeBoard(page,1);
+   await reachTrayToken(page,token);
+   if(geometry.panVerified&&await page.locator('.board-scroll').evaluate(n=>n.scrollHeight-n.clientHeight-n.scrollTop>1))await swipeBoard(page,1);
+   await scrollSettled(page,'.board-scroll');
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    const a=await page.locator(token).boundingBox(),b=await page.locator(target).boundingBox(),from={x:a.x+a.width/2,y:a.y+a.height/2},to=await fingerForGhost(page,{x:b.x+b.width/2,y:b.y+b.height/2},from);
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]});
-   await page.waitForTimeout(40);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:(from.x+to.x)/2,y:(from.y+to.y)/2}]});
-   await page.waitForTimeout(40);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.locator('#undo:enabled').waitFor();
+   const revision=(await save(page)).attempt.boardRevision;
+   const distance=Math.hypot(to.x-from.x,to.y-from.y);
+   // A raised ghost near the bottom row may already be almost at its target.
+   // Cross the real 8px drag threshold before returning to the intended center.
+   const via=distance<10?{x:from.x,y:from.y-18}:{x:(from.x+to.x)/2,y:(from.y+to.y)/2};
+   try{
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]});
+    await page.waitForTimeout(40);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[via]});
+    await page.waitForTimeout(40);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]});
+    await page.waitForFunction(id=>document.querySelector('#board .hover')?.dataset.cell===String(id),cell.id,{timeout:1500});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.waitForFunction(rev=>JSON.parse(localStorage.getItem('crossmath.save.v1')).attempt.boardRevision===rev+1,revision);
+    await page.locator('#undo:enabled').waitFor();
+   }catch(error){
+    const key=[p.puzzleId,height,language,theme].join('-');
+    await page.screenshot({path:out+'/drag-failure-'+key+'.png'});
+    const observed=await page.evaluate(()=>({events:window.rc30.events,ghost:document.querySelector('#ghost').getBoundingClientRect().toJSON(),hover:document.querySelector('#board .hover')?.dataset.cell,scrollTop:document.querySelector('.board-scroll').scrollTop}));
+    await writeFile(out+'/drag-failure-'+key+'.json',JSON.stringify({key,cell:cell.id,from,via,to,distance,geometry,observed,revision,save:await save(page),error:String(error)},null,2));
+    throw error;
+   }
    const played=await save(page);assert.equal(played.attempt.placements[cell.id],'t'+i);
    await page.waitForTimeout(350);await tap(page,'#pause');await page.waitForFunction(h=>innerHeight===h,height).catch(async e=>{await page.screenshot({path:out+'/pause-failure.png'});console.error(p.puzzleId);console.error(JSON.stringify(await page.evaluate(()=>({events:window.rc30.events,height:innerHeight,pause:document.querySelector('#pause-dialog').open,journal:window.rc30.journal(),paused:JSON.parse(localStorage.getItem('crossmath.save.v1')).attempt.userPaused})),null,2));throw e;});await tap(page,'#resume');await page.waitForFunction(h=>innerHeight===h,height-50);
    assert.deepEqual((await save(page)).attempt.placements,played.attempt.placements);assert.equal((await save(page)).profile.coins,1234);
