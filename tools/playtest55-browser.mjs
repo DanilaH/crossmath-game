@@ -150,6 +150,16 @@ try{
     await rawTap(p,'#result-league-open');await screen(p,'league');
     await rawTap(p,'#tab-profile');await screen(p,'profile');
     assert.equal((await save(p)).meta.leagueResultReturn,undefined);
+    const leagueButton=p.locator('#league-open'),hub=p.locator('#hub');
+    const initialBox=await leagueButton.boundingBox(),hubBox=await hub.boundingBox();
+    if(initialBox.y+initialBox.height>hubBox.y+hubBox.height-1){
+      const client=await ep.context.newCDPSession(p),x=Math.round(hubBox.x+hubBox.width/2),y=Math.round(hubBox.y+hubBox.height*.82),end=Math.round(hubBox.y+hubBox.height*.25);
+      await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      for(let i=1;i<=8;i++){await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+(end-y)*i/8}]});await p.waitForTimeout(24);}
+      await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(300);await client.detach();
+      assert.ok(await hub.evaluate(n=>n.scrollTop)>0,'Profile must scroll by actual touch');
+      await p.screenshot({path:out+'/profile-league-after-swipe.png'});
+    }
     await rawTap(p,'#league-open');await screen(p,'league');
     await rawTap(p,'#home',40);await screen(p,'profile');
     if(back==='cold-system'){

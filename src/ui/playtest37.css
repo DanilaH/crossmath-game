@@ -113,3 +113,6 @@ body.calm :is(.result-overlay,.result-card,.result-chip) {animation:none;transit
 .locked-calendar-action {display:block;color:var(--muted);font-size:.82em;}
 .race-entry-target {margin:0;text-align:center;font-size:1.45rem;}
 .race-rules p+p {margin-top:.35rem;}
+
+#result-rare.result-featured-trophy {min-height:44px;height:auto;}
+#result-rare.result-featured-trophy #result-awards-open {min-height:44px;height:auto;font-size:14px;}

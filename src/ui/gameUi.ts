@@ -13,7 +13,7 @@ import {difficultyLabel} from './difficultyLabel';
 import {paintAndroidDesk} from '../platform/androidWindow';
 import {ForegroundTransition} from '../platform/foregroundTransition';
 import {dateTicket,humanDate} from './dateTicket';
-import {leagueAvatar} from './leagueView';
+import {leagueAvatar,leagueTimeLeft} from './leagueView';
 import {toolIcon} from './toolIcon';
 import {leagueEnabled,leaguePeriod} from '../meta/league';
 import { AdsController } from '../platform/ads';
@@ -245,6 +245,7 @@ export class GameUi {
     $('restart').onclick=()=>{
       $('restart-confirm').hidden=false;
       $('pause-dialog').dataset.confirming='restart';
+      $('pause-title').textContent=session.state.attempt.mode==='endless'?this.t('Начать новый забег?','Start a new run?'):this.t('Начать заново?','Restart?');
       $('pause-dialog').scrollTop=0;
       navigationFocus($('restart-no'));
     };$('restart-no').onclick=()=>this.cancelRestart();
@@ -482,27 +483,24 @@ export class GameUi {
   private requestReplacement(operation: OpenOperation, mode: Mode, triggerId: string, kind:'replace'|'park'|'new'='replace',resume?:()=>void,raceSource=this.takeRaceBoardChoice()): void {
     this.replacement = {operation, triggerId, recovery:false, restoreModes:this.meta.suspendChoice(),resume,raceSource};
     const score=this.session.state.career.run?.score ?? 0;
-    const copy = resume?[this.t('Начать новую игру?','Start a new game?'),this.t('Текущая партия будет заменена.','This will replace your current board.')] : kind==='park' ? [
+    const copy = kind==='park' ? [
       this.t('Открыть другую игру?','Open another game?'),
       this.t('Текущая партия останется в сохранении.','Your current board will stay saved.'),
     ] : mode==='endless' && kind==='new' ? [
       this.t('Начать новый забег?','Start a new run?'),
       this.t(`Текущий забег завершится. В рекорд пойдёт ${quantity(this.language,score,'point')}.`,
         `Your current run will end. Its ${quantity(this.language,score,'point')} will count toward the record.`),
-    ] : mode==='free' ? [
-      this.t('Начать другую свободную игру?', 'Start another Free Play board?'),
-      this.t('Текущая расстановка в свободной игре будет потеряна.', 'Your current Free Play board will be reset.'),
     ] : [
-      this.t('Начать другое поле?', 'Start another board?'),
-      this.t('Числа в незаконченной партии вернутся в лоток.', 'The numbers on your unfinished board will return to the tray.'),
+      this.t('Начать новое поле?', 'Start a new board?'),
+      this.t('Текущие ходы сбросятся', 'Current moves will be lost'),
     ];
     $('replace-title').textContent = copy[0]!;
     $('replace-description').textContent = copy[1]!;
     $('replace-error').hidden = $('replace-reload').hidden = true;
-    $('keep-board').textContent=resume?this.t('Продолжить','Continue'):this.t('Оставить партию','Keep this board');
-    $('replace-board').textContent = resume?this.t('Новая игра','New game'):kind==='park' ? this.t('Открыть','Open')
+    $('keep-board').textContent=this.t('Оставить','Keep');
+    $('replace-board').textContent = kind==='park' ? this.t('Открыть','Open')
       : mode==='endless' && kind==='new' ? this.t('Начать забег','Start run')
-      : this.t('Заменить партию', 'Replace this board');
+      : this.t('Заменить', 'Replace');
     this.blocker('replace', true);
     $<HTMLDialogElement>('replace-dialog').showModal();
     requestAnimationFrame(() => navigationFocus($('keep-board')));
@@ -615,16 +613,12 @@ export class GameUi {
   private reduced():boolean{return this.session.state.settings.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;}
   private renderTime():void {
     const remaining=document.getElementById('league-remaining'),league=this.session.state.league;
-    if(remaining&&league?.active){
-      const left=Math.max(0,league.active.endAt-Math.max(Date.now(),league.lastSeenAt));
-      const days=Math.floor(left/86_400_000),hours=Math.floor(left%86_400_000/3_600_000);
-      text(remaining,this.t(`До итога: ${days} д ${hours} ч`,`Ends in ${days}d ${hours}h`));
-    }
     const nextWeek=document.getElementById('league-next-week-remaining');
-    if(nextWeek){
-      const now=Date.now(),period=leaguePeriod(new Date(now).toISOString(),this.session.state.profile.timeZone);
-      const left=Math.max(0,period.endAt-now),days=Math.floor(left/86_400_000),hours=Math.floor(left%86_400_000/3_600_000);
-      text(nextWeek,this.t(`До новой недели: ${days} д ${hours} ч`,`New week in ${days}d ${hours}h`));
+    if(remaining||nextWeek){
+      const now=Math.max(Date.now(),league?.lastSeenAt??0);
+      const period=leaguePeriod(new Date(now).toISOString(),this.session.state.profile.timeZone);
+      if(remaining)text(remaining,leagueTimeLeft((league?.active?.endAt??period.endAt)-now,this.language));
+      if(nextWeek)text(nextWeek,leagueTimeLeft(period.endAt-now,this.language,true));
     }
     const a=this.session.state.attempt,node=$('play-time');
     const hidden=!this.session.state.settings.timerVisible||a.mode==='daily'||a.mode==='endless';
@@ -782,6 +776,7 @@ export class GameUi {
   private cancelRestart():void {
     $('restart-confirm').hidden=true;
     delete $('pause-dialog').dataset.confirming;
+    $('pause-title').textContent=this.t('Пауза','Pause');
     $('restart').focus();
   }
 
@@ -1177,7 +1172,7 @@ export class GameUi {
       else tab.removeAttribute('aria-current');
     }
     const pauseLabel = playing ? this.t('Пауза', 'Pause') : this.t('Настройки', 'Settings');
-    $('pause-title').textContent = pauseLabel;
+    $('pause-title').textContent = $('pause-dialog').dataset.confirming==='restart'?(a.mode==='endless'?this.t('Начать новый забег?','Start a new run?'):this.t('Начать заново?','Restart?')):pauseLabel;
     $('resume').textContent = playing ? this.t('Продолжить', 'Continue') : this.t('Готово', 'Done');
     $('pause-label').textContent = pauseLabel;
     $('pause').setAttribute('aria-label', pauseLabel);
@@ -1311,7 +1306,7 @@ export class GameUi {
     if(this.reduced())this.scoreReadout.finish();
     this.feedback.sync();this.repaint();
     if(playing)this.playNewField(a.id);
-    $('restart').textContent=a.mode==='endless'?this.t("Новый забег", "New run"):this.t("Начать заново", "Restart");$('restart-warning').textContent=a.mode==='endless'?this.t("Завершить текущий забег и начать новый? Текущий итог будет сохранён в соответствующих рекордах.", "End this run and start a new one? Your current result will count toward your record."):this.t("Начать это поле заново? Поставленные числа вернутся в лоток.", "Restart this board? The placed numbers will go back to the tray.");$('end-run').hidden=a.mode!=='endless'||run?.status==='ended'||s.meta.screen!=='play';$<HTMLButtonElement>('end-run').disabled=this.busy||this.saveFailed;
+    $('restart').textContent=a.mode==='endless'?this.t("Новый забег", "New run"):this.t("Начать заново", "Restart");$('restart-warning').textContent=a.mode==='endless'?this.t("Завершить текущий забег и начать новый? Текущий итог будет сохранён в соответствующих рекордах.", "End this run and start a new one? Your current result will count toward your record."):this.t("Текущие ходы сбросятся", "Current moves will be lost");$('end-run').hidden=a.mode!=='endless'||run?.status==='ended'||s.meta.screen!=='play';$<HTMLButtonElement>('end-run').disabled=this.busy||this.saveFailed;
     $('mode-rules').textContent=a.mode==='endless'?this.t("Три жизни на весь забег. До кнопки «Проверить» оценка скрыта. Неверная изменённая полная раскладка снимает одну жизнь. Помощь переводит весь забег в отдельный рекорд.", "Three lives for the entire run. Select Check to submit a full board. A different incorrect layout costs a life. Using help counts toward the assisted record."):a.mode==='daily'?this.t("Три жизни на попытку. Новая ошибка снимает максимум одну жизнь за ход. Отмена, возврат и помощь жизнь не снимают. Повтор бесплатный.", "Three lives per attempt. A new error costs at most one life per move. Undo, returning numbers and help cost no lives. Retrying is free."):this.t("Числа сохранены. Ошибки не ограничены, правильные строки можно менять. Коснитесь числа и клетки в любом порядке или перетащите фишку.", "Your board is saved. There is no penalty for mistakes, and correct equations remain editable. Tap a number and a cell in either order, or drag a piece.");
     this.race?.render(playing&&a.status==='playing',playing&&!this.blocked&&this.ready&&!document.hidden&&!this.saveFailed);
     // Measure after lives, labels, dialogs and native banner acknowledgement have settled.

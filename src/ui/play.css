@@ -1008,3 +1008,7 @@ html[data-host="browser"] #help-dialog { margin-bottom: calc(8px + env(safe-area
   }
   #play-screen.is-solving #tray-nav { grid-auto-flow: column; }
 }
+
+#pause-dialog[data-confirming='restart'] > :not(#pause-title):not(#restart-confirm) {display:none!important;}
+#restart-confirm .buttons {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:6px;}
+#restart-confirm .buttons button {min-height:48px;white-space:nowrap;font-size:14px;padding-inline:6px;}

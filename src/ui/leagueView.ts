@@ -9,6 +9,12 @@ import portraits from './league-art/league-portraits.webp';
 import {menuIcon} from './icons';
 
 const previousPlaces=new Map<string,{rank:number;reported:number}>();
+export function leagueTimeLeft(ms:number,language:Save['settings']['language'],next=false):string {
+ const left=Math.max(0,ms),en=language==='en';
+ const days=Math.floor(left/86_400_000),hours=Math.floor(left%86_400_000/3_600_000),mins=Math.floor(left/60_000);
+ const time=days?`${days}${en?'d':' д'} ${hours}${en?'h':' ч'}`:hours?`${hours}${en?'h':' ч'} ${Math.floor(left%3_600_000/60_000)}${en?'m':' мин'}`:mins?`${mins}${en?' min':' мин'}`:en?'<1 min':'<1 мин';
+ return (next?(en?'New week: ':'Новая неделя: '):(en?'Ends in: ':'До конца: '))+time;
+}
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n;};
 export function leagueAvatar(id:string,portrait=0):HTMLElement{
  const avatar=el('span','league-avatar');avatar.setAttribute('aria-hidden','true');
@@ -30,7 +36,7 @@ export function leagueEntry(save:Save,open:()=>void,disabled:boolean,surface:'ho
  const copy=el('span','quick-copy');copy.append(el('strong','',en?'League':'Лига'),el('span','quick-status',save.leagueQuarantine?(en?'Temporarily unavailable':'Временно недоступна'):self?(en?`${self.place} place · ${self.points} points`:`${self.place} место · ${self.points} очк.`):(en?'Weekly standings':'Недельная таблица')));
  button.append(surface==='profile'?menuIcon('rank'):leagueAvatar('self',save.settings.avatarIndex??0),copy,el('span','quick-arrow','›'));button.onclick=open;return button;
 }
-export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date().toISOString()):HTMLElement{
+export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date().toISOString(),newVisit=false):HTMLElement{
  const en=save.settings.language==='en',t=(ru:string,eng:string)=>en?eng:ru,root=el('section','league-page');
  const state=save.league,week=state?.active,last=state?.history.at(-1);
  const current=leaguePeriod(now,save.profile.timeZone);
@@ -69,19 +75,20 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
  }
  if(week&&state){
   const rows=leagueRows(week,state.lastSeenAt),self=rows.find(r=>r.id==='self')!,left=Math.max(0,week.endAt-Math.max(Date.parse(now),state.lastSeenAt));
-  const days=Math.floor(left/86_400_000),hours=Math.floor(left%86_400_000/3_600_000),status=el('section','league-status');
+  const status=el('section','league-status');
   const place=el('span','league-standing');place.append(el('b','',String(self.place)),el('span','',t('место','place')));
   const score=el('span','league-total');score.append(el('b','',String(self.points)),el('span','',t(quantity('ru',self.points,'point').split(' ').slice(1).join(' '),'points')));
-  status.append(place,score,Object.assign(el('span','league-countdown',t(`Итог через ${days} д ${hours} ч`,`Ends in ${days}d ${hours}h`)),{id:'league-remaining'}));
+  status.append(place,score,Object.assign(el('span','league-countdown',leagueTimeLeft(left,save.settings.language)),{id:'league-remaining'}));
   root.append(status);
   if(byEquation){
    const joined=leagueRows(week,week.joinedAt).find(row=>row.id!=='self')!;
    const late=week.joinedAt-week.startAt>=86_400_000;
    if(late)root.append(el('p','league-observation',t(`Вступление ${date(leaguePeriodDay(new Date(week.joinedAt).toISOString(),save.profile.timeZone))} · у лидера было ${joined.points} очк.`,
     `Joined ${date(leaguePeriodDay(new Date(week.joinedAt).toISOString(),save.profile.timeZone))} · leader had ${joined.points} points`)));
-   const prior=previousPlaces.get(week.id);
-   const moved=prior&&prior.rank!==self.place?prior.rank-self.place:prior?.reported??0;
-   previousPlaces.set(week.id,{rank:self.place,reported:moved});
+   const placeKey=save.profile.id+':'+week.id;
+   const prior=previousPlaces.get(placeKey);
+   const moved=prior&&prior.rank!==self.place?prior.rank-self.place:newVisit?0:prior?.reported??0;
+   previousPlaces.set(placeKey,{rank:self.place,reported:moved});
    const nearby=leagueNearestRival(rows,self);
    if(moved>0)root.append(el('p','league-observation',t(`Обгон · ${self.place+moved} → ${self.place}-е место`,`Up ${moved} · now in place ${self.place}`)));
    else if(nearby){
@@ -98,9 +105,13 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
    const period=leaguePeriod(now,save.profile.timeZone),roster=leagueRoster(`${save.profile.id}:${period.startDay}:${policy.version}`,leagueAliasVersion),faces=el('div','league-roster');
    for(const [i,identity] of roster.entries()){const face=leagueAvatar('bot-'+i,identity.avatar);face.title=identity.name[en?1:0];faces.append(face);}invite.append(faces);root.append(invite);
   }
-  if(!last||last.startDay!==current.startDay)root.append(button(last?t('В новую неделю','Join the new week'):t('Участвовать','Join the league')));
-  else {const left=Math.max(0,current.endAt-Date.parse(now)),days=Math.floor(left/86_400_000),hours=Math.floor(left%86_400_000/3_600_000);
-    const next=el('p','league-countdown',t(`До новой недели: ${days} д ${hours} ч`,`New week in ${days}d ${hours}h`));next.id='league-next-week-remaining';root.append(next);}
+  const left=Math.max(0,current.endAt-Math.max(Date.parse(now),state?.lastSeenAt??0));
+  if(!last||last.startDay!==current.startDay){
+    const remaining=el('p','league-countdown',leagueTimeLeft(left,save.settings.language));remaining.id='league-remaining';
+    root.append(remaining,button(last?t('В новую неделю','Join the new week'):t('Участвовать','Join the league')));
+  }else{
+    const next=el('p','league-countdown',leagueTimeLeft(left,save.settings.language,true));next.id='league-next-week-remaining';root.append(next);
+  }
   if(last)root.append(table(last.rows,last.id));
  }
  if(product.candidate){

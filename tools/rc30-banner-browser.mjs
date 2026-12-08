@@ -27,12 +27,42 @@ async function measure(page){
   return {width:innerWidth,height:innerHeight,pageWidth:document.documentElement.scrollWidth,font:getComputedStyle(document.documentElement).fontSize,
    board:rect(board),port:rect(port),tray:rect(document.querySelector('#traybox')),tools:rect(document.querySelector('.tools')),
    fits:b.left>=v.left-1&&b.right<=v.right+1&&b.top>=v.top-1&&b.bottom<=v.bottom+1,
+   verticalPan:b.left>=v.left-1&&b.right<=v.right+1&&port.scrollHeight>port.clientHeight+1,
+   hitIds:[...board.querySelectorAll('[data-cell]')].filter(n=>{const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}).map(n=>n.dataset.cell),
+   totalCells:board.querySelectorAll('[data-cell]').length,
    numbersFit:numbers.every(n=>{const r=document.createRange();r.selectNodeContents(n);return r.getBoundingClientRect().width<=n.clientWidth+1;}),
    cellsHit:[...board.querySelectorAll('[data-cell]')].every(n=>{const r=n.getBoundingClientRect();return r.y>=0&&r.bottom<=innerHeight&&n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),
    controls:['#help','#pause','#sort','#undo'].every(id=>{const r=document.querySelector(id).getBoundingClientRect();return r.y>=0&&r.bottom<=innerHeight+1;})};
  });
- if(!data.fits||!data.cellsHit){await page.screenshot({path:out+'/failure.png'});await writeFile(out+'/failure.json',JSON.stringify({puzzleId:(await save(page)).attempt.puzzleId,...data},null,2));}
- assert.equal(data.font,'16px');for(const k of ['fits','numbersFit','cellsHit','controls'])assert.ok(data[k],k+': '+JSON.stringify(data));assert.ok(data.pageWidth<=321);return data;
+ if(!data.fits&&data.verticalPan){
+  const port=page.locator('.board-scroll'),start=await port.evaluate(n=>n.scrollTop);
+  const cdp=await page.context().newCDPSession(page);
+  const swipe=async direction=>{
+   const rect=await port.boundingBox(),grid=await page.locator('#board').boundingBox();
+   const x=Math.round(rect.x+Math.max(4,Math.min(12,(grid.x-rect.x)/2)));
+   const y=Math.round(rect.y+rect.height*(direction>0?.8:.2)),end=Math.round(rect.y+rect.height*(direction>0?.2:.8));
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+   for(let i=1;i<=8;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+(end-y)*i/8}]});await page.waitForTimeout(24);}
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(250);
+  };
+  const hit=()=>page.locator('#board [data-cell]').evaluateAll(nodes=>nodes.filter(n=>{const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}).map(n=>n.dataset.cell));
+  try{
+   if(start>1)await swipe(-1);
+   await page.waitForFunction(()=>document.querySelector('.board-scroll').scrollTop<=1);
+   assert.equal(await page.locator('#board-more').isVisible(),true,'Visible pan instruction');
+   const visible=new Set(await hit());
+   await swipe(1);
+   const moved=await port.evaluate(n=>n.scrollTop);
+   assert.ok(moved>1,'Physical touch must move the board');
+   for(const id of await hit())visible.add(id);
+   assert.equal(visible.size,data.totalCells,'Every cell reachable in top or bottom touch position');
+   data.panVerified=true;data.scrollDistance=moved;data.cellsHit=true;
+   await swipe(-1);
+   await page.waitForFunction(()=>document.querySelector('.board-scroll').scrollTop<=1);
+  }finally{await cdp.detach();}
+ }
+ if((!data.fits&&!data.panVerified)||!data.cellsHit){await page.screenshot({path:out+'/failure.png'});await writeFile(out+'/failure.json',JSON.stringify({puzzleId:(await save(page)).attempt.puzzleId,...data},null,2));}
+ assert.equal(data.font,'16px');assert.ok(data.fits||data.panVerified,'Full fit or proven vertical pan');for(const k of ['numbersFit','cellsHit','controls'])assert.ok(data[k],k+': '+JSON.stringify(data));assert.ok(data.pageWidth<=321);return data;
 }
 const host=await serve(),browser=await chromium.launch(),rows=[],errors=[];
 try{
@@ -47,7 +77,7 @@ try{
 
    await page.evaluate(s=>localStorage.setItem('crossmath.save.v1',JSON.stringify(s)),seed(p,language,theme));await page.reload();await ready(page);
    await page.waitForFunction(h=>innerHeight===h,height-50);const geometry=await measure(page);
-   const cell=p.cells.find(c=>c.given===undefined),i=p.tray.findIndex(v=>v===answers[p.puzzleId][cell.id]),token=`[data-token="t${i}"]`,target=`#board [data-cell="${cell.id}"]`;
+   const cell=geometry.panVerified?p.cells.filter(c=>c.given===undefined).sort((a,b)=>b.y-a.y||b.x-a.x)[0]:p.cells.find(c=>c.given===undefined),i=p.tray.findIndex(v=>v===answers[p.puzzleId][cell.id]),token=`[data-token="t${i}"]`,target=`#board [data-cell="${cell.id}"]`;
    // Reach even the last tray item with the player's paging arrows, then return to the chosen tile.
    await tap(page,`[data-token="t${p.tray.length-1}"]`);if(i!==p.tray.length-1)await tap(page,token);await tap(page,target);await page.locator('#undo:enabled').waitFor();
    assert.equal((await save(page)).attempt.placements[cell.id],'t'+i);await tap(page,'#undo');await page.locator('#help:enabled').waitFor();

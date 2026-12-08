@@ -273,6 +273,7 @@ export class MetaView {
     if(this.goalsDialog.open)this.renderGoals(save);
     this.reduced=save.settings.reducedMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
     const screen = save.meta.screen;
+    const enteringLeague=screen==='league'&&this.previousScreen!=='league';
     this.disabled = disabled;
     if(this.previousScreen&&this.previousScreen!=='play') {
       this.openPanels.set(this.previousScreen,new Set([...this.root.querySelectorAll('details[id][open]')].map(panel=>panel.id)));
@@ -300,7 +301,7 @@ export class MetaView {
     else if (screen === 'modes') this.modes(save);
     else if (screen === 'profile') this.profile(save);
     else if (screen === 'league') {
-      if(leagueEnabled)this.root.append(leagueView(save,this.actions.joinLeague,disabled));
+      if(leagueEnabled)this.root.append(leagueView(save,this.actions.joinLeague,disabled,new Date().toISOString(),enteringLeague));
       else {this.heading(this.t('Экспериментальная лига','Experimental league'),this.t('Доступна в сборке для плейтеста','Available in the playtest build'));}
     }
     else this.album(save);
@@ -687,6 +688,10 @@ export class MetaView {
     route.append(details);
   }
   private readonly goalsDialog=document.getElementById('goals-dialog') as HTMLDialogElement;
+  private goalsUnlockText(save:Save):string {
+    const left=Math.max(0,5-save.profile.solvedIds.length);
+    return this.t(`Ещё ${quantity('ru',left,'shortWin')}`,`${quantity('en',left,'shortWin')} to go`);
+  }
   private goalsOrigin='home-goals';
   private goalsEntry(save:Save,id:string):HTMLButtonElement {
     const set=save.meta.quests,paid=set?.slots.filter(slot=>slot.paid).length??0;
@@ -694,7 +699,7 @@ export class MetaView {
     row.setAttribute('aria-haspopup','dialog');row.setAttribute('aria-controls','goals-dialog');row.classList.toggle('locked-entry',!set&&save.profile.solvedIds.length<5);
     const copy=el('span','goals-copy');copy.append(el('strong','',this.t('Задания дня','Daily goals')));
     copy.append(el('small','',set?(paid===set.slots.length?this.t('Выполнено','Complete'):''):
-      save.profile.solvedIds.length<5?this.unlockText(5):this.t('Продолжайте маршрут','Continue the campaign')));
+      save.profile.solvedIds.length<5?this.goalsUnlockText(save):this.t('Продолжайте маршрут','Continue the campaign')));
     row.append(menuIcon('calendar'),copy);
     if(set){const progress=el('span','goal-segments');progress.setAttribute('aria-hidden','true');for(const slot of set.slots)progress.append(el('i',slot.paid?'paid':''));row.append(el('strong','',`${paid}/${set.slots.length}`),progress);}
     else {const locked=save.profile.solvedIds.length<5,mark=locked?toolIcon('lock'):el('span','','—');mark.setAttribute('aria-hidden','true');row.append(mark);}
@@ -731,8 +736,8 @@ export class MetaView {
       const count=el('span','quest-summary-count',`${paid}/${set.slots.length}`);count.setAttribute('aria-label',this.t(`Выполнено ${paid} из ${set.slots.length}`,`${paid} of ${set.slots.length} completed`));
       summary.append(copy,count);
     }else summary.append(copy);
-    panel.append(summary);
-    if(!set){panel.append(el('p','muted',save.profile.solvedIds.length<5?this.unlockText(5):this.t("Сегодня можно продолжить маршрут.", "You can continue the campaign today.")));destination.append(panel);return;}
+    if(destination!==document.getElementById('goals-body'))panel.append(summary);
+    if(!set){panel.append(el('p','muted',save.profile.solvedIds.length<5?this.goalsUnlockText(save):this.t("Сегодня можно продолжить маршрут.", "You can continue the campaign today.")));destination.append(panel);return;}
     for (const [i,slot] of set.slots.entries()) {
       if (!endlessEnabled && !slot.paid && slot.goalId==='endless') continue;
       const goal = goals.get(slot.goalId)!;
@@ -770,7 +775,7 @@ export class MetaView {
     const title=(day===save.meta.effectiveDay?this.t('Сегодня, ','Today, '):'')+this.shortDate(day);
     const action=current?.status==='playing' ? this.t('Продолжить','Continue')
       : archived||current?.status==='won' ? this.t('Открыть результат','View result')
-      : current?.status==='out-of-lives' ? this.t('Открыть итог','View attempt') : this.t('Играть','Play');
+      : current?.status==='out-of-lives' ? this.t('К попытке','View attempt') : this.t('Играть','Play');
     const lifeCount=current?.lives ?? config.dailyLives;
     const caption=locked ? dailyName(this.language)
       : current?.status==='playing'&&lifeCount>0 ? this.remainingLives(lifeCount)
@@ -1407,7 +1412,7 @@ export class MetaView {
     trophy.hidden=!r.dailyTrophyMonth;
     trophy.replaceChildren();
     if(r.dailyTrophyMonth){
-      const label=this.t(`Трофей · ${this.monthName(r.dailyTrophyMonth,true)}`,`Trophy · ${this.monthName(r.dailyTrophyMonth)}`);
+      const label=this.t(`Трофей за ${this.monthName(r.dailyTrophyMonth)}`,`${this.monthName(r.dailyTrophyMonth)} trophy`);
       trophy.append(this.monthSeal(r.dailyTrophyMonth),el('span','',label));
       labels.push(label);
     }
@@ -1468,9 +1473,10 @@ export class MetaView {
     }
     discoveries.hidden=!discoveries.childElementCount;
 
-    if(featured&&!panel.hidden)labels.push(this.t('Календарь и задания','Calendar and goals'));
+    const otherRewards=trophyPrimary?Math.max(0,labels.length-1):labels.length;
+    if(featured&&!panel.hidden&&!labels.length)labels.push(this.t('Календарь и задания','Calendar and goals'));
     const single=labels.length===1&&!featured?direct[0]:undefined;
-    const caption=trophyPrimary?labels[0]!:labels.length<=1?labels[0]??'':this.t(`Новые награды · ${labels.length}`,`New rewards · ${labels.length}`);
+    const caption=trophyPrimary?labels[0]!+(otherRewards?this.t(` · ещё ${otherRewards}`,` · +${otherRewards}`):''):labels.length<=1?labels[0]??'':this.t(`Новые награды · ${labels.length}`,`New rewards · ${labels.length}`);
     slot.hidden=!labels.length;
     slot.dataset.labels=JSON.stringify(labels);
     summary.dataset.caption=caption;

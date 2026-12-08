@@ -10,6 +10,7 @@ import {hudNumber} from './hudVisual';
 import {leagueAvatar} from './leagueView';
 import {localize} from './locale';
 import {navigationFocus} from './navigationFocus';
+import {menuIcon} from './icons';
 
 const node=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const element=<K extends keyof HTMLElementTagNameMap>(tag:K,classes='',text=''):HTMLElementTagNameMap[K]=>{
@@ -139,6 +140,7 @@ export class StarRaceView {
   close(force=false):boolean {
     if(!this.dialog.open)return this.closeFinish();
     if(!force&&this.actions.busy())return true;
+    if(!force&&this.mode==='forfeit'){this.mode='details';this.drawDialog();navigationFocus(node('race-forfeit'));return true;}
     this.clearTimers();
     this.dialog.close();
     this.actions.block(false);
@@ -194,6 +196,9 @@ export class StarRaceView {
     const focused=document.activeElement?.id;
     const rulesOpen=this.content.querySelector<HTMLDetailsElement>('#race-rules')?.open??false;
     const body=document.createDocumentFragment();
+    const confirming=this.mode==='forfeit'&&Boolean(active);
+    node('race-dialog-title').textContent=confirming?this.t('Выйти из гонки?','Leave the race?'):this.t('Гонка звёзд','Star Race');
+    node('race-close').hidden=confirming;
     const computed=()=>raceAdmission(save);
     const surrender=()=>{
       this.mode='forfeit';
@@ -218,17 +223,31 @@ export class StarRaceView {
       });
       body.append(slots);
       if(this.match){
-        const start=this.button(this.t('Начать гонку','Start race'),'race-start',()=>{
-          if(this.match&&!document.hidden&&computed()==='ready')this.actions.start(this.match,this.source);
+        const fee=racePrice(save);
+        const start=this.button(this.t('Старт','Start'),'race-start',()=>{
+          if(this.match&&!document.hidden&&raceAdmission(this.save)==='ready')this.actions.start(this.match,this.source);
         },true);
-        start.disabled||=this.revealed!==3;
-        if(this.revealed!==3)start.style.visibility='hidden';
+        if(fee){start.append(document.createTextNode(' · '+fee),menuIcon('coin'));start.setAttribute('aria-label',this.t(`Старт · ${fee} монет`,`Start · ${fee} coins`));}
+        start.disabled||=this.revealed!==3||computed()!=='ready';
+        start.style.visibility=this.revealed!==3?'hidden':'visible';
+        // Keep the same start hitbox as opponent slots update.
+        const previous=this.content.querySelector<HTMLButtonElement>('#race-start');
+        if(previous){
+          const roster=this.content.querySelector('.race-match');
+          roster?.replaceChildren(...slots.childNodes);
+          if(previous.getAttribute('aria-label')!==start.getAttribute('aria-label')||previous.textContent!==start.textContent){
+            previous.replaceChildren(...start.childNodes);
+            if(fee)previous.setAttribute('aria-label',start.getAttribute('aria-label')!);else previous.removeAttribute('aria-label');
+          }
+          previous.disabled=start.disabled;previous.style.visibility=start.style.visibility;
+          return;
+        }
         body.append(start);
       }
     } else if(this.mode==='forfeit'&&active){
-      body.append(element('p','',this.t('Выйти из гонки? Взнос сгорит. Ваше поле сохранится.','Leave the race? Your entry fee will be lost. Your board will be saved.')));
-      body.append(this.button(this.t('Остаться','Keep racing'),'race-keep',()=>{this.mode='details';this.drawDialog();},true),
-        this.button(this.t('Выйти из гонки','Leave race'),'race-abandon',this.actions.forfeit));
+      if((state?.entry?.fee??0)>0)body.append(element('p','',this.t('Взнос не вернётся','Entry fee won’t be refunded')));
+      body.append(this.button(this.t('Остаться','Stay'),'race-keep',()=>{this.mode='details';this.drawDialog();},true),
+        this.button(this.t('Выйти','Leave'),'race-abandon',this.actions.forfeit));
     } else if(this.mode==='details'&&scores&&(active||result)){
       const roster=active?.opponents??result!.opponents;
       body.append(element('p','race-detail-info',active?this.t('До 30 звёзд · соперники продолжают игру без вас','First to 30 · opponents keep playing while you’re away')

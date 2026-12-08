@@ -57,6 +57,7 @@ const nouns = {
   credit: { ru: ['кредит', 'кредита', 'кредитов'], en: ['credit', 'credits'] },
   point: { ru: ['очко', 'очка', 'очков'], en: ['point', 'points'] },
   win: {ru:['разная победа','разные победы','разных побед'],en:['unique win','unique wins']},
+  shortWin: {ru:['победа','победы','побед'],en:['win','wins']},
 };
 const russianPlural = new Intl.PluralRules('ru');
 

@@ -45,7 +45,7 @@
   <section class="boardpad" aria-label="Арифметическое поле" data-en-label="Puzzle board">
     <div id="game-root" aria-hidden="true"></div>
     <div class="board-scroll"><div class="board" id="board" role="group" aria-label="Пересекающиеся равенства" data-en-label="Intersecting equations"></div></div>
-    <span class="board-more" id="board-more" data-en="More rows below ↓" hidden>Ещё ряды ниже ↓</span>
+    <span class="board-more" id="board-more" data-en="Swipe up for more ↑" hidden>Сдвиньте поле ↑</span>
   </section>
   <div class="note" id="board-note"><span id="league-move-points" role="status" hidden></span><span id="note" role="status" aria-live="polite" aria-atomic="true"></span><button id="hint-why" type="button" aria-controls="hint-proof" aria-expanded="false" data-en="Why?" hidden>Почему?</button><p id="hint-proof" hidden></p></div>
   <section class="traybox" id="traybox" aria-label="Лоток чисел" data-en-label="Number tray"><div class="tray" id="tray"></div>
@@ -136,8 +136,8 @@
   </details>
   <button class="control" id="restart" type="button">Начать заново</button>
   <section id="restart-confirm" hidden>
-    <p id="restart-warning">Начать это поле заново? Поставленные числа вернутся в лоток.</p>
-    <div class="buttons"><button id="restart-no" type="button" data-en="Keep this board">Оставить партию</button><button id="restart-yes" type="button" data-en="Restart">Начать заново</button></div>
+    <p id="restart-warning">Текущие ходы сбросятся</p>
+    <div class="buttons"><button id="restart-no" type="button" data-en="Keep">Оставить</button><button id="restart-yes" type="button" data-en="Restart">Начать заново</button></div>
   </section>
 </dialog>
 <dialog id="end-run-dialog" aria-labelledby="end-run-title">

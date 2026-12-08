@@ -209,7 +209,8 @@ def inspect_save(*, stopped=False):
     result = {"hash": metric("saveHash", "[0-9a-f]{64}"),
               **{name: int(metric(name, r"\d+")) for name in ("credits","boardRevision","placements","history")}}
     if scenario=="rc62-upgrade":
-        result.update(pinnedHash=metric("pinnedHash", "[0-9a-f]{64}"), campaignCursor=int(metric("campaignCursor", r"\d+")))
+        result.update(pinnedHash=metric("pinnedHash", "[0-9a-f]{64}"), campaignCursor=int(metric("campaignCursor", r"\d+")),
+                      puzzleId=metric("puzzleId",r"[^\r\n]+"),nextCampaignPuzzleId=metric("nextCampaignPuzzleId",r"[^\r\n]+"))
     if scenario in {"ux61-win-ad","rc62-upgrade"}:
         result.update(coins=int(metric("coins", r"\d+")), attemptId=metric("attemptId", r"[^\r\n]+"),
                       resultId=metric("resultId", r"[^\r\n]+"))
@@ -228,15 +229,17 @@ def launch_game():
     shell("am", "start", "-W", "-n", activity, "--ez", "crossmath_banner_qa", "true", timeout=30)
 
 
-def place_on_board(level):
+def place_on_board(level, puzzle_id=None):
     route=json.loads(Path("src/content/campaign47.json").read_text())["route"]
-    for bank in ("content_v09","content_v2"):
-        root=Path("docs/spec/product")/bank
-        puzzle=next((p for p in json.loads((root/"boards.json").read_text()) if p["puzzleId"]==route[level-1]),None)
+    puzzle_id=puzzle_id or route[level-1]
+    banks=[(Path("docs/spec/product")/bank/"boards.json",Path("docs/spec/product")/bank/"author_solutions.json") for bank in ("content_v09","content_v2")]
+    banks.append((Path("src/content/expansionBoards.json"),Path("src/content/expansionAnswers.json")))
+    for board_path,answer_path in banks:
+        puzzle=next((p for p in json.loads(board_path.read_text()) if p["puzzleId"]==puzzle_id),None)
         if puzzle is not None: break
     assert puzzle is not None, "Missing campaign board fixture"
     cell=next(c for c in puzzle["cells"] if "given" not in c)
-    answer=json.loads((root/"author_solutions.json").read_text())[puzzle["puzzleId"]]["answer"][cell["id"]]
+    answer=json.loads(answer_path.read_text())[puzzle["puzzleId"]]["answer"][cell["id"]]
     token=puzzle["tray"].index(answer)
     token_label=rf"^Число {answer}, экземпляр {token+1}(?!\d)"
     click(token_label)
@@ -271,22 +274,28 @@ def seeded_rc62_upgrade():
     checkpoint()
     launch_game()
     wait("Поле 240 пройдено", 45)
-    click("Следующее поле")
-    if observe(r"\binterstitial\.shown\b",12):
-        report["rc62Upgrade"]["interstitialDismissed"] = sdk_close("interstitial")
-        if not report["rc62Upgrade"]["interstitialDismissed"]:
-            raise Inconclusive("Migration verified; SDK interstitial dismissal unobserved")
-    wait("^Поле 241$", 45)
-    capture("rc62-continued", False)
+    with screen_record("field240-to-241-next-move"):
+        click("Следующее поле")
+        if observe(r"\binterstitial\.shown\b",12):
+            report["rc62Upgrade"]["interstitialDismissed"] = sdk_close("interstitial")
+            if not report["rc62Upgrade"]["interstitialDismissed"]:
+                raise Inconclusive("Migration verified; SDK interstitial dismissal unobserved")
+        wait("^Поле 241$", 45)
+        capture("rc62-continued", False)
+        place_on_board(241,prior["nextCampaignPuzzleId"])
+        wait(hint_button)
+        snapshot("rc62-first-move")
     continued = inspect_save()
     assert continued["coins"] == prior["coins"] and continued["resultId"] == "none"
     assert continued["campaignCursor"] == prior["campaignCursor"]
     assert continued["pinnedHash"] == prior["pinnedHash"]
+    assert continued["puzzleId"]==prior["nextCampaignPuzzleId"]
+    assert continued["placements"]==1 and continued["boardRevision"]==1 and continued["history"]==1
     report["rc62Upgrade"]["continued"] = continued
     launch_game()
     wait("^Поле 241$", 45)
     reloaded = inspect_save()
-    assert reloaded == continued, "Restart must preserve field 241 without a second payout"
+    assert reloaded == continued, "Restart must preserve field 241 and its first move without a second payout"
     report["rc62Upgrade"]["reloaded"] = reloaded
 
 

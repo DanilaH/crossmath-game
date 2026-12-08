@@ -131,6 +131,8 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
             for (byte value : pinnedDigest) pinnedHex.append(String.format(java.util.Locale.ROOT, "%02x", value & 255));
             result.putString("pinnedHash", pinnedHex.toString());
             result.putInt("campaignCursor", profile.getInt("campaignCursor"));
+            result.putString("puzzleId",attempt.getString("puzzleId"));
+            result.putString("nextCampaignPuzzleId",save.getJSONObject("campaignExpansion").getJSONArray("ids").getString(240));
         }
         result.putInt("credits", profile.getInt("hintCredits"));
         result.putInt("coins", profile.getInt("coins"));
