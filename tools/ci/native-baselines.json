@@ -1,0 +1,20 @@
+{
+  "p3": {
+    "run": 46467716646,
+    "artifact": 15406785376,
+    "sha": "bd3417b2423e2d27f6ff03db732ebc67f080944264cf30999221ee89f51bdb3a",
+    "source": "aa897c7ab97c7b6e58f84f0b9027973090a77ee2"
+  },
+  "star-race": {
+    "run": 46885992393,
+    "artifact": 15606276902,
+    "sha": "d3250d3b99526b4180b6c0f6d889f859850530b4acb5a90c68ab820749b67065",
+    "source": "00e979227943b6b038490b63786ee0e22bf2b943"
+  },
+  "rc62": {
+    "run": 47069259045,
+    "artifact": 15701197423,
+    "sha": "0510f72ce2616fcd093b9bf22d15b062a33e1170ebbd65492a36e12c6484db8c",
+    "source": "d8e3731dbd46da1afd840bcd3776fa309e6dcb9c"
+  }
+}

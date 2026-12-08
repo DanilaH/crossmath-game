@@ -1,0 +1,74 @@
+{
+  "upgrade": {
+    "scenario": "upgrade",
+    "old": "p3",
+    "flags": [],
+    "full": true
+  },
+  "banner": {
+    "scenario": "banner",
+    "flags": [],
+    "full": true
+  },
+  "rewarded": {
+    "scenario": "rewarded",
+    "flags": [],
+    "full": true
+  },
+  "rewarded-restore": {
+    "scenario": "rewarded",
+    "flags": [
+      "--interrupt-reward"
+    ],
+    "full": true
+  },
+  "fullscreen": {
+    "scenario": "fullscreen",
+    "flags": [],
+    "full": true
+  },
+  "daily": {
+    "scenario": "daily",
+    "flags": [],
+    "full": true
+  },
+  "league": {
+    "scenario": "league",
+    "flags": [],
+    "full": true
+  },
+  "ux61": {
+    "scenario": "ux61",
+    "flags": [],
+    "full": true
+  },
+  "ux61-upgrade": {
+    "scenario": "upgrade",
+    "old": "star-race",
+    "flags": [],
+    "full": true
+  },
+  "ux61-win-ad": {
+    "scenario": "ux61-win-ad",
+    "flags": [],
+    "full": true
+  },
+  "rc62-upgrade": {
+    "scenario": "rc62-upgrade",
+    "old": "rc62",
+    "flags": [],
+    "full": true
+  },
+  "hint-coins": {
+    "scenario": "hint-coins",
+    "flags": [],
+    "full": true
+  },
+  "system-ui": {
+    "scenario": "banner",
+    "flags": [
+      "--system-ui"
+    ],
+    "full": false
+  }
+}

@@ -33,9 +33,9 @@ runs:
         test "$(git rev-parse HEAD)" = "b1bf2026eda7dd68a5ccbc883946191e03d235af"
         npm ci --ignore-scripts --no-audit --no-fund
         npm run build
-        npm pack --ignore-scripts --pack-destination ..
+        npm pack --ignore-scripts --cache "$RUNNER_TEMP/crossmath-private-npm" --pack-destination ..
     - name: Install project dependencies
       shell: bash
       run: |
         node tools/use-ci-kit.mjs .test-output/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
-        npm install --no-audit --no-fund
+        npm install --cache "$RUNNER_TEMP/crossmath-private-npm" --no-audit --no-fund

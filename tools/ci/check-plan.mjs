@@ -16,3 +16,10 @@ assert.deepEqual(plan.groups['rc-banner-568'].commands,['RC30_BANNER_HEIGHT=568 
 assert.deepEqual(plan.groups['rc-banner-ack'].commands,['RC30_LAYOUT_ACK_ONLY=1 node tools/rc30-banner-browser.mjs']);
 assert.deepEqual(sorted([...workflow.matchAll(/^\s+group: (\[.*\])$/gm)].flatMap(m=>JSON.parse(m[1]))),sorted(Object.keys(plan.groups)));
 console.log('CI PLAN PASS: original RC commands, both smoke profiles, lab commands and all complementary banner shards');
+
+const scenarios=JSON.parse(await readFile('tools/ci/native-scenarios.json','utf8'));
+const expectedFull=['upgrade','banner','rewarded','rewarded-restore','fullscreen','daily','league','ux61','ux61-upgrade','ux61-win-ad','rc62-upgrade','hint-coins'];
+assert.deepEqual(sorted(Object.entries(scenarios).filter(([,v])=>v.full).map(([k])=>k)),sorted(expectedFull));
+assert.deepEqual(sorted(JSON.parse(workflow.match(/^\s+scenario: (\[.*\])$/m)[1])),sorted(expectedFull));
+assert.deepEqual(sorted(JSON.parse(workflow.match(/^\s+options: (\["upgrade".*\])$/m)[1])),sorted([...expectedFull,'system-ui']));
+console.log('CI NATIVE PLAN PASS: 12 full scenarios and 13 targeted choices');

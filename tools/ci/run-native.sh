@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p "$QA_OUTPUT"
+export ANDROID_AVD_HOME="$RUNNER_TEMP/crossmath-p4-avd"
+export ANDROID_SERIAL=emulator-5554
+mkdir -p "$ANDROID_AVD_HOME"
+# Verify source, exact binary, old APKs and fixture before provisioning Android.
+python3 - <<'PY' > "$QA_OUTPUT/arguments.txt"
+import hashlib,json,os
+from pathlib import Path
+bundle=Path(".ci-native")
+game=bundle/"native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk"
+fixture=bundle/".test-output/playtest52-fixture/crossmath-save-fixtures.apk"
+report=json.loads((bundle/".test-output/apk-verification/verification.json").read_text())
+sha=hashlib.sha256(game.read_bytes()).hexdigest()
+assert sha==report["apkSha256"]
+assert not os.getenv("APK_SHA") or sha==os.environ["APK_SHA"]
+assert not os.getenv("APK_SOURCE") or report["source"]==os.environ["APK_SOURCE"]
+assert report["releaseCandidate"] and not report["debuggable"] and not report["productionSigner"] and not report["stablePlaytestSigner"] and report["package"]=="com.danilah.crossmath.releasecheck"
+assert hashlib.sha256(fixture.read_bytes()).hexdigest()==(fixture.parent/"fixture-sha256.txt").read_text().strip()
+s=json.loads(Path("tools/ci/native-scenarios.json").read_text())[os.environ["SCENARIO"]]
+args=[]
+if s.get("old"):
+    prefix=s["old"]; folder=bundle/".test-output/p4-upgrade"
+    old=folder/(prefix+"-same-ci-signer.apk")
+    proof=json.loads((folder/(prefix+"-equivalence.json")).read_text())
+    assert proof["allEntriesMatch"] and hashlib.sha256(old.read_bytes()).hexdigest()==proof["resignedSha256"]
+    assert proof["originalSha256"]==json.loads(Path("tools/ci/native-baselines.json").read_text())[prefix]["sha"]
+    args=["--old-apk",str(old)]
+provenance={"scenario":os.environ["SCENARIO"],"source":report["source"],"harness":os.environ["CI_SOURCE_REVISION"],"apkSha256":sha}
+(Path(os.environ["QA_OUTPUT"])/"provenance.json").write_text(json.dumps(provenance,indent=2)+"\n")
+print("\n".join([str(game),str(fixture),sha,s["scenario"],*args,*s["flags"]]))
+PY
+mapfile -t resolved < "$QA_OUTPUT/arguments.txt"
+test "${#resolved[@]}" -ge 4
+game="${resolved[0]}"; fixture="${resolved[1]}"; sha="${resolved[2]}"; scenario="${resolved[3]}"
+test -e /dev/kvm
+sudo chmod a+rw /dev/kvm
+image='system-images;android-35;google_apis_playstore;x86_64'
+timeout 150 sdkmanager emulator "$image" > "$QA_OUTPUT/emulator-setup.log" 2>&1
+avdmanager create avd --force --name crossmath-p4 --device pixel_7 --package "$image" <<< no >> "$QA_OUTPUT/emulator-setup.log" 2>&1
+install -d -m 700 "$HOME/.android"
+if [ ! -s "$HOME/.android/adbkey" ]; then (umask 077; adb keygen "$HOME/.android/adbkey"); fi
+adb start-server
+"$ANDROID_HOME/emulator/emulator" -avd crossmath-p4 -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > "$QA_OUTPUT/emulator.log" 2>&1 &
+emulator_pid=$!
+cleanup() {
+  adb devices -l > "$QA_OUTPUT/adb-devices-final.txt" 2>&1 || true
+  timeout 10 adb emu kill >/dev/null 2>&1 || true
+  kill "$emulator_pid" >/dev/null 2>&1 || true
+  wait "$emulator_pid" 2>/dev/null || true
+}
+trap cleanup EXIT
+timeout 150 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+adb devices -l > "$QA_OUTPUT/adb-devices.txt"
+adb shell svc power stayon true
+adb shell input keyevent 82
+timeout 410 python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" --apk-sha256 "$sha" --fixture-apk "$fixture" "${resolved[@]:4}"

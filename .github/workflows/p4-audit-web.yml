@@ -18,6 +18,8 @@ on:
     secrets:
       KIT_READ_TOKEN:
         required: true
+      BASELINE_READ_TOKEN:
+        required: false
 
 jobs:
   browser:
@@ -33,16 +35,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/ci-node
         with:
-          node-version-file: .nvmrc
-      - uses: actions/checkout@v6
-        with:
-          repository: DanilaH/mini-games-kit
-          ref: b1bf2026eda7dd68a5ccbc883946191e03d235af
-          path: .test-output/p4-audit/kit-runtime
-          token: ${{ secrets.KIT_READ_TOKEN }}
-          persist-credentials: false
+          kit-token: ${{ secrets.KIT_READ_TOKEN }}
       - uses: actions/checkout@v6
         with:
           repository: DanilaH/mini-games-kit
@@ -50,16 +45,6 @@ jobs:
           path: .test-output/p4-audit/kit-visual
           token: ${{ secrets.KIT_READ_TOKEN }}
           persist-credentials: false
-      - name: Pack exact private runtime
-        working-directory: .test-output/p4-audit/kit-runtime
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build
-          npm pack --ignore-scripts --pack-destination ..
-      - name: Install Crossmath dependencies without persistent credentials
-        run: |
-          node tools/use-ci-kit.mjs .test-output/p4-audit/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
-          npm install --no-audit --no-fund
       - name: Install Chromium and CJK fonts
         run: |
           npx playwright install chromium
@@ -70,12 +55,12 @@ jobs:
           run-id: ${{ inputs.artifact-run }}
           github-token: ${{ github.token }}
           path: .test-output/p4-audit/apk
-      - uses: actions/download-artifact@v4
+      - uses: ./.github/actions/ci-native-baselines
         with:
-          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
-          run-id: 46467716646
           github-token: ${{ github.token }}
-          path: .test-output/p4-audit/p3
+          archive-repo: ${{ vars.CROSSMATH_BASELINE_ARCHIVE_REPO }}
+          archive-tag: ${{ vars.CROSSMATH_BASELINE_ARCHIVE_TAG || 'crossmath-ci-baselines-v1' }}
+          archive-token: ${{ secrets.BASELINE_READ_TOKEN }}
       - name: Verify the P3 and candidate web extracted from the APK files
         env:
           APK_SOURCE: ${{ inputs.source }}
@@ -86,7 +71,7 @@ jobs:
           if [ "$APK_RUN_ID" != "$GITHUB_RUN_ID" ]; then [[ "$APK_SHA" =~ ^[a-f0-9]{64}$ ]]; fi
           if [ -n "$APK_SHA" ]; then args+=(--sha256 "$APK_SHA"); fi
           python3 tools/qa/p4-visual-payload.py --candidate .test-output/p4-audit/apk --source "$APK_SOURCE" "${args[@]}" \
-            --baseline .test-output/p4-audit/p3 --out .test-output/p4-audit/web
+            --baseline .ci-baselines/p3 --out .test-output/p4-audit/web
           mkdir -p .test-output/p4-audit/units
           node tools/meta18-fixtures.mjs
       - name: RC League return unit gate
@@ -108,7 +93,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: crossmath-p4-packaged-browser-evidence
+          name: crossmath-p4-packaged-browser-evidence-${{ github.run_attempt }}
           path: |
             .test-output/p4-audit/web/provenance.json
             .test-output/p4-audit/units/
