@@ -108,7 +108,9 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
   const left=Math.max(0,current.endAt-Math.max(Date.parse(now),state?.lastSeenAt??0));
   if(!last||last.startDay!==current.startDay){
     const remaining=el('p','league-countdown',leagueTimeLeft(left,save.settings.language));remaining.id='league-remaining';
-    root.append(remaining,button(last?t('В новую неделю','Join the new week'):t('Участвовать','Join the league')));
+    const actions=el('div','league-join-actions');
+    actions.append(remaining,button(last?t('В новую неделю','Join the new week'):t('Участвовать','Join the league')));
+    root.append(actions);
   }else{
     const next=el('p','league-countdown',leagueTimeLeft(left,save.settings.language,true));next.id='league-next-week-remaining';root.append(next);
   }

@@ -337,11 +337,11 @@ try {
           if(slots.length!==3)return;
           window.matchSnapshots.push({
             found:slots.slice(1).map(x=>x.dataset.matchFound==='true'),
-            boxes:[...slots.map(x=>x.querySelector('.league-avatar')),document.getElementById('race-close')]
+            boxes:[...slots.map(x=>x.querySelector('.league-avatar')),document.getElementById('race-close'),document.getElementById('race-start')]
               .map(x=>{const {x:a,y,width,height}=x.getBoundingClientRect();return [a,y,width,height];}),
             enabled:!document.getElementById('race-start').disabled
           });
-        }).observe(document.getElementById('race-dialog-content'),{childList:true});
+        }).observe(document.getElementById('race-dialog-content'),{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','style','data-match-found']});
       });
       await tap(page,'#race-match');
       await page.locator('#race-start:enabled').waitFor();

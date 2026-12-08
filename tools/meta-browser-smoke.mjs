@@ -289,7 +289,10 @@ try{
  assert.equal((await snapshot()).attempt.userPaused,false);
  await page.reload();await ready();await openModes();await requestFree('relax');
  await page.waitForFunction(()=>document.activeElement.id==='keep-board');
- assert.equal(await page.locator('#replace-title').innerText(),p3?'Start a new game?':'Start another Free Play board?');
+ assert.equal(await page.locator('#replace-title').innerText(),'Start a new board?');
+  assert.equal(await page.locator('#replace-description').innerText(),'Current moves will be lost');
+  assert.equal(await page.locator('#keep-board').innerText(),'Keep');
+  assert.equal(await page.locator('#replace-board').innerText(),'Replace');
  const challenge=(await snapshot()).attempt;
  await page.screenshot({path:out+'/u1-en-dialog.png'});
  if(p3){

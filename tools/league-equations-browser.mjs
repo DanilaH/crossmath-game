@@ -140,7 +140,14 @@ try{
    assert.ok(Number(await self.getAttribute('data-place'))<prior);
    assert.match(await page.locator('.league-observation').last().innerText(),/Обгон.*→/);
    assert.ok(await page.evaluate(()=>window.leagueRowMoves)>0);
-   checks.push('Actual rank gain and reordered rows after returning from a win');
+   const place=await self.getAttribute('data-place');
+   await tap(page,'#home');await page.locator('#result:visible').waitFor();
+   await tap(page,'#result-league-open');await page.locator('#league-table').waitFor();
+   assert.equal(await self.getAttribute('data-place'),place);
+   assert.doesNotMatch(await page.locator('.league-observation').last().innerText(),/Обгон.*→/);
+   assert.match(await page.locator('.league-observation').last().innerText(),/До |Отрыв |Вровень/);
+   await page.screenshot({path:out+'/rival-after-reopen.png'});
+   checks.push('Actual rank gain, reordered rows and current rival after reopening without repeated rise');
   }finally{await context.close();}
  }
  assert.deepEqual(errors,[]);

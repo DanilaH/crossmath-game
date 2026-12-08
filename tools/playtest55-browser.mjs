@@ -257,13 +257,14 @@ try{
           assert.equal(await p.locator('#game-choice button[data-difficulty]').count(),4);
           await p.keyboard.press('Escape');
           await p.locator('#game-choice').waitFor({state:'hidden'});
-          await tap(p,'#tab-home');await screen(p,'home');await tap(p,'#new-game');
-          const chooser=await p.locator('#choice-free').evaluate(button=>({
-            button:button.getBoundingClientRect().width,resume:document.getElementById('choice-free-resume').getBoundingClientRect().width,
+          await tap(p,'#tab-home');await screen(p,'home');await tap(p,'#new-game');await screen(p,'modes');
+          assert.equal(await p.locator('#game-choice').isHidden(),true);
+          const chooser=await p.locator('#free-open').evaluate(button=>({
+            button:button.getBoundingClientRect().width,resume:document.getElementById('free-resume').getBoundingClientRect().width,
             parent:button.parentElement.getBoundingClientRect().width}));
           assert.ok(Math.abs(chooser.button-chooser.parent)<1&&Math.abs(chooser.resume-chooser.parent)<1);
           await p.screenshot({path:`${out}/after-chooser-${suffix}.png`});
-          await rawTap(p,'#choice-free-resume');
+          await rawTap(p,'#free-resume');
           await screen(p,'play');
           assert.equal((await save(p)).attempt.id,seed.attempt.id);
         }
