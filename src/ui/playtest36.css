@@ -311,3 +311,26 @@ html[data-host="browser"] body.in-hub {
   background-repeat:no-repeat;
   background-size:400% 400%;
 }
+
+/* Restore pre-RC62 Home composition on normal/tall viewports. Compact
+   Home retains its current priority stack and real scrolling. */
+#hub[data-screen="home"][data-home-layout="paired"] .resume-preview {
+  height:clamp(66px,17svh,144px);
+}
+#hub[data-screen="home"] .home-paired {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;
+}
+#hub[data-screen="home"] .home-paired .hub-button {
+  grid-template-columns:minmax(0,1fr);grid-template-rows:44px auto;
+  align-content:start;align-items:center;min-height:82px;min-width:0;
+  padding:8px;gap:5px;border-radius:12px;
+}
+#hub[data-screen="home"] .home-paired :is(.date-ticket,.instrument-felt,.quick-day-icon) {
+  grid-column:1;grid-row:1;justify-self:center;
+}
+#hub[data-screen="home"] .home-paired .quick-copy {
+  grid-column:1;grid-row:2;min-width:0;text-align:start;
+  overflow-wrap:anywhere;
+}
+#hub[data-screen="home"] .home-paired .quick-copy strong {line-height:1.18;}
+#hub[data-screen="home"] .home-paired .instrument-felt {height:44px;}

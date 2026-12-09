@@ -97,6 +97,7 @@ jobs:
           PT64_WEB="$candidate" check node tools/playtest64-browser.mjs
           AUDIT63_WEB="$candidate" check node tools/audit63-browser.mjs
           AUDIT63_R_WEB="$candidate" check node tools/audit63-r-browser.mjs
+          HOME_GRID_WEB="$candidate" check node tools/home-grid-browser.mjs
           check node tools/monetization27-invariants.mjs
           exit "$status"
       - uses: actions/upload-artifact@v4
@@ -113,3 +114,4 @@ jobs:
             .test-output/playtest64/
             .test-output/audit63/
             .test-output/audit63-r/
+            .test-output/home-grid/

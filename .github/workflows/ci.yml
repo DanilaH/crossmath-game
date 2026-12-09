@@ -126,6 +126,7 @@ jobs:
             .test-output/playtest64/
             .test-output/audit63/
             .test-output/audit63-r/
+            .test-output/home-grid/
             .test-output/rc62-feel-ux/
             .test-output/playtest46/
             .test-output/playtest47/
@@ -290,6 +291,7 @@ jobs:
             .test-output/playtest64/
             .test-output/audit63/
             .test-output/audit63-r/
+            .test-output/home-grid/
             .test-output/rc62-feel-ux/
             .test-output/playtest46/
             .test-output/playtest47/
@@ -407,6 +409,7 @@ jobs:
             .test-output/playtest64/
             .test-output/audit63/
             .test-output/audit63-r/
+            .test-output/home-grid/
             .test-output/rc62-feel-ux/
             .test-output/playtest46/
             .test-output/playtest47/

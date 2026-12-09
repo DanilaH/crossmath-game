@@ -61,3 +61,9 @@ body.calm .league-finish .medal-disc::after{display:none}
  .league-finish p{margin:2px 0;}
  .league-page:not(.is-active) > .league-countdown{margin:0;line-height:1.2;}
 }
+
+@media(min-width:360px) and (min-height:681px){
+ .league-join-actions {grid-template-columns:minmax(0,1fr);gap:6px;}
+ .league-join-actions .league-countdown {text-align:right;}
+ .league-join-actions #league-join {min-height:48px;font-size:16px;}
+}

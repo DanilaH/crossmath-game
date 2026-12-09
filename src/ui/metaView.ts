@@ -129,6 +129,10 @@ const partsEN = [
 
 export class MetaView {
   private readonly previewSize=new ResizeObserver(()=>this.fitPreviews());
+  // The short-height stack is a fallback, not a redesign of spacious Home.
+  private readonly roomyHome=matchMedia('(min-width: 360px) and (min-height: 681px)');
+  private homeLayout:(()=>void)|undefined;
+  private readonly homeLayoutChanged=()=>this.homeLayout?.();
   private fitPreviews():void{for(const view of this.root.querySelectorAll<HTMLElement>('.resume-preview'))fitResumePreview(view);}
   private readonly leagueMotion=new LeagueMotion();
   private reduced=false;
@@ -158,6 +162,7 @@ export class MetaView {
 
   constructor(private readonly root:HTMLElement,private readonly actions:Actions) {
     this.previewSize.observe(root);
+    this.roomyHome.addEventListener('change',this.homeLayoutChanged);
     document.getElementById('result-awards-close')!.onclick=()=>this.closeResultAwards();
     this.resultAwards.oncancel=event=>{event.preventDefault();this.closeResultAwards();};
     this.dialog.addEventListener('close',()=>{
@@ -197,7 +202,7 @@ export class MetaView {
       el('p','muted',this.t(`Разных решённых полей: ${p.solvedIds.length}`, `Unique boards solved: ${p.solvedIds.length}`)));
     document.getElementById('close-card')!.textContent=this.t('Продолжить','Continue');this.showCard(trigger);
   }
-  dispose():void{this.previewSize.disconnect();this.closeGoals();this.closeResultAwards();}
+  dispose():void{this.roomyHome.removeEventListener('change',this.homeLayoutChanged);this.homeLayout=undefined;this.previewSize.disconnect();this.closeGoals();this.closeResultAwards();}
   closeResultAwards():boolean {
     if(!this.resultAwards.open)return false;
     this.resultAwards.close();
@@ -281,6 +286,8 @@ export class MetaView {
     this.previousScreen=screen;
     this.root.hidden = screen === 'play';
     this.root.dataset.screen = screen;
+    this.homeLayout=undefined;
+    if(screen!=='home')delete this.root.dataset.homeLayout;
     const showingChoice=this.choiceDialog.open && (this.choice==='difficulty'&&(screen==='home'||screen==='modes'||screen==='play'&&Boolean(save.result))
       ||screen==='home'&&this.choice==='new'||screen==='play'&&this.choice==='unlocked'&&Boolean(save.result));
     if (!showingChoice) this.closeChoice();
@@ -365,7 +372,6 @@ export class MetaView {
     const actions = el('div', 'resume-actions');
     actions.append(primary, newGame);
     stage.append(actions);
-    this.root.append(stage);
 
     const today = el('div', 'home-quick home-today');
     const day = save.meta.effectiveDay;
@@ -392,9 +398,6 @@ export class MetaView {
     calendarIcon.append(menuIcon('calendar'));
     daily.setAttribute('aria-label',`${dailyTitle} · ${this.dateLabel(day)} · ${dayStatus}${locked?this.t(' · Посмотреть календарь',' · View calendar'):''}${leagueBonus?this.t(' · +7 в Лигу',' · +7 League points'):''}`);
     daily.append(date,calendarIcon,dailyCopy);
-    today.append(daily);
-    this.root.append(today);
-
     const secondary=el('div','home-secondary');
     const competitions=el('div',this.actions.race&&raceUnlocked(save)?'race-twins':'home-competitions');
     if(leagueEnabled){
@@ -403,8 +406,7 @@ export class MetaView {
       competitions.append(entry);
     }
     if(this.actions.race&&raceUnlocked(save))competitions.append(this.starRaceTile(save,'home'));
-    if(competitions.childElementCount)secondary.append(competitions);
-    secondary.append(this.goalsEntry(save,'home-goals'));
+    const goals=this.goalsEntry(save,'home-goals');
 
     const album = this.button('', () => this.actions.navigate('album'), 'album-open');
     album.classList.add('quick-workshop');
@@ -426,9 +428,33 @@ export class MetaView {
     felt.append(art,el('span','home-parts-count',`${parts}/${partCount}`));
     album.append(felt,albumCopy);
     const workshop=el('div','home-quick home-workshop');
-    workshop.append(album);
-    this.root.append(secondary,workshop);
-
+    const paired=el('div','home-quick home-paired');
+    let previous:boolean|undefined;
+    this.homeLayout=()=>{
+      const roomy=this.roomyHome.matches;
+      if(this.root.dataset.screen!=='home'||roomy===previous)return;
+      const focus=document.activeElement instanceof HTMLElement&&this.root.contains(document.activeElement)?document.activeElement:undefined;
+      const scroll=this.root.scrollTop;
+      previous=roomy;
+      this.root.dataset.homeLayout=roomy?'paired':'compact';
+      // Reuse the very same controls and handlers, even when native banner
+      // reservation changes the viewport. Preserve logical and visual tab order.
+      if(roomy){
+        if(competitions.childElementCount)stage.append(competitions);
+        paired.append(daily,album);
+        this.root.replaceChildren(stage,goals,paired);
+      }else{
+        today.append(daily);
+        if(competitions.childElementCount)secondary.append(competitions);
+        secondary.append(goals);
+        workshop.append(album);
+        this.root.replaceChildren(stage,today,secondary,workshop);
+      }
+      this.root.scrollTop=scroll;
+      if(focus?.isConnected)navigationFocus(focus);
+      this.fitPreviews();
+    };
+    this.homeLayout();
   }
 
   private dateTicket(day:string): HTMLTimeElement { return dateTicket(day,this.language); }
