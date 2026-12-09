@@ -86,6 +86,15 @@ timeout --kill-after=5s 180s bash -c '
 adb devices -l > "$QA_OUTPUT/adb-devices.txt"
 adb shell setprop debug.hwui.renderer "$hwui"
 [[ "$(adb shell getprop debug.hwui.renderer | tr -d '\r')" == "$hwui" ]]
+if [[ "$SCENARIO" == daily && -n "${QA_DAILY_DISPLAY:-}" ]]; then
+  read -r display_size display_density <<< "$QA_DAILY_DISPLAY"
+  adb shell wm size "$display_size"
+  adb shell wm density "$display_density"
+fi
+{
+  adb shell wm size
+  adb shell wm density
+} >> "$QA_OUTPUT/render-environment.txt"
 adb shell svc power stayon true
 adb shell input keyevent 82
 timeout --kill-after=10s 510s python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" --apk-sha256 "$sha" --fixture-apk "$fixture" "${resolved[@]:4}"
