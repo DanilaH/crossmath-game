@@ -21,9 +21,10 @@ game_certificate=$(certificate "$apk")
 mkdir -p "$scratch/assets" "$scratch/classes" "$scratch/dex" "$output"
 node tools/qa/playtest52-fixtures.mjs "$scratch/assets"
 javac --release 8 -classpath "$android_jar" -d "$scratch/classes" \
-  tools/qa/android-fixture/SaveFixtureInstrumentation.java
-"$sdk/d8" --lib "$android_jar" --min-api 23 --output "$scratch/dex" \
-  "$scratch/classes/com/danilah/crossmath/qa/SaveFixtureInstrumentation.class"
+  tools/qa/android-fixture/SaveFixtureInstrumentation.java \
+  tools/qa/android-fixture/RewardedCloseInstrumentation.java
+mapfile -d '' -t classes < <(find "$scratch/classes" -name '*.class' -print0)
+"$sdk/d8" --lib "$android_jar" --min-api 23 --output "$scratch/dex" "${classes[@]}"
 "$sdk/aapt2" link -I "$android_jar" --manifest tools/qa/android-fixture/AndroidManifest.xml \
   --min-sdk-version 23 --target-sdk-version 35 -A "$scratch/assets" -o "$scratch/unsigned.apk"
 zip -q -j "$scratch/unsigned.apk" "$scratch/dex/classes.dex"

@@ -23,10 +23,13 @@ def seam_points(frame, web, excluded=(), sides=("top", "bottom", "left", "right"
         pairs.append({"edge":side,"outer":outer,"inner":inner,"rgb":[a,b],
                       "delta":max(abs(c-d) for c,d in zip(a,b))})
 
-    # Avoid centered system gestures, corner masks, text and modal shadows.
-    for pos in (.03,.12,.19,.81,.88,.97):
+    # Compare desk surfaces away from the back and settings button focus
+    # fills, the centered cutout, text, OS icons and modal shadows.
+    for pos in (.18,.23,.29,.69,.74,.79):
         px=round(x+(w-1)*pos)
         sample("top",(px,y-depth),(px,y+depth-1))
+    for pos in (.03,.12,.19,.81,.88,.97):
+        px=round(x+(w-1)*pos)
         sample("bottom",(px,y+h+depth-1),(px,y+h-depth))
     for pos in (.16,.35,.65,.84):
         py=round(y+(h-1)*pos)
@@ -64,4 +67,4 @@ def video_top_seam(path, source_size, web):
             failures.append({"at":second,"points":[point for point in points if point["delta"]>LIMIT]})
     gaps=[round(b-a,3) for a,b in zip(pts,pts[1:]) if b-a>.1]
     return {"status":"FAIL" if failures else "PASS","frames":len(pts),"maxDelta":highest,"failedFrames":failures,
-            "gapsOver100ms":len(gaps),"longestGapSeconds":max(gaps,default=0),"mask":"top only, away from OS symbols and banner"}
+            "gapsOver100ms":len(gaps),"longestGapSeconds":max(gaps,default=0),"mask":"top desk surface, excluding HUD focus fills, cutout, OS symbols and banner"}

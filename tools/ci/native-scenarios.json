@@ -90,7 +90,8 @@
   "rewarded-cancel": {
     "scenario": "rewarded",
     "flags": [
-      "--cancel-reward"
+      "--cancel-reward",
+      "--close-rewarded-activity"
     ],
     "full": true
   },
