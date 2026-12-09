@@ -1,4 +1,4 @@
-name: CI exact APK replay
+name: CI exact APK rewarded retry
 on:
   push:
     branches: [qa/issue64-exact-apk]
@@ -11,58 +11,6 @@ env:
   APK_SHA: '30ad7b85198ed13089c4a56e1eac8b06f76f902ed3a26f322acc78c44baab8f6'
   QA_REVISION: '852b744b3f9c3c0a0cb6513a7437f9f11a771240'
 jobs:
-  web:
-    name: Replay web ${{ matrix.group }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [rc-core, rc-results]
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ env.QA_REVISION }}
-          fetch-depth: 2
-          persist-credentials: false
-      - uses: ./.github/actions/ci-node
-        with:
-          kit-token: ${{ secrets.KIT_READ_TOKEN }}
-      - run: |
-          npx playwright install --with-deps chromium
-          sudo apt-get -o Acquire::Retries=2 update
-          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg fonts-noto-cjk
-      - uses: actions/download-artifact@v4
-        with:
-          name: crossmath-ci-web-inputs
-          run-id: ${{ env.APK_RUN_ID }}
-          github-token: ${{ github.token }}
-          path: .test-output
-      - uses: actions/download-artifact@v4
-        if: matrix.group == 'rc-results'
-        with:
-          name: crossmath-ci-history
-          run-id: ${{ env.APK_RUN_ID }}
-          github-token: ${{ github.token }}
-          path: .test-output
-      - name: Run the existing CI group on its verified input bundle
-        env:
-          CI_WEB_GROUP: ${{ matrix.group }}
-        run: |
-          test "$(git rev-parse HEAD)" = "$QA_REVISION"
-          test "$(git rev-parse HEAD^)" = "$APK_SOURCE"
-          sha256sum -c .test-output/ci-web-inputs.sha256
-          tar -xf .test-output/ci-web-inputs.tar
-          test "$(cat .test-output/ci-web-inputs/source.txt)" = "$APK_SOURCE"
-          if [[ "$CI_WEB_GROUP" = rc-results ]]; then bash tools/ci/prepare-history.sh restore; fi
-          git reset --soft "$APK_SOURCE"
-          CI_SOURCE_REVISION="$APK_SOURCE" node tools/ci/run-web-group.mjs "$CI_WEB_GROUP"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: exact-web-${{ matrix.group }}-${{ github.run_attempt }}
-          include-hidden-files: true
-          path: .test-output/ci-timings/
   native:
     name: Replay Android ${{ matrix.scenario }}
     runs-on: ubuntu-24.04
@@ -70,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [system-ui, fullscreen, ux61-upgrade, rewarded]
+        scenario: [rewarded]
     env:
       SCENARIO: ${{ matrix.scenario }}
       QA_OUTPUT: .test-output/p4-android
