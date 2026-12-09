@@ -72,6 +72,9 @@ timeout --kill-after=5s 180s bash -c '
   done
 ' > "$QA_OUTPUT/adb-ready.log" 2>&1
 adb devices -l > "$QA_OUTPUT/adb-devices.txt"
+adb shell setprop debug.hwui.renderer skiavk
+[[ "$(adb shell getprop debug.hwui.renderer | tr -d '\r')" == skiavk ]]
+printf 'androidHwui=skiavk\n' >> "$QA_OUTPUT/render-environment.txt"
 adb shell svc power stayon true
 adb shell input keyevent 82
 timeout --kill-after=10s 510s python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" --apk-sha256 "$sha" --fixture-apk "$fixture" "${resolved[@]:4}"
