@@ -1,12 +1,11 @@
-name: D02 resource entry and unearned reward
+name: D01 Android Canvas comparison
 on:
   push:
-    branches: [qa/issue64-resource-recheck]
+    branches: [qa/issue64-canvas-render]
 permissions:
   contents: read
 env:
   CI_SOURCE_REVISION: ${{ github.sha }}
-  QA_AVD_GPU: swiftshader
 jobs:
   android-build:
     if: inputs.scope == 'full' || inputs.scope == '' || inputs.scope == 'android-bundle'
@@ -131,9 +130,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ["rewarded","rewarded-cancel","resources-delay"]
+        scenario: [startup-seeded,system-ui]
+        gpu: [swiftshader,swangle]
     env:
       SCENARIO: ${{ matrix.scenario }}
+      QA_AVD_GPU: ${{ matrix.gpu }}
       APK_SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
       QA_OUTPUT: .test-output/p4-android
     steps:
@@ -157,7 +158,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: crossmath-p4-android-${{ matrix.scenario }}-${{ github.run_attempt }}
+          name: crossmath-p4-android-${{ matrix.gpu }}-${{ matrix.scenario }}-${{ github.run_attempt }}
           include-hidden-files: true
           path: ${{ env.QA_OUTPUT }}/
 

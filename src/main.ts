@@ -49,7 +49,11 @@ try{
   let resolveFrame!:()=>void;const frame=new Promise<void>(resolve=>{resolveFrame=resolve;});
   const size=()=>{const r=root.getBoundingClientRect(),dpr=getRenderPixelRatio();return{cssWidth:Math.max(1,r.width),cssHeight:Math.max(1,r.height),dpr};};
   const initial=size();
-  const game=new Phaser.Game({audio:{noAudio:true},type:Phaser.AUTO,parent:root,width:Math.round(initial.cssWidth*initial.dpr),height:Math.round(initial.cssHeight*initial.dpr),transparent:true,scale:{mode:Phaser.Scale.NONE},scene:[WorkshopScene],callbacks:{preBoot:g=>g.events.once(PRESENTABLE,resolveFrame),postBoot:g=>{const s=size();g.canvas.style.width=s.cssWidth+'px';g.canvas.style.height=s.cssHeight+'px';}}});
+  // WorkshopScene only clears a transparent layer. On Android keep that layer
+  // off the WebGL compositor while the visible DOM and WebView remain accelerated.
+  const renderer=document.documentElement.dataset.host==='android'?Phaser.CANVAS:Phaser.AUTO;
+  markAndroidStartup(renderer===Phaser.CANVAS?'renderer.canvas':'renderer.auto');
+  const game=new Phaser.Game({audio:{noAudio:true},type:renderer,parent:root,width:Math.round(initial.cssWidth*initial.dpr),height:Math.round(initial.cssHeight*initial.dpr),transparent:true,scale:{mode:Phaser.Scale.NONE},scene:[WorkshopScene],callbacks:{preBoot:g=>g.events.once(PRESENTABLE,resolveFrame),postBoot:g=>{const s=size();g.canvas.style.width=s.cssWidth+'px';g.canvas.style.height=s.cssHeight+'px';}}});
   let paintPending=false;
   const paint=()=>{if(!game.isBooted||paintPending||platform.activity.isBlocked())return;paintPending=true;game.events.once(Phaser.Core.Events.POST_RENDER,()=>{paintPending=false;game.loop.sleep();});(game.scene.scenes[0] as WorkshopScene|undefined)?.paint();game.loop.wake();};
   const resize=()=>{if(!game.isBooted)return;const s=size();game.canvas.style.width=s.cssWidth+'px';game.canvas.style.height=s.cssHeight+'px';const w=Math.round(s.cssWidth*s.dpr),h=Math.round(s.cssHeight*s.dpr);if(game.scale.width!==w||game.scale.height!==h)game.scale.resize(w,h);ui?.board.resize();paint();};
