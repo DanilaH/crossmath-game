@@ -42,9 +42,18 @@ test -e /dev/kvm
 sudo chmod a+rw /dev/kvm
 image='system-images;android-35;google_apis_playstore;x86_64'
 timeout 150 sdkmanager emulator "$image" > "$QA_OUTPUT/emulator-setup.log" 2>&1
-profile="${QA_AVD_DEVICE:-pixel_7}"
-gpu="${QA_AVD_GPU:-swiftshader}"
-printf 'profile=%s\ngpu=%s\nrunnerCpus=%s\n' "$profile" "$gpu" "$(nproc)" > "$QA_OUTPUT/render-environment.txt"
+default_profile=pixel_7
+default_gpu=swiftshader
+default_hwui=skiavk
+if [[ "$SCENARIO" == system-insets ]]; then
+  default_profile=pixel_2
+  default_gpu=swangle
+  default_hwui=skiagl
+fi
+profile="${QA_AVD_DEVICE:-$default_profile}"
+gpu="${QA_AVD_GPU:-$default_gpu}"
+hwui="${QA_HWUI_RENDERER:-$default_hwui}"
+printf 'profile=%s\ngpu=%s\nandroidHwui=%s\nrunnerCpus=%s\n' "$profile" "$gpu" "$hwui" "$(nproc)" > "$QA_OUTPUT/render-environment.txt"
 avdmanager create avd --force --name crossmath-p4 --device "$profile" --package "$image" <<< no >> "$QA_OUTPUT/emulator-setup.log" 2>&1
 install -d -m 700 "$HOME/.android"
 if [ ! -s "$HOME/.android/adbkey" ]; then (umask 077; adb keygen "$HOME/.android/adbkey"); fi
@@ -72,6 +81,8 @@ timeout --kill-after=5s 180s bash -c '
   done
 ' > "$QA_OUTPUT/adb-ready.log" 2>&1
 adb devices -l > "$QA_OUTPUT/adb-devices.txt"
+adb shell setprop debug.hwui.renderer "$hwui"
+[[ "$(adb shell getprop debug.hwui.renderer | tr -d '\r')" == "$hwui" ]]
 adb shell svc power stayon true
 adb shell input keyevent 82
 timeout --kill-after=10s 510s python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" --apk-sha256 "$sha" --fixture-apk "$fixture" "${resolved[@]:4}"

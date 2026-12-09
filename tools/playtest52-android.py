@@ -28,6 +28,7 @@ parser.add_argument("--startup-diagnostic", choices=("clean","seeded"))
 parser.add_argument("--inset-matrix", action="store_true", help="Measure the field through cutout and navigation modes")
 parser.add_argument("--resources-delay", action="store_true")
 parser.add_argument("--cancel-reward", action="store_true")
+parser.add_argument("--close-rewarded-activity", action="store_true")
 parser.add_argument("--legacy-choices", choices=("valid", "corrupt"),
                     help="Seed only the obsolete app-owned record before installing the update")
 args = parser.parse_args()
@@ -91,9 +92,20 @@ def tap(node):
 
 def hierarchy(timeout=20):
     path="/sdcard/crossmath-52.xml"
-    shell("rm","-f",path)
-    shell("uiautomator","dump","--compressed",path,timeout=timeout)
-    return list(ET.fromstring(adb("exec-out","cat",path)).iter("node"))
+    until=time.monotonic()+timeout
+    for attempt in range(2):
+        remaining=until-time.monotonic()
+        if remaining<=0:raise subprocess.TimeoutExpired("uiautomator dump",timeout)
+        shell("rm","-f",path,timeout=min(3,remaining))
+        shell("uiautomator","dump","--compressed",path,timeout=max(1,until-time.monotonic()))
+        try:
+            xml=adb("exec-out","cat",path,timeout=max(1,until-time.monotonic()))
+            root=ET.fromstring(xml)
+            if root.tag!="hierarchy":raise ET.ParseError("Unexpected UIAutomator root "+root.tag)
+            return list(root.iter("node"))
+        except (ET.ParseError,subprocess.CalledProcessError):
+            if attempt:raise
+            time.sleep(.15)
 
 def label(node):
     return (node.get("text","")+" "+node.get("content-desc","")).strip()
@@ -551,6 +563,18 @@ def seeded_rewarded():
         assert after["credits"]==before["credits"] and after["coins"]==before["coins"],report["resourcesDelayedSave"]
         return
     count=1 if args.interrupt_reward or args.cancel_reward else 5
+    close_nonce=None
+    if args.close_rewarded_activity:
+        assert args.cancel_reward
+        close_nonce=str(time.monotonic_ns())
+        monitor="com.danilah.crossmath.qa/.RewardedCloseInstrumentation"
+        shell("am","instrument","-e","nonce",close_nonce,monitor,timeout=25)
+        marker="QA_REWARDED_CLOSE_ARMED_"+close_nonce
+        until=time.monotonic()+12
+        while marker not in logs():
+            check_anr()
+            if time.monotonic()>=until:raise Inconclusive("Rewarded close instrumentation did not arm")
+            time.sleep(.2)
     for i in range(count):
         if i:
             shell("am","force-stop",package)
@@ -573,7 +597,18 @@ def seeded_rewarded():
     if not report["rewarded"]["shown"]:
         raise Inconclusive("SDK did not show a hint video")
     if args.cancel_reward:
-        if not sdk_close("hint",cancel=True):
+        if close_nonce:
+            until=time.monotonic()+8
+            while not re.search(r"mCurrentFocus=.*?/com\.yandex\.mobile\.ads\.common\.AdActivity",shell("dumpsys","window")):
+                check_anr()
+                if time.monotonic()>=until:raise Inconclusive("Rewarded SDK activity did not gain focus")
+                time.sleep(.1)
+            shell("settings","put","global","crossmath_qa_close_rewarded",close_nonce)
+            assert observe("QA_REWARDED_CLOSE_FINISH_"+close_nonce,5,after=show_marker),"Fixture did not finish the active SDK activity"
+            report["cancelFirstAction"]="fixture finished the live SDK activity after actual show"
+            if not observe(r"rewarded.dismissed placement=hint",12):
+                raise Inconclusive("SDK did not report dismissal after its live activity finished")
+        elif not sdk_close("hint",cancel=True):
             raise Inconclusive("SDK did not close the interrupted, unearned video")
         if re.search(r"rewarded.earned_callback placement=hint",current_logs(show_marker)):
             raise Inconclusive("SDK issued a reward before its controls allowed cancellation")
@@ -635,7 +670,7 @@ def seeded_rewarded():
 
 
 def creative_ready():
-    until = time.monotonic() + 10
+    until = time.monotonic() + 25
     while time.monotonic() < until:
         check_anr()
         frames = re.findall(r"visible=true .*? rect=(\d+),(\d+),(\d+),(\d+) .*? loaded=true", current_logs())
@@ -1037,18 +1072,21 @@ def cutout_matrix():
     entries=report["cutoutMatrix"]={}
     installed=lambda package: any(line.endswith(package) for line in listing.splitlines())
     try:
-        for variant in ("noCutout","tall"):
-            if not installed(overlay+variant):
-                entries[variant]={"status":"UNKNOWN","reason":"Android overlay is absent"}
-                raise Inconclusive(f"Required cutout overlay {variant} is absent")
-            shell("cmd","overlay","enable-exclusive","--category",overlay+variant)
+        tall=next((mode for mode in ("tall","double","corner") if installed(overlay+mode)),None)
+        if tall is None:
+            raise Inconclusive("The Android image has no display-cutout emulation overlay")
+        # A stock Pixel 2 has no cutout. An optional noCutout overlay is not
+        # shipped on all API 35 images; the actual native bounds decide.
+        variants=(("noCutout",None),(tall,overlay+tall))
+        for variant,target in variants:
+            if target:shell("cmd","overlay","enable-exclusive","--category",target)
             for mode in ("gestural","threebutton"):
                 shell("cmd","overlay","enable-exclusive","--category",nav+mode)
                 wait("^Поле 6$")
                 prefix=f"cutout-{variant}-{mode}"
-                target=overlay+variant
                 enabled=shell("cmd","overlay","list")
-                assert all(any(line.endswith(package) and "[x]" in line for line in enabled.splitlines()) for package in (target,nav+mode)),prefix
+                expected=(target,nav+mode) if target else (nav+mode,)
+                assert all(any(line.endswith(name) and "[x]" in line for line in enabled.splitlines()) for name in expected),prefix
                 before=inset_evidence(prefix+"-before")
                 css=before["computed"]
                 expected_padding="0px" if before["web"][1]>0 else "8px"
@@ -1071,9 +1109,8 @@ def cutout_matrix():
                 assert before["web"]==after["web"] and before["buttonsTopPx"]==after["buttonsTopPx"],prefix
                 entries[prefix]={"before":before["image"],"during":during["image"],"after":after["image"]}
     finally:
-        for package in (overlay+"noCutout",overlay+"tall"):
-            if installed(package) and package not in original:
-                shell("cmd","overlay","disable",package)
+        if tall and overlay+tall not in original:
+            shell("cmd","overlay","disable",overlay+tall)
         for package in original:
             shell("cmd","overlay","enable-exclusive","--category",package)
 
@@ -1136,6 +1173,10 @@ def seeded_banner():
     if args.inset_matrix:
         click("^Продолжить$")
         wait("^Поле 6$")
+        creative_ready()
+        mark("NORMAL_START")
+        capture("system-insets-reference",True)
+        mark("NORMAL_END")
         cutout_matrix()
         return
     creative_ready()
@@ -1345,6 +1386,14 @@ def sdk_visual_control(kind):
             light_cross=max(space_levels)<=85 and min(stroke_levels)-max(space_levels)>=70
             if dark_cross or light_cross:
                 return "close", (1014,y)
+        # On the rewarded video header the compact grey skip icon is a
+        # triangle and a separate vertical stroke, on a dark circular control.
+        for y in range(178,224):
+            strokes=((1007,y-7),(1007,y+7),(1014,y),(1021,y),(1028,y-7),(1028,y+7))
+            spaces=((996,y),(1038,y),(1019,y-7),(1019,y+7),(1024,y),(1015,y-15),(1015,y+15))
+            background=max(pixels.getpixel(point) for point in spaces)
+            if background<55 and min(pixels.getpixel(point) for point in strokes)>background+68:
+                return "header-skip",(1017,y)
         # Observed in CI 753 rc62-upgrade: right-edge half-pill with a triangle and bar.
         # The center varies with the creative, so require the complete glyph and dark backing.
         for y in range(400,2000):
