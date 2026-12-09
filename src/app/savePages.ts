@@ -1,12 +1,13 @@
 import type {AtomicStorage,StorageEntry} from './atomicStorage';
 import type {Save} from './model';
 import {dailyReminderProjection} from '../meta/dailyEngagement';
+import {notificationProjection} from '../meta/notifications';
 
 export const PAGE_PREFIX='crossmath.save.v1.page.';
 export const INLINE_BYTES=128*1024;
 const PAGE_BYTES=64*1024,FANOUT=64,FORMAT='crossmath.pages.v1';
 const utf8=new TextEncoder(),text=new TextDecoder('utf-8',{fatal:true});
-interface Manifest {storageFormat:typeof FORMAT;schemaVersion:4;root:string;codec:'gzip'|'utf8';rawBytes:number;storedBytes:number;revision:number;profileId:string;dailyReminder?:ReturnType<typeof dailyReminderProjection>}
+interface Manifest {storageFormat:typeof FORMAT;schemaVersion:4;root:string;codec:'gzip'|'utf8';rawBytes:number;storedBytes:number;revision:number;profileId:string;dailyReminder?:ReturnType<typeof dailyReminderProjection>;notifications?:ReturnType<typeof notificationProjection>}
 type Node={data:string}|{children:string[]};
 export interface SavePlan {raw:string;entries:StorageEntry[]}
 export class SaveReadUnavailable extends Error {constructor(cause:unknown){super('Save page read unavailable',{cause});}}
@@ -23,7 +24,8 @@ function manifest(raw:string):Manifest|null {
 /** Lossless compression and bounded immutable values. No Undo, ID or receipt is discarded. */
 export async function planSave(save:Save):Promise<SavePlan> {
   const raw=JSON.stringify(save),bytes=utf8.encode(raw);
-  if(bytes.length<=INLINE_BYTES)return {raw,entries:[]};
+  const notifications=notificationProjection(save);
+  if(bytes.length<=INLINE_BYTES)return {raw:notifications?JSON.stringify({...save,notifications}):raw,entries:[]};
   const codec=typeof CompressionStream==='function'&&typeof DecompressionStream==='function'?'gzip':'utf8';
   const packed=codec==='gzip'?new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()):bytes;
   const entries=new Map<string,string>();
@@ -32,7 +34,7 @@ export async function planSave(save:Save):Promise<SavePlan> {
   for(let offset=0;offset<packed.length;offset+=PAGE_BYTES)level.push(await add({data:base64(packed.subarray(offset,offset+PAGE_BYTES))}));
   while(level.length>1){const parents:string[]=[];for(let i=0;i<level.length;i+=FANOUT)parents.push(await add({children:level.slice(i,i+FANOUT)}));level=parents;}
   const reminder=dailyReminderProjection(save);
-  const m:Manifest={storageFormat:FORMAT,schemaVersion:4,root:level[0]!,codec,rawBytes:bytes.length,storedBytes:packed.length,revision:save.revision,profileId:save.profile.id,...(reminder?{dailyReminder:reminder}:{})};
+  const m:Manifest={storageFormat:FORMAT,schemaVersion:4,root:level[0]!,codec,rawBytes:bytes.length,storedBytes:packed.length,revision:save.revision,profileId:save.profile.id,...(reminder?{dailyReminder:reminder}:{}),...(notifications?{notifications}:{})};
   return {raw:JSON.stringify(m),entries:[...entries].map(([key,value])=>({key,value}))};
 }
 async function walk(m:Manifest,storage:AtomicStorage,collect:(key:string,node:Node)=>void):Promise<void>{
@@ -50,7 +52,12 @@ async function walk(m:Manifest,storage:AtomicStorage,collect:(key:string,node:No
   };await visit(m.root,0);
 }
 export async function readSave(raw:string,storage:AtomicStorage):Promise<unknown>{
-  const m=manifest(raw);if(!m)return JSON.parse(raw);
+  const m=manifest(raw);
+  if(!m){
+    const value=JSON.parse(raw);
+    if(value&&typeof value==='object'&&value.schemaVersion===4)delete value.notifications;
+    return value;
+  }
   if(m.codec==='gzip'&&typeof DecompressionStream!=='function')throw new SaveReadUnavailable(Error('Gzip decoder unavailable'));
   const blocks:Uint8Array[]=[];let size=0;
   await walk(m,storage,(_key,node)=>{if('data'in node){const block=unbase64(node.data);size+=block.length;if(size>m.storedBytes)throw Error('Invalid packed length');blocks.push(block);}});

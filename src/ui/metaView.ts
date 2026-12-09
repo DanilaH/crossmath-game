@@ -28,6 +28,7 @@ import type { TrackGoalId } from '../meta/trackGoals';
 import { calendarDayIndex, canResumeDaily, dailyArchiveStart, dateAvailable, dayFromIndex, profileDay } from '../meta/calendar';
 import {dailyStreakView} from '../meta/dailyEngagement';
 import type {DailyReminderChoice} from '../meta/dailyEngagement';
+import {canOfferLeagueReminder} from '../meta/notifications';
 import { trophyMonthStatus } from '../meta/monthlyTrophy';
 import type { Completion, Save } from '../app/model';
 import { rankThreshold } from '../app/model';
@@ -128,6 +129,7 @@ const partsEN = [
 ];
 
 export class MetaView {
+  leagueReminderChoice:((choice:DailyReminderChoice)=>void)|undefined;
   private readonly previewSize=new ResizeObserver(()=>this.fitPreviews());
   // The short-height stack is a fallback, not a redesign of spacious Home.
   private readonly roomyHome=matchMedia('(min-width: 360px) and (min-height: 681px)');
@@ -310,6 +312,9 @@ export class MetaView {
     else if (screen === 'league') {
       if(leagueEnabled)this.root.append(leagueView(save,this.actions.joinLeague,disabled,new Date().toISOString(),enteringLeague));
       else {this.heading(this.t('Экспериментальная лига','Experimental league'),this.t('Доступна в сборке для плейтеста','Available in the playtest build'));}
+      if(this.leagueReminderChoice&&canOfferLeagueReminder(save)){
+        this.root.append(this.reminderOffer('league',this.t('Напоминать о начале недели и последнем вечере Лиги?','Get a reminder at the start and on the last evening of the League week?'),this.leagueReminderChoice,disabled));
+      }
     }
     else this.album(save);
 
@@ -996,15 +1001,20 @@ export class MetaView {
       this.root.append(calendarProgress);
       if(this.actions.reminderChoice&&save.meta.dailyReminder===undefined&&save.meta.dailyStreak?.since===save.meta.effectiveDay
         && selected===save.meta.effectiveDay){
-        const offer=el('section','hub-panel daily-reminder-offer');
-        const choose=(choice:DailyReminderChoice)=>()=>this.actions.reminderChoice?.(choice);
-        offer.append(el('p','',this.t('Напомнить завтра, если задача ещё не решена?','Get a reminder tomorrow if the Daily is still unsolved?')),
-          this.button(this.t('Разрешить уведомления','Allow notifications'),choose('enabled'),'daily-reminder-allow',true),
-          this.button(this.t('Не сейчас','Not now'),choose('declined'),'daily-reminder-decline'));
-        this.root.append(offer);
+        this.root.append(this.reminderOffer('daily',this.t('Напоминать о задаче дня около 19:00, если она ещё не решена?','Get a reminder around 7 pm if the Daily is still unsolved?'),
+          this.actions.reminderChoice,this.disabled));
       }
 
     }
+  }
+
+  private reminderOffer(channel:'daily'|'league',prompt:string,choose:(choice:DailyReminderChoice)=>void,disabled:boolean):HTMLElement {
+    const offer=el('section','hub-panel daily-reminder-offer');
+    const allow=this.button(this.t('Напоминать','Remind me'),()=>choose('enabled'),channel+'-reminder-allow',true);
+    const decline=this.button(this.t('Не напоминать','No reminders'),()=>choose('declined'),channel+'-reminder-decline');
+    allow.disabled=decline.disabled=disabled;
+    offer.append(el('p','',prompt),allow,decline);
+    return offer;
   }
 
   private streakEntry(save:Save):HTMLButtonElement {
@@ -1031,12 +1041,12 @@ export class MetaView {
     return button;
   }
 
-  confirmDailyOpen(open:()=>void):void {
+  confirmReminderOpen(open:()=>void,league=false):void {
     const body=document.getElementById('card-body')!;
-    document.getElementById('card-title')!.textContent=this.t('Вернуться к задаче дня','Return to Daily');
+    document.getElementById('card-title')!.textContent=league?this.t('Открыть Лигу','Open League'):this.t('Вернуться к задаче дня','Return to Daily');
     document.getElementById('close-card')!.textContent=this.t('Оставить партию','Keep playing');
     body.replaceChildren(el('p','',this.t('У вас открыта другая партия.','You have another puzzle open.')),
-      this.button(this.t('Открыть День','Open Daily'),()=>{this.closeCard();open();},'open-daily-notification'));
+      this.button(league?this.t('Открыть Лигу','Open League'):this.t('Открыть День','Open Daily'),()=>{this.closeCard();open();},league?'open-league-notification':'open-daily-notification'));
     this.showCard('level');
   }
   private album(save: Save): void {

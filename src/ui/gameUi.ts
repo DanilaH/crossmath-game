@@ -19,7 +19,9 @@ import {leagueEnabled,leaguePeriod} from '../meta/league';
 import { AdsController } from '../platform/ads';
 import {androidReview} from '../platform/androidReview';
 import {androidReminder} from '../platform/androidReminder';
-import type {DailyReminderChoice} from '../meta/dailyEngagement';
+import type {DailyReminderChoice,ReminderChannel} from '../meta/dailyEngagement';
+import {reminderEntryAllowed} from '../meta/notifications';
+import type {ReminderEntry} from '../meta/notifications';
 import type {AndroidReview} from '../platform/androidReview';
 import type { AdsProvider } from '../platform/ads';
 import { winBonusCandidate, winBonusOffer } from '../platform/winBonus';
@@ -59,7 +61,7 @@ export class GameUi {
   private readonly review:AndroidReview|undefined;
   private readonly reminders=androidReminder();
   private detachReminder:()=>void=()=>{};
-  private pendingDailyOpen=false;
+  private pendingReminder:ReminderEntry|'legacy-daily'|undefined;
   private externalReviewAt=-Infinity;
   private notice:'recovered'|'unavailable'|undefined;
   private replacement: Replacement | undefined;
@@ -163,7 +165,7 @@ export class GameUi {
         raceInvite:()=>!!session.state.result&&(this.raceInviteResult===session.state.result.id||raceInvitation(session.state,session.raceSession)),
         dismissRaceInvite:()=>{this.raceInviteResult=undefined;this.run(async()=>({committed:await session.recordRaceInvitation(true)}),undefined,undefined,false);},
       }:{}),
-      ...(this.reminders?{reminderChoice:choice=>this.chooseDailyReminder(choice)}:{}),
+      ...(this.reminders?{reminderChoice:choice=>this.chooseReminder('daily',choice)}:{}),
       joinLeague:()=>{this.run(async()=>({committed:await session.enterLeague()}));},
       navigate:(screen,history,today)=>this.navigate(screen,history,today),campaign:()=>this.open((_,time)=>session.openCampaign(time),'campaign'),
       trophy:(month,focus)=>this.run(async time=>({committed:await session.navigate('calendar',time,month)}),()=>{this.leaveModal();window.scrollTo(0,0);this.focusCalendar(focus,$('month-trophy'));}),
@@ -620,44 +622,66 @@ export class GameUi {
     this.nextTransition.tryRun(this.nextResultKey(),allowed,resolve=>{
       this.cancelWaitingNext=undefined;resolve(true);
     });
-    this.flushDailyOpen();
+    this.flushReminder();
   };
 
   private connectReminders():void {
     if(!this.reminders)return;
-    const open=()=>{if(!this.disposed){
-      const save=this.session.state;
-      this.session.measurements.emit(save,'reminder_open',save.meta.effectiveDay,{},'daily',null);
-      this.pendingDailyOpen=true;this.flushDailyOpen();
-    }};
-    void this.reminders.addListener('dailyOpen',open).then(handle=>{
-      const remove=()=>{void handle.remove().catch(()=>undefined);};
-      if(this.disposed)remove();else this.detachReminder=remove;
+    const open=(entry:ReminderEntry|'legacy-daily')=>{
+      if(this.disposed)return;
+      this.pendingReminder=entry;
+      this.flushReminder();
+    };
+    for(const event of ['dailyOpen','leagueOpen'] as const){
+      void this.reminders.addListener(event,entry=>{
+        if(entry?.kind)open(entry);
+        else if(event==='dailyOpen')open('legacy-daily');
+      }).then(handle=>{
+        const remove=()=>{void handle.remove().catch(()=>undefined);};
+        if(this.disposed)remove();
+        else {const detach=this.detachReminder;this.detachReminder=()=>{detach();remove();};}
+      }).catch(()=>undefined);
+    }
+    void this.reminders.initialEntry().then(value=>{if(value.entry)open(value.entry);else if(value.open)open('legacy-daily');}).catch(()=>undefined);
+    void this.reminders.capabilities().then(value=>{
+      if(value?.league&&!this.disposed){
+        this.meta.leagueReminderChoice=choice=>this.chooseReminder('league',choice);
+        this.render();
+      }
     }).catch(()=>undefined);
-    void this.reminders.initialEntry().then(value=>{if(value.open)open();}).catch(()=>undefined);
   }
 
-  private flushDailyOpen():void {
-    if(!this.pendingDailyOpen||!this.ready||this.disposed||this.busy||this.session.writing||this.saveFailed||document.hidden
+  private flushReminder():void {
+    const entry=this.pendingReminder;
+    if(!entry||!this.ready||this.disposed||this.busy||this.session.writing||this.saveFailed||document.hidden
       ||this.activityReasons.some(reason=>reason!=='navigation')||document.querySelector('dialog[open]')||this.board.hasGesture||this.board.hasPendingDrop)return;
-    this.pendingDailyOpen=false;
-    const {meta,attempt}=this.session.state;
-    const open=()=>{if(this.session.state.meta.screen==='calendar')this.selectDay(this.session.state.meta.effectiveDay);else this.navigate('calendar',false,true);};
-    if(meta.screen==='play'&&attempt.status==='playing'&&(attempt.mode!=='daily'||attempt.dayKey!==meta.effectiveDay))this.meta.confirmDailyOpen(open);
+    this.pendingReminder=undefined;
+    const save=this.session.state,{meta,attempt}=save;
+    const valid=()=>entry==='legacy-daily'||reminderEntryAllowed(this.session.state,entry);
+    if(!valid())return;
+    const league=entry!=='legacy-daily'&&entry.kind!=='daily';
+    if(!league)this.session.measurements.emit(save,'reminder_open',meta.effectiveDay,{},'daily',null);
+    const open=()=>{
+      if(!valid())return;
+      if(league){if(this.session.state.meta.screen!=='league')this.navigate('league');return;}
+      if(this.session.state.meta.screen==='calendar')this.selectDay(entry==='legacy-daily'?this.session.state.meta.effectiveDay:entry.day);
+      else this.navigate('calendar',false,true);
+    };
+    if(meta.screen==='play'&&attempt.status==='playing'&&(league||attempt.mode!=='daily'||attempt.dayKey!==meta.effectiveDay))this.meta.confirmReminderOpen(open,league);
     else open();
   }
 
-  private chooseDailyReminder(choice:DailyReminderChoice):void {
+  private chooseReminder(channel:ReminderChannel,choice:DailyReminderChoice):void {
     if(!this.reminders||this.activityReasons.some(reason=>reason!=='navigation')||document.hidden||this.saveFailed||document.querySelector('dialog[open]'))return;
     let confirmed=false;
-    this.run(async()=>({committed:confirmed=await this.session.chooseDailyReminder(choice)}),()=>{
+    this.run(async()=>({committed:confirmed=await (channel==='daily'?this.session.chooseDailyReminder(choice):this.session.chooseLeagueReminder(choice))}),()=>{
       if(!confirmed||this.disposed)return;
       const save=this.session.state,day=save.meta.effectiveDay;
-      this.session.measurements.emit(save,'reminder_choice',day,{choice},'daily',null);
+      if(channel==='daily')this.session.measurements.emit(save,'reminder_choice',day,{choice},'daily',null);
       if(choice!=='enabled'||document.hidden||this.activityReasons.some(reason=>reason!=='navigation'))return;
       this.blocker('notification-permission',true);
-      void this.reminders!.requestPermission().then(({granted})=>{
-        if(!this.disposed&&typeof granted==='boolean')this.session.measurements.emit(save,'reminder_permission_status',day,{granted},'daily',null);
+      void this.reminders!.requestPermission({channel}).then(({granted})=>{
+        if(!this.disposed&&channel==='daily'&&typeof granted==='boolean')this.session.measurements.emit(save,'reminder_permission_status',day,{granted},'daily',null);
       }).catch(()=>undefined).finally(()=>{if(!this.disposed)this.blocker('notification-permission',false);});
     });
   }
@@ -1376,7 +1400,7 @@ export class GameUi {
     this.review?.consider();
     if(themeChanged)this.windowPaint.flush();else this.windowPaint.request();
     this.syncResourceEntry();
-    if(this.pendingDailyOpen)queueMicrotask(()=>this.flushDailyOpen());
+    if(this.pendingReminder)queueMicrotask(()=>this.flushReminder());
   }
   onBack():boolean{if(this.resultPresentation.skipOpening())return true;if(this.resources?.close())return true;if(this.race?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.cancelChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
   dispose():void{this.disposed=true;this.resourceEvents.abort();this.resourceIntent=undefined;clearTimeout(this.leagueGainTimer);this.race?.dispose();this.review?.dispose();this.detachReminder();$('shell').inert=false;this.cancelHelpPreparation();this.releaseHelpTouch(false);this.helpTouchController.abort();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();this.windowPaint.dispose();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}

@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {createServer} from 'vite';
 
 const output = process.argv[2];
-assert.ok(output, 'Supply the output directory for the three Android fixtures');
+assert.ok(output, 'Supply the output directory for the Android fixtures');
 const now = new Date().toISOString();
 const server = await createServer({
   mode: 'release-candidate',
@@ -15,7 +15,9 @@ try {
   const {createSave, decodeSave, settleCompletion} = await server.ssrLoadModule('/src/app/model.ts');
   const {GameSession} = await server.ssrLoadModule('/src/app/session.ts');
   const {SaveRepository} = await server.ssrLoadModule('/src/app/saveRepository.ts');
-  const {INLINE_BYTES} = await server.ssrLoadModule('/src/app/savePages.ts');
+  const {INLINE_BYTES,planSave} = await server.ssrLoadModule('/src/app/savePages.ts');
+  const {notificationProjection} = await server.ssrLoadModule('/src/meta/notifications.ts');
+  const {joinLeague,recordLeagueWin} = await server.ssrLoadModule('/src/meta/league.ts');
   const {getPuzzle} = await server.ssrLoadModule('/src/content/catalog.ts');
   const {freeTierOffer,issueFreeTier,tierFreePolicy} = await server.ssrLoadModule('/src/content/freeTiers.ts');
   const {createAttempt, applyCommand} = await server.ssrLoadModule('/src/core/engine.ts');
@@ -44,7 +46,7 @@ try {
   async function write(name, save, applicable) {
     const decoded = decodeSave(save);
     assert.ok(applicable(decoded), `Invalid precondition for ${name}`);
-    const raw = JSON.stringify(decoded);
+    const raw = name.startsWith('notification-') ? (await planSave(decoded)).raw : JSON.stringify(decoded);
     assert.ok(Buffer.byteLength(raw) <= INLINE_BYTES, `${name} no longer fits in a single save root`);
     await writeFile(join(output, name + '.json'), raw);
   }
@@ -74,6 +76,24 @@ try {
   session.state = await repository.load();
   assert.ok(await session.navigate('home'));
   await write('banner', session.state, state => state.meta.screen === 'home' && state.profile.solvedIds.length === 5);
+  const reminderDate='2026-12-06T17:00:00.000Z';
+  const reminder=createSave('qa-notification',reminderDate,'UTC','qa-notification-board');
+  reminder.meta.screen='home';
+  reminder.meta.leagueReminder='enabled';
+  reminder.profile.solvedIds=[reminder.attempt.puzzleId];
+  const league=joinLeague(undefined,reminder.profile.id,reminder.profile.timeZone,reminderDate);
+  assert.ok(league?.active);
+  const points=recordLeagueWin(league,{profileId:reminder.profile.id,weekId:league.active.id,
+    receiptId:'win:qa-notification-week',puzzleId:reminder.attempt.puzzleId,mode:'campaign',difficulty:getPuzzle(reminder.attempt.puzzleId).difficulty,
+    assisted:false,at:Date.parse(reminderDate)},reminderDate);
+  assert.ok(points>0);
+  reminder.league=league;
+  await write('notification-league',reminder,state=>state.meta.leagueReminder==='enabled'&&!!notificationProjection(state)?.league);
+
+  const notificationDaily=structuredClone(afterFive);
+  notificationDaily.meta.dailyReminder='enabled';
+  notificationDaily.meta.screen='home';
+  await write('notification-daily',notificationDaily,state=>!!notificationProjection(state)?.daily);
   assert.equal(await session.openDaily(session.state.meta.effectiveDay), 'opened');
   const daily = structuredClone(session.state);
   daily.attempt.status = 'out-of-lives';

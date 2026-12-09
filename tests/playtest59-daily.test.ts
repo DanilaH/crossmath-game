@@ -3,10 +3,12 @@ import {readFileSync} from 'node:fs';
 import {createSave,decodeSave} from '../src/app/model';
 import {GameSession} from '../src/app/session';
 import {SaveRepository} from '../src/app/saveRepository';
-import {planSave} from '../src/app/savePages';
+import {planSave,readSave} from '../src/app/savePages';
 import {campaignRoute} from '../src/content/campaign47';
 import {config,getPuzzle} from '../src/content/catalog';
 import {dailyStreakView} from '../src/meta/dailyEngagement';
+import {notificationProjection,reminderEntryAllowed} from '../src/meta/notifications';
+import {joinLeague,recordLeagueWin,leagueEnabled} from '../src/meta/league';
 
 const initial='2026-11-30T10:00:00Z';
 const answers={...JSON.parse(readFileSync('docs/spec/product/content_v2/author_solutions.json','utf8')),...JSON.parse(readFileSync('docs/spec/product/content_v09/author_solutions.json','utf8'))};
@@ -95,5 +97,45 @@ describe('Daily streak records the first saved today, in the profile calendar',(
   const packed=JSON.parse((await planSave(state)).raw);
   expect(packed.storageFormat).toBe('crossmath.pages.v1');
   expect(packed.dailyReminder).toEqual({day:'2026-11-30',solved:true,zone:'Asia/Yekaterinburg',language:'ru'});
+  expect(packed.notifications).toEqual(notificationProjection(state));
+ });
+
+ it('publishes a durable Daily move in both the current and parked slot and strips inline metadata on restore',async()=>{
+  const {session,date}=await fixture();
+  await win(session,'2026-11-30');
+  await session.navigate('calendar');
+  await session.chooseDailyReminder('enabled');
+  date('2026-12-01T10:00:00Z');
+  await session.openDaily('2026-12-01');
+  expect(notificationProjection(session.state)?.daily?.savedMove).toBe(false);
+  await session.command(solution(session)[0]!);
+  expect(notificationProjection(session.state)?.daily).toEqual({solved:false,savedMove:true,streakLast:'2026-11-30'});
+  await session.openCampaign();
+  const state=session.state;
+  const plan=await planSave(state);
+  expect(JSON.parse(plan.raw).notifications.daily.savedMove).toBe(true);
+  expect(await readSave(plan.raw,{} as Parameters<typeof readSave>[1])).toEqual(state);
+ });
+
+ it.runIf(leagueEnabled)('keeps League consent separate and validates next-week entry before joining',async()=>{
+  const {session}=await fixture();
+  const state=session.state;
+  const date='2026-11-30T10:00:00Z';
+  const league=joinLeague(undefined,state.profile.id,state.profile.timeZone,date)!;
+  state.league=league;
+  state.meta.screen='league';
+  expect(await session.chooseLeagueReminder('enabled')).toBe(false);
+  const puzzle=getPuzzle(state.attempt.puzzleId);
+  expect(recordLeagueWin(league,{profileId:state.profile.id,weekId:league.active!.id,receiptId:'win:league-reminder',
+    puzzleId:puzzle.puzzleId,mode:'campaign',difficulty:puzzle.difficulty,assisted:false,at:Date.parse(date)},date)).toBeGreaterThan(0);
+  expect(await session.chooseLeagueReminder('enabled')).toBe(true);
+  expect(session.state.meta.dailyReminder).toBeUndefined();
+  expect(notificationProjection(session.state)?.league?.active?.points).toBeGreaterThan(0);
+  const now=new Date('2026-12-07T14:15:00Z');
+  const entry={kind:'league-opening',day:'2026-12-07',expires:Date.parse('2026-12-07T16:00:00Z')} as const;
+  expect(reminderEntryAllowed(session.state,entry,now)).toBe(true);
+  expect(reminderEntryAllowed(session.state,{...entry,day:'2026-11-30'},now)).toBe(false);
+  session.state.league=joinLeague(session.state.league,state.profile.id,state.profile.timeZone,now.toISOString())!;
+  expect(reminderEntryAllowed(session.state,entry,now)).toBe(false);
  });
 });

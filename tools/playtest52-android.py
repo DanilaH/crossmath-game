@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -18,7 +19,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("apk", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("scenario", nargs="?", default="candidate",
-                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "startup", "ux61", "ux61-win-ad", "rc62-upgrade", "hint-coins"))
+                    choices=("baseline", "candidate", "focus", "fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "startup", "ux61", "ux61-win-ad", "rc62-upgrade", "hint-coins", "notifications"))
 parser.add_argument("--fixture-apk", type=Path)
 parser.add_argument("--apk-sha256")
 parser.add_argument("--old-apk", type=Path)
@@ -34,9 +35,9 @@ parser.add_argument("--legacy-choices", choices=("valid", "corrupt"),
 args = parser.parse_args()
 apk, out, scenario = args.apk, args.output, args.scenario
 seeded = args.fixture_apk is not None
-if seeded and (scenario not in {"fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "ux61", "ux61-win-ad", "rc62-upgrade", "hint-coins"} or not args.apk_sha256):
+if seeded and (scenario not in {"fullscreen", "daily", "banner", "upgrade", "rewarded", "league", "ux61", "ux61-win-ad", "rc62-upgrade", "hint-coins", "notifications"} or not args.apk_sha256):
     parser.error("Fixture mode requires an acceptance scenario and the exact game APK SHA-256")
-if scenario in {"banner","upgrade","rewarded","league","ux61","ux61-win-ad","rc62-upgrade","hint-coins"} and not seeded:
+if scenario in {"banner","upgrade","rewarded","league","ux61","ux61-win-ad","rc62-upgrade","hint-coins","notifications"} and not seeded:
     parser.error("The acceptance scenario requires the fixture APK")
 if scenario in {"upgrade","rc62-upgrade"} and not args.old_apk:
     parser.error("The in-place upgrade must start from its pinned APK")
@@ -293,7 +294,7 @@ def install_fixture():
     for path in (args.old_apk if scenario in {"upgrade","rc62-upgrade"} else apk, args.fixture_apk):
         if "Success" not in adb("install", str(path), timeout=60).decode():
             raise AssertionError("Could not install " + path.name)
-    if scenario in {"upgrade","ux61","hint-coins"}:
+    if scenario in {"upgrade","ux61","hint-coins","notifications"}:
         return
     instrument = fixture_package + "/.SaveFixtureInstrumentation"
     receipt = shell("am", "instrument", "-w", "-e", "scenario", scenario, instrument, timeout=30)
@@ -1824,6 +1825,87 @@ def ux61_native():
         else:
             shell("settings", "put", "system", "font_scale", old_scale)
 
+def native_notifications():
+    def set_time(moment):
+        shell("cmd","alarm","set-time",str(int(moment.timestamp()*1000)))
+        epoch=shell("date","+%s")
+        assert epoch.isdecimal() and abs(int(epoch)-moment.timestamp())<15,"Emulator clock did not change"
+
+    def observed(check,reason,seconds=40):
+        until=time.monotonic()+seconds
+        while time.monotonic()<until:
+            check_anr()
+            if check():return
+            time.sleep(.4)
+        raise AssertionError(reason)
+
+    runtime_day=datetime.now(timezone.utc)+timedelta(days=1)
+    sunday=datetime(2026,12,6,19,tzinfo=timezone.utc)
+    monday=sunday+timedelta(days=1)
+    cases=[
+        ("league-opening",monday,"notification-league","Новая неделя Лиги",r"^В новую неделю$",True),
+        ("league-closing",sunday,"notification-league","Последний вечер Лиги",r"^Недельная таблица$",False),
+        ("daily",runtime_day.replace(hour=19,minute=0,second=0,microsecond=0),"notification-daily","Задача дня",r"^Пн$|^Вт$|^Ср$|^Чт$|^Пт$|^Сб$|^Вс$",False),
+    ]
+    old_auto=shell("settings","get","global","auto_time")
+    old_scale=shell("settings","get","system","font_scale")
+    old_theme=shell("cmd","uimode","night").split()[-1]
+    original_device=int(shell("date","+%s")); started=time.monotonic()
+    shell("settings","put","global","auto_time","0")
+    report["notifications"]=[]
+    try:
+        for name,due,fixture,title,destination,cold in cases:
+            assert "Success" in shell("pm","clear",package)
+            dark=name=="league-closing"
+            shell("cmd","uimode","night","yes" if dark else "no")
+            shell("settings","put","system","font_scale","1.3" if dark else "1.0")
+            set_time(due-timedelta(minutes=3))
+            result=shell("am","instrument","-w","-e","scenario",fixture,"com.danilah.crossmath.qa/.SaveFixtureInstrumentation",timeout=30)
+            assert "INSTRUMENTATION_CODE: -1" in result and f"fixture={fixture}" in result,result
+            shell("pm","grant",package,"android.permission.POST_NOTIFICATIONS")
+            launch_game()
+            wait("Новая игра|Выбрать режим|Кампания|Продолжить",60,enabled=False)
+            observed(lambda:"DAILY_ALARM" in shell("dumpsys","alarm"),"Reminder alarm was not scheduled")
+            shell("input","keyevent","KEYCODE_HOME")
+            observed(lambda:not game_foreground(),"Gameplay did not leave the foreground")
+            set_time(due+timedelta(minutes=4))
+            notification=""
+            def posted():
+                nonlocal notification
+                notification=shell("dumpsys","notification","--noredact")
+                return any(title in record for record in re.split(r"(?=NotificationRecord\()",notification)
+                           if record.startswith("NotificationRecord(") and f"pkg={package} " in record.splitlines()[0])
+            observed(posted,"No real Android notification for "+name)
+            (out/(name+"-notification.txt")).write_text(notification+"\n")
+            if cold:
+                shell("am","kill",package)
+                observed(lambda:not any(row.split()[-1]==package for row in shell("ps","-A").splitlines() if row.split()),
+                         "Cold entry requires a stopped process",15)
+            with screen_record(name+"-shade-to-game"):
+                shell("cmd","statusbar","expand-notifications")
+                def tap_shade():
+                    node=next((n for n in hierarchy() if n.get("package")=="com.android.systemui" and title in label(n)),None)
+                    if node is None:return False
+                    snapshot(name+"-shade")
+                    tap(node)
+                    return True
+                observed(tap_shade,"The notification was unavailable in the Android shade")
+                wait(destination,45,enabled=False)
+                assert game_foreground(),"Notification tap did not open Crossmath"
+                snapshot(name+"-destination")
+            report["notifications"].append({"case":name,"screen":"league" if name.startswith("league") else "calendar",
+                "title":title,"clock":"controlled wall clock, actual AlarmManager and SystemUI","cold":cold,
+                "systemTheme":"dark" if dark else "light","fontScale":1.3 if dark else 1.0})
+            checkpoint()
+    finally:
+        shell("cmd","statusbar","collapse")
+        shell("cmd","uimode","night",old_theme if old_theme in ["yes","no","auto","custom"] else "no")
+        if old_scale=="null":shell("settings","delete","system","font_scale")
+        else:shell("settings","put","system","font_scale",old_scale)
+        set_time(datetime.fromtimestamp(original_device+time.monotonic()-started,timezone.utc))
+        if old_auto=="null":shell("settings","delete","global","auto_time")
+        else:shell("settings","put","global","auto_time",old_auto)
+
 try:
     report.update(api=shell("getprop","ro.build.version.sdk"),build=shell("getprop","ro.build.type"),
                   webview=shell("dumpsys","webviewupdate").splitlines()[1])
@@ -1837,6 +1919,10 @@ try:
     adb("logcat","-c")
     log_file=(out/"stream.log").open("wb")
     logger=subprocess.Popen(["adb","logcat","-v","monotonic","-s",*sdk_tags],stdout=log_file)
+    if scenario=="notifications":
+        native_notifications()
+        report["status"]="PASS"
+        sys.exit(0)
     if scenario=="hint-coins":
         pt64_hint_coins()
         report["status"]="PASS"

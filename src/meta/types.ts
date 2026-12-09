@@ -40,5 +40,6 @@ export interface MetaState {
   review?:ReviewProgress;
   dailyStreak?:SavedDailyStreak;
   dailyReminder?:DailyReminderChoice;
+  leagueReminder?:DailyReminderChoice;
   starRace?:RaceState;
 }

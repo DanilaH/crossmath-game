@@ -4,6 +4,7 @@ import type {Save,Completion} from '../app/model';
 import {isCalendarDay,profileDay} from './calendar';
 
 export type DailyReminderChoice='enabled'|'declined';
+export type ReminderChannel='daily'|'league';
 export type SavedDailyStreak=DailyStreakState&{since:string};
 
 export function settleDailyStreak(save:Save,receipt:Completion,now:string):void {
@@ -21,13 +22,14 @@ export function dailyStreakView(save:Save){
 }
 
 export function validateDailyEngagement(save:Save):void {
-  const {dailyStreak,dailyReminder,effectiveDay,completedDates}=save.meta;
+  const {dailyStreak,dailyReminder,leagueReminder,effectiveDay,completedDates}=save.meta;
   if(dailyStreak!==undefined){
     if(!dailyStreak||!isCalendarDay(dailyStreak.since)||dailyStreak.since>dailyStreak.lastDay
        ||dailyStreak.lastDay>effectiveDay||!completedDates.includes(dailyStreak.lastDay))throw Error('Invalid daily streak');
     getDailyStreak(dailyStreak,effectiveDay);
   }
   if(dailyReminder!==undefined&&dailyReminder!=='enabled'&&dailyReminder!=='declined')throw Error('Invalid reminder intent');
+  if(leagueReminder!==undefined&&leagueReminder!=='enabled'&&leagueReminder!=='declined')throw Error('Invalid League reminder intent');
 }
 
 /** Read-only projection for the Android alarm receiver when the save root is paged. */

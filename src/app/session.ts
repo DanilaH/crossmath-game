@@ -4,6 +4,7 @@ import type {RaceGain,RaceMatch,RaceSource} from '../meta/starRace';
 import {matchesLeagueResult} from '../meta/leagueOrigin';
 import {recentPlaySeconds,recordReviewSession,reviewEligible,reviewMayPrepare} from '../platform/reviewPolicy';
 import type {DailyReminderChoice} from '../meta/dailyEngagement';
+import {canOfferLeagueReminder} from '../meta/notifications';
 import type {LeagueResultReturn} from '../meta/leagueOrigin';
 import {discoveryAvailable} from '../meta/discovery';
 import type {DiscoveryKey} from '../meta/discovery';
@@ -250,6 +251,13 @@ export class GameSession {
     if(this.busy||this.state.meta.screen!=='calendar'||this.state.meta.dailyStreak?.since!==this.state.meta.effectiveDay||this.state.meta.dailyReminder!==undefined)return false;
     this.busy=true;
     try{const next=structuredClone(this.state);next.meta.dailyReminder=choice;await this.persist(next,0);return true;}
+    finally{this.finishWrite();}
+  }
+
+  async chooseLeagueReminder(choice:DailyReminderChoice):Promise<boolean>{
+    if(this.busy||this.state.meta.screen!=='league'||!canOfferLeagueReminder(this.state))return false;
+    this.busy=true;
+    try{const next=structuredClone(this.state);next.meta.leagueReminder=choice;await this.persist(next,0);return true;}
     finally{this.finishWrite();}
   }
 

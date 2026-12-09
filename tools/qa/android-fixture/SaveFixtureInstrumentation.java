@@ -52,7 +52,8 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
                     && !"rewarded".equals(scenario) && !"inspect".equals(scenario) && !"league".equals(scenario)) {
                 if (!"ux61-short".equals(scenario) && !"ux61-dense".equals(scenario)
                         && !"ux61-win-ad".equals(scenario) && !"rc62-upgrade".equals(scenario) && !"inspect-rc62".equals(scenario)
-                        && !"pt64-coins".equals(scenario) && !"pt64-poor".equals(scenario) && !"pt64-credit".equals(scenario)) {
+                        && !"pt64-coins".equals(scenario) && !"pt64-poor".equals(scenario) && !"pt64-credit".equals(scenario)
+                        && !"notification-daily".equals(scenario) && !"notification-league".equals(scenario)) {
                     throw new IllegalArgumentException("Unknown fixture");
                 }
             }

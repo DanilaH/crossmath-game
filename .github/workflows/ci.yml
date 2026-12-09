@@ -22,7 +22,7 @@ on:
       android_scenario:
         description: 'Native check to run on that exact APK'
         type: choice
-        options: ["upgrade","banner","rewarded","rewarded-restore","fullscreen","daily","league","ux61","ux61-upgrade","ux61-win-ad","rc62-upgrade","hint-coins","system-ui","rewarded-cancel","resources-delay","startup-seeded","startup-clean","system-insets"]
+        options: ["upgrade","banner","rewarded","rewarded-restore","fullscreen","daily","league","ux61","ux61-upgrade","ux61-win-ad","rc62-upgrade","hint-coins","system-ui","rewarded-cancel","resources-delay","startup-seeded","startup-clean","system-insets","notifications"]
         default: fullscreen
 concurrency:
   group: crossmath-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}-${{ inputs.scope || 'full' }}-${{ (inputs.scope == 'android-scenario' || inputs.scope == 'p4-web') && inputs.apk_run_id || 'new' }}-${{ inputs.scope == 'android-scenario' && inputs.android_scenario || 'all' }}-${{ (inputs.scope == 'android-scenario' || inputs.scope == 'p4-web') && inputs.apk_sha256 || 'head' }}
@@ -623,7 +623,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ["upgrade","banner","rewarded","rewarded-restore","fullscreen","daily","league","ux61","ux61-upgrade","ux61-win-ad","rc62-upgrade","hint-coins","system-ui","rewarded-cancel","resources-delay","startup-seeded","startup-clean","system-insets"]
+        scenario: ["upgrade","banner","rewarded","rewarded-restore","fullscreen","daily","league","ux61","ux61-upgrade","ux61-win-ad","rc62-upgrade","hint-coins","system-ui","rewarded-cancel","resources-delay","startup-seeded","startup-clean","system-insets","notifications"]
     env:
       SCENARIO: ${{ matrix.scenario }}
       APK_SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
