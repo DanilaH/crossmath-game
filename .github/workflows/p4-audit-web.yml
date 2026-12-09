@@ -99,6 +99,7 @@ jobs:
           AUDIT63_R_WEB="$candidate" check node tools/audit63-r-browser.mjs
           HOME_GRID_WEB="$candidate" check node tools/home-grid-browser.mjs
           EDGE_WEB="$candidate" check node tools/edge-surfaces-browser.mjs
+          EDGE_WEB="$candidate" check node tools/issue64-addendum-browser.mjs
           check node tools/monetization27-invariants.mjs
           exit "$status"
       - uses: actions/upload-artifact@v4
@@ -117,3 +118,5 @@ jobs:
             .test-output/audit63-r/
             .test-output/home-grid/
             .test-output/edge-surfaces/
+            .test-output/issue64-addendum/
+            .test-output/web-startup/

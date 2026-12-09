@@ -88,7 +88,9 @@ try {
        const boundedCount=await paintCount(page);
        await page.evaluate(()=>document.getElementById('bounded-edge-probe').close());
        await changed(page,boundedCount);
-       assert.deepEqual(await current(page),before);
+       const restored=await current(page);
+       assert.ok(restored.revision>modal.revision&&modal.revision>before.revision);
+       assert.deepEqual({...restored,revision:0},{...before,revision:0});
        assert.deepEqual(await save(page),saved);
        assert.deepEqual(await geometry(page),bounds);
      }

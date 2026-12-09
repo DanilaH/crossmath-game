@@ -1,5 +1,7 @@
 # №64 · результаты приёмки 0.5.70 (75)
 
+[Повторная приёмка 0.5.71 · D01–D05](../issue64-addendum/README.md).
+
 Код APK `01caf99bcdf9c06e8b8f0094b119c6f9746c265c`. SHA-256 `30ad7b85198ed13089c4a56e1eac8b06f76f902ed3a26f322acc78c44baab8f6`. В CI использован временный сертификат `releaseCheck`. Установка поверх APK с прежним сертификатом потребует сборки с той же подписью.
 
 [Полный CI #760](https://github.com/DanilaH/crossmath-game/actions/runs/48261256973) · [Целевой CI #761](https://github.com/DanilaH/crossmath-game/actions/runs/48266631882) · [APK из CI](https://github.com/DanilaH/crossmath-game/actions/runs/48261256973/artifacts/16263333738) · [Chromium из APK](https://github.com/DanilaH/crossmath-game/actions/runs/48261256973/artifacts/16264380071) · [Android system-ui · PASS](https://github.com/DanilaH/crossmath-game/actions/runs/48266631882/artifacts/16265584168) · [Android 0.5.69](https://github.com/DanilaH/crossmath-game/actions/runs/48253716381/artifacts/16260164025)

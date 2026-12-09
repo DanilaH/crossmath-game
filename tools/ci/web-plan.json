@@ -59,7 +59,9 @@
         "node tools/league-equations-browser.mjs",
         "node tools/audit63-r-browser.mjs",
         "node tools/home-grid-browser.mjs",
-        "node tools/edge-surfaces-browser.mjs"
+        "node tools/edge-surfaces-browser.mjs",
+        "node tools/issue64-addendum-browser.mjs",
+        "python3 -m unittest discover -s tools/qa -p test_native_events.py"
       ],
       "history": false
     },

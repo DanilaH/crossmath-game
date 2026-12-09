@@ -9,6 +9,11 @@ body.in-play #shell {
 
 body.in-play #content-lab-open { display:none; }
 
+/* Move only the HUD into the redundant CSS inset. The board keeps its old corridor. */
+html[data-host="android"][data-native-top-inset] body.in-play #shell { padding-top:0; }
+html[data-host="android"][data-native-top-inset] body.in-play #shell > #screen-header { top:0; }
+html[data-host="android"][data-native-top-inset] body.in-play #play-screen { margin-top:8px; }
+
 body.in-play:has(#play-screen.is-solving, #defeat:not([hidden])) #shell {
   height: 100dvh;
   min-height: min(25rem, 400px);

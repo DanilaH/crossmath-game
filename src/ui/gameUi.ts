@@ -10,7 +10,7 @@ import type {DiscoveryKey} from '../meta/discovery';
 import {product} from '../product/releaseProfile';
 import {campaignLevel,campaignRoute} from '../content/campaign47';
 import {difficultyLabel} from './difficultyLabel';
-import {AndroidWindowPaint} from '../platform/androidWindow';
+import {AndroidWindowPaint,androidWindowQaEnabled,traceAndroidWindow} from '../platform/androidWindow';
 import {ForegroundTransition} from '../platform/foregroundTransition';
 import {dateTicket,humanDate} from './dateTicket';
 import {leagueAvatar,leagueTimeLeft} from './leagueView';
@@ -87,6 +87,8 @@ export class GameUi {
   private raceInviteResult:string|undefined;
   private readonly buttonFeel:ButtonFeel;
   private readonly resources:ResourceSheet|undefined;
+  private resourceIntent:{opener:HTMLElement;screen:MetaScreen;attempt:string}|undefined;
+  private readonly resourceEvents=new AbortController();
   private readonly meta:MetaView;private navigationBlocked=false;
   private busy=false;private ready=false;private blocked=false;private saveFailed=false;
   private wasActive=false;private lastTime=performance.now();private elapsed=0;
@@ -107,7 +109,10 @@ export class GameUi {
     this.review=androidReview(session,()=>this.reviewSafe(),value=>{this.blocker('review',value);$('shell').inert=value;});
     this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),scope=>{if(scope==='availability')this.renderAds();else if(scope==='geometry')this.board.resize();else this.render();}):undefined;
     this.bannerObserver=new MutationObserver(records=>{
-      if(records.some(record=>record.target instanceof HTMLDialogElement))this.refreshForeground();
+      if(records.some(record=>record.target instanceof HTMLDialogElement)){
+        this.refreshForeground();
+        this.syncResourceEntry();
+      }
       this.windowPaint.mutations(records);
     });
     this.bannerObserver.observe(document.body,{subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['open','hidden','data-stage']});
@@ -122,8 +127,16 @@ export class GameUi {
       wallet.setAttribute('role','button');wallet.tabIndex=0;wallet.setAttribute('aria-haspopup','dialog');
       settings.id='settings-resources';settings.className='hub-button';settings.type='button';
       settings.setAttribute('aria-haspopup','dialog');$('settings-options').after(settings);
-      for(const node of [wallet,settings])node.onclick=()=>{if(this.ready&&!this.busy&&!session.writing&&!this.saveFailed)this.resources?.open(node);};
+      for(const node of [wallet,settings])node.onclick=()=>this.requestResources(node);
       wallet.onkeydown=event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();wallet.click();}};
+      const {signal}=this.resourceEvents;
+      document.addEventListener('visibilitychange',this.syncResourceEntry,{signal});
+      for(const type of ['pointerdown','click'] as const)document.addEventListener(type,event=>{
+        if(!androidWindowQaEnabled())return;
+        const node=event.target instanceof Element?event.target:undefined;
+        traceAndroidWindow('resourceInput',{type,target:node?.closest('[id]')?.id,control:node?.closest('button,[role=button]')?.id,
+          x:event.clientX,y:event.clientY,...this.resourceState()});
+      },{capture:true,signal});
     }
     this.board=new BoardView($('board'),$('tray'),$('note'),this.feedback,()=>this.busy||session.writing||this.blocked||this.saveFailed||!this.ready,()=>this.reduced(),(action,metadata)=>this.command(action,metadata),()=>this.language);
     this.resultPresentation=new ResultPresentation(()=>session.state,
@@ -274,7 +287,7 @@ export class GameUi {
         this.revealPlan=null;
       }
     });
-    for(const [id,key] of [['sound','sound'],['vibration','vibration'],['theme','theme'],['reduced','reducedMotion'],['timer-visible','timerVisible']] as const){$<HTMLInputElement>(id).onchange=()=>{if(this.busy||session.writing){this.render();return;}const input=$<HTMLInputElement>(id);const value=key==='theme'?(input.checked?'dark':'light'):input.checked;if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,value===false);this.run(async time=>{try{await session.update({[key]:value} as Partial<Settings>,session.state.attempt.userPaused,time);return {committed:true};}finally{if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,false);}});};}
+    for(const [id,key] of [['sound','sound'],['vibration','vibration'],['theme','theme'],['reduced','reducedMotion'],['timer-visible','timerVisible']] as const){$<HTMLInputElement>(id).onchange=()=>{if(this.busy||session.writing){this.render();return;}const input=$<HTMLInputElement>(id);const value=key==='theme'?(input.checked?'dark':'light'):input.checked;if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,value===false);this.run(async time=>{try{await session.update({[key]:value} as Partial<Settings>,session.state.attempt.userPaused,time);if(key==='theme')await this.windowPaint.prepare();return {committed:true};}finally{if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,false);}});};}
     $<HTMLSelectElement>('language').onchange=()=>{
       const language:Language=$<HTMLSelectElement>('language').value==='en'?'en':'ru';
       this.run(async time=>{
@@ -311,6 +324,43 @@ export class GameUi {
     const dialog=$<HTMLDialogElement>('avatar-dialog');if(!dialog.open)return false;
     dialog.close();this.blocker('modal',false);navigationFocus($('avatar-open'));return true;
   }
+  private resourceState(){
+    return {ready:this.ready,busy:this.busy,writing:this.session.writing,saveFailed:this.saveFailed,
+      screen:this.session.state.meta.screen,dialog:document.querySelector('dialog:modal')?.id??null};
+  }
+  private resourceAvailable(opener:HTMLElement):boolean {
+    if(!this.ready||this.disposed||this.saveFailed||document.hidden||$('shell').inert)return false;
+    if(this.activityReasons.some(reason=>reason!=='navigation'&&reason!=='user'))return false;
+    const dialogs=document.querySelectorAll('dialog:modal');
+    return opener.id==='settings-resources'
+      ?dialogs.length===1&&dialogs[0]?.id==='pause-dialog'
+      :dialogs.length===0;
+  }
+  private requestResources(opener:HTMLElement):void {
+    if(!this.resourceAvailable(opener)||this.resourceIntent)return;
+    const {meta,attempt}=this.session.state;
+    this.resourceIntent={opener,screen:meta.screen,attempt:attempt.id};
+    traceAndroidWindow('resourcesRequested',{opener:opener.id,...this.resourceState()});
+    if(this.session.writing)void this.session.waitForWrite().then(this.syncResourceEntry);
+    this.syncResourceEntry();
+  }
+  private readonly syncResourceEntry=():void=>{
+    if(!this.resources)return;
+    const wallet=$('wallet'),settings=$<HTMLButtonElement>('settings-resources');
+    attr(wallet,'aria-disabled',String(!this.resourceAvailable(wallet)));
+    wallet.tabIndex=this.resourceAvailable(wallet)?0:-1;
+    settings.disabled=!this.resourceAvailable(settings);
+    const pending=this.resourceIntent;
+    if(!pending)return;
+    const {meta,attempt}=this.session.state;
+    if(!this.resourceAvailable(pending.opener)||pending.screen!==meta.screen||pending.attempt!==attempt.id){
+      this.resourceIntent=undefined;
+    }else if(!this.busy&&!this.session.writing){
+      this.resourceIntent=undefined;
+      this.resources.open(pending.opener);
+      traceAndroidWindow('resourcesOpened',{opener:pending.opener.id,...this.resourceState()});
+    }
+  };
   private openAvatar():void {
     if(this.busy||this.saveFailed)return;const grid=$('avatar-grid');grid.replaceChildren();
     for(let i=0;i<16;i++){
@@ -630,7 +680,7 @@ export class GameUi {
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
   setReady():void{this.ready=true;this.feedback.prewarm();this.ads?.start();void this.review?.connect();this.syncNavigation();this.tick();this.render();this.connectReminders();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
-  feedbackReasons(reasons:readonly string[]):void{if([...reasons,...this.activityReasons].some(reason=>reason==='ad'||reason==='notification-permission'||reason==='review'))this.externalReviewAt=performance.now();this.activityReasons=reasons;this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r))){this.raceBoardChoice=undefined;if(this.replacement)this.replacement.raceSource=undefined;this.buttonFeel.suspend();this.race?.clearVisuals();}if(product.demoCommerce)this.refreshForeground();}
+  feedbackReasons(reasons:readonly string[]):void{if([...reasons,...this.activityReasons].some(reason=>reason==='ad'||reason==='notification-permission'||reason==='review'))this.externalReviewAt=performance.now();this.activityReasons=reasons;this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r))){this.raceBoardChoice=undefined;if(this.replacement)this.replacement.raceSource=undefined;this.buttonFeel.suspend();this.race?.clearVisuals();}if(product.demoCommerce){this.syncResourceEntry();this.refreshForeground();}}
   private reviewSafe():boolean{
     const {meta,attempt,result}=this.session.state;
     return this.ready&&!this.disposed&&!this.blocked&&!this.busy&&!this.session.writing&&!this.saveFailed&&!document.hidden
@@ -687,6 +737,7 @@ export class GameUi {
       }
       this.saveFailed=false;$('save-error').hidden=true;this.retryAction=null;after();acknowledge?.(result.committed&&!this.pendingStart);
     }).catch(error=>{
+      this.resourceIntent=undefined;
       acknowledge?.(false);
       if (onFailure) {this.retryAction=null;onFailure(error);return;}
       this.saveFailed=true;this.board.suspend();this.race?.close(true);this.race?.clearVisuals();
@@ -701,7 +752,8 @@ export class GameUi {
         // A background save can finish while Help is open, without a full render.
         if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
       }else this.render();
-      if(!this.saveFailed&&this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused&&!$<HTMLDialogElement>('pause-dialog').open){this.showPause();}if(this.blocked&&this.elapsed>0&&!this.retryAction)this.checkpoint();});
+      if(!this.saveFailed&&this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused&&!$<HTMLDialogElement>('pause-dialog').open){this.showPause();}
+      this.syncResourceEntry();if(this.blocked&&this.elapsed>0&&!this.retryAction)this.checkpoint();});
   }
   private command(action:BoardAction,metadata?:{commandId:string;expectedRevision:number}):void{
     if(this.blocked||this.busy||this.session.writing||this.saveFailed){
@@ -794,12 +846,15 @@ export class GameUi {
 
   private openPause(): void {
     if (this.busy || this.session.writing || this.saveFailed || $<HTMLDialogElement>('pause-dialog').open) return;
-    this.board.cancel();
-    this.tick();
-    this.showPause();
-    if (this.session.state.meta.screen === 'play') {
-      this.run(async time => { await this.session.update({}, true, time); return {committed:true}; });
-    }
+    this.windowPaint.coordinate(()=>{
+      if (this.disposed || this.busy || this.session.writing || this.saveFailed || $<HTMLDialogElement>('pause-dialog').open) return;
+      this.board.cancel();
+      this.tick();
+      this.showPause();
+      if (this.session.state.meta.screen === 'play') {
+        this.run(async time => { await this.session.update({}, true, time); return {committed:true}; });
+      }
+    });
   }
 
   private resume(): void {
@@ -809,8 +864,8 @@ export class GameUi {
       this.blocker('user', false);
       $('restart-confirm').hidden = true;
     };
-    if (this.session.state.meta.screen !== 'play') close();
-    else this.run(async time => { await this.session.update({}, false, time); return {committed:true}; }, close);
+    if (this.session.state.meta.screen !== 'play') this.windowPaint.coordinate(close);
+    else this.run(async time => { await this.session.update({}, false, time); await this.windowPaint.prepare(); return {committed:true}; }, close);
   }
 
   private openHelp(): void {
@@ -1115,7 +1170,8 @@ export class GameUi {
         :'';
     this.renderAds();
     const workshop = settings.theme === 'dark';
-    if (this.renderedDark !== workshop) {
+    const themeChanged=this.renderedDark!==workshop;
+    if(themeChanged){
       this.renderedDark=workshop;
       document.body.classList.toggle('dark', workshop);
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', workshop ? '#263143' : '#ffffff');
@@ -1300,9 +1356,10 @@ export class GameUi {
     if(playing)this.board.resize();
     this.resultPresentation.sync(s,this.language,this.reduced(),this.ready&&!this.blocked&&!this.saveFailed&&!a.userPaused);
     this.review?.consider();
-    this.windowPaint.request();
+    if(themeChanged)this.windowPaint.flush();else this.windowPaint.request();
+    this.syncResourceEntry();
     if(this.pendingDailyOpen)queueMicrotask(()=>this.flushDailyOpen());
   }
   onBack():boolean{if(this.resultPresentation.skipOpening())return true;if(this.resources?.close())return true;if(this.race?.close())return true;if($<HTMLDialogElement>('replace-dialog').open){this.cancelReplacement();return true;}if(this.busy||this.session.writing||this.saveFailed)return true;if(this.closeAvatar()||this.meta.closeGoals()||this.meta.closeCard()||this.meta.closeResultAwards()||this.meta.cancelChoice())return true;if($<HTMLDialogElement>('end-run-dialog').open)this.keepPlayingEndless();else if($<HTMLDialogElement>('help-dialog').open)this.closeHelp();else if($<HTMLDialogElement>('pause-dialog').open){if(!$('restart-confirm').hidden)this.cancelRestart();else this.resume();}else if(this.session.state.meta.screen==='home')return false;else if(this.session.state.meta.screen==='album')this.leaveWorkshop();else if(this.session.state.meta.screen==='league')this.leaveLeague();else if(this.session.state.meta.screen!=='play')this.navigate('home');else this.openPause();return true;}
-  dispose():void{this.disposed=true;clearTimeout(this.leagueGainTimer);this.race?.dispose();this.review?.dispose();this.detachReminder();$('shell').inert=false;this.cancelHelpPreparation();this.releaseHelpTouch(false);this.helpTouchController.abort();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();this.windowPaint.dispose();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
+  dispose():void{this.disposed=true;this.resourceEvents.abort();this.resourceIntent=undefined;clearTimeout(this.leagueGainTimer);this.race?.dispose();this.review?.dispose();this.detachReminder();$('shell').inert=false;this.cancelHelpPreparation();this.releaseHelpTouch(false);this.helpTouchController.abort();document.removeEventListener('keydown',this.leagueKeyboardBack);$('result').removeEventListener('crossmath-result-end',this.refreshResultAds);this.cancelWaitingNext?.();this.bannerObserver?.disconnect();this.windowPaint.dispose();document.removeEventListener('visibilitychange',this.refreshForeground);if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);this.ads?.dispose();clearInterval(this.timer);clearInterval(this.clock);this.stopStart();this.finishReadouts();this.resultPresentation.dispose();this.board.dispose();this.meta.dispose();this.resources?.dispose();this.buttonFeel.dispose();this.feedback.dispose();}
 }

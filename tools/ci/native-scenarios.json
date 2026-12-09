@@ -70,5 +70,42 @@
       "--system-ui"
     ],
     "full": true
+  },
+  "startup-seeded": {
+    "scenario": "rewarded",
+    "flags": [
+      "--startup-diagnostic",
+      "seeded"
+    ],
+    "full": true
+  },
+  "startup-clean": {
+    "scenario": "rewarded",
+    "flags": [
+      "--startup-diagnostic",
+      "clean"
+    ],
+    "full": true
+  },
+  "rewarded-cancel": {
+    "scenario": "rewarded",
+    "flags": [
+      "--cancel-reward"
+    ],
+    "full": true
+  },
+  "resources-delay": {
+    "scenario": "rewarded",
+    "flags": [
+      "--resources-delay"
+    ],
+    "full": true
+  },
+  "system-insets": {
+    "scenario": "banner",
+    "flags": [
+      "--inset-matrix"
+    ],
+    "full": true
   }
 }

@@ -5,7 +5,36 @@ type Sample = (x:number,y:number)=>Color;
 type Surface = {rect:DOMRect;color:Color;opacity:number};
 type EdgePaint = {dark:boolean;top:string[];bottom:string[];left:string[];right:string[]};
 
-const windowBridge = registerPlugin<{paintDesk(options:EdgePaint):Promise<void>}>('CrossmathWindow');
+const windowBridge = registerPlugin<{
+  prepareDesk(options:{revision:number}):Promise<void>;
+  paintDesk(options:EdgePaint&{revision:number}):Promise<void>;
+  layout():Promise<{top:number;qa:boolean}>;
+  qaTrace(options:{phase:string;detail:string}):Promise<void>;
+}>('CrossmathWindow');
+const supported=Capacitor.getPlatform()==='android'&&Capacitor.isPluginAvailable('CrossmathWindow');
+let revision=Math.floor(performance.timeOrigin*1000);
+let qa=false;
+const startupMarks:{phase:string;detail:string}[]=[];
+const sendQa=(entry:{phase:string;detail:string})=>void windowBridge.qaTrace(entry).catch(()=>undefined);
+function nativeLayout(){
+  return windowBridge.layout().then(layout=>{
+    if(!layout)return;
+    document.documentElement.toggleAttribute('data-native-top-inset',layout.top>0);
+    qa=layout.qa;
+    const marks=startupMarks.splice(0);
+    if(qa)marks.forEach(sendQa);
+  }).catch(()=>undefined);
+}
+export function markAndroidStartup(phase:string):void {
+  if(!supported)return;
+  const entry={phase,detail:'webMs='+Math.round(performance.now())};
+  if(qa)sendQa(entry);else startupMarks.push(entry);
+  if(phase==='startup')void nativeLayout();
+}
+export function androidWindowQaEnabled():boolean { return qa; }
+export function traceAndroidWindow(phase:string,detail:unknown):void {
+  if(qa)sendQa({phase,detail:JSON.stringify(detail)});
+}
 const samples = 33;
 const clear:Color=[0,0,0,0];
 
@@ -32,18 +61,23 @@ function covers(rect:DOMRect,x:number,y:number):boolean {
 export class AndroidWindowPaint {
   private frame:number|undefined;
   private last='';
+  private lastLayout='';
+  private reservedRevision=0;
+  private preparingRevision=0;
+  private readonly nativeInsetsObserver=supported?new MutationObserver(()=>this.request()):undefined;
   private readonly dialogs:HTMLDialogElement[]=[];
-  private readonly enabled=Capacitor.getPlatform()==='android'&&Capacitor.isPluginAvailable('CrossmathWindow');
+  private readonly enabled=supported;
   private readonly colors=new Map<string,Color>();
   private readonly pixel=this.enabled?Object.assign(document.createElement('canvas'),{width:1,height:1})
     .getContext('2d',{willReadFrequently:true}):null;
 
   constructor(){
     if(!this.enabled)return;
+    this.nativeInsetsObserver?.observe(document.documentElement,{attributes:true,attributeFilter:['data-native-top-inset']});
     this.dialogs.push(...document.querySelectorAll<HTMLDialogElement>('dialog:modal'));
     window.addEventListener('resize',this.request);
-    window.addEventListener('focus',this.request);
-    document.addEventListener('visibilitychange',this.request);
+    window.addEventListener('focus',this.resume);
+    document.addEventListener('visibilitychange',this.resume);
   }
 
   mutations(records:MutationRecord[]):void {
@@ -54,7 +88,7 @@ export class AndroidWindowPaint {
       if(index>=0)this.dialogs.splice(index,1);
       this.dialogs.push(target);
     }
-    this.request();
+    this.flush();
   }
 
   request=():void=>{
@@ -65,11 +99,44 @@ export class AndroidWindowPaint {
     });
   };
 
+  async prepare():Promise<void> {
+    if(!this.enabled)return;
+    const reserved=++revision;
+    this.preparingRevision=reserved;
+    try{
+      await windowBridge.prepareDesk({revision:reserved});
+      this.reservedRevision=Math.max(this.reservedRevision,reserved);
+    }catch{/* An older native window bridge still paints after the DOM update. */}
+    finally{if(this.preparingRevision===reserved)this.preparingRevision=0;}
+  }
+
+  coordinate(change:()=>void):void {
+    if(!this.enabled){change();return;}
+    void this.prepare().then(()=>{
+      try{change();}
+      finally{queueMicrotask(()=>this.flush());}
+    });
+  }
+
+  flush():void {
+    if(!this.enabled)return;
+    if(this.frame!==undefined)cancelAnimationFrame(this.frame);
+    this.frame=undefined;
+    this.paint();
+  }
+
+  private readonly resume=()=>{
+    if(document.hidden)return;
+    this.last='';
+    this.request();
+  };
+
   dispose():void{
+    this.nativeInsetsObserver?.disconnect();
     if(this.frame!==undefined)cancelAnimationFrame(this.frame);
     window.removeEventListener('resize',this.request);
-    window.removeEventListener('focus',this.request);
-    document.removeEventListener('visibilitychange',this.request);
+    window.removeEventListener('focus',this.resume);
+    document.removeEventListener('visibilitychange',this.resume);
   }
 
   private color=(value:string):Color=>{
@@ -127,7 +194,7 @@ export class AndroidWindowPaint {
 
   private paint():void {
     const width=innerWidth,height=innerHeight;
-    if(!this.pixel||width<2||height<2)return;
+    if(this.preparingRevision||!this.pixel||width<2||height<2)return;
     const scene=this.scene(width,height);
     const colors=(horizontal:boolean,edge:number)=>Array.from({length:samples},(_,i)=>{
       const along=.5+i*((horizontal?width:height)-1)/(samples-1);
@@ -137,8 +204,27 @@ export class AndroidWindowPaint {
     const paint:EdgePaint={dark:document.body.classList.contains('dark'),top:colors(true,.5),bottom:colors(true,height-.5),
       left:colors(false,.5),right:colors(false,width-.5)};
     const key=JSON.stringify(paint);
-    if(this.last===key)return;
-    this.last=key;
-    void windowBridge.paintDesk(paint).catch(()=>{if(this.last===key)this.last='';});
+    if(this.last!==key||this.reservedRevision){
+      this.last=key;
+      this.reservedRevision=0;
+      const sent=++revision;
+      document.documentElement.dataset.windowRevision=String(sent);
+      void windowBridge.paintDesk({...paint,revision:sent}).catch(()=>{if(revision===sent)this.last='';});
+    }
+    if(qa){
+      const bounds=(id:string)=>{
+        const node=document.getElementById(id);
+        if(!node?.getClientRects().length)return null;
+        const {x,y,width,height}=node.getBoundingClientRect();return [x,y,width,height];
+      };
+      const layout={padding:getComputedStyle(document.getElementById('shell')!).padding,
+        viewport:[width,height],header:bounds('screen-header'),back:bounds('home'),wallet:bounds('wallet'),pause:bounds('pause'),
+        board:bounds('board'),tray:bounds('tray')};
+      const signature=JSON.stringify(layout);
+      if(this.lastLayout!==signature){
+        this.lastLayout=signature;
+        traceAndroidWindow('layout',{revision,...layout});
+      }
+    }
   }
 }
