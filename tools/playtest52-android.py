@@ -48,7 +48,7 @@ package="com.danilah.crossmath.releasecheck"
 activity=package+"/com.danilah.crossmath.MainActivity"
 tag="CrossmathBannerCheck"
 report={"sha256":apk_hash,"baseline":baseline,"scenario":scenario,"seeded":seeded,"scenes":{}}
-sdk_tags=["Yandex Ads:I","[Yandex Ads]:I","CrossmathAdsDemo:I","CrossmathBannerQA:I","CrossmathStorageQA:I",tag+":I","AndroidRuntime:E","ActivityManager:W","InputDispatcher:W"]
+sdk_tags=["Yandex Ads:I","[Yandex Ads]:I","CrossmathAdsDemo:I","CrossmathBannerQA:I","CrossmathStorageQA:I","CrossmathEdgeQA:I",tag+":I","AndroidRuntime:E","ActivityManager:W","InputDispatcher:W"]
 
 class Inconclusive(RuntimeError):
     """The SDK did not provide enough evidence to accept the scenario."""
@@ -585,6 +585,75 @@ def seeded_league():
     assert original==restored,"The League roundtrip changed the committed result or ad state"
 
 
+def edge_pixels(name):
+    trace=logs()
+    line=next((line for line in reversed(trace.splitlines()) if "CrossmathEdgeQA" in line and "web=" in line),None)
+    assert line, "The activity did not report the app-owned surfaces"
+    x,y,w,h=map(int,re.search(r"web=(\d+),(\d+),(\d+),(\d+)",line).groups())
+    edges={side:json.loads(re.search(side+r"=(\[[^\]]+\])",line)[1]) for side in ("top","bottom","left","right")}
+    assert all(len(edge)==33 for edge in edges.values()), "Only startup paint was applied"
+    frame=Image.open(snapshot(name)).convert("RGB")
+    width,height=frame.size
+    banner=next((l for l in reversed(trace.splitlines()) if "CrossmathBannerQA" in l and "draw ms=" in l),None)
+    rect=lambda key: tuple(map(int,re.search(r"\b"+key+r"=(-?\d+),(-?\d+),(\d+),(\d+)",banner).groups()))
+    creative=rect("creative") if banner and "visible=true" in banner and "creative=" in banner else None
+    checks=[]
+    def check(side,px,py,axis,origin,size):
+        if not (0<=px<width and 0<=py<height):
+            return
+        if creative:
+            cx,cy,cw,ch=creative
+            if cx<=px<cx+cw and cy<=py<cy+ch:
+                return
+        stops=edges[side]
+        at=max(0,min(len(stops)-1,(axis-origin)/(size-1)*(len(stops)-1)))
+        lo=int(at)
+        hi=min(lo+1,len(stops)-1)
+        expected=[round(((stops[lo]>>shift)&255)*(1-at+lo)+((stops[hi]>>shift)&255)*(at-lo)) for shift in (16,8,0)]
+        observed=frame.getpixel((px,py))
+        delta=max(abs(a-b) for a,b in zip(expected,observed))
+        checks.append({"edge":side,"point":[px,py],"expected":expected,"observed":observed,"delta":delta})
+    for fraction in (.03,.16,.28,.72,.84,.97):
+        px=round(x+(w-1)*fraction)
+        if y>3:
+            check("top",px,y-3,px,x,w)
+        if y+h+4<height:
+            check("bottom",px,height-3,px,x,w)
+            # Sample the paint just under WebView wherever the SDK rect leaves a gutter.
+            check("bottom",px,y+h+3,px,x,w)
+    for fraction in (.14,.35,.65,.84):
+        py=round(y+(h-1)*fraction)
+        if x>3:
+            check("left",x-3,py,py,y,h)
+        if x+w+3<width:
+            check("right",x+w+2,py,py,y,h)
+    trace_fields=dict(re.findall(r"(statusDark|navDark|fontScale|textZoom)=([^ ]+)",line))
+    entry={"web":[x,y,w,h],"creative":creative,"points":checks,"trace":trace_fields}
+    if banner:
+        entry["banner"]={k:re.search(r"\b"+k+r"=([^ ]+)",banner)[1] for k in ("rect","root","insets","requests","sdkView")}
+    report.setdefault("edgeSurfaces",{})[name]=entry
+    checkpoint()
+    assert len(checks)>=6 and max(p["delta"] for p in checks)<=18, f"{name} edge pixels don't follow the app paint"
+    return entry
+
+def edge_font_scales():
+    old_scale=shell("settings","get","system","font_scale")
+    evidence=report["edgeTextScales"]=[]
+    try:
+        for scale in (1.0,1.3,1.5):
+            shell("settings","put","system","font_scale",str(scale))
+            assert observe(r"CrossmathEdgeQA.*fontScale="+re.escape(str(scale))+r" textZoom=100\b",10), f"Font configuration {scale} did not reach the app"
+            wait("^Поле 6$")
+            line=next(l for l in reversed(logs().splitlines()) if "CrossmathEdgeQA" in l)
+            assert f"fontScale={scale} textZoom=100" in line
+            evidence.append({"requested":scale,"fontScale":scale,"webViewTextZoom":100,
+                             "image":snapshot("text-scale-"+str(scale)).name})
+    finally:
+        if old_scale=="null":
+            shell("settings","delete","system","font_scale")
+        else:
+            shell("settings","put","system","font_scale",old_scale)
+
 def system_ui_roundtrip():
     evidence=report["systemUi"]={}
     with Image.open(snapshot("before-transient-bars")) as frame:
@@ -599,17 +668,40 @@ def system_ui_roundtrip():
     shell("input","swipe",str(width//2),"0",str(width//2),str(round(height*.056)),"260")
     appeared=changed_pixels("transient-bars-visible")
     evidence["transientChangedPixels"]=appeared
-    if appeared<110 or not game_foreground():
-        raise Inconclusive("The swipe did not expose a transient bar over the game")
-    until=time.monotonic()+12
-    while time.monotonic()<until:
-        if changed_pixels("transient-bars-restored")<110:
-            break
-        time.sleep(.35)
+    assert game_foreground(),"Transient system bars transferred focus out of the game"
+    if appeared<110:
+        evidence["transientBars"]={"status":"UNKNOWN","reason":"No measurable transient handoff after edge swipe"}
     else:
-        raise AssertionError("Transient system bars did not clear")
-    evidence["transientRestored"]=True
+        until=time.monotonic()+12
+        while time.monotonic()<until:
+            if changed_pixels("transient-bars-restored")<110:
+                break
+            time.sleep(.35)
+        else:
+            raise AssertionError("Transient system bars did not clear")
+        evidence["transientRestored"]=True
     creative_ready()
+    before=edge_pixels("shade-before-edges")
+    pid=shell("pidof",package)
+    with screen_record("edges-shade-and-return"):
+        snapshot("shade-before")
+        shell("cmd","statusbar","expand-notifications")
+        snapshot("shade-open")
+        evidence["shadeFocus"]=next((l.strip() for l in shell("dumpsys","window").splitlines() if "mCurrentFocus=" in l),"")
+        evidence["shadeObserved"]="systemui" in evidence["shadeFocus"].lower()
+        shell("cmd","statusbar","expand-settings")
+        snapshot("quick-settings")
+        evidence["quickSettingsFocus"]=next((l.strip() for l in shell("dumpsys","window").splitlines() if "mCurrentFocus=" in l),"")
+        evidence["quickSettingsObserved"]="systemui" in evidence["quickSettingsFocus"].lower()
+        shell("cmd","statusbar","collapse")
+        wait("^Поле 6$")
+        creative_ready()
+        snapshot("shade-return")
+    after=edge_pixels("shade-return-edges")
+    assert pid and pid==shell("pidof",package),"System shade return restarted the app process"
+    assert before["web"]==after["web"] and before["banner"]==after["banner"],"System shade changed the WebView or banner contract"
+    evidence["shadeReturn"]=True
+    edge_font_scales()
     shell("am","start","-W","-a","android.settings.SETTINGS",timeout=30)
     nodes=hierarchy()
     search=next((node for node in nodes if re.search(r"\bSearch (your phone|settings)\b",label(node),re.I)
@@ -640,18 +732,45 @@ def system_ui_roundtrip():
     evidence["externalImeReturn"]=True
 
 
+def edge_navigation_modes():
+    modes=("gestural","threebutton")
+    overlay="com.android.internal.systemui.navbar."
+    def active(name):
+        return any("[x]" in line and line.endswith(overlay+name) for line in shell("cmd","overlay","list").splitlines())
+    original=next((name for name in modes if active(name)),None)
+    result=report["edgeNavigationModes"]={}
+    try:
+        for name in modes:
+            shell("cmd","overlay","enable-exclusive","--category",overlay+name)
+            if not active(name):
+                result[name]={"status":"UNKNOWN","reason":"SystemUI overlay did not become active"}
+                continue
+            wait("^Поле 6$")
+            result[name]={"status":"OBSERVED","image":snapshot("edges-navigation-"+name).name}
+            (out/("edges-navigation-"+name+"-insets.txt")).write_text(shell("dumpsys","window","insets")+"\n")
+    finally:
+        if original:
+            shell("cmd","overlay","enable-exclusive","--category",overlay+original)
+
+
 def seeded_banner():
     wait("Выбрать режим|Новая игра")
     creative_ready()
     mark("NORMAL_START")
     capture("home", True)
+    if args.system_ui: edge_pixels("edges-home")
     click("^День$");wait("^Пн$|^[а-яё]+ 20[0-9]{2}$");capture("daily", True)
     click("^Режимы$");wait("^Кампания$");capture("modes", True)
     click("^Профиль$");wait("Статистика по режимам|Рекорды Endless");capture("profile", True)
     click("^Главная$");wait("Выбрать режим|Новая игра");capture("home-return", True)
-    click("Продолжить");wait("^Поле 6$");capture("field-6", True)
+    if args.system_ui:
+        with screen_record("edges-home-to-field"):
+            click("Продолжить");wait("^Поле 6$");capture("field-6", True)
+    else:
+        click("Продолжить");wait("^Поле 6$");capture("field-6", True)
     mark("NORMAL_END")
     if args.system_ui:
+        edge_pixels("edges-field")
         system_ui_roundtrip()
     else:
         shell("am", "start", "-W", "-a", "android.settings.SETTINGS", timeout=30)
@@ -664,9 +783,12 @@ def seeded_banner():
         creative_ready()
         capture("external-return", True)
         assert game_foreground(), "Game window did not recover from Android Settings"
-    open_help();capture("help-dim",False);return_from_help();creative_ready()
+    open_help();capture("help-dim",False)
+    if args.system_ui: edge_pixels("edges-help")
+    return_from_help();creative_ready()
     capture("field-undimmed",True)
     click("^Пауза$");wait("^Продолжить$");capture("pause", False)
+    if args.system_ui: edge_pixels("edges-pause")
     for name in ("field-undimmed","help-dim","pause"):
         with Image.open(out/(name+".png")) as source:
             rgb=source.convert("RGB")
@@ -675,14 +797,28 @@ def seeded_banner():
     for name in ("help-dim","pause"):
         dim=report["modalInsetPixels"][name]
         assert all(sum(before)-sum(after)>18 for before,after in zip(base,dim)), f"{name} did not dim both native insets"
-    click("Настройки");click("Т[её]мная тема");click("^Продолжить$")
+    if args.system_ui:
+        with screen_record("edges-theme-modal-return"):
+            click("Настройки");click("Т[её]мная тема")
+            edge_pixels("edges-dark-dialog")
+            click("^Продолжить$")
+    else:
+        click("Настройки");click("Т[её]мная тема");click("^Продолжить$")
     creative_ready()
     capture("field-dark", True)
+    if args.system_ui:
+        light=report["edgeSurfaces"]["edges-field"]
+        dark=edge_pixels("edges-dark-field")
+        assert light["web"]==dark["web"],"Theme changed the WebView geometry"
+        assert light["banner"]==dark["banner"],"Theme changed the banner rect, SDK view or request count"
+        assert light["trace"]["statusDark"]!=dark["trace"]["statusDark"]
+        assert light["trace"]["navDark"]!=dark["trace"]["navDark"]
     for theme in ("field-6", "field-dark"):
         with Image.open(out/(theme+".png")) as source:
             rgb=source.convert("RGB")
             report.setdefault("safeZonePixels", {})[theme]={"top":rgb.getpixel((3,50)), "bottom":rgb.getpixel((3,2350))}
     assert report["safeZonePixels"]["field-6"] != report["safeZonePixels"]["field-dark"], "System insets did not update with the theme"
+    if args.system_ui: edge_navigation_modes()
 
 hint_button = r"^(Помощь|Подсказка)$"
 

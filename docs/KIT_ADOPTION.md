@@ -1,3 +1,5 @@
+**№64 · REUSE.** Применён [GameKit #166](https://github.com/DanilaH/mini-games-kit/pull/166) в [контракте оформления Android](acceptance/issue64/README.md). Runtime закреплён на `b1bf2026`.
+
 > **№56.** Из [Solitaire PR #263](https://github.com/DanilaH/asoc-solitair/pull/263) переняли запуск Yandex Ads при загрузке нативного плагина. Защитные настройки выставляются до вызова SDK. Crossmath использует существующие правила загрузки, размещения баннера и доставки квитанций. Проверки обновления и SDK ведём на [одном APK](acceptance/playtest56/README.md). Runtime `b1bf2026eda7dd68a5ccbc883946191e03d235af`.
 
 # Kit adoption matrix

@@ -124,5 +124,10 @@ body {
   --bad: var(--play-bad);
   --bad-bg: var(--play-bad-wash);
   --shadow: var(--dialog-shadow);
-  background: radial-gradient(ellipse 75% 72% at 50% 27%, var(--desk-glow), transparent 90%), var(--desk);
+  --desk-glow-rx: 75%;
+  --desk-glow-ry: 72%;
+  --desk-glow-x: 50%;
+  --desk-glow-y: 27%;
+  --desk-glow-fade: 90%;
+  background: radial-gradient(ellipse var(--desk-glow-rx) var(--desk-glow-ry) at var(--desk-glow-x) var(--desk-glow-y), var(--desk-glow), transparent var(--desk-glow-fade)), var(--desk);
 }

@@ -2,8 +2,8 @@ package com.danilah.crossmath;
 
 import android.content.res.Configuration;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
+import android.util.Log;
+import java.util.Arrays;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -19,8 +19,15 @@ import com.getcapacitor.BridgeActivity;
 /** The native content root owns safe insets and paints behind them. */
 public class MainActivity extends BridgeActivity {
   private boolean dark;
-  private int top, bottom;
-  private GradientDrawable decorPaint, contentPaint;
+  private int[][] edges;
+  private EdgeSurfaceDrawable contentPaint;
+  private boolean statusDarkIcons,navigationDarkIcons;
+  private boolean traceEdges;
+  private String lastTrace;
+  private WebView web;
+  private final View.OnLayoutChangeListener edgeLayout=(v,l,t,r,b,ol,ot,or,ob)->{
+    if(contentPaint!=null)contentPaint.invalidateSelf();
+  };
   private final ViewTreeObserver.OnPreDrawListener appearanceGuard=()->{
     repairAppearance();
     return true;
@@ -35,7 +42,9 @@ public class MainActivity extends BridgeActivity {
 
   @Override public void onCreate(Bundle savedInstanceState) {
     dark = getPreferences(MODE_PRIVATE).getBoolean("darkDesk", false);
-    top=bottom=dark?0xff263143:Color.WHITE;
+    int startup=dark?0xff263143:Color.WHITE;
+    edges=new int[][]{{startup,startup},{startup,startup},{startup,startup},{startup,startup}};
+    traceEdges=getIntent().getBooleanExtra("crossmath_banner_qa",false);
     SplashScreen.installSplashScreen(this);
     registerPlugin(GameStoragePlugin.class);
     registerPlugin(CrossmathAdsPlugin.class);
@@ -47,8 +56,12 @@ public class MainActivity extends BridgeActivity {
     super.onCreate(savedInstanceState);
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
     View content = findViewById(android.R.id.content);
+    web=findViewById(com.getcapacitor.android.R.id.webview);
+    if(web!=null)web.addOnLayoutChangeListener(edgeLayout);
+    contentPaint=new EdgeSurfaceDrawable(content,web,edges);
+    setBackgroundPreservingPadding(content,contentPaint);
     getWindow().getDecorView().getViewTreeObserver().addOnPreDrawListener(appearanceGuard);
-    paintDesk(dark,top,bottom);
+    paintDesk(dark,edges);
     ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {
       // Transient bars overlay the window. Stable cutout and navigation gesture
       // boundaries are safe once, including when the system bars are hidden.
@@ -76,6 +89,7 @@ public class MainActivity extends BridgeActivity {
 
   @Override public void onConfigurationChanged(Configuration configuration) {
     super.onConfigurationChanged(configuration);
+    if(web!=null)web.getSettings().setTextZoom(100);
     ViewCompat.requestApplyInsets(findViewById(android.R.id.content));
     repairAppearance();
     restoreImmersive();
@@ -86,37 +100,39 @@ public class MainActivity extends BridgeActivity {
     if (focused) { repairAppearance(); restoreImmersive(); }
   }
 
-  void paintDesk(boolean useDark,int topColor,int bottomColor) {
-    if (dark != useDark) {
-      dark = useDark;
-      getPreferences(MODE_PRIVATE).edit().putBoolean("darkDesk", dark).apply();
+  void paintDesk(boolean useDark,int[][] paint) {
+    if(dark!=useDark){
+      dark=useDark;
+      getPreferences(MODE_PRIVATE).edit().putBoolean("darkDesk",dark).apply();
     }
-    if(decorPaint==null||top!=topColor||bottom!=bottomColor){
-      top=topColor;bottom=bottomColor;
-      decorPaint=edgePaint();contentPaint=edgePaint();
-      View content=findViewById(android.R.id.content);
-      if(content!=null)setBackgroundPreservingPadding(content,contentPaint);
-      WebView web=findViewById(com.getcapacitor.android.R.id.webview);
-      if(web!=null)web.setBackgroundColor(top);
-    }
-    if(Build.VERSION.SDK_INT>=29){
-      getWindow().setStatusBarContrastEnforced(false);
-      getWindow().setNavigationBarContrastEnforced(false);
-    }
+    edges=paint;
+    statusDarkIcons=EdgeSurfaceDrawable.darkIcons(edges[EdgeSurfaceDrawable.TOP]);
+    navigationDarkIcons=EdgeSurfaceDrawable.darkIcons(edges[EdgeSurfaceDrawable.BOTTOM]);
+    if(contentPaint!=null)contentPaint.setEdges(edges);
     repairAppearance();
   }
 
-  private GradientDrawable edgePaint(){
-    return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,top,bottom,bottom});
+  private void repairAppearance(){
+    if(contentPaint==null)return;
+    View decor=getWindow().getDecorView();
+    WindowInsetsControllerCompat controller=WindowCompat.getInsetsController(getWindow(),decor);
+    if(controller.isAppearanceLightStatusBars()!=statusDarkIcons)controller.setAppearanceLightStatusBars(statusDarkIcons);
+    if(controller.isAppearanceLightNavigationBars()!=navigationDarkIcons)controller.setAppearanceLightNavigationBars(navigationDarkIcons);
+    if(traceEdges)traceEdgePaint();
   }
 
-  private void repairAppearance(){
-    if(decorPaint==null)return;
-    View decor=getWindow().getDecorView();
-    if(decor.getBackground()!=decorPaint)setBackgroundPreservingPadding(decor,decorPaint);
-    WindowInsetsControllerCompat controller=WindowCompat.getInsetsController(getWindow(),decor);
-    if(controller.isAppearanceLightStatusBars()==dark)controller.setAppearanceLightStatusBars(!dark);
-    if(controller.isAppearanceLightNavigationBars()==dark)controller.setAppearanceLightNavigationBars(!dark);
+  private void traceEdgePaint(){
+    if(web==null||web.getWidth()==0)return;
+    int[] at=new int[2];
+    web.getLocationOnScreen(at);
+    String value="web="+at[0]+","+at[1]+","+web.getWidth()+","+web.getHeight()
+        +" top="+Arrays.toString(edges[0])+" bottom="+Arrays.toString(edges[1])
+        +" left="+Arrays.toString(edges[2])+" right="+Arrays.toString(edges[3])
+        +" statusDark="+statusDarkIcons+" navDark="+navigationDarkIcons
+        +" fontScale="+getResources().getConfiguration().fontScale+" textZoom="+web.getSettings().getTextZoom();
+    if(value.equals(lastTrace))return;
+    lastTrace=value;
+    Log.i("CrossmathEdgeQA",value);
   }
 
   private static void setBackgroundPreservingPadding(View view,android.graphics.drawable.Drawable paint){
@@ -128,6 +144,7 @@ public class MainActivity extends BridgeActivity {
   @Override public void onDestroy(){
     ViewTreeObserver observer=getWindow().getDecorView().getViewTreeObserver();
     if(observer.isAlive())observer.removeOnPreDrawListener(appearanceGuard);
+    if(web!=null)web.removeOnLayoutChangeListener(edgeLayout);
     super.onDestroy();
   }
 

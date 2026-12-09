@@ -77,6 +77,7 @@ public final class NativeBannerHost {
         Log.i("CrossmathBannerQA","draw ms="+SystemClock.elapsedRealtime()+" n="+draws+" visible="+visible
             +" view="+(creative==null?0:System.identityHashCode(creative))+" reason="+reason
             +" rect="+slotAt[0]+","+slotAt[1]+","+slot.getWidth()+","+slot.getHeight()
+            +" creative="+clip.left+","+clip.top+","+clip.width()+","+clip.height()
             +" web="+pageAt[0]+","+pageAt[1]+","+web.getWidth()+","+web.getHeight()
             +" root="+rootAt[0]+","+rootAt[1]+","+root.getWidth()+","+root.getHeight()
             +" insets="+root.getPaddingLeft()+","+root.getPaddingTop()+","+root.getPaddingRight()+","+root.getPaddingBottom()

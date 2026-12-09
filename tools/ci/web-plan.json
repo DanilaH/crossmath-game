@@ -58,7 +58,8 @@
         "node tools/rc62-feel-ux-browser.mjs",
         "node tools/league-equations-browser.mjs",
         "node tools/audit63-r-browser.mjs",
-        "node tools/home-grid-browser.mjs"
+        "node tools/home-grid-browser.mjs",
+        "node tools/edge-surfaces-browser.mjs"
       ],
       "history": false
     },

@@ -197,21 +197,55 @@ try{
    const target = document.elementFromPoint(x,y);
    return {x,y, hit:el.contains(target), box:box.toJSON(),
      target:target?.id||target?.tagName, screen:document.querySelector('#hub').dataset.screen,
-     viewport:[visualViewport.width,visualViewport.height,visualViewport.offsetTop]};
+     focus:document.activeElement?.id, scroll:[scrollX,scrollY,document.querySelector('#hub').scrollTop],
+     viewport:[visualViewport.width,visualViewport.height,visualViewport.offsetLeft,visualViewport.offsetTop,visualViewport.scale]};
   });
   assert.ok(point.hit, selector+' '+JSON.stringify(point));
   await page.touchscreen.tap(point.x,point.y);
   await page.locator('#home:enabled').waitFor();
  };
  assert.deepEqual(await expectWidth(),{layout:320,visual:320,scale:1});
- await visibleTap('#album-open');
- await page.locator('#hub[data-screen=album] #workbench').waitFor();
- await page.waitForFunction(()=>document.activeElement?.id==='deep-title');
- assert.deepEqual(await expectWidth(),{layout:320,visual:320,scale:1});
- await visibleTap('#home');
- await page.locator('#hub[data-screen=home]').waitFor();
- assert.deepEqual(await expectWidth(),{layout:320,visual:320,scale:1});
- assert.equal(await page.locator('#tab-home[aria-current=page]').isVisible(),true);
+ const albumInteraction=async(id,width)=>{
+  await page.evaluate(()=>{
+   const events=[];
+   window.compactTouchEvents=events;
+   for(const type of ['pointerdown','pointerup','pointercancel','click']){
+    document.addEventListener(type,event=>{
+     events.push({type,id:event.target.closest?.('button')?.id,x:event.clientX,y:event.clientY});
+     if(events.length>24)events.shift();
+    },{capture:true});
+   }
+  });
+  try {
+   await page.locator('#tab-home[aria-current=page]').waitFor();
+   await visibleTap('#album-open');
+   await page.locator('#hub[data-screen=album] #workbench').waitFor();
+   await page.waitForFunction(()=>document.activeElement?.id==='deep-title');
+   assert.deepEqual(await expectWidth(),{layout:width,visual:width,scale:1});
+   await page.screenshot({path:out+'/workshop-'+id+'.png'});
+   await visibleTap('#home');
+   await page.locator('#hub[data-screen=home]').waitFor();
+   assert.deepEqual(await expectWidth(),{layout:width,visual:width,scale:1});
+   assert.equal(await page.locator('#tab-home[aria-current=page]').isVisible(),true);
+  } catch(error) {
+   const state=await page.evaluate(()=>({
+    screen:document.querySelector('#hub').dataset.screen,focus:document.activeElement?.id,
+    scroll:[scrollX,scrollY,document.querySelector('#hub').scrollTop],events:window.compactTouchEvents,
+    size:[innerWidth,innerHeight,visualViewport.width,visualViewport.height,visualViewport.scale],
+    rects:['home','album-open'].map(id=>document.getElementById(id)?.getBoundingClientRect().toJSON()),
+   }));
+   await writeFile(out+'/workshop-'+id+'-failure.json',JSON.stringify(state,null,2));
+   await page.screenshot({path:out+'/workshop-'+id+'-failure.png'});
+   throw error;
+  }
+ };
+ await albumInteraction('resize-320',320);
+ await page.reload();await ready();
+ await albumInteraction('cold-320',320);
+ await albumInteraction('repeat-320',320);
+ await resizeViewport(390,844);
+ await albumInteraction('paired-390',390);
+ await resizeViewport(320,568);
  const modesBox = await page.locator('#tab-modes').boundingBox();
  assert.ok(modesBox && modesBox.y + modesBox.height <= 568 && modesBox.height >= 48);
  await visibleTap('#tab-modes');

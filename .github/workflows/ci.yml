@@ -127,6 +127,7 @@ jobs:
             .test-output/audit63/
             .test-output/audit63-r/
             .test-output/home-grid/
+            .test-output/edge-surfaces/
             .test-output/rc62-feel-ux/
             .test-output/playtest46/
             .test-output/playtest47/
@@ -292,6 +293,7 @@ jobs:
             .test-output/audit63/
             .test-output/audit63-r/
             .test-output/home-grid/
+            .test-output/edge-surfaces/
             .test-output/rc62-feel-ux/
             .test-output/playtest46/
             .test-output/playtest47/
@@ -410,6 +412,7 @@ jobs:
             .test-output/audit63/
             .test-output/audit63-r/
             .test-output/home-grid/
+            .test-output/edge-surfaces/
             .test-output/rc62-feel-ux/
             .test-output/playtest46/
             .test-output/playtest47/
@@ -614,7 +617,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ["upgrade","banner","rewarded","rewarded-restore","fullscreen","daily","league","ux61","ux61-upgrade","ux61-win-ad","rc62-upgrade","hint-coins"]
+        scenario: ["upgrade","banner","rewarded","rewarded-restore","fullscreen","daily","league","ux61","ux61-upgrade","ux61-win-ad","rc62-upgrade","hint-coins","system-ui"]
     env:
       SCENARIO: ${{ matrix.scenario }}
       APK_SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -6,7 +6,7 @@ const workflow=await readFile('.github/workflows/ci.yml','utf8');
 const sorted=a=>[...a].sort();
 assert.deepEqual(sorted(Object.keys(plan.groups)),sorted(base.groups));
 const cmds=['rc-core','rc-results','rc-social','rc-layout','rc-upgrades'].flatMap(name=>plan.groups[name].commands);
-assert.deepEqual(sorted(cmds),sorted([...base.expectedRC,'node tools/audit63-r-browser.mjs','node tools/home-grid-browser.mjs']));
+assert.deepEqual(sorted(cmds),sorted([...base.expectedRC,'node tools/audit63-r-browser.mjs','node tools/home-grid-browser.mjs','node tools/edge-surfaces-browser.mjs']));
 assert.deepEqual(plan.groups.standard.commands,base.standardBrowser);
 assert.deepEqual(plan.groups['rc-final-smoke'].commands,base.standardBrowser);
 assert.deepEqual(plan.groups['rc-final-meta'].commands,base.originalFinal.filter(x=>x!=='npm run test:browser'&&x!=='node tools/meta18-fixtures.mjs'));
@@ -18,8 +18,8 @@ assert.deepEqual(sorted([...workflow.matchAll(/^\s+group: (\[.*\])$/gm)].flatMap
 console.log('CI PLAN PASS: original RC commands, both smoke profiles, lab commands and all complementary banner shards');
 
 const scenarios=JSON.parse(await readFile('tools/ci/native-scenarios.json','utf8'));
-const expectedFull=['upgrade','banner','rewarded','rewarded-restore','fullscreen','daily','league','ux61','ux61-upgrade','ux61-win-ad','rc62-upgrade','hint-coins'];
+const expectedFull=['upgrade','banner','rewarded','rewarded-restore','fullscreen','daily','league','ux61','ux61-upgrade','ux61-win-ad','rc62-upgrade','hint-coins','system-ui'];
 assert.deepEqual(sorted(Object.entries(scenarios).filter(([,v])=>v.full).map(([k])=>k)),sorted(expectedFull));
 assert.deepEqual(sorted(JSON.parse(workflow.match(/^\s+scenario: (\[.*\])$/m)[1])),sorted(expectedFull));
-assert.deepEqual(sorted(JSON.parse(workflow.match(/^\s+options: (\["upgrade".*\])$/m)[1])),sorted([...expectedFull,'system-ui']));
-console.log('CI NATIVE PLAN PASS: 12 full scenarios and 13 targeted choices');
+assert.deepEqual(sorted(JSON.parse(workflow.match(/^\s+options: (\["upgrade".*\])$/m)[1])),sorted(expectedFull));
+console.log('CI NATIVE PLAN PASS: 13 full scenarios and 13 targeted choices');

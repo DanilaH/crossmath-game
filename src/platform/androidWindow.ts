@@ -1,30 +1,144 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import {Capacitor, registerPlugin} from '@capacitor/core';
 
-const windowBridge = registerPlugin<{paintDesk(options:{dark:boolean;top:string;bottom:string}):Promise<void>}>('CrossmathWindow');
-let pixel:CanvasRenderingContext2D|null|undefined;
+type Color = readonly [number, number, number, number];
+type Sample = (x:number,y:number)=>Color;
+type Surface = {rect:DOMRect;color:Color;opacity:number};
+type EdgePaint = {dark:boolean;top:string[];bottom:string[];left:string[];right:string[]};
 
-function tint(color:string,overlays:readonly string[]):string {
-  if(!overlays.length)return color==='#fff'?'#ffffff':color;
-  pixel??=Object.assign(document.createElement('canvas'),{width:1,height:1}).getContext('2d',{willReadFrequently:true});
-  if(!pixel)return color;
-  pixel.clearRect(0,0,1,1);
-  for(const layer of [color,...overlays]){
-    pixel.fillStyle='transparent';
-    pixel.fillStyle=layer;
-    pixel.fillRect(0,0,1,1);
-  }
-  const channels=pixel.getImageData(0,0,1,1).data;
-  return '#'+Array.from(channels.slice(0,3),v=>v.toString(16).padStart(2,'0')).join('');
+const windowBridge = registerPlugin<{paintDesk(options:EdgePaint):Promise<void>}>('CrossmathWindow');
+const samples = 33;
+const clear:Color=[0,0,0,0];
+
+function composite(under:Color, over:Color, opacity=1):Color {
+  const alpha=over[3]*opacity;
+  const result=alpha+under[3]*(1-alpha);
+  if(!result)return clear;
+  const channel=(i:0|1|2)=>(over[i]*alpha+under[i]*under[3]*(1-alpha))/result;
+  return [channel(0),channel(1),channel(2),result];
 }
 
-export function paintAndroidDesk(dark:boolean,home:boolean,hasTabs:boolean,modal:Element|null,resultVisible:boolean):void {
-  if (Capacitor.getPlatform() !== 'android' || !Capacitor.isPluginAvailable('CrossmathWindow'))return;
-  const palette=getComputedStyle(document.body);
-  const desk=palette.getPropertyValue('--desk').trim();
-  const paper=palette.getPropertyValue('--home-paper').trim()||desk;
-  const backdrop=modal?[getComputedStyle(modal,'::backdrop').backgroundColor]:[];
-  const resultDim=resultVisible?[getComputedStyle(document.getElementById('result-dim')!).backgroundColor]:[];
-  const top=tint(home?paper:desk,backdrop);
-  const bottom=tint(hasTabs?paper:desk,[...resultDim,...backdrop]);
-  void windowBridge.paintDesk({dark,top,bottom}).catch(() => {});
+function readSurface(node:Element|null, color:(value:string)=>Color):Surface|undefined {
+  if(!node?.getClientRects().length)return;
+  const style=getComputedStyle(node);
+  if(style.visibility!=='visible'||Number(style.opacity)===0)return;
+  return {rect:node.getBoundingClientRect(),color:color(style.backgroundColor),opacity:Number(style.opacity)};
+}
+
+function covers(rect:DOMRect,x:number,y:number):boolean {
+  return x>=rect.left && x<rect.right && y>=rect.top && y<rect.bottom;
+}
+
+/** Sample the design surfaces only. Decorations, text, controls and SDK pixels aren't edge paint. */
+export class AndroidWindowPaint {
+  private frame:number|undefined;
+  private last='';
+  private readonly dialogs:HTMLDialogElement[]=[];
+  private readonly enabled=Capacitor.getPlatform()==='android'&&Capacitor.isPluginAvailable('CrossmathWindow');
+  private readonly colors=new Map<string,Color>();
+  private readonly pixel=this.enabled?Object.assign(document.createElement('canvas'),{width:1,height:1})
+    .getContext('2d',{willReadFrequently:true}):null;
+
+  constructor(){
+    if(!this.enabled)return;
+    this.dialogs.push(...document.querySelectorAll<HTMLDialogElement>('dialog:modal'));
+    window.addEventListener('resize',this.request);
+    window.addEventListener('focus',this.request);
+    document.addEventListener('visibilitychange',this.request);
+  }
+
+  mutations(records:MutationRecord[]):void {
+    if(!this.enabled)return;
+    for(const {target,attributeName,oldValue} of records){
+      if(!(target instanceof HTMLDialogElement)||attributeName!=='open'||oldValue!==null)continue;
+      const index=this.dialogs.indexOf(target);
+      if(index>=0)this.dialogs.splice(index,1);
+      this.dialogs.push(target);
+    }
+    this.request();
+  }
+
+  request=():void=>{
+    if(!this.enabled||this.frame!==undefined)return;
+    this.frame=requestAnimationFrame(()=>{
+      this.frame=undefined;
+      this.paint();
+    });
+  };
+
+  dispose():void{
+    if(this.frame!==undefined)cancelAnimationFrame(this.frame);
+    window.removeEventListener('resize',this.request);
+    window.removeEventListener('focus',this.request);
+    document.removeEventListener('visibilitychange',this.request);
+  }
+
+  private color=(value:string):Color=>{
+    const existing=this.colors.get(value);
+    if(existing)return existing;
+    const pixel=this.pixel;
+    if(!pixel)return clear;
+    pixel.clearRect(0,0,1,1);
+    pixel.fillStyle='transparent';
+    pixel.fillStyle=value;
+    pixel.fillRect(0,0,1,1);
+    const [r,g,b,a]=pixel.getImageData(0,0,1,1).data;
+    const color:Color=[r!,g!,b!,a!/255];
+    this.colors.set(value,color);
+    return color;
+  };
+
+  private scene(width:number,height:number):Sample {
+    const body=getComputedStyle(document.body);
+    const background=this.color(body.backgroundColor);
+    const glow=body.backgroundImage.startsWith('radial-gradient(')?this.color(body.getPropertyValue('--desk-glow').trim()):clear;
+    const root=document.documentElement.getBoundingClientRect();
+    // These are the same tokens the CSS radial gradient consumes. Its canvas is anchored to the root box.
+    const ratio=(name:string)=>parseFloat(body.getPropertyValue('--desk-glow-'+name))/100;
+    const canvasWidth=root.width||width,canvasHeight=root.height||height;
+    const originX=root.left+canvasWidth*ratio('x'),originY=root.top+canvasHeight*ratio('y');
+    const radiusX=canvasWidth*ratio('rx'),radiusY=canvasHeight*ratio('ry'),fade=ratio('fade');
+    const coversheet=readSurface(document.getElementById('startup'),this.color);
+    const header=readSurface(document.getElementById('screen-header'),this.color);
+    const tabs=readSurface(document.getElementById('root-tabs'),this.color);
+    const resultDim=readSurface(document.getElementById('result-dim'),this.color);
+    const resultPanel=readSurface(document.getElementById('result-surface'),this.color);
+    const terminals=[header,tabs,resultDim,resultPanel,coversheet].filter((s):s is Surface=>s!==undefined);
+    // Mutation records preserve top-layer insertion order even when dialog DOM order differs.
+    for(let i=this.dialogs.length-1;i>=0;i--){
+      if(!this.dialogs[i]!.matches('dialog:modal'))this.dialogs.splice(i,1);
+    }
+    const modals=this.dialogs.flatMap(dialog=>{
+      const surface=readSurface(dialog,this.color);
+      return surface?[{surface,backdrop:this.color(getComputedStyle(dialog,'::backdrop').backgroundColor)}]:[];
+    });
+    return (x,y)=>{
+      const distance=glow[3]?Math.hypot((x-originX)/radiusX,(y-originY)/radiusY):fade;
+      let color=composite(background,glow,Math.max(0,1-distance/fade));
+      for(const layer of terminals){
+        if(covers(layer.rect,x,y))color=composite(color,layer.color,layer.opacity);
+      }
+      for(const {surface,backdrop} of modals){
+        color=composite(color,backdrop);
+        if(covers(surface.rect,x,y))color=composite(color,surface.color,surface.opacity);
+      }
+      return color;
+    };
+  }
+
+  private paint():void {
+    const width=innerWidth,height=innerHeight;
+    if(!this.pixel||width<2||height<2)return;
+    const scene=this.scene(width,height);
+    const colors=(horizontal:boolean,edge:number)=>Array.from({length:samples},(_,i)=>{
+      const along=.5+i*((horizontal?width:height)-1)/(samples-1);
+      const [r,g,b]=horizontal?scene(along,edge):scene(edge,along);
+      return '#'+[r,g,b].map(value=>Math.round(value).toString(16).padStart(2,'0')).join('');
+    });
+    const paint:EdgePaint={dark:document.body.classList.contains('dark'),top:colors(true,.5),bottom:colors(true,height-.5),
+      left:colors(false,.5),right:colors(false,width-.5)};
+    const key=JSON.stringify(paint);
+    if(this.last===key)return;
+    this.last=key;
+    void windowBridge.paintDesk(paint).catch(()=>{if(this.last===key)this.last='';});
+  }
 }

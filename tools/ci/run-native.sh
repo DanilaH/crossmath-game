@@ -55,4 +55,4 @@ timeout 150 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boo
 adb devices -l > "$QA_OUTPUT/adb-devices.txt"
 adb shell svc power stayon true
 adb shell input keyevent 82
-timeout 410 python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" --apk-sha256 "$sha" --fixture-apk "$fixture" "${resolved[@]:4}"
+timeout 510 python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" --apk-sha256 "$sha" --fixture-apk "$fixture" "${resolved[@]:4}"
