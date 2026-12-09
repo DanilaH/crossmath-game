@@ -66,7 +66,8 @@ try {
    const target=visible.sort((a,b)=>a.y-b.y)[0];
    assert.ok(target);
    const aim=fingerForTarget(target,pickupStart,currentGeo);
-   await gesture('touchStart',pickupStart);await gesture('touchMove',aim);await frame(page);
+   await gesture('touchStart',pickupStart);await gesture('touchMove',aim);
+   await page.waitForFunction(id=>document.querySelector('#board .hover')?.dataset.cell===id,target.id);
    assert.equal((await read()).target,target.id);
    await gesture('touchEnd');await page.waitForFunction(revision=>JSON.parse(localStorage.getItem('crossmath.save.v1')).attempt.boardRevision===revision,previous.attempt.boardRevision+1);
    assert.equal((await save(page)).attempt.placements[target.id],tokenId);

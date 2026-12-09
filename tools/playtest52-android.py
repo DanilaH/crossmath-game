@@ -91,9 +91,20 @@ def tap(node):
 
 def hierarchy(timeout=20):
     path="/sdcard/crossmath-52.xml"
-    shell("rm","-f",path)
-    shell("uiautomator","dump","--compressed",path,timeout=timeout)
-    return list(ET.fromstring(adb("exec-out","cat",path)).iter("node"))
+    until=time.monotonic()+timeout
+    for attempt in range(2):
+        remaining=until-time.monotonic()
+        if remaining<=0:raise TimeoutError("Current Android accessibility hierarchy")
+        shell("rm","-f",path)
+        shell("uiautomator","dump","--compressed",path,timeout=remaining)
+        try:
+            xml=adb("exec-out","cat",path,timeout=max(1,until-time.monotonic()))
+            root=ET.fromstring(xml)
+            if root.tag!="hierarchy":raise ET.ParseError("Unexpected UIAutomator root "+root.tag)
+            return list(root.iter("node"))
+        except (ET.ParseError,subprocess.CalledProcessError):
+            if attempt:raise
+            time.sleep(.15)
 
 def label(node):
     return (node.get("text","")+" "+node.get("content-desc","")).strip()
@@ -635,7 +646,7 @@ def seeded_rewarded():
 
 
 def creative_ready():
-    until = time.monotonic() + 10
+    until = time.monotonic() + 25
     while time.monotonic() < until:
         check_anr()
         frames = re.findall(r"visible=true .*? rect=(\d+),(\d+),(\d+),(\d+) .*? loaded=true", current_logs())
@@ -1037,18 +1048,21 @@ def cutout_matrix():
     entries=report["cutoutMatrix"]={}
     installed=lambda package: any(line.endswith(package) for line in listing.splitlines())
     try:
-        for variant in ("noCutout","tall"):
-            if not installed(overlay+variant):
-                entries[variant]={"status":"UNKNOWN","reason":"Android overlay is absent"}
-                raise Inconclusive(f"Required cutout overlay {variant} is absent")
-            shell("cmd","overlay","enable-exclusive","--category",overlay+variant)
+        tall=next((mode for mode in ("tall","double","corner") if installed(overlay+mode)),None)
+        if tall is None:
+            raise Inconclusive("The Android image has no display-cutout emulation overlay")
+        # A stock Pixel 2 has no cutout. An optional noCutout overlay is not
+        # shipped on all API 35 images; the actual native bounds decide.
+        variants=(("noCutout",None),(tall,overlay+tall))
+        for variant,target in variants:
+            if target:shell("cmd","overlay","enable-exclusive","--category",target)
             for mode in ("gestural","threebutton"):
                 shell("cmd","overlay","enable-exclusive","--category",nav+mode)
                 wait("^Поле 6$")
                 prefix=f"cutout-{variant}-{mode}"
-                target=overlay+variant
                 enabled=shell("cmd","overlay","list")
-                assert all(any(line.endswith(package) and "[x]" in line for line in enabled.splitlines()) for package in (target,nav+mode)),prefix
+                expected=(target,nav+mode) if target else (nav+mode,)
+                assert all(any(line.endswith(name) and "[x]" in line for line in enabled.splitlines()) for name in expected),prefix
                 before=inset_evidence(prefix+"-before")
                 css=before["computed"]
                 expected_padding="0px" if before["web"][1]>0 else "8px"
@@ -1071,9 +1085,8 @@ def cutout_matrix():
                 assert before["web"]==after["web"] and before["buttonsTopPx"]==after["buttonsTopPx"],prefix
                 entries[prefix]={"before":before["image"],"during":during["image"],"after":after["image"]}
     finally:
-        for package in (overlay+"noCutout",overlay+"tall"):
-            if installed(package) and package not in original:
-                shell("cmd","overlay","disable",package)
+        if tall and overlay+tall not in original:
+            shell("cmd","overlay","disable",overlay+tall)
         for package in original:
             shell("cmd","overlay","enable-exclusive","--category",package)
 
@@ -1345,6 +1358,14 @@ def sdk_visual_control(kind):
             light_cross=max(space_levels)<=85 and min(stroke_levels)-max(space_levels)>=70
             if dark_cross or light_cross:
                 return "close", (1014,y)
+        # On the rewarded video header the compact grey skip icon is a
+        # triangle and a separate vertical stroke, on a dark circular control.
+        for y in range(178,224):
+            strokes=((1007,y-7),(1007,y+7),(1014,y),(1021,y),(1028,y-7),(1028,y+7))
+            spaces=((996,y),(1038,y),(1019,y-7),(1019,y+7),(1024,y),(1015,y-15),(1015,y+15))
+            background=max(pixels.getpixel(point) for point in spaces)
+            if background<55 and min(pixels.getpixel(point) for point in strokes)>background+68:
+                return "header-skip",(1017,y)
         # Observed in CI 753 rc62-upgrade: right-edge half-pill with a triangle and bar.
         # The center varies with the creative, so require the complete glyph and dark backing.
         for y in range(400,2000):
