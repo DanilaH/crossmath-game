@@ -147,6 +147,7 @@ def check_anr(nodes=None):
 def system_intro(nodes):
     check_anr(nodes)
     if any(n.get("resource-id")=="android:id/immersive_cling_title" for n in nodes):
+        mark("CROSSMATH_ANDROID_IMMERSIVE_INTRO_DISMISS")
         tap(next(n for n in nodes if n.get("resource-id")=="android:id/ok"))
         return True
     return False

@@ -72,6 +72,10 @@ timeout --kill-after=5s 180s bash -c '
   done
 ' > "$QA_OUTPUT/adb-ready.log" 2>&1
 adb devices -l > "$QA_OUTPUT/adb-devices.txt"
+if [[ "$QA_IMMERSIVE_PRESET" == confirmed ]]; then
+  adb shell settings put secure immersive_mode_confirmations confirmed
+  [[ "$(adb shell settings get secure immersive_mode_confirmations | tr -d '\r')" == confirmed ]]
+fi
 adb shell svc power stayon true
 adb shell input keyevent 82
 timeout --kill-after=10s 510s python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" --apk-sha256 "$sha" --fixture-apk "$fixture" "${resolved[@]:4}"
