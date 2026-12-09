@@ -1,11 +1,12 @@
-name: D01–D05 targeted acceptance
+name: D02 resource entry and unearned reward
 on:
   push:
-    branches: [qa/issue64-addendum-acceptance]
+    branches: [qa/issue64-resource-recheck]
 permissions:
   contents: read
 env:
   CI_SOURCE_REVISION: ${{ github.sha }}
+  QA_AVD_GPU: swiftshader
 jobs:
   android-build:
     if: inputs.scope == 'full' || inputs.scope == '' || inputs.scope == 'android-bundle'
@@ -122,20 +123,6 @@ jobs:
           CROSSMATH_RUSTORE_REVIEW_QA: '1'
           ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
 
-  p4-web:
-    if: inputs.scope == 'full' || inputs.scope == ''
-    needs: android-build
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/p4-audit-web.yml
-    with:
-      source: ${{ github.event.pull_request.head.sha || github.sha }}
-      artifact-run: ${{ github.run_id }}
-    secrets:
-      KIT_READ_TOKEN: ${{ secrets.KIT_READ_TOKEN }}
-      BASELINE_READ_TOKEN: ${{ secrets.BASELINE_READ_TOKEN }}
-
   native-demo:
     if: inputs.scope == 'full' || inputs.scope == ''
     needs: android-build
@@ -144,7 +131,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ["rewarded","rewarded-restore","rewarded-cancel","resources-delay","system-ui","startup-seeded","startup-clean"]
+        scenario: ["rewarded","rewarded-cancel","resources-delay"]
     env:
       SCENARIO: ${{ matrix.scenario }}
       APK_SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}

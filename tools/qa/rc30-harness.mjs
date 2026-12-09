@@ -38,11 +38,12 @@ export async function tap(page,selector){
 export async function episode(browser,url,seed,{width=320,height=568,protocol=3,banner=false,config={},video,clockInstall=false,now,realPerformance=false}={}){
  const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,timezoneId:'UTC',reducedMotion:'reduce',...(video?{recordVideo:{dir:video,size:{width,height}}}:{})});
  let page, phase='context';
- const errors=[],failedRequests=[];
+ const errors=[],failedRequests=[],httpErrors=[];
  try{
  page=await context.newPage();page.setDefaultTimeout(10000);
  page.on('pageerror',error=>errors.push(String(error)));
  page.on('requestfailed',request=>failedRequests.push({url:request.url(),error:request.failure()?.errorText}));
+ page.on('response',response=>{if(response.status()>=400)httpErrors.push({url:response.url(),status:response.status()});});
  await page.exposeFunction('__rc30Resize',visible=>banner?page.setViewportSize({width,height:height-(visible?50:0)}):undefined);
  await context.addInitScript(({seed,protocol,config})=>{
   const key='crossmath.save.v1',journalKey='test.rc30.native',configKey='test.rc30.config';
@@ -180,14 +181,16 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
  if(clockInstall)await page.clock.install({time:new Date(now??seed.meta.effectiveDay+'T12:00:00Z')});
  else if(realPerformance)await context.addInitScript(value=>{const RealDate=Date;class CalendarDate extends RealDate{constructor(...args){super(...(args.length?args:[value]));}static now(){return value;}}window.Date=CalendarDate;},Date.parse(now??seed.meta.effectiveDay+'T12:00:00Z'));
  else await page.clock.setFixedTime(new Date(now??seed.meta.effectiveDay+'T12:00:00Z'));
- phase='DOMContentLoaded';await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
+ phase='DOMContentLoaded';
+ const navigation=await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
+ assert.ok(navigation?.ok(),'Game URL returned HTTP '+(navigation?.status()??'no response'));
  phase='ready';await ready(page);return {page,context};
  }catch(error){
   try{
    await mkdir('.test-output/web-startup',{recursive:true});
    const folder=await mkdtemp('.test-output/web-startup/failure-');
    const state=await page?.locator('html').evaluate(node=>({state:node.dataset.state,cover:document.querySelector('#startup')?.textContent?.trim().slice(0,400),coverHidden:document.querySelector('#startup')?.hasAttribute('hidden')}),null,{timeout:2000}).catch(()=>undefined);
-   await writeFile(folder+'/report.json',JSON.stringify({phase,url:page?.url()||url,error:String(error),errors,failedRequests,state},null,2));
+   await writeFile(folder+'/report.json',JSON.stringify({phase,url:page?.url()||url,error:String(error),errors,failedRequests,httpErrors,state},null,2));
    if(page)await page.screenshot({path:folder+'/failure.png',timeout:4000}).catch(()=>undefined);
   }catch(diagnosticError){
    console.error('Could not write browser startup diagnostics',diagnosticError);

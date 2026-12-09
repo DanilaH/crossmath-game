@@ -49,7 +49,7 @@ def video_top_seam(path, source_size, web):
         return {"status":"NOT APPLICABLE","reason":"WebView touches the physical top"}
     strip=6
     data=subprocess.check_output(["ffmpeg","-nostdin","-v","error","-threads","1","-i",str(path),"-vf",
-        f"format=rgb24,crop={width}:{strip}:0:{top-3}:exact=1","-fps_mode","passthrough","-f","rawvideo","-pix_fmt","rgb24","-"],timeout=45)
+        f"format=rgb24,crop={width}:{strip}:0:{top-3}:exact=1","-fps_mode","passthrough","-enc_time_base","1:1000000","-f","rawvideo","-pix_fmt","rgb24","-"],timeout=45)
     length=width*strip*3
     pts=[float(f["best_effort_timestamp_time"]) for f in probe["frames"]]
     assert len(data)==length*len(pts),"Decoded frames and frame timestamps do not match"

@@ -147,7 +147,7 @@ public class MainActivity extends BridgeActivity {
     CountDownLatch probe=resourceWriteProbe;
     if(probe==null||!resourceWriteUsed.compareAndSet(false,true))return;
     qaMark("save.qa-held");
-    qaMark("save.qa-released-by-intent="+probe.await(15,TimeUnit.SECONDS));
+    qaMark("save.qa-released-by-intent="+probe.await(40,TimeUnit.SECONDS));
   }
 
   void queuePalette(long revision,boolean useDark,int[][] paint) {
