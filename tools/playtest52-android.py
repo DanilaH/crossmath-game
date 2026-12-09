@@ -293,7 +293,7 @@ def check_legacy_choices(scenario,present):
     assert "INSTRUMENTATION_CODE: -1" in receipt, "Legacy choice fixture did not complete"
     assert f"INSTRUMENTATION_RESULT: legacyChoicePresent={str(present).lower()}" in receipt
 
-def launch_game(delay_write=False):
+def launch_game(delay_write_revision=None):
     global launch_scope,launch_index,show_marker
     check_anr()
     launch_index+=1
@@ -302,7 +302,8 @@ def launch_game(delay_write=False):
     launch_scope=None
     show_marker=None
     launch=["am","start","-W","-n",activity,"--ez","crossmath_banner_qa","true"]
-    if delay_write:launch.extend(["--ez","crossmath_qa_resources_delay","true"])
+    if delay_write_revision is not None:
+        launch.extend(["--ei","crossmath_qa_resources_revision",str(delay_write_revision)])
     try:
         shell(*launch,timeout=35)
     except subprocess.SubprocessError:
@@ -533,7 +534,7 @@ def seeded_rewarded():
     wait("^Поле 6$")
     before=inspect_save()
     if args.resources_delay:
-        launch_game(delay_write=True)
+        launch_game(delay_write_revision=before["boardRevision"]+1)
         wait("^Поле 6$")
         assert observe(r"web\.ready",8),"Missing QA ready marker"
         place_on_board(6)
@@ -545,8 +546,9 @@ def seeded_rewarded():
         click("^Закрыть$")
         creative_ready()
         after=inspect_save()
-        assert after["placements"]==before["placements"]+1 and after["credits"]==before["credits"] and after["coins"]==before["coins"]
         report["resourcesDelayedSave"]={"before":before,"after":after}
+        assert after["placements"]==before["placements"]+1 and after["boardRevision"]==before["boardRevision"]+1,report["resourcesDelayedSave"]
+        assert after["credits"]==before["credits"] and after["coins"]==before["coins"],report["resourcesDelayedSave"]
         return
     count=1 if args.interrupt_reward or args.cancel_reward else 5
     for i in range(count):
@@ -1035,18 +1037,21 @@ def cutout_matrix():
     entries=report["cutoutMatrix"]={}
     installed=lambda package: any(line.endswith(package) for line in listing.splitlines())
     try:
-        for variant in ("noCutout","tall"):
-            if not installed(overlay+variant):
-                entries[variant]={"status":"UNKNOWN","reason":"Android overlay is absent"}
-                raise Inconclusive(f"Required cutout overlay {variant} is absent")
-            shell("cmd","overlay","enable-exclusive","--category",overlay+variant)
+        tall=next((mode for mode in ("tall","double","corner") if installed(overlay+mode)),None)
+        if tall is None:
+            raise Inconclusive("The Android image has no display-cutout emulation overlay")
+        # A stock Pixel 2 has no cutout. An optional noCutout overlay is not
+        # shipped on all API 35 images; the actual native bounds decide.
+        variants=(("noCutout",None),(tall,overlay+tall))
+        for variant,target in variants:
+            if target:shell("cmd","overlay","enable-exclusive","--category",target)
             for mode in ("gestural","threebutton"):
                 shell("cmd","overlay","enable-exclusive","--category",nav+mode)
                 wait("^Поле 6$")
                 prefix=f"cutout-{variant}-{mode}"
-                target=overlay+variant
                 enabled=shell("cmd","overlay","list")
-                assert all(any(line.endswith(package) and "[x]" in line for line in enabled.splitlines()) for package in (target,nav+mode)),prefix
+                expected=(target,nav+mode) if target else (nav+mode,)
+                assert all(any(line.endswith(name) and "[x]" in line for line in enabled.splitlines()) for name in expected),prefix
                 before=inset_evidence(prefix+"-before")
                 css=before["computed"]
                 expected_padding="0px" if before["web"][1]>0 else "8px"
@@ -1069,9 +1074,8 @@ def cutout_matrix():
                 assert before["web"]==after["web"] and before["buttonsTopPx"]==after["buttonsTopPx"],prefix
                 entries[prefix]={"before":before["image"],"during":during["image"],"after":after["image"]}
     finally:
-        for package in (overlay+"noCutout",overlay+"tall"):
-            if installed(package) and package not in original:
-                shell("cmd","overlay","disable",package)
+        if tall and overlay+tall not in original:
+            shell("cmd","overlay","disable",overlay+tall)
         for package in original:
             shell("cmd","overlay","enable-exclusive","--category",package)
 
@@ -1343,6 +1347,14 @@ def sdk_visual_control(kind):
             light_cross=max(space_levels)<=85 and min(stroke_levels)-max(space_levels)>=70
             if dark_cross or light_cross:
                 return "close", (1014,y)
+        # On the rewarded video header the compact grey skip icon is a
+        # triangle and a separate vertical stroke, on a dark circular control.
+        for y in range(178,224):
+            strokes=((1007,y-7),(1007,y+7),(1014,y),(1021,y),(1028,y-7),(1028,y+7))
+            spaces=((996,y),(1038,y),(1019,y-7),(1019,y+7),(1024,y),(1015,y-15),(1015,y+15))
+            background=max(pixels.getpixel(point) for point in spaces)
+            if background<55 and min(pixels.getpixel(point) for point in strokes)>background+68:
+                return "header-skip",(1017,y)
         # Observed in CI 753 rc62-upgrade: right-edge half-pill with a triangle and bar.
         # The center varies with the creative, so require the complete glyph and dark backing.
         for y in range(400,2000):
