@@ -5,7 +5,33 @@ type Sample = (x:number,y:number)=>Color;
 type Surface = {rect:DOMRect;color:Color;opacity:number};
 type EdgePaint = {dark:boolean;top:string[];bottom:string[];left:string[];right:string[]};
 
-const windowBridge = registerPlugin<{paintDesk(options:EdgePaint):Promise<void>}>('CrossmathWindow');
+const windowBridge = registerPlugin<{
+  paintDesk(options:EdgePaint):Promise<void>;
+  layout():Promise<{top:number;qa:boolean}>;
+  qaTrace(options:{phase:string;detail:string}):Promise<void>;
+}>('CrossmathWindow');
+const supported=Capacitor.getPlatform()==='android'&&Capacitor.isPluginAvailable('CrossmathWindow');
+let qa=false;
+const startupMarks:{phase:string;detail:string}[]=[];
+const sendQa=(entry:{phase:string;detail:string})=>void windowBridge.qaTrace(entry).catch(()=>undefined);
+function nativeLayout(){
+  return windowBridge.layout().then(layout=>{
+    document.documentElement.toggleAttribute('data-native-top-inset',layout.top>0);
+    qa=layout.qa;
+    const marks=startupMarks.splice(0);
+    if(qa)marks.forEach(sendQa);
+  }).catch(()=>undefined);
+}
+export function markAndroidStartup(phase:string):void {
+  if(!supported)return;
+  const entry={phase,detail:'webMs='+Math.round(performance.now())};
+  if(qa)sendQa(entry);else startupMarks.push(entry);
+  if(phase==='startup')void nativeLayout();
+}
+export function androidWindowQaEnabled():boolean { return qa; }
+export function traceAndroidWindow(phase:string,detail:unknown):void {
+  if(qa)sendQa({phase,detail:JSON.stringify(detail)});
+}
 const samples = 33;
 const clear:Color=[0,0,0,0];
 
@@ -33,7 +59,7 @@ export class AndroidWindowPaint {
   private frame:number|undefined;
   private last='';
   private readonly dialogs:HTMLDialogElement[]=[];
-  private readonly enabled=Capacitor.getPlatform()==='android'&&Capacitor.isPluginAvailable('CrossmathWindow');
+  private readonly enabled=supported;
   private readonly colors=new Map<string,Color>();
   private readonly pixel=this.enabled?Object.assign(document.createElement('canvas'),{width:1,height:1})
     .getContext('2d',{willReadFrequently:true}):null;

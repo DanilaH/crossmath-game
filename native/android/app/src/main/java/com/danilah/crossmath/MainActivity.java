@@ -25,6 +25,7 @@ public class MainActivity extends BridgeActivity {
   private boolean traceEdges;
   private String lastTrace;
   private WebView web;
+  private StartupQa startupQa;
   private final View.OnLayoutChangeListener edgeLayout=(v,l,t,r,b,ol,ot,or,ob)->{
     if(contentPaint!=null)contentPaint.invalidateSelf();
   };
@@ -34,17 +35,21 @@ public class MainActivity extends BridgeActivity {
   };
 
   @Override protected void load() {
+    qaMark("bridge.load.begin");
     WebView webView = findViewById(com.getcapacitor.android.R.id.webview);
     webView.getSettings().setTextZoom(100);
     webView.setBackgroundColor(dark ? 0xff263143 : Color.WHITE);
     super.load();
+    qaMark("bridge.load.end");
   }
 
   @Override public void onCreate(Bundle savedInstanceState) {
+    traceEdges=getIntent().getBooleanExtra("crossmath_banner_qa",false);
+    if(traceEdges && BuildConfig.APPLICATION_ID.endsWith(".releasecheck")) startupQa=new StartupQa();
+    qaMark("activity.create.begin");
     dark = getPreferences(MODE_PRIVATE).getBoolean("darkDesk", false);
     int startup=dark?0xff263143:Color.WHITE;
     edges=new int[][]{{startup,startup},{startup,startup},{startup,startup},{startup,startup}};
-    traceEdges=getIntent().getBooleanExtra("crossmath_banner_qa",false);
     SplashScreen.installSplashScreen(this);
     registerPlugin(GameStoragePlugin.class);
     registerPlugin(CrossmathAdsPlugin.class);
@@ -76,6 +81,7 @@ public class MainActivity extends BridgeActivity {
     });
     ViewCompat.requestApplyInsets(content);
     restoreImmersive();
+    qaMark("activity.create.end");
   }
 
   @Override public void onResume() {
@@ -96,9 +102,15 @@ public class MainActivity extends BridgeActivity {
   }
 
   @Override public void onWindowFocusChanged(boolean focused) {
+    qaMark("window.focus.begin " + focused);
     super.onWindowFocusChanged(focused);
     if (focused) { repairAppearance(); restoreImmersive(); }
+    qaMark("window.focus.end " + focused);
   }
+
+  boolean qaEnabled() { return startupQa != null; }
+  int topInset() { return findViewById(android.R.id.content).getPaddingTop(); }
+  void qaMark(String message) { if (startupQa != null) startupQa.mark(message); }
 
   void paintDesk(boolean useDark,int[][] paint) {
     if(dark!=useDark){
@@ -142,6 +154,7 @@ public class MainActivity extends BridgeActivity {
   }
 
   @Override public void onDestroy(){
+    if(startupQa!=null)startupQa.close();
     ViewTreeObserver observer=getWindow().getDecorView().getViewTreeObserver();
     if(observer.isAlive())observer.removeOnPreDrawListener(appearanceGuard);
     if(web!=null)web.removeOnLayoutChangeListener(edgeLayout);

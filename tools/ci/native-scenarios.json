@@ -70,5 +70,21 @@
       "--system-ui"
     ],
     "full": true
+  },
+  "startup-seeded": {
+    "scenario": "rewarded",
+    "flags": [
+      "--startup-diagnostic",
+      "seeded"
+    ],
+    "full": false
+  },
+  "startup-clean": {
+    "scenario": "rewarded",
+    "flags": [
+      "--startup-diagnostic",
+      "clean"
+    ],
+    "full": false
   }
 }

@@ -22,6 +22,7 @@ parser.add_argument("--apk-sha256")
 parser.add_argument("--old-apk", type=Path)
 parser.add_argument("--interrupt-reward", action="store_true", help="Stop the app after the real earned callback while the ad is still open")
 parser.add_argument("--system-ui", action="store_true", help="Exercise transient system bars and the external Settings IME")
+parser.add_argument("--startup-diagnostic", choices=("clean","seeded"))
 parser.add_argument("--legacy-choices", choices=("valid", "corrupt"),
                     help="Seed only the obsolete app-owned record before installing the update")
 args = parser.parse_args()
@@ -48,7 +49,11 @@ package="com.danilah.crossmath.releasecheck"
 activity=package+"/com.danilah.crossmath.MainActivity"
 tag="CrossmathBannerCheck"
 report={"sha256":apk_hash,"baseline":baseline,"scenario":scenario,"seeded":seeded,"scenes":{}}
-sdk_tags=["Yandex Ads:I","[Yandex Ads]:I","CrossmathAdsDemo:I","CrossmathBannerQA:I","CrossmathStorageQA:I","CrossmathEdgeQA:I",tag+":I","AndroidRuntime:E","ActivityManager:W","InputDispatcher:W"]
+sdk_tags=["Yandex Ads:I","[Yandex Ads]:I","CrossmathAdsDemo:I","CrossmathBannerQA:I","CrossmathStorageQA:I","CrossmathEdgeQA:I","CrossmathStartupQA:I","CrossmathInsetsQA:I",tag+":I","AndroidRuntime:E","ActivityManager:W","InputDispatcher:W"]
+launch_index=0
+launch_scope=None
+show_marker=None
+anr_scan=0
 
 class Inconclusive(RuntimeError):
     """The SDK did not provide enough evidence to accept the scenario."""
@@ -74,6 +79,7 @@ def bounds(node):
     return tuple(map(int,re.findall(r"\d+",node.get("bounds",""))))
 
 def tap(node):
+    check_anr()
     x,y,r,b=bounds(node)
     assert r>x and b>y
     shell("input","tap",str((x+r)//2),str((y+b)//2))
@@ -87,24 +93,66 @@ def hierarchy(timeout=20):
 def label(node):
     return (node.get("text","")+" "+node.get("content-desc","")).strip()
 
+def check_anr(nodes=None):
+    global anr_scan
+    stream=out/"stream.log"
+    if report.get("anr") or not stream.is_file():
+        return
+    with stream.open("rb") as f:
+        f.seek(anr_scan)
+        data=f.read()
+        complete=data.rfind(b"\n")+1
+        anr_scan+=complete
+    pattern=rf"ANR in {re.escape(package)}\b|Window .*{re.escape(activity)}.*is unresponsive"
+    match=re.search(pattern,data[:complete].decode(errors="replace"))
+    dialog=nodes is not None and any("Crossmath" in label(n) and "isn't responding" in label(n) for n in nodes)
+    if not match and not dialog:
+        return
+    report.update(status="FAIL",anr={"trigger":match[0] if match else "System ANR dialog", "files":{}},interruption="Crossmath ANR")
+    checkpoint()
+    def collect(name, command, timeout=7):
+        try:
+            data=adb(*command,timeout=timeout)
+            (out/name).write_bytes(data)
+            report["anr"]["files"][name]="saved"
+        except subprocess.SubprocessError as error:
+            report["anr"]["files"][name]=str(error)[:200]
+    collect("anr-logcat.txt",("logcat","-d","-v","monotonic","-b","main","-b","system","-b","events","-b","crash"))
+    collect("anr.png",("exec-out","screencap","-p"))
+    collect("anr-pid.txt",("shell","pidof",package))
+    collect("anr-lastanr.txt",("shell","dumpsys","activity","lastanr"))
+    collect("anr-window.txt",("shell","dumpsys","window","windows"))
+    if nodes is not None:
+        ET.ElementTree(nodes[0]).write(out/"anr.xml",encoding="utf-8")
+    else:
+        try:
+            ET.ElementTree(hierarchy(timeout=5)[0]).write(out/"anr.xml",encoding="utf-8")
+        except (ET.ParseError,subprocess.SubprocessError) as error:
+            report["anr"]["files"]["anr.xml"]=str(error)[:200]
+    collect("anr-traces-available.txt",("shell","ls","-l","/data/anr"))
+    collect("anr-traces-dropbox.txt",("shell","dumpsys","dropbox","--print","data_app_anr"),12)
+    try:
+        adb("bugreport",str(out/"anr-bugreport.zip"),timeout=65)
+        report["anr"]["files"]["anr-bugreport.zip"]="saved"
+    except subprocess.SubprocessError as error:
+        report["anr"]["files"]["anr-bugreport.zip"]=str(error)[:200]
+    checkpoint()
+    raise AssertionError("Crossmath ANR")
+
 def system_intro(nodes):
+    check_anr(nodes)
     if any(n.get("resource-id")=="android:id/immersive_cling_title" for n in nodes):
         tap(next(n for n in nodes if n.get("resource-id")=="android:id/ok"))
         return True
     if any("Pixel Launcher isn't responding" in label(n) for n in nodes):
         tap(next(n for n in nodes if n.get("resource-id")=="android:id/aerr_close"))
         return True
-    if any("Crossmath" in label(n) and "isn't responding" in label(n) for n in nodes):
-        notices=report.setdefault("androidSystemDialogs", [])
-        notices.append({"type":"ANR", "image":snapshot(f"android-anr-{len(notices)+1}").name})
-        checkpoint()
-        tap(next(n for n in nodes if n.get("resource-id")=="android:id/aerr_wait"))
-        return True
     return False
 
 def wait(pattern,timeout=27,enabled=True):
     deadline=time.monotonic()+timeout
     while time.monotonic()<deadline:
+        check_anr()
         try:
             nodes=hierarchy()
             if system_intro(nodes):
@@ -127,10 +175,21 @@ def click(pattern,timeout=27):
 def logs():
     return adb("logcat","-d","-v","monotonic","-s",*sdk_tags).decode(errors="replace")
 
-def observe(pattern,timeout=25):
+def launch_events(trace, marker, pid, after=None):
+    tail=trace.rpartition(marker)[2] if marker in trace else ""
+    if after:
+        tail=tail.rpartition(after)[2] if after in tail else ""
+    return "\n".join(line for line in tail.splitlines() if re.match(rf"^\s*\d+\.\d+\s+{pid}\s+",line) or f"{tag}:" in line)
+
+def current_logs(after=None):
+    trace=logs()
+    return launch_events(trace,*launch_scope,after) if launch_scope else trace
+
+def observe(pattern,timeout=25,after=None):
     until=time.monotonic()+timeout
     while time.monotonic()<until:
-        if re.search(pattern,logs()):
+        check_anr()
+        if re.search(pattern,current_logs(after)):
             return True
         time.sleep(.4)
     return False
@@ -157,7 +216,7 @@ def expect_auto_start(require_banner=True,require_creative=False):
         raise Inconclusive("SDK initialize callback was not observed")
     until=time.monotonic()+40
     while time.monotonic()<until:
-        log=logs()
+        log=current_logs()
         init=re.search(expected,log)
         after_init=log[init.end():] if init else ""
         requests={ad:bool(re.search(rf"\b{ad}\.request\b",after_init)) for ad in formats}
@@ -226,7 +285,41 @@ def check_legacy_choices(scenario,present):
     assert f"INSTRUMENTATION_RESULT: legacyChoicePresent={str(present).lower()}" in receipt
 
 def launch_game():
-    shell("am", "start", "-W", "-n", activity, "--ez", "crossmath_banner_qa", "true", timeout=30)
+    global launch_scope,launch_index,show_marker
+    check_anr()
+    launch_index+=1
+    marker=f"CROSSMATH_LAUNCH_{launch_index}_{time.monotonic_ns()}"
+    mark(marker)
+    launch_scope=None
+    show_marker=None
+    shell("am", "start", "-W", "-n", activity, "--ez", "crossmath_banner_qa", "true", timeout=35)
+    check_anr()
+    pid=shell("pidof",package)
+    assert pid.isdecimal(),f"No unique Crossmath process after {marker}"
+    launch_scope=(marker,pid)
+    report.setdefault("launches",[]).append({"marker":marker,"pid":int(pid)})
+
+
+def seeded_home_ready():
+    until=time.monotonic()+45
+    while time.monotonic()<until:
+        check_anr()
+        try:
+            nodes=hierarchy(timeout=6)
+        except (ET.ParseError,subprocess.SubprocessError):
+            continue
+        if system_intro(nodes) or not game_foreground():
+            continue
+        game=[n for n in nodes if n.get("package")==package]
+        title=any(label(n) in {"Задания дня","Daily goals"} for n in game)
+        close=next((n for n in game if label(n) in {"Закрыть","Close"} and n.get("enabled")=="true" and len(bounds(n))==4),None)
+        if title and close is not None:
+            tap(close)
+            continue
+        if any(label(n) in {"Продолжить","Continue"} and n.get("enabled")=="true" for n in game):
+            return
+        time.sleep(.25)
+    raise TimeoutError("Seeded Home with an actionable Continue button")
 
 
 def place_on_board(level, puzzle_id=None):
@@ -373,8 +466,8 @@ def seeded_upgrade():
 
 
 def seeded_rewarded():
-    wait("Выбрать режим|Новая игра")
-    click("Продолжить")
+    seeded_home_ready()
+    click("^Продолжить$")
     wait("^Поле 6$")
     before=inspect_save()
     launch_game()
@@ -1407,8 +1500,26 @@ try:
         seeded_rc62_upgrade()
         report["status"]="PASS"
         sys.exit(0)
+    if args.startup_diagnostic:
+        if args.startup_diagnostic=="clean":
+            assert "Success" in shell("pm","clear",package)
+        launch_game()
+        if args.startup_diagnostic=="seeded":
+            seeded_home_ready()
+        else:
+            wait(r"^Поле 1$",60)
+        assert observe(r"CrossmathStartupQA: .*web\.firstFrame",15),"First rendered WebView frame trace missing"
+        assert observe(r"CrossmathStartupQA: .*web\.ready",15),"WebView ready trace missing"
+        check_anr()
+        report["startupDiagnostic"]=args.startup_diagnostic
+        report["scenes"]["first-ready"]={"image":snapshot("first-ready").name}
+        report["status"]="PASS"
+        sys.exit(0)
     launch_game()
-    wait("Число 5|Ресурсы.*монет",60)
+    if seeded and scenario=="rewarded":
+        seeded_home_ready()
+    else:
+        wait("Число 5|Ресурсы.*монет",60)
     if scenario == "upgrade":
         seeded_upgrade()
         report["status"] = "PASS"

@@ -51,7 +51,19 @@ cleanup() {
   kill -KILL "$emulator_pid" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-timeout 150 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+timeout --kill-after=5s 180s bash -c '
+  ready=0
+  while [ "$ready" -lt 3 ]; do
+    if [ "$(timeout 8s adb get-state 2>/dev/null)" = device ] &&
+       [ "$(timeout 8s adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ] &&
+       timeout 8s adb shell pm path android | grep -q "^package:"; then
+      ready=$((ready+1))
+    else
+      ready=0
+    fi
+    sleep 2
+  done
+' > "$QA_OUTPUT/adb-ready.log" 2>&1
 adb devices -l > "$QA_OUTPUT/adb-devices.txt"
 adb shell svc power stayon true
 adb shell input keyevent 82

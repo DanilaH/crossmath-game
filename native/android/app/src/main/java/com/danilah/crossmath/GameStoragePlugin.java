@@ -42,8 +42,12 @@ public class GameStoragePlugin extends Plugin {
         public void remove(String key)throws Exception{AtomicFile file=file(key);file.delete();if(file.getBaseFile().exists())throw new IOException("Delete failed");}
     };
     @PluginMethod public void get(PluginCall call){IO.execute(()->{
+        MainActivity activity=getActivity() instanceof MainActivity ? (MainActivity)getActivity() : null;
+        boolean primary=PRIMARY.equals(call.getString("key",""));
+        if(primary&&activity!=null)activity.qaMark("save.read.begin");
         try{String value=StorageBatch.locked(directory(),()->values.read(call.getString("key","")));JSObject result=new JSObject();result.put("value",value==null?JSONObject.NULL:value);call.resolve(result);}
         catch(Exception error){call.reject("Storage read failed");}
+        finally{if(primary&&activity!=null)activity.qaMark("save.read.end");}
     });}
     @PluginMethod public void set(PluginCall call){IO.execute(()->{
         try{StorageBatch.locked(directory(),()->{values.write(call.getString("key",""),call.getString("value"));return null;});call.resolve();}

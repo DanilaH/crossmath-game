@@ -2,6 +2,7 @@ package com.danilah.crossmath;
 
 import android.graphics.Color;
 import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -10,6 +11,25 @@ import org.json.JSONException;
 
 @CapacitorPlugin(name = "CrossmathWindow")
 public class CrossmathWindowPlugin extends Plugin {
+  @PluginMethod public void layout(PluginCall call) {
+    MainActivity activity=(MainActivity)getActivity();
+    activity.runOnUiThread(()->{
+      JSObject result=new JSObject();
+      result.put("qa",activity.qaEnabled());
+      result.put("top",activity.topInset());
+      call.resolve(result);
+    });
+  }
+
+  @PluginMethod public void qaTrace(PluginCall call) {
+    MainActivity activity=(MainActivity)getActivity();
+    String phase=call.getString("phase","");
+    String detail=call.getString("detail","");
+    if(activity.qaEnabled() && phase.matches("[a-zA-Z.]{1,48}") && detail.length()<=1100)
+      activity.qaMark("web."+phase+" "+detail);
+    call.resolve();
+  }
+
   @PluginMethod public void paintDesk(PluginCall call) {
     Boolean dark = call.getBoolean("dark");
     if (dark == null || !(getActivity() instanceof MainActivity)) {

@@ -12,6 +12,7 @@ import { createSave } from './app/model';
 import { SaveRepository } from './app/saveRepository';
 import { GameSession } from './app/session';
 import { connectAndroidAnalytics } from './analytics/android';
+import { markAndroidStartup } from './platform/androidWindow';
 import { GameUi } from './ui/gameUi';
 import { showStartupRecovery } from './ui/startupRecovery';
 import { WorkshopScene, PRESENTABLE } from './game/WorkshopScene';
@@ -36,12 +37,13 @@ let language:Language='ru';
 let alive=true,ui:GameUi|undefined,removeDebug=()=>{},dispose=()=>{};
 let repository:SaveRepository|undefined;
 try{
+  markAndroidStartup('startup');
   const platform=createPlatform(()=>ui?.onBack()??true);dispose=()=>platform.destroy();startup.mark('hostReady');
   repository=new SaveRepository(createStorage(),()=>createSave(crypto.randomUUID(),new Date().toISOString(),Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',crypto.randomUUID()));
   if(document.documentElement.dataset.host==='android'){
     try{localStorage.removeItem('crossmath.ads-setup-dismissed');}catch{/* Optional legacy notice cleanup. */}
   }
-  const state=await repository.load();language=state.settings.language;startup.mark('storageReady');
+  const state=await repository.load();language=state.settings.language;startup.mark('storageReady');markAndroidStartup('storageReady');
   const session=new GameSession(state,repository,()=>crypto.randomUUID());
   await session.restore(product.candidate,product.candidate);
   let resolveFrame!:()=>void;const frame=new Promise<void>(resolve=>{resolveFrame=resolve;});
@@ -55,8 +57,8 @@ try{
   const feedbackReasons=platform.activity.onBlockReasonsChange(reasons=>ui?.feedbackReasons(reasons));
   const blocked=platform.activity.onBlockedChange(value=>{game.sound.mute=value;game.input.enabled=!value;if(value&&game.isBooted)game.loop.sleep();else resize();ui?.activityChanged(value);});
   const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(resize);observer?.observe(root);window.addEventListener('resize',resize);
-  await frame;startup.mark('firstFrame');game.loop.sleep();cover.hidden=true;await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
-  startup.mark('ready');document.documentElement.dataset.state='ready';platform.activity.setGameplayDesired(true);ui.setReady();
+  await frame;startup.mark('firstFrame');markAndroidStartup('firstFrame');game.loop.sleep();cover.hidden=true;await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+  startup.mark('ready');document.documentElement.dataset.state='ready';platform.activity.setGameplayDesired(true);ui.setReady();markAndroidStartup('ready');
   void connectAndroidAnalytics().then(measurement=>{
     if(alive&&measurement){session.measurements=measurement;ui?.analyticsReady();}
   });
@@ -64,5 +66,6 @@ try{
   if(import.meta.env.DEV){const{installDebug}=await import('./app/debug');if(alive)removeDebug=installDebug(()=>startup.snapshot({toReady:['start','ready'],toFrame:['start','firstFrame']}));}
   const destroy=(event:PageTransitionEvent)=>{if(event.persisted)return;alive=false;window.removeEventListener('pagehide',destroy);window.removeEventListener('resize',resize);observer?.disconnect();blocked();feedbackReasons();removeDebug();ui?.dispose();platform.destroy();destroyRenderer(game);};window.addEventListener('pagehide',destroy);
 }catch(error){
+  markAndroidStartup('recovery');
   dispose();showStartupRecovery(cover,language,error,repository);
 }
