@@ -615,6 +615,16 @@ def seeded_rewarded():
     assert after["credits"]==before["credits"]+1 and after["coins"]==before["coins"] and reopened==after,"Actual SDK receipt did not survive process recreation exactly once"
     if not report["inline"]["impression"]:
         raise Inconclusive("The separate inline placement did not report an impression")
+    launch_game()
+    wait("^Поле 6$")
+    with screen_record("resources-return-first-move"):
+        place_on_board(6)
+        wait(hint_button)
+        snapshot("resources-first-move")
+    played=inspect_save()
+    assert played["placements"]==reopened["placements"]+1
+    assert played["credits"]==reopened["credits"] and played["coins"]==reopened["coins"]
+    report["resourcesFirstMove"]={"before":reopened,"after":played}
 
 
 def creative_ready():
@@ -1021,6 +1031,9 @@ def cutout_matrix():
                 enabled=shell("cmd","overlay","list")
                 assert all(any(line.endswith(package) and "[x]" in line for line in enabled.splitlines()) for package in (target,nav+mode)),prefix
                 before=inset_evidence(prefix+"-before")
+                css=before["computed"]
+                expected_padding="0px" if before["web"][1]>0 else "8px"
+                assert css["padding"].split()[0]==expected_padding and css["header"][1]==float(expected_padding[:-2]),before
                 if variant=="noCutout":
                     assert "bounds=[]" in before["native"],before["native"]
                 else:
@@ -1074,16 +1087,20 @@ def theme_seam_transition(web):
         if not any(re.search("Т[её]мная тема",label(node)) for node in hierarchy()):click("Настройки")
         node=wait("Т[её]мная тема")
         previous=latest_edge_paint(current_logs())
+        first_tap=time.monotonic()
         tap(node)
         until=time.monotonic()+8
         while True:
             first=latest_edge_paint(current_logs())
-            if first and first!=previous and first["statusDark"]=="false":break
+            if first and first!=previous and " statusDark=false " in first:break
             if time.monotonic()>=until:raise Inconclusive("First switch in the double-switch probe has no dark revision")
             time.sleep(.05)
+        tap_interval_ms=round((time.monotonic()-first_tap)*1000)
         tap(node)
         second=edge_pixels("edges-double-switch",first)
         assert second["trace"]["statusDark"]=="true","Second switch did not apply light"
+        report["doubleSwitch"]={"tapIntervalMs":tap_interval_ms,"darkRevision":re.search(r"revision=(\d+)",first)[1],
+                                "lightRevision":second["trace"]["revision"]}
         click("^Продолжить$");wait("^Поле 6$")
     with Image.open(out/"edges-field.png") as frame:
         source_size=frame.size
