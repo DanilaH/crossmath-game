@@ -287,7 +287,7 @@ export class GameUi {
         this.revealPlan=null;
       }
     });
-    for(const [id,key] of [['sound','sound'],['vibration','vibration'],['theme','theme'],['reduced','reducedMotion'],['timer-visible','timerVisible']] as const){$<HTMLInputElement>(id).onchange=()=>{if(this.busy||session.writing){this.render();return;}const input=$<HTMLInputElement>(id);const value=key==='theme'?(input.checked?'dark':'light'):input.checked;if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,value===false);this.run(async time=>{try{await session.update({[key]:value} as Partial<Settings>,session.state.attempt.userPaused,time);return {committed:true};}finally{if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,false);}});};}
+    for(const [id,key] of [['sound','sound'],['vibration','vibration'],['theme','theme'],['reduced','reducedMotion'],['timer-visible','timerVisible']] as const){$<HTMLInputElement>(id).onchange=()=>{if(this.busy||session.writing){this.render();return;}const input=$<HTMLInputElement>(id);const value=key==='theme'?(input.checked?'dark':'light'):input.checked;if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,value===false);this.run(async time=>{try{await session.update({[key]:value} as Partial<Settings>,session.state.attempt.userPaused,time);if(key==='theme')await this.windowPaint.prepare();return {committed:true};}finally{if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,false);}});};}
     $<HTMLSelectElement>('language').onchange=()=>{
       const language:Language=$<HTMLSelectElement>('language').value==='en'?'en':'ru';
       this.run(async time=>{
@@ -846,12 +846,15 @@ export class GameUi {
 
   private openPause(): void {
     if (this.busy || this.session.writing || this.saveFailed || $<HTMLDialogElement>('pause-dialog').open) return;
-    this.board.cancel();
-    this.tick();
-    this.showPause();
-    if (this.session.state.meta.screen === 'play') {
-      this.run(async time => { await this.session.update({}, true, time); return {committed:true}; });
-    }
+    this.windowPaint.coordinate(()=>{
+      if (this.disposed || this.busy || this.session.writing || this.saveFailed || $<HTMLDialogElement>('pause-dialog').open) return;
+      this.board.cancel();
+      this.tick();
+      this.showPause();
+      if (this.session.state.meta.screen === 'play') {
+        this.run(async time => { await this.session.update({}, true, time); return {committed:true}; });
+      }
+    });
   }
 
   private resume(): void {
@@ -861,8 +864,8 @@ export class GameUi {
       this.blocker('user', false);
       $('restart-confirm').hidden = true;
     };
-    if (this.session.state.meta.screen !== 'play') close();
-    else this.run(async time => { await this.session.update({}, false, time); return {committed:true}; }, close);
+    if (this.session.state.meta.screen !== 'play') this.windowPaint.coordinate(close);
+    else this.run(async time => { await this.session.update({}, false, time); await this.windowPaint.prepare(); return {committed:true}; }, close);
   }
 
   private openHelp(): void {

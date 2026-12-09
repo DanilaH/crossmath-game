@@ -303,7 +303,11 @@ def launch_game(delay_write=False):
     show_marker=None
     launch=["am","start","-W","-n",activity,"--ez","crossmath_banner_qa","true"]
     if delay_write:launch.extend(["--ez","crossmath_qa_resources_delay","true"])
-    shell(*launch,timeout=35)
+    try:
+        shell(*launch,timeout=35)
+    except subprocess.SubprocessError:
+        check_anr()
+        raise
     check_anr()
     pid=shell("pidof",package)
     assert pid.isdecimal(),f"No unique Crossmath process after {marker}"

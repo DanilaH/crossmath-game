@@ -30,6 +30,15 @@ public class CrossmathWindowPlugin extends Plugin {
     call.resolve();
   }
 
+  @PluginMethod public void prepareDesk(PluginCall call) {
+    long revision=call.getData().optLong("revision",-1);
+    MainActivity activity=(MainActivity)getActivity();
+    activity.runOnUiThread(()->{
+      if(!activity.isDestroyed())activity.preparePalette(revision);
+      call.resolve();
+    });
+  }
+
   @PluginMethod public void paintDesk(PluginCall call) {
     Boolean dark = call.getBoolean("dark");
     long revision=call.getData().optLong("revision",-1);

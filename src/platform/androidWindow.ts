@@ -6,6 +6,7 @@ type Surface = {rect:DOMRect;color:Color;opacity:number};
 type EdgePaint = {dark:boolean;top:string[];bottom:string[];left:string[];right:string[]};
 
 const windowBridge = registerPlugin<{
+  prepareDesk(options:{revision:number}):Promise<void>;
   paintDesk(options:EdgePaint&{revision:number}):Promise<void>;
   layout():Promise<{top:number;qa:boolean}>;
   qaTrace(options:{phase:string;detail:string}):Promise<void>;
@@ -61,6 +62,8 @@ export class AndroidWindowPaint {
   private frame:number|undefined;
   private last='';
   private lastLayout='';
+  private reservedRevision=0;
+  private preparingRevision=0;
   private readonly nativeInsetsObserver=supported?new MutationObserver(()=>this.request()):undefined;
   private readonly dialogs:HTMLDialogElement[]=[];
   private readonly enabled=supported;
@@ -95,6 +98,25 @@ export class AndroidWindowPaint {
       this.paint();
     });
   };
+
+  async prepare():Promise<void> {
+    if(!this.enabled)return;
+    const reserved=++revision;
+    this.preparingRevision=reserved;
+    try{
+      await windowBridge.prepareDesk({revision:reserved});
+      this.reservedRevision=Math.max(this.reservedRevision,reserved);
+    }catch{/* An older native window bridge still paints after the DOM update. */}
+    finally{if(this.preparingRevision===reserved)this.preparingRevision=0;}
+  }
+
+  coordinate(change:()=>void):void {
+    if(!this.enabled){change();return;}
+    void this.prepare().then(()=>{
+      try{change();}
+      finally{queueMicrotask(()=>this.flush());}
+    });
+  }
 
   flush():void {
     if(!this.enabled)return;
@@ -172,7 +194,7 @@ export class AndroidWindowPaint {
 
   private paint():void {
     const width=innerWidth,height=innerHeight;
-    if(!this.pixel||width<2||height<2)return;
+    if(this.preparingRevision||!this.pixel||width<2||height<2)return;
     const scene=this.scene(width,height);
     const colors=(horizontal:boolean,edge:number)=>Array.from({length:samples},(_,i)=>{
       const along=.5+i*((horizontal?width:height)-1)/(samples-1);
@@ -182,8 +204,9 @@ export class AndroidWindowPaint {
     const paint:EdgePaint={dark:document.body.classList.contains('dark'),top:colors(true,.5),bottom:colors(true,height-.5),
       left:colors(false,.5),right:colors(false,width-.5)};
     const key=JSON.stringify(paint);
-    if(this.last!==key){
+    if(this.last!==key||this.reservedRevision){
       this.last=key;
+      this.reservedRevision=0;
       const sent=++revision;
       document.documentElement.dataset.windowRevision=String(sent);
       void windowBridge.paintDesk({...paint,revision:sent}).catch(()=>{if(revision===sent)this.last='';});

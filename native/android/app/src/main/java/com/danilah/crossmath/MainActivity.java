@@ -8,6 +8,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.webkit.WebView;
@@ -33,7 +34,7 @@ public class MainActivity extends BridgeActivity {
   private String lastInsetTrace;
   private record Palette(long revision, boolean dark, int[][] edges) {}
   private Palette latestPalette, drawablePalette;
-  private long visualRequest, appliedRevision;
+  private long visualRequest, appliedRevision, preparedRevision, prepareDeadline;
   private volatile CountDownLatch resourceWriteProbe;
   private final AtomicBoolean resourceWriteUsed=new AtomicBoolean();
   private final View.OnLayoutChangeListener edgeLayout=(v,l,t,r,b,ol,ot,or,ob)->{
@@ -41,6 +42,12 @@ public class MainActivity extends BridgeActivity {
     traceInsets();
   };
   private final ViewTreeObserver.OnPreDrawListener appearanceGuard=()->{
+    if(preparedRevision>appliedRevision&&(drawablePalette==null||drawablePalette.revision()<preparedRevision)){
+      if(hasWindowFocus()&&SystemClock.uptimeMillis()<prepareDeadline)return false;
+      // A detached or failed bridge must never leave the old frame held indefinitely.
+      qaMark("palette.prepare.abandoned " + preparedRevision);
+      preparedRevision=0;
+    }
     if(drawablePalette!=null&&drawablePalette==latestPalette){
       Palette palette=drawablePalette;
       drawablePalette=null;
@@ -148,6 +155,12 @@ public class MainActivity extends BridgeActivity {
     if(probe==null||!resourceWriteUsed.compareAndSet(false,true))return;
     qaMark("save.qa-held");
     qaMark("save.qa-released-by-intent="+probe.await(40,TimeUnit.SECONDS));
+  }
+
+  void preparePalette(long revision){
+    if(revision<=Math.max(preparedRevision,appliedRevision)||!hasWindowFocus())return;
+    preparedRevision=revision;
+    prepareDeadline=SystemClock.uptimeMillis()+2000;
   }
 
   void queuePalette(long revision,boolean useDark,int[][] paint) {

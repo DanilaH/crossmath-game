@@ -98,7 +98,7 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
   function status(){return {protocolVersion:protocol,rewarded:!control().offline,interstitial:!control().offline,banner:!control().offline,rewardKinds:['hint','continue',...(control().commerce?['win-bonus','store-hint','store-coin']:[])]};}
   const methods=['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner',...(config.commerce?['setInlineBanner']:[])];
   window.androidBridge={};window.Capacitor={
-   PluginHeaders:[{name:'CrossmathWindow',methods:['paintDesk','layout','qaTrace'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathHaptics',methods:['configure','pulse'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathAds',methods:[...methods.map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]},
+   PluginHeaders:[{name:'CrossmathWindow',methods:['prepareDesk','paintDesk','layout','qaTrace'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathHaptics',methods:['configure','pulse'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathAds',methods:[...methods.map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]},
     ...(config.analytics?[{name:'CrossmathAnalytics',methods:['configuration','report'].map(name=>({name,rtype:'promise'}))}]:[]),
     ...(config.reminder?[{name:'CrossmathReminder',methods:[...['initialEntry','requestPermission'].map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]}]:[]),
     {name:'GameStorage',methods:['get','set','remove','list','compareAndSet'].map(name=>({name,rtype:'promise'}))},
@@ -106,6 +106,7 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
    nativeCallback(plugin,method,options,callback){const id=String(++serial);if(method==='addListener')listeners.set(id,{event:options.eventName,callback});if(method==='removeListener')listeners.delete(options.callbackId);return id;},
    async nativePromise(plugin,method,options){
     if(plugin==='CrossmathWindow'){
+     if(method==='prepareDesk')return;
      if(method==='layout')return {top:config.nativeTop??0,qa:!!config.windowTrace};
      if(method==='qaTrace'){c.windowTrace.push(options);return;}
      c.windowPaint.push(options);return;
