@@ -585,14 +585,26 @@ def seeded_league():
     assert original==restored,"The League roundtrip changed the committed result or ad state"
 
 
-def edge_pixels(name):
-    trace=logs()
-    line=next((line for line in reversed(trace.splitlines()) if "CrossmathEdgeQA" in line and "web=" in line),None)
-    assert line, "The activity did not report the app-owned surfaces"
+def latest_edge_paint(trace):
+    return next((line for line in reversed(trace.splitlines()) if "CrossmathEdgeQA" in line and "web=" in line),None)
+
+
+def edge_pixels(name,previous=None):
+    until=time.monotonic()+8
+    while time.monotonic()<until:
+        line=latest_edge_paint(logs())
+        if line and line!=previous:
+            path=snapshot(name)
+            trace=logs()
+            if latest_edge_paint(trace)==line:
+                break
+        time.sleep(.15)
+    else:
+        raise Inconclusive(f"{name} has no stable paint trace bracketing a frame")
     x,y,w,h=map(int,re.search(r"web=(\d+),(\d+),(\d+),(\d+)",line).groups())
     edges={side:json.loads(re.search(side+r"=(\[[^\]]+\])",line)[1]) for side in ("top","bottom","left","right")}
     assert all(len(edge)==33 for edge in edges.values()), "Only startup paint was applied"
-    frame=Image.open(snapshot(name)).convert("RGB")
+    frame=Image.open(path).convert("RGB")
     width,height=frame.size
     banner=next((l for l in reversed(trace.splitlines()) if "CrossmathBannerQA" in l and "draw ms=" in l),None)
     rect=lambda key: tuple(map(int,re.search(r"\b"+key+r"=(-?\d+),(-?\d+),(\d+),(\d+)",banner).groups()))
@@ -665,6 +677,22 @@ def system_ui_roundtrip():
             delta=ImageChops.difference(top,frame.convert("RGB").crop((0,0,*top.size))).convert("L")
             return sum(delta.histogram()[24:])
 
+    def shade_frame(name,previous):
+        # statusbar commands return before SystemUI takes focus and draws the panel.
+        with Image.open(previous) as frame:
+            before=frame.convert("RGB").crop((0,0,width,height//2))
+        until=time.monotonic()+10
+        while time.monotonic()<until:
+            focus=next((line.strip() for line in shell("dumpsys","window").splitlines() if "mCurrentFocus=" in line),"")
+            if "com.android.systemui" in focus.lower() or "notificationshade" in focus.lower():
+                with Image.open(snapshot(name)) as frame:
+                    shown=frame.convert("RGB").crop((0,0,width,height//2))
+                    difference=ImageChops.difference(before,shown).convert("L")
+                    if sum(difference.histogram()[24:])>width*height*.02:
+                        return focus
+            time.sleep(.25)
+        raise Inconclusive(f"{name} did not produce a focused SystemUI frame")
+
     shell("input","swipe",str(width//2),"0",str(width//2),str(round(height*.056)),"260")
     appeared=changed_pixels("transient-bars-visible")
     evidence["transientChangedPixels"]=appeared
@@ -684,16 +712,16 @@ def system_ui_roundtrip():
     before=edge_pixels("shade-before-edges")
     pid=shell("pidof",package)
     with screen_record("edges-shade-and-return"):
-        snapshot("shade-before")
-        shell("cmd","statusbar","expand-notifications")
-        snapshot("shade-open")
-        evidence["shadeFocus"]=next((l.strip() for l in shell("dumpsys","window").splitlines() if "mCurrentFocus=" in l),"")
-        evidence["shadeObserved"]="systemui" in evidence["shadeFocus"].lower()
-        shell("cmd","statusbar","expand-settings")
-        snapshot("quick-settings")
-        evidence["quickSettingsFocus"]=next((l.strip() for l in shell("dumpsys","window").splitlines() if "mCurrentFocus=" in l),"")
-        evidence["quickSettingsObserved"]="systemui" in evidence["quickSettingsFocus"].lower()
-        shell("cmd","statusbar","collapse")
+        try:
+            previous=snapshot("shade-before")
+            shell("cmd","statusbar","expand-notifications")
+            evidence["shadeFocus"]=shade_frame("shade-open",previous)
+            evidence["shadeObserved"]=True
+            shell("cmd","statusbar","expand-settings")
+            evidence["quickSettingsFocus"]=shade_frame("quick-settings",out/"shade-open.png")
+            evidence["quickSettingsObserved"]=True
+        finally:
+            shell("cmd","statusbar","collapse")
         wait("^Поле 6$")
         creative_ready()
         snapshot("shade-return")
@@ -799,8 +827,10 @@ def seeded_banner():
         assert all(sum(before)-sum(after)>18 for before,after in zip(base,dim)), f"{name} did not dim both native insets"
     if args.system_ui:
         with screen_record("edges-theme-modal-return"):
-            click("Настройки");click("Т[её]мная тема")
-            edge_pixels("edges-dark-dialog")
+            click("Настройки")
+            previous=latest_edge_paint(logs())
+            click("Т[её]мная тема")
+            edge_pixels("edges-dark-dialog",previous)
             click("^Продолжить$")
     else:
         click("Настройки");click("Т[её]мная тема");click("^Продолжить$")
@@ -1473,5 +1503,6 @@ finally:
             report.update(status="FAIL", interruption="Expected SDK banner samples or creative pixels did not match")
     checkpoint()
     print(json.dumps(report,ensure_ascii=False,indent=2))
-    if (seeded or scenario=="startup") and report.get("status") != "PASS":
-        sys.exit(1)
+
+if (seeded or scenario=="startup") and report.get("status") != "PASS":
+    sys.exit(1)

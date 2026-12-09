@@ -45,14 +45,14 @@ adb start-server
 "$ANDROID_HOME/emulator/emulator" -avd crossmath-p4 -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > "$QA_OUTPUT/emulator.log" 2>&1 &
 emulator_pid=$!
 cleanup() {
-  adb devices -l > "$QA_OUTPUT/adb-devices-final.txt" 2>&1 || true
-  timeout 10 adb emu kill >/dev/null 2>&1 || true
-  kill "$emulator_pid" >/dev/null 2>&1 || true
-  wait "$emulator_pid" 2>/dev/null || true
+  timeout --kill-after=2s 5s adb devices -l > "$QA_OUTPUT/adb-devices-final.txt" 2>&1 || true
+  timeout --kill-after=2s 8s adb emu kill >/dev/null 2>&1 || true
+  # A stalled emulator must not delay the verdict or the evidence upload.
+  kill -KILL "$emulator_pid" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 timeout 150 bash -c 'adb wait-for-device && until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
 adb devices -l > "$QA_OUTPUT/adb-devices.txt"
 adb shell svc power stayon true
 adb shell input keyevent 82
-timeout 510 python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" --apk-sha256 "$sha" --fixture-apk "$fixture" "${resolved[@]:4}"
+timeout --kill-after=10s 510s python3 -u tools/playtest52-android.py "$game" "$QA_OUTPUT" "$scenario" --apk-sha256 "$sha" --fixture-apk "$fixture" "${resolved[@]:4}"

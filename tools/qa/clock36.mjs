@@ -7,7 +7,8 @@ export async function verifyClock36(browser,url,seed){
  const {page,context}=await episode(browser,url,seed,{width:390,height:844,clockInstall:true});
  const trace=[];
  const seconds=()=>page.locator('#play-time').evaluate(e=>{const m=e.textContent.match(/(\d+):(\d\d)$/);return Number(m[1])*60+Number(m[2]);});
- const pauseClock=async()=>page.clock.pauseAt(await page.evaluate(()=>Date.now())+1);
+ // Date is read in the browser before the pause command reaches it over CDP.
+ const pauseClock=async()=>page.clock.pauseAt(await page.evaluate(()=>Date.now())+125);
  const action=async work=>{await page.clock.resume();await work();await pauseClock();};
  const activeAnchor=async()=>{await page.clock.runFor(250);return seconds();};
  const instrument=()=>page.evaluate(()=>{

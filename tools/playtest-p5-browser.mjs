@@ -22,7 +22,7 @@ async function prices(page,amount,currency){
 const windowPaint=page=>page.evaluate(()=>window.rc30.windowPaint.at(-1));
 const waitWindowPaint=(page,previous,same)=>page.waitForFunction(({previous,same})=>{
   const paint=window.rc30.windowPaint.at(-1);
-  return paint&&((paint.top===previous.top&&paint.bottom===previous.bottom)===same);
+  return paint&&((JSON.stringify(paint)===JSON.stringify(previous))===same);
 },{previous,same});
 const dimensions=page=>page.locator('#help-dialog').evaluate(dialog=>{
   const box=dialog.getBoundingClientRect(),content=dialog.querySelector('#help-content');
@@ -51,8 +51,8 @@ try {
         const desk=await windowPaint(page);
         await tap(page,'#help');
         await waitWindowPaint(page,desk,false);
-        assert.notEqual((await windowPaint(page)).top,desk.top);
-        assert.notEqual((await windowPaint(page)).bottom,desk.bottom);
+        assert.notDeepEqual((await windowPaint(page)).top,desk.top);
+        assert.notDeepEqual((await windowPaint(page)).bottom,desk.bottom);
         await paid(page);
         await prices(page,60,'coin');
         const box=await dimensions(page);
@@ -98,8 +98,8 @@ try {
       const desk=await windowPaint(page);
       await tap(page,'#pause');
       await waitWindowPaint(page,desk,false);
-      assert.notEqual((await windowPaint(page)).top,desk.top);
-      assert.notEqual((await windowPaint(page)).bottom,desk.bottom);
+      assert.notDeepEqual((await windowPaint(page)).top,desk.top);
+      assert.notDeepEqual((await windowPaint(page)).bottom,desk.bottom);
       await tap(page,'#resume');
       await waitWindowPaint(page,desk,true);
     }finally{await context.close();}
