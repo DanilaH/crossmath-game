@@ -34,6 +34,15 @@ public final class SaveFixtureInstrumentation extends Instrumentation {
             if (!"com.danilah.crossmath.releasecheck".equals(target.getPackageName())) {
                 throw new IllegalStateException("Fixture requires the demo APK");
             }
+            if ("notification-inspect".equals(scenario)) {
+                android.content.SharedPreferences journal = target.getSharedPreferences("daily-reminder-delivery", Context.MODE_PRIVATE);
+                for (String key : new String[]{"armedKind", "armedDay", "shownKind", "shownDay", "shownTitle", "delivery", "last"}) {
+                    result.putString(key, journal.getString(key, ""));
+                }
+                result.putString("armedDue", Long.toString(journal.getLong("armedDue", 0)));
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if ("legacy-valid".equals(scenario) || "legacy-corrupt".equals(scenario) || "legacy-inspect".equals(scenario)) {
                 File record = new File(target.getNoBackupFilesDir(), "crossmath-ad-choices-v1.bin");
                 if (!"legacy-inspect".equals(scenario)) {

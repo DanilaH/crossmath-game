@@ -1853,6 +1853,12 @@ def native_notifications():
     original_device=int(shell("date","+%s")); started=time.monotonic()
     shell("settings","put","global","auto_time","0")
     report["notifications"]=[]
+    name="setup"
+    def evidence(name):
+        for filename,command in [("alarms",("dumpsys","alarm")),("active",("dumpsys","notification","--noredact")),
+                ("journal",("am","instrument","-w","-e","scenario","notification-inspect","com.danilah.crossmath.qa/.SaveFixtureInstrumentation"))]:
+            try:(out/(name+"-"+filename+".txt")).write_text(shell(*command,timeout=30)+"\n")
+            except subprocess.SubprocessError:pass
     try:
         for name,due,fixture,title,destination,cold in cases:
             assert "Success" in shell("pm","clear",package)
@@ -1868,14 +1874,15 @@ def native_notifications():
             observed(lambda:"DAILY_ALARM" in shell("dumpsys","alarm"),"Reminder alarm was not scheduled")
             shell("input","keyevent","KEYCODE_HOME")
             observed(lambda:not game_foreground(),"Gameplay did not leave the foreground")
-            set_time(due+timedelta(minutes=4))
+            set_time(due-timedelta(seconds=18))
+            (out/(name+"-armed.txt")).write_text(shell("dumpsys","alarm")+"\n")
             notification=""
             def posted():
                 nonlocal notification
                 notification=shell("dumpsys","notification","--noredact")
-                return any(title in record for record in re.split(r"(?=NotificationRecord\()",notification)
-                           if record.startswith("NotificationRecord(") and f"pkg={package} " in record.splitlines()[0])
-            observed(posted,"No real Android notification for "+name)
+                keys=shell("cmd","notification","list").splitlines()
+                return any(f"|{package}|" in key for key in keys) and title in notification
+            observed(posted,"No real Android notification for "+name,105)
             (out/(name+"-notification.txt")).write_text(notification+"\n")
             if cold:
                 shell("am","kill",package)
@@ -1897,6 +1904,10 @@ def native_notifications():
                 "title":title,"clock":"controlled wall clock, actual AlarmManager and SystemUI","cold":cold,
                 "systemTheme":"dark" if dark else "light","fontScale":1.3 if dark else 1.0})
             checkpoint()
+    except (AssertionError,TimeoutError,ET.ParseError,subprocess.SubprocessError):
+        snapshot(name+"-failure")
+        evidence(name)
+        raise
     finally:
         shell("cmd","statusbar","collapse")
         shell("cmd","uimode","night",old_theme if old_theme in ["yes","no","auto","custom"] else "no")
