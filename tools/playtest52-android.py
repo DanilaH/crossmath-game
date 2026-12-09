@@ -23,6 +23,7 @@ parser.add_argument("--fixture-apk", type=Path)
 parser.add_argument("--apk-sha256")
 parser.add_argument("--old-apk", type=Path)
 parser.add_argument("--interrupt-reward", action="store_true", help="Stop the app after the real earned callback while the ad is still open")
+parser.add_argument("--field-surfaces", choices=("theme","insets"))
 parser.add_argument("--system-ui", action="store_true", help="Exercise transient system bars and the external Settings IME")
 parser.add_argument("--startup-diagnostic", choices=("clean","seeded"))
 parser.add_argument("--resources-delay", action="store_true")
@@ -565,7 +566,6 @@ def seeded_rewarded():
     report["rewarded"]={"shown":observe(r"rewarded.shown placement=hint",25)}
     if not report["rewarded"]["shown"]:
         raise Inconclusive("SDK did not show a hint video")
-    capture("hint-video",False)
     if args.cancel_reward:
         if not sdk_close("hint",cancel=True):
             raise Inconclusive("SDK did not close the interrupted, unearned video")
@@ -576,6 +576,7 @@ def seeded_rewarded():
         assert after["coins"]==before["coins"] and after["credits"]==before["credits"] and reopened==after
         report["cancelledReward"]={"before":before,"after":after,"reopened":reopened}
         return
+    capture("hint-video",False)
     if args.interrupt_reward:
         if not observe(r"rewarded.earned_callback placement=hint", 40):
             raise Inconclusive("SDK did not issue an earned callback before process interruption")
@@ -615,6 +616,16 @@ def seeded_rewarded():
     assert after["credits"]==before["credits"]+1 and after["coins"]==before["coins"] and reopened==after,"Actual SDK receipt did not survive process recreation exactly once"
     if not report["inline"]["impression"]:
         raise Inconclusive("The separate inline placement did not report an impression")
+    launch_game()
+    wait("^Поле 6$")
+    with screen_record("resources-return-first-move"):
+        place_on_board(6)
+        wait(hint_button)
+        snapshot("resources-first-move")
+    played=inspect_save()
+    assert played["placements"]==reopened["placements"]+1
+    assert played["credits"]==reopened["credits"] and played["coins"]==reopened["coins"]
+    report["resourcesFirstMove"]={"before":reopened,"after":played}
 
 
 def creative_ready():
@@ -1021,6 +1032,9 @@ def cutout_matrix():
                 enabled=shell("cmd","overlay","list")
                 assert all(any(line.endswith(package) and "[x]" in line for line in enabled.splitlines()) for package in (target,nav+mode)),prefix
                 before=inset_evidence(prefix+"-before")
+                css=before["computed"]
+                expected_padding="0px" if before["web"][1]>0 else "8px"
+                assert css["padding"].split()[0]==expected_padding and css["header"][1]==float(expected_padding[:-2]),before
                 if variant=="noCutout":
                     assert "bounds=[]" in before["native"],before["native"]
                 else:
@@ -1074,16 +1088,20 @@ def theme_seam_transition(web):
         if not any(re.search("Т[её]мная тема",label(node)) for node in hierarchy()):click("Настройки")
         node=wait("Т[её]мная тема")
         previous=latest_edge_paint(current_logs())
+        first_tap=time.monotonic()
         tap(node)
         until=time.monotonic()+8
         while True:
             first=latest_edge_paint(current_logs())
-            if first and first!=previous and first["statusDark"]=="false":break
+            if first and first!=previous and " statusDark=false " in first:break
             if time.monotonic()>=until:raise Inconclusive("First switch in the double-switch probe has no dark revision")
             time.sleep(.05)
+        tap_interval_ms=round((time.monotonic()-first_tap)*1000)
         tap(node)
         second=edge_pixels("edges-double-switch",first)
         assert second["trace"]["statusDark"]=="true","Second switch did not apply light"
+        report["doubleSwitch"]={"tapIntervalMs":tap_interval_ms,"darkRevision":re.search(r"revision=(\d+)",first)[1],
+                                "lightRevision":second["trace"]["revision"]}
         click("^Продолжить$");wait("^Поле 6$")
     with Image.open(out/"edges-field.png") as frame:
         source_size=frame.size
@@ -1095,7 +1113,40 @@ def theme_seam_transition(web):
     return stable
 
 
+def field_surfaces():
+    wait("Выбрать режим|Новая игра")
+    click("^Продолжить$")
+    wait("^Поле 6$")
+    creative_ready()
+    light=edge_pixels("edges-field")
+    if args.field_surfaces=="theme":
+        click("^Пауза$")
+        wait("^Продолжить$")
+        theme_seam_transition(light["web"])
+        return
+    before=inset_evidence("shade-before-layout")
+    with screen_record("edges-shade-and-return"):
+        try:
+            previous=snapshot("shade-before")
+            shell("cmd","statusbar","expand-notifications")
+            until=time.monotonic()+12
+            while not re.search(r"mCurrentFocus=.*NotificationShade",shell("dumpsys","window","windows")):
+                if time.monotonic()>until:raise Inconclusive("Shade never became focused")
+                time.sleep(.15)
+            inset_evidence("shade-open-layout",snapshot("shade-open"),measure_game_pixels=False)
+        finally:
+            shell("cmd","statusbar","collapse")
+        wait("^Поле 6$")
+        snapshot("shade-return")
+    after=inset_evidence("shade-return-layout")
+    assert before["buttonsTopPx"]==after["buttonsTopPx"] and before["web"]==after["web"]
+    cutout_matrix()
+
+
 def seeded_banner():
+    if args.field_surfaces:
+        field_surfaces()
+        return
     wait("Выбрать режим|Новая игра")
     creative_ready()
     mark("NORMAL_START")
@@ -1346,9 +1397,10 @@ def sdk_close(kind,cancel=False):
                 time.sleep(1)
                 continue
             earned=cancel or kind=="interstitial" or "rewarded.earned_callback placement="+kind in trace
-            if earned and sdk_focused and time.monotonic()-back_at>6:
+            if earned and sdk_focused and time.monotonic()-back_at>(.35 if cancel else 6):
                 if cancel and not back_at:
                     shell("input","keyevent","KEYCODE_BACK")
+                    report["cancelFirstAction"]="back on SDK activity"
                     back_at=time.monotonic()
                     continue
                 # Video frames can keep UIAutomator busy. Inspect the SDK control first.
@@ -1361,7 +1413,7 @@ def sdk_close(kind,cancel=False):
                     back_at=time.monotonic()
                     time.sleep(.6)
                     continue
-            nodes=hierarchy(timeout=6)
+            nodes=hierarchy(timeout=2 if cancel else 6)
             if system_intro(nodes):
                 continue
             if earned:

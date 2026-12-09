@@ -100,5 +100,23 @@
       "--resources-delay"
     ],
     "full": true
+  },
+  "field-theme": {
+    "scenario": "banner",
+    "flags": [
+      "--field-surfaces",
+      "theme",
+      "--system-ui"
+    ],
+    "full": false
+  },
+  "field-insets": {
+    "scenario": "banner",
+    "flags": [
+      "--field-surfaces",
+      "insets",
+      "--system-ui"
+    ],
+    "full": false
   }
 }
