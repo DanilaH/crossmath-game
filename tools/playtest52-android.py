@@ -431,7 +431,7 @@ def seeded_upgrade():
     report["update"]={"before":before}
     if args.legacy_choices:
         check_legacy_choices("legacy-"+args.legacy_choices,True)
-    assert before["placements"]>0 and before["history"]>0
+    assert before["placements"]>0 and before["history"]>0,"The pinned APK did not acknowledge a move before upgrade"
     assert "Success" in adb("install", "-r", str(apk), timeout=80).decode()
     # The streaming log retains the old process; startup assertions must observe
     # only the SDK initialization after the package update.

@@ -45,6 +45,9 @@ timeout 150 sdkmanager emulator "$image" > "$QA_OUTPUT/emulator-setup.log" 2>&1
 default_profile=pixel_7
 default_gpu=swiftshader
 default_hwui=skiavk
+# The pinned Star Race upgrade fixture needs its original GL pipeline to
+# receive the setup move before the candidate is installed.
+if [[ "$SCENARIO" == ux61-upgrade ]]; then default_hwui=skiagl; fi
 if [[ "$SCENARIO" == system-insets ]]; then
   default_profile=pixel_2
   default_gpu=swangle
