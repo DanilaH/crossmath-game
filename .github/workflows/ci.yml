@@ -1,139 +1,28 @@
-name: D01 Android startup diagnostics
+name: D01 Android render comparison
 on:
   push:
-    branches: [qa/issue64-d01-startup]
+    branches: [qa/issue64-d01-compare]
 permissions:
   contents: read
 env:
   CI_SOURCE_REVISION: ${{ github.sha }}
 jobs:
-  android-build:
-    if: inputs.scope == 'full' || inputs.scope == '' || inputs.scope == 'android-bundle'
+  native-demo:
+    if: inputs.scope == 'full' || inputs.scope == ''
     runs-on: ubuntu-24.04
+    timeout-minutes: 16
     permissions:
       contents: read
       actions: read
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ env.CI_SOURCE_REVISION }}
-          persist-credentials: false
-      - uses: ./.github/actions/ci-node
-        with:
-          kit-token: ${{ secrets.KIT_READ_TOKEN }}
-      - run: npm run android:sync:rc
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: gradle
-      - name: Configure the Maven Central mirror for Android CI
-        run: |
-          install -D -m 644 tools/ci-maven-central.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/crossmath-central.gradle"
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
-      - name: Assemble the demo APK
-        run: |
-          if [ "$QA_SCOPE" = android-bundle ]; then
-            ./gradlew --no-daemon assembleReleaseCheck verifyDemoDependencies
-          else
-            ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleReleaseCheck verifyDemoDependencies
-          fi
-        working-directory: native/android
-        env:
-          ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
-          QA_SCOPE: ${{ inputs.scope }}
-      - name: Put the built payload under an explicit disposable runner signer
-        shell: bash
-        run: |
-          install -d -m 700 "$HOME/.android"
-          key="$RUNNER_TEMP/crossmath-p4-fixture.jks"
-          keytool -genkeypair -alias androiddebugkey -keystore "$key" -storepass android -keypass android \
-            -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Crossmath P4 disposable CI"
-          apk=native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
-          signed="$RUNNER_TEMP/app-releaseCheck.apk"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey \
-            --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false --out "$signed" "$apk"
-          mkdir -p .test-output/p4-upgrade
-          python3 tools/p4-apk-parity.py "$apk" "$signed" > .test-output/p4-upgrade/p4-ci-signer-equivalence.json
-          mv "$signed" "$apk"
-          install -m 600 "$key" "$HOME/.android/debug.keystore"
-      - if: inputs.scope != 'android-bundle'
-        run: |
-          export GITHUB_SHA="$CI_SOURCE_REVISION"
-          node tools/playtest43-production.mjs && node tools/playtest43-preflight.mjs --after-gradle
-      - name: Verify the exact releaseCheck payload and source
-        run: |
-          test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
-          GITHUB_SHA="$CI_SOURCE_REVISION" python3 tools/verify-apk.py native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk --kind releasecheck --release-candidate --out .test-output/apk-verification
-          git rev-parse 'HEAD^{tree}' > .test-output/apk-verification/tree.txt
-      - uses: ./.github/actions/ci-native-baselines
-        with:
-          github-token: ${{ github.token }}
-          archive-repo: ${{ vars.CROSSMATH_BASELINE_ARCHIVE_REPO }}
-          archive-tag: ${{ vars.CROSSMATH_BASELINE_ARCHIVE_TAG || 'crossmath-ci-baselines-v1' }}
-          archive-token: ${{ secrets.BASELINE_READ_TOKEN }}
-      - name: Align the P3 artifact with the isolated CI signer
-        shell: bash
-        run: |
-          old="$(find .ci-baselines/p3 -name app-releaseCheck.apk -type f -print -quit)"
-          printf '%s  %s\n' bd3417b2423e2d27f6ff03db732ebc67f080944264cf30999221ee89f51bdb3a "$old" | sha256sum -c -
-          mkdir -p .test-output/p4-upgrade
-          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$signer" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out .test-output/p4-upgrade/p3-same-ci-signer.apk "$old"
-          python3 tools/p4-apk-parity.py "$old" .test-output/p4-upgrade/p3-same-ci-signer.apk > .test-output/p4-upgrade/p3-equivalence.json
-      - name: Package separate same-signer Android QA fixture APK
-        run: bash tools/qa/package-playtest52-fixtures.sh native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk .test-output/playtest52-fixture
-      - name: Align the Star Race payload with the isolated CI signer
-        run: |
-          old="$(find .ci-baselines/star-race -name app-releaseCheck.apk -type f -print -quit)"
-          printf '%s  %s\n' d3250d3b99526b4180b6c0f6d889f859850530b4acb5a90c68ab820749b67065 "$old" | sha256sum -c -
-          signed=.test-output/p4-upgrade/star-race-same-ci-signer.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$signed" "$old"
-          python3 tools/p4-apk-parity.py "$old" "$signed" > .test-output/p4-upgrade/star-race-equivalence.json
-      - name: Align the RC62 payload with the isolated CI signer
-        run: |
-          old="$(find .ci-baselines/rc62 -name app-releaseCheck.apk -type f -print -quit)"
-          printf '%s  %s\n' 0510f72ce2616fcd093b9bf22d15b062a33e1170ebbd65492a36e12c6484db8c "$old" | sha256sum -c -
-          signed=.test-output/p4-upgrade/rc62-same-ci-signer.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$signed" "$old"
-          python3 tools/p4-apk-parity.py "$old" "$signed" > .test-output/p4-upgrade/rc62-equivalence.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
-          include-hidden-files: true
-          path: |
-            native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
-            .test-output/apk-verification/
-            native/android/app/build/test-results/testDebugUnitTest/
-            native/android/app/build/outputs/mapping/releaseCheck/mapping.txt
-            .test-output/playtest39/resolved-demo-dependencies.json
-            .test-output/playtest43/
-            .test-output/playtest52-fixture/
-            .test-output/p4-upgrade/
-      - name: Compile the isolated RuStore review provider
-        if: inputs.scope != 'android-bundle'
-        run: ./gradlew --no-daemon compileReleaseCheckJavaWithJavac
-        working-directory: native/android
-        env:
-          CROSSMATH_RUSTORE_REVIEW_QA: '1'
-          ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
-
-  native-demo:
-    if: inputs.scope == 'full' || inputs.scope == ''
-    needs: android-build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 16
     strategy:
       fail-fast: false
       matrix:
-        scenario: ['startup-seeded', 'startup-clean']
+        scenario: [startup-seeded, startup-clean]
+        profile: [pixel_7, pixel_5]
     env:
       SCENARIO: ${{ matrix.scenario }}
-      APK_SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+      APK_SOURCE: 8746ae97bd9452d74613fbdf4a182089548e56d7
+      QA_AVD_DEVICE: ${{ matrix.profile }}
       QA_OUTPUT: .test-output/p4-android
     steps:
       - uses: actions/checkout@v6
@@ -144,6 +33,8 @@ jobs:
         with:
           name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
           path: .ci-native
+          run-id: 48297086410
+          github-token: ${{ github.token }}
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -156,7 +47,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: crossmath-p4-android-${{ matrix.scenario }}-${{ github.run_attempt }}
+          name: crossmath-p4-android-${{ matrix.profile }}-${{ matrix.scenario }}-${{ github.run_attempt }}
           include-hidden-files: true
           path: ${{ env.QA_OUTPUT }}/
 

@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageStat
+from qa.window_edges import LIMIT, seam_points, video_top_seam
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("apk", type=Path)
@@ -23,6 +24,7 @@ parser.add_argument("--old-apk", type=Path)
 parser.add_argument("--interrupt-reward", action="store_true", help="Stop the app after the real earned callback while the ad is still open")
 parser.add_argument("--system-ui", action="store_true", help="Exercise transient system bars and the external Settings IME")
 parser.add_argument("--startup-diagnostic", choices=("clean","seeded"))
+parser.add_argument("--resources-delay", action="store_true")
 parser.add_argument("--legacy-choices", choices=("valid", "corrupt"),
                     help="Seed only the obsolete app-owned record before installing the update")
 args = parser.parse_args()
@@ -185,7 +187,19 @@ def current_logs(after=None):
     trace=logs()
     return launch_events(trace,*launch_scope,after) if launch_scope else trace
 
+def begin_presentation():
+    global show_marker
+    show_marker=f"CROSSMATH_SHOW_{time.monotonic_ns()}"
+    mark(show_marker)
+
+def click_show(pattern):
+    begin_presentation()
+    click(pattern)
+
 def observe(pattern,timeout=25,after=None):
+    presentation=("interstitial" in pattern or "rewarded" in pattern) and any(event in pattern for event in ("shown","dismissed","earned_callback","impression"))
+    if after is None and presentation:
+        after=show_marker
     until=time.monotonic()+timeout
     while time.monotonic()<until:
         check_anr()
@@ -273,8 +287,9 @@ def inspect_save(*, stopped=False):
     if scenario in {"ux61-win-ad","rc62-upgrade"}:
         result.update(coins=int(metric("coins", r"\d+")), attemptId=metric("attemptId", r"[^\r\n]+"),
                       resultId=metric("resultId", r"[^\r\n]+"))
-    if scenario=="hint-coins":
-        result.update({name: int(metric(name, r"\d+")) for name in ("coins","hintsUsed","helpReceipts")})
+    if scenario in {"hint-coins","rewarded"}:
+        fields=("coins","hintsUsed","helpReceipts") if scenario=="hint-coins" else ("coins",)
+        result.update({name: int(metric(name, r"\d+")) for name in fields})
     return result
 
 
@@ -284,7 +299,7 @@ def check_legacy_choices(scenario,present):
     assert "INSTRUMENTATION_CODE: -1" in receipt, "Legacy choice fixture did not complete"
     assert f"INSTRUMENTATION_RESULT: legacyChoicePresent={str(present).lower()}" in receipt
 
-def launch_game():
+def launch_game(delay_write=False):
     global launch_scope,launch_index,show_marker
     check_anr()
     launch_index+=1
@@ -292,7 +307,9 @@ def launch_game():
     mark(marker)
     launch_scope=None
     show_marker=None
-    shell("am", "start", "-W", "-n", activity, "--ez", "crossmath_banner_qa", "true", timeout=35)
+    launch=["am","start","-W","-n",activity,"--ez","crossmath_banner_qa","true"]
+    if delay_write:launch.extend(["--ez","crossmath_qa_resources_delay","true"])
+    shell(*launch,timeout=35)
     check_anr()
     pid=shell("pidof",package)
     assert pid.isdecimal(),f"No unique Crossmath process after {marker}"
@@ -368,7 +385,7 @@ def seeded_rc62_upgrade():
     launch_game()
     wait("Поле 240 пройдено", 45)
     with screen_record("field240-to-241-next-move"):
-        click("Следующее поле")
+        click_show("Следующее поле")
         if observe(r"\binterstitial\.shown\b",12):
             report["rc62Upgrade"]["interstitialDismissed"] = sdk_close("interstitial")
             if not report["rc62Upgrade"]["interstitialDismissed"]:
@@ -465,26 +482,93 @@ def seeded_upgrade():
                                              "reopened":reopened,"newProcess":True})
 
 
+def open_resources_once(name):
+    wallet=r"^Ресурсы.*монет"
+    safe=lambda nodes:next((n for n in nodes if n.get("package")==package and n.get("enabled")=="true" and re.search(wallet,label(n),re.I) and len(bounds(n))==4),None)
+    until=time.monotonic()+26
+    last=None
+    while time.monotonic()<until:
+        check_anr()
+        try:
+            nodes=hierarchy(timeout=6)
+        except (ET.ParseError,subprocess.SubprocessError):
+            continue
+        node=safe(nodes) if game_foreground() else None
+        rect=bounds(node) if node is not None else None
+        if rect and rect==last:
+            break
+        last=rect
+    else:
+        raise TimeoutError("Focused wallet with stable, actionable bounds")
+    assert shell("pidof",package)==launch_scope[1],"Wallet belongs to a different process"
+    ET.ElementTree(nodes[0]).write(out/(name+"-before.xml"),encoding="utf-8")
+    marker=f"CROSSMATH_RESOURCES_{time.monotonic_ns()}"
+    mark(marker)
+    entry={"marker":marker,"pid":launch_scope[1],"tapHostMonotonicMs":round(time.monotonic()*1000),"bounds":rect,
+           "point":[(rect[0]+rect[2])//2,(rect[1]+rect[3])//2],"taps":1}
+    report.setdefault("resourcesFirstTap",{})[name]=entry
+    try:
+        tap(node)
+        wait(r"^Ресурсы$",15,enabled=False)
+        wait(r"^Закрыть$",12)
+        assert observe(r"web\.resourcesOpened",8,after=marker),"No Resources dialog acknowledgment for the tap"
+        events=[json.loads(line.split("web.resourceInput ",1)[1]) for line in current_logs(marker).splitlines() if "web.resourceInput " in line]
+        entry.update(input=events,opened=True)
+        assert any(e.get("control")=="wallet" and e.get("type")=="pointerdown" for e in events),events
+        assert sum(e.get("control")=="wallet" and e.get("type")=="click" for e in events)==1,events
+        wait(r"\+?10 монет за видео",12,enabled=False)
+        entry["offer"]=True
+        assert not re.search(r"rewarded\.shown",current_logs(marker)),"Resources opening launched a video"
+    finally:
+        try:
+            ET.ElementTree(hierarchy(timeout=6)[0]).write(out/(name+"-after.xml"),encoding="utf-8")
+        except (ET.ParseError,subprocess.SubprocessError):
+            pass
+        (out/(name+"-trace.txt")).write_text(current_logs(marker))
+        checkpoint()
+    return marker
+
+
 def seeded_rewarded():
     seeded_home_ready()
     click("^Продолжить$")
     wait("^Поле 6$")
     before=inspect_save()
-    launch_game()
-    wait("^Поле 6$")
-    setup_already_done=observe(r"\bbanner.loaded\b",35)
-    if not setup_already_done:
-        raise Inconclusive("Banner was not loaded after the first process recreation")
-    click("Ресурсы.*монет")
-    wait("10 монет за видео")
-    report["inline"]={"loaded":observe(r"store-inline.loaded",24),
-                      "impression":observe(r"store-inline.impression",12)}
-    capture("resources-inline",False)
-    click("^Закрыть$")
-    creative_ready()
+    if args.resources_delay:
+        launch_game(delay_write=True)
+        wait("^Поле 6$")
+        assert observe(r"web\.ready",8),"Missing QA ready marker"
+        place_on_board(6)
+        assert observe(r"save.qa-held",8),"Storage write did not enter the QA gate"
+        open_resources_once("resources-write-held")
+        assert observe(r"save.qa-released-by-intent=true",4),"Wallet did not release its pending write"
+        entry=report["resourcesFirstTap"]["resources-write-held"]
+        assert any(e.get("writing") and e.get("control")=="wallet" for e in entry["input"]),entry
+        click("^Закрыть$")
+        creative_ready()
+        after=inspect_save()
+        assert after["placements"]==before["placements"]+1 and after["credits"]==before["credits"] and after["coins"]==before["coins"]
+        report["resourcesDelayedSave"]={"before":before,"after":after}
+        return
+    count=1 if args.interrupt_reward else 5
+    for i in range(count):
+        if i:
+            shell("am","force-stop",package)
+        launch_game()
+        wait("^Поле 6$")
+        marker=open_resources_once(f"resources-cold-{i+1}")
+        if i==count-1:
+            report["inline"]={"loaded":observe(r"store-inline.loaded",24,after=marker),
+                              "impression":observe(r"store-inline.impression",12,after=marker)}
+            capture("resources-inline",False)
+        click("^Закрыть$")
+        wait("^Поле 6$")
+        if not observe(r"\bbanner.loaded\b",35):
+            raise Inconclusive("Current process did not load a banner")
+        creative_ready()
     capture("resources-return",True)
     open_help()
-    click(r"Кредит подсказки за видео|\+1 подсказка за видео")
+    click_show(r"Кредит подсказки за видео|\+1 подсказка за видео")
     report["rewarded"]={"shown":observe(r"rewarded.shown placement=hint",25)}
     if not report["rewarded"]["shown"]:
         raise Inconclusive("SDK did not show a hint video")
@@ -493,7 +577,7 @@ def seeded_rewarded():
         if not observe(r"rewarded.earned_callback placement=hint", 40):
             raise Inconclusive("SDK did not issue an earned callback before process interruption")
         capture("earned-before-force-stop", False)
-        if game_foreground() or re.search(r"rewarded.dismissed placement=hint", logs()):
+        if game_foreground() or re.search(r"rewarded.dismissed placement=hint", current_logs(show_marker)):
             raise Inconclusive("SDK closed the ad before the process interruption")
         shell("am", "force-stop", package)
         launch_game()
@@ -506,7 +590,7 @@ def seeded_rewarded():
         creative_ready()
         reopened=inspect_save()
         report["interruptedReward"]={"before":before,"recovered":recovered,"reopened":reopened,"earnedWhileOpen":True}
-        assert recovered["credits"]==before["credits"]+1 and recovered==reopened, "Interrupted reward was lost or replayed"
+        assert recovered["credits"]==before["credits"]+1 and recovered["coins"]==before["coins"] and recovered==reopened, "Interrupted reward was lost or replayed"
         return
     report["rewarded"]["dismissed"]=sdk_close("hint")
     report["rewarded"]["earned"]=observe(r"rewarded.earned_callback placement=hint",2)
@@ -525,7 +609,7 @@ def seeded_rewarded():
     capture("hint-process-return",True)
     reopened=inspect_save()
     report["rewardPersistence"]={"before":before,"after":after,"reopened":reopened}
-    assert after["credits"]==before["credits"]+1 and reopened==after,"Actual SDK receipt did not survive process recreation exactly once"
+    assert after["credits"]==before["credits"]+1 and after["coins"]==before["coins"] and reopened==after,"Actual SDK receipt did not survive process recreation exactly once"
     if not report["inline"]["impression"]:
         raise Inconclusive("The separate inline placement did not report an impression")
 
@@ -533,7 +617,8 @@ def seeded_rewarded():
 def creative_ready():
     until = time.monotonic() + 10
     while time.monotonic() < until:
-        frames = re.findall(r"visible=true .*? rect=(\d+),(\d+),(\d+),(\d+) .*? loaded=true", logs())
+        check_anr()
+        frames = re.findall(r"visible=true .*? rect=(\d+),(\d+),(\d+),(\d+) .*? loaded=true", current_logs())
         if frames:
             x, y, w, h = map(int, frames[-1])
             if w > 6 and h > 6:
@@ -578,7 +663,7 @@ def seeded_fullscreen():
     mark("NORMAL_START")
     capture("sixth-win", True)
     mark("NORMAL_END")
-    click("Следующее поле")
+    click_show("Следующее поле")
     report["interstitial"] = {"shown": observe(r"\binterstitial.shown\b", 25)}
     if not report["interstitial"]["shown"]:
         raise Inconclusive("SDK did not confirm an interstitial show")
@@ -607,7 +692,7 @@ def seeded_daily():
     wait("Жизни закончились")
     if not observe(r"\brewarded.loaded\b", 30):
         raise Inconclusive("SDK did not load a rewarded video")
-    click("Ещё одна жизнь за видео")
+    click_show("Ещё одна жизнь за видео")
     report["daily"] = {"shown": observe(r"rewarded.shown placement=continue", 25)}
     if not report["daily"]["shown"]:
         raise Inconclusive("SDK did not confirm a Daily video show")
@@ -638,6 +723,7 @@ def ux61_win_ad():
     if not match:
         raise Inconclusive("The winning-screen video did not expose its reward")
     delta=int(match.group(1))
+    begin_presentation()
     tap(button)
     if not observe(r"rewarded.shown placement=win-bonus",25):
         raise Inconclusive("No winning-screen SDK show")
@@ -732,13 +818,46 @@ def edge_pixels(name,previous=None):
             check("left",x-3,py,py,y,h)
         if x+w+3<width:
             check("right",x+w+2,py,py,y,h)
-    trace_fields=dict(re.findall(r"(statusDark|navDark|fontScale|textZoom)=([^ ]+)",line))
+    trace_fields=dict(re.findall(r"(revision|statusDark|navDark|fontScale|textZoom)=([^ ]+)",line))
     entry={"web":[x,y,w,h],"creative":creative,"points":checks,"trace":trace_fields}
+    entry["adjacentPixels"]=seam_points(frame,(x,y,w,h),[creative] if creative else [])
     if banner:
         entry["banner"]={k:re.search(r"\b"+k+r"=([^ ]+)",banner)[1] for k in ("rect","root","insets","requests","sdkView")}
     report.setdefault("edgeSurfaces",{})[name]=entry
     checkpoint()
     assert len(checks)>=6 and max(p["delta"] for p in checks)<=18, f"{name} edge pixels don't follow the app paint"
+    assert all(p["delta"]<=LIMIT for p in entry["adjacentPixels"]),f"{name} has a seam across the WebView boundary"
+    return entry
+
+def inset_evidence(name, image=None, measure_game_pixels=True):
+    trace=current_logs()
+    native=next((line for line in reversed(trace.splitlines()) if "CrossmathInsetsQA:" in line),None)
+    layout=next((line for line in reversed(trace.splitlines()) if "web.layout " in line),None)
+    assert native and layout,"Actual native insets and computed CSS geometry are required"
+    web=[int(value) for value in re.search(r"web=([\d,]+)",native)[1].split(',')]
+    density=float(re.search(r"density=([\d.]+)",native)[1])
+    dom=json.loads(layout.split("web.layout ",1)[1])
+    if image is None:image=snapshot(name)
+    with Image.open(image) as frame:
+        rgb=frame.convert("RGB")
+        header=dom.get("header")
+        first=None
+        if header and measure_game_pixels:
+            _,y,_,height=header
+            pixels=rgb.load()
+            for row in range(max(web[1],round(web[1]+y*density)), min(rgb.height,round(web[1]+(y+height)*density))):
+                bg=pixels[0,row]
+                if sum(max(abs(a-b) for a,b in zip(pixels[x,row],bg))>36 for x in range(10,rgb.width-10,3))>=5:
+                    first=row;break
+    buttons={key:round(web[1]+dom[key][1]*density) for key in ('back','wallet','pause') if dom.get(key)}
+    assert all(value>=web[1] for value in buttons.values()),"A button enters the unsafe inset"
+    (out/(name+"-insets.txt")).write_text(native+"\n"+layout+"\n")
+    displays=shell("dumpsys","window","displays",timeout=12)
+    assert displays and not re.search(r"Bad window command|no windows match",displays,re.I),"No Android display dump"
+    (out/(name+"-displays.txt")).write_text(displays+"\n")
+    entry={"native":native,"computed":dom,"buttonsTopPx":buttons,"firstVisiblePixelY":first,"web":web,"image":image.name}
+    report.setdefault("upperInset",{})[name]=entry
+    checkpoint()
     return entry
 
 def edge_font_scales():
@@ -803,6 +922,7 @@ def system_ui_roundtrip():
         evidence["transientRestored"]=True
     creative_ready()
     before=edge_pixels("shade-before-edges")
+    before_insets=inset_evidence("shade-before-layout")
     pid=shell("pidof",package)
     with screen_record("edges-shade-and-return"):
         try:
@@ -810,6 +930,7 @@ def system_ui_roundtrip():
             shell("cmd","statusbar","expand-notifications")
             evidence["shadeFocus"]=shade_frame("shade-open",previous)
             evidence["shadeObserved"]=True
+            inset_evidence("shade-open-layout",out/"shade-open.png",measure_game_pixels=False)
             shell("cmd","statusbar","expand-settings")
             evidence["quickSettingsFocus"]=shade_frame("quick-settings",out/"shade-open.png")
             evidence["quickSettingsObserved"]=True
@@ -819,8 +940,10 @@ def system_ui_roundtrip():
         creative_ready()
         snapshot("shade-return")
     after=edge_pixels("shade-return-edges")
+    after_insets=inset_evidence("shade-return-layout")
     assert pid and pid==shell("pidof",package),"System shade return restarted the app process"
     assert before["web"]==after["web"] and before["banner"]==after["banner"],"System shade changed the WebView or banner contract"
+    assert before_insets["buttonsTopPx"]==after_insets["buttonsTopPx"],"HUD moved after SystemUI"
     evidence["shadeReturn"]=True
     edge_font_scales()
     shell("am","start","-W","-a","android.settings.SETTINGS",timeout=30)
@@ -868,10 +991,100 @@ def edge_navigation_modes():
                 continue
             wait("^Поле 6$")
             result[name]={"status":"OBSERVED","image":snapshot("edges-navigation-"+name).name}
-            (out/("edges-navigation-"+name+"-insets.txt")).write_text(shell("dumpsys","window","insets")+"\n")
+            inset_evidence("edges-navigation-"+name,out/("edges-navigation-"+name+".png"))
     finally:
         if original:
             shell("cmd","overlay","enable-exclusive","--category",overlay+original)
+
+
+def cutout_matrix():
+    overlay="com.android.internal.display.cutout.emulation."
+    nav="com.android.internal.systemui.navbar."
+    listing=shell("cmd","overlay","list")
+    original=[line.split()[-1] for line in listing.splitlines() if "[x]" in line and (overlay in line or nav in line)]
+    entries=report["cutoutMatrix"]={}
+    installed=lambda package: any(line.endswith(package) for line in listing.splitlines())
+    try:
+        for variant in ("noCutout","tall"):
+            if not installed(overlay+variant):
+                entries[variant]={"status":"UNKNOWN","reason":"Android overlay is absent"}
+                continue
+            shell("cmd","overlay","enable-exclusive","--category",overlay+variant)
+            for mode in ("gestural","threebutton"):
+                shell("cmd","overlay","enable-exclusive","--category",nav+mode)
+                wait("^Поле 6$")
+                prefix=f"cutout-{variant}-{mode}"
+                target=overlay+variant
+                enabled=shell("cmd","overlay","list")
+                assert all(any(line.endswith(package) and "[x]" in line for line in enabled.splitlines()) for package in (target,nav+mode)),prefix
+                before=inset_evidence(prefix+"-before")
+                if variant=="noCutout":
+                    assert "bounds=[]" in before["native"],before["native"]
+                else:
+                    assert "bounds=[]" not in before["native"],before["native"]
+                shell("cmd","statusbar","expand-notifications")
+                try:
+                    until=time.monotonic()+8
+                    while "NotificationShade" not in shell("dumpsys","window","windows"):
+                        if time.monotonic()>=until:raise Inconclusive(f"System shade unavailable for {prefix}")
+                    during=inset_evidence(prefix+"-during",measure_game_pixels=False)
+                finally:
+                    shell("cmd","statusbar","collapse")
+                wait("^Поле 6$")
+                after=inset_evidence(prefix+"-after")
+                assert before["web"]==after["web"] and before["buttonsTopPx"]==after["buttonsTopPx"],prefix
+                entries[prefix]={"before":before["image"],"during":during["image"],"after":after["image"]}
+    finally:
+        for package in (overlay+"noCutout",overlay+"tall"):
+            if installed(package) and package not in original:
+                shell("cmd","overlay","disable",package)
+        for package in original:
+            shell("cmd","overlay","enable-exclusive","--category",package)
+
+
+def theme_seam_transition(web):
+    def toggle(scene):
+        previous=latest_edge_paint(current_logs())
+        click("Т[её]мная тема")
+        return edge_pixels(scene,previous)
+    with screen_record("edges-theme-modal-return"):
+        click("Настройки")
+        dim=toggle("edges-dark-dialog")
+        assert dim["trace"]["statusDark"]=="false","Dark theme revision was not applied"
+        click("^Продолжить$")
+        wait("^Поле 6$")
+        creative_ready()
+        stable=edge_pixels("edges-dark-field")
+    with screen_record("edges-theme-light-return"):
+        click("^Пауза$");wait("^Продолжить$")
+        # The details group may already be expanded after the earlier switch.
+        if not any(re.search("Т[её]мная тема",label(node)) for node in hierarchy()):click("Настройки")
+        dim=toggle("edges-light-dialog")
+        assert dim["trace"]["statusDark"]=="true","Light theme revision was not applied"
+        click("^Продолжить$")
+        wait("^Поле 6$")
+        creative_ready()
+        edge_pixels("edges-light-field")
+    with screen_record("edges-theme-double-switch"):
+        click("^Пауза$");wait("^Продолжить$")
+        if not any(re.search("Т[её]мная тема",label(node)) for node in hierarchy()):click("Настройки")
+        node=wait("Т[её]мная тема")
+        previous=latest_edge_paint(current_logs())
+        tap(node)
+        until=time.monotonic()+8
+        while latest_edge_paint(current_logs())==previous:
+            if time.monotonic()>=until:raise Inconclusive("First switch in the double-switch probe has no new revision")
+        tap(node)
+        edge_pixels("edges-double-switch")
+        click("^Продолжить$");wait("^Поле 6$")
+    with Image.open(out/"edges-field.png") as frame:
+        source_size=frame.size
+    transitions=report["themeFrameSeams"]={}
+    for file in ("edges-theme-modal-return","edges-theme-light-return","edges-theme-double-switch"):
+        transitions[file]=video_top_seam(out/(file+".mp4"),source_size,web)
+    checkpoint()
+    assert all(v["status"]=="PASS" for v in transitions.values()),"Recorded theme transition contains a WebView seam"
+    return stable
 
 
 def seeded_banner():
@@ -919,29 +1132,24 @@ def seeded_banner():
         dim=report["modalInsetPixels"][name]
         assert all(sum(before)-sum(after)>18 for before,after in zip(base,dim)), f"{name} did not dim both native insets"
     if args.system_ui:
-        with screen_record("edges-theme-modal-return"):
-            click("Настройки")
-            previous=latest_edge_paint(logs())
-            click("Т[её]мная тема")
-            edge_pixels("edges-dark-dialog",previous)
-            click("^Продолжить$")
-    else:
-        click("Настройки");click("Т[её]мная тема");click("^Продолжить$")
-    creative_ready()
-    capture("field-dark", True)
-    if args.system_ui:
         light=report["edgeSurfaces"]["edges-field"]
-        dark=edge_pixels("edges-dark-field")
+        dark=theme_seam_transition(light["web"])
         assert light["web"]==dark["web"],"Theme changed the WebView geometry"
         assert light["banner"]==dark["banner"],"Theme changed the banner rect, SDK view or request count"
         assert light["trace"]["statusDark"]!=dark["trace"]["statusDark"]
         assert light["trace"]["navDark"]!=dark["trace"]["navDark"]
+        edge_navigation_modes()
+        cutout_matrix()
+        return
+    else:
+        click("Настройки");click("Т[её]мная тема");click("^Продолжить$")
+    creative_ready()
+    capture("field-dark", True)
     for theme in ("field-6", "field-dark"):
         with Image.open(out/(theme+".png")) as source:
             rgb=source.convert("RGB")
             report.setdefault("safeZonePixels", {})[theme]={"top":rgb.getpixel((3,50)), "bottom":rgb.getpixel((3,2350))}
     assert report["safeZonePixels"]["field-6"] != report["safeZonePixels"]["field-dark"], "System insets did not update with the theme"
-    if args.system_ui: edge_navigation_modes()
 
 hint_button = r"^(Помощь|Подсказка)$"
 
@@ -1115,7 +1323,8 @@ def sdk_close(kind):
     terminal_pattern = (r"\binterstitial\.dismissed\b" if kind == "interstitial"
                         else r"\brewarded\.dismissed placement=" + re.escape(kind) + r"\b")
     while time.monotonic()<until:
-        trace=logs()
+        check_anr()
+        trace=current_logs(show_marker)
         if re.search(terminal_pattern,trace):
             return True
         try:
@@ -1453,7 +1662,9 @@ def ux61_native():
             width,height=reference.size
         shell("input","swipe",str(width//2),"0",str(width//2),str(round(height*.055)),"240")
         snapshot("system-bars-exposed")
-        (out/"system-bars-exposed-window.txt").write_text(shell("dumpsys","window","insets")+"\n")
+        displays=shell("dumpsys","window","displays")
+        assert displays and not re.search(r"Bad window command|no windows match",displays,re.I),"No Android display dump"
+        (out/"system-bars-exposed-window.txt").write_text(displays+"\n")
         time.sleep(3)
         geometry("system-bars-return")
         (out/"vibrator-service.txt").write_text(shell("dumpsys", "vibrator_manager") + "\n")
@@ -1512,7 +1723,7 @@ try:
         assert observe(r"CrossmathStartupQA: .*web\.ready",15),"WebView ready trace missing"
         check_anr()
         report["startupDiagnostic"]=args.startup_diagnostic
-        report["scenes"]["first-ready"]={"image":snapshot("first-ready").name}
+        report["scenes"]["first-ready"]={"image":snapshot("first-ready").name,"expected":False}
         report["status"]="PASS"
         sys.exit(0)
     launch_game()

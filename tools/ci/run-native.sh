@@ -34,15 +34,22 @@ PY
 mapfile -t resolved < "$QA_OUTPUT/arguments.txt"
 test "${#resolved[@]}" -ge 4
 game="${resolved[0]}"; fixture="${resolved[1]}"; sha="${resolved[2]}"; scenario="${resolved[3]}"
+if [[ "$SCENARIO" == system-ui ]] && ! command -v ffmpeg >/dev/null; then
+  sudo apt-get -o Acquire::Retries=2 update
+  sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg
+fi
 test -e /dev/kvm
 sudo chmod a+rw /dev/kvm
 image='system-images;android-35;google_apis_playstore;x86_64'
 timeout 150 sdkmanager emulator "$image" > "$QA_OUTPUT/emulator-setup.log" 2>&1
-avdmanager create avd --force --name crossmath-p4 --device pixel_7 --package "$image" <<< no >> "$QA_OUTPUT/emulator-setup.log" 2>&1
+profile="${QA_AVD_DEVICE:-pixel_7}"
+gpu="${QA_AVD_GPU:-swangle}"
+printf 'profile=%s\ngpu=%s\nrunnerCpus=%s\n' "$profile" "$gpu" "$(nproc)" > "$QA_OUTPUT/render-environment.txt"
+avdmanager create avd --force --name crossmath-p4 --device "$profile" --package "$image" <<< no >> "$QA_OUTPUT/emulator-setup.log" 2>&1
 install -d -m 700 "$HOME/.android"
 if [ ! -s "$HOME/.android/adbkey" ]; then (umask 077; adb keygen "$HOME/.android/adbkey"); fi
 adb start-server
-"$ANDROID_HOME/emulator/emulator" -avd crossmath-p4 -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > "$QA_OUTPUT/emulator.log" 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd crossmath-p4 -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu "$gpu" -memory 4096 -cores 3 > "$QA_OUTPUT/emulator.log" 2>&1 &
 emulator_pid=$!
 cleanup() {
   timeout --kill-after=2s 5s adb devices -l > "$QA_OUTPUT/adb-devices-final.txt" 2>&1 || true
