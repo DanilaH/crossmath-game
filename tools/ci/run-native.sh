@@ -42,7 +42,9 @@ test -e /dev/kvm
 sudo chmod a+rw /dev/kvm
 image='system-images;android-35;google_apis_playstore;x86_64'
 timeout 150 sdkmanager emulator "$image" > "$QA_OUTPUT/emulator-setup.log" 2>&1
-profile="${QA_AVD_DEVICE:-pixel_7}"
+default_profile=pixel_7
+if [[ "$SCENARIO" == system-insets ]]; then default_profile=pixel_2; fi
+profile="${QA_AVD_DEVICE:-$default_profile}"
 gpu="${QA_AVD_GPU:-swiftshader}"
 printf 'profile=%s\ngpu=%s\nrunnerCpus=%s\n' "$profile" "$gpu" "$(nproc)" > "$QA_OUTPUT/render-environment.txt"
 avdmanager create avd --force --name crossmath-p4 --device "$profile" --package "$image" <<< no >> "$QA_OUTPUT/emulator-setup.log" 2>&1
