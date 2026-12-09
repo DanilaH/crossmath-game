@@ -48,7 +48,9 @@ default_hwui=skiavk
 # The pinned Star Race upgrade fixture needs its original GL pipeline to
 # receive the setup move before the candidate is installed.
 if [[ "$SCENARIO" == ux61-upgrade ]]; then default_hwui=skiagl; fi
-if [[ "$SCENARIO" == system-insets ]]; then
+# The smaller Pixel 2 profile also keeps the real Daily rewarded presentation
+# within its existing SDK admission deadline on the hosted runner.
+if [[ "$SCENARIO" == system-insets || "$SCENARIO" == daily ]]; then
   default_profile=pixel_2
   default_gpu=swangle
   default_hwui=skiagl

@@ -193,6 +193,32 @@ def current_logs(after=None):
     trace=logs()
     return launch_events(trace,*launch_scope,after,tag=tag) if launch_scope else trace
 
+def setup_marker():
+    marker=f"CROSSMATH_SETUP_{time.monotonic_ns()}"
+    mark(marker)
+    return marker
+
+def setup_blocked_by_write(marker, target):
+    inputs=[json.loads(line.split("web.resourceInput ",1)[1])
+            for line in current_logs(marker).splitlines() if "web.resourceInput " in line]
+    blocked=next((event for event in inputs if event.get("type")=="click" and event.get("target")==target
+                  and event.get("ready") and event.get("busy") and event.get("writing")
+                  and event.get("dialog") is None and not event.get("saveFailed")),None)
+    if blocked is None or not game_foreground():
+        return False
+    report.setdefault("setupBlockedByWrite",[]).append({"marker":marker,"input":blocked})
+    return True
+
+def open_pause():
+    marker=setup_marker()
+    click("^Пауза$")
+    try:
+        wait("^Продолжить$",9)
+    except TimeoutError:
+        if setup_blocked_by_write(marker,"pause"):
+            click("^Пауза$")
+        wait("^Продолжить$",18)
+
 def begin_presentation():
     global show_marker
     show_marker=f"CROSSMATH_SHOW_{time.monotonic_ns()}"
@@ -549,8 +575,13 @@ def seeded_rewarded():
         launch_game(delay_write_revision=before["boardRevision"]+1)
         wait("^Поле 6$")
         assert observe(r"web\.ready",8),"Missing QA ready marker"
+        marker=setup_marker()
         place_on_board(6)
-        assert observe(r"save.qa-held",8),"Storage write did not enter the QA gate"
+        held=observe(r"save.qa-held",8)
+        if not held and setup_blocked_by_write(marker,"tray"):
+            place_on_board(6)
+            held=observe(r"save.qa-held",8)
+        assert held,"Storage write did not enter the QA gate"
         open_resources_once("resources-write-held")
         assert observe(r"save.qa-released-by-intent=true",4),"Wallet did not release its pending write"
         entry=report["resourcesFirstTap"]["resources-write-held"]
@@ -1134,7 +1165,7 @@ def theme_seam_transition(web):
         creative_ready()
         stable=edge_pixels("edges-dark-field")
     with screen_record("edges-theme-light-return"):
-        click("^Пауза$");wait("^Продолжить$")
+        open_pause()
         # The details group may already be expanded after the earlier switch.
         if not any(re.search("Т[её]мная тема",label(node)) for node in hierarchy()):click("Настройки")
         dim=toggle("edges-light-dialog")
@@ -1144,7 +1175,7 @@ def theme_seam_transition(web):
         creative_ready()
         edge_pixels("edges-light-field")
     with screen_record("edges-theme-double-switch"):
-        click("^Пауза$");wait("^Продолжить$")
+        open_pause()
         if not any(re.search("Т[её]мная тема",label(node)) for node in hierarchy()):click("Настройки")
         node=wait("Т[её]мная тема")
         previous=latest_edge_paint(current_logs())
@@ -1216,7 +1247,7 @@ def seeded_banner():
     if args.system_ui: edge_pixels("edges-help")
     return_from_help();creative_ready()
     capture("field-undimmed",True)
-    click("^Пауза$");wait("^Продолжить$");capture("pause", False)
+    open_pause();capture("pause", False)
     if args.system_ui: edge_pixels("edges-pause")
     for name in ("field-undimmed","help-dim","pause"):
         with Image.open(out/(name+".png")) as source:
