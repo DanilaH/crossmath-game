@@ -23,6 +23,7 @@ parser.add_argument("--fixture-apk", type=Path)
 parser.add_argument("--apk-sha256")
 parser.add_argument("--old-apk", type=Path)
 parser.add_argument("--interrupt-reward", action="store_true", help="Stop the app after the real earned callback while the ad is still open")
+parser.add_argument("--field-theme",action="store_true")
 parser.add_argument("--system-ui", action="store_true", help="Exercise transient system bars and the external Settings IME")
 parser.add_argument("--startup-diagnostic", choices=("clean","seeded"))
 parser.add_argument("--inset-matrix", action="store_true", help="Measure the field through cutout and navigation modes")
@@ -1131,6 +1132,15 @@ def theme_seam_transition(web):
 
 def seeded_banner():
     wait("Выбрать режим|Новая игра")
+    if args.field_theme:
+        click("^Продолжить$")
+        wait("^Поле 6$")
+        creative_ready()
+        light=edge_pixels("edges-field")
+        click("^Пауза$")
+        wait("^Продолжить$")
+        theme_seam_transition(light["web"])
+        return
     if args.inset_matrix:
         click("^Продолжить$")
         wait("^Поле 6$")

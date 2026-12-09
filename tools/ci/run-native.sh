@@ -34,7 +34,7 @@ PY
 mapfile -t resolved < "$QA_OUTPUT/arguments.txt"
 test "${#resolved[@]}" -ge 4
 game="${resolved[0]}"; fixture="${resolved[1]}"; sha="${resolved[2]}"; scenario="${resolved[3]}"
-if [[ "$SCENARIO" == system-ui ]] && ! command -v ffmpeg >/dev/null; then
+if [[ "$SCENARIO" == system-ui || "$SCENARIO" == field-theme ]] && ! command -v ffmpeg >/dev/null; then
   sudo apt-get -o Acquire::Retries=2 update
   sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends ffmpeg
 fi
@@ -42,7 +42,9 @@ test -e /dev/kvm
 sudo chmod a+rw /dev/kvm
 image='system-images;android-35;google_apis_playstore;x86_64'
 timeout 150 sdkmanager emulator "$image" > "$QA_OUTPUT/emulator-setup.log" 2>&1
-profile="${QA_AVD_DEVICE:-pixel_7}"
+default_profile=pixel_7
+if [[ "$SCENARIO" == system-insets ]]; then default_profile=pixel_2; fi
+profile="${QA_AVD_DEVICE:-$default_profile}"
 gpu="${QA_AVD_GPU:-swiftshader}"
 printf 'profile=%s\ngpu=%s\nrunnerCpus=%s\n' "$profile" "$gpu" "$(nproc)" > "$QA_OUTPUT/render-environment.txt"
 avdmanager create avd --force --name crossmath-p4 --device "$profile" --package "$image" <<< no >> "$QA_OUTPUT/emulator-setup.log" 2>&1
