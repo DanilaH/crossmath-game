@@ -185,7 +185,7 @@ try{
   await page.setViewportSize({width,height});const data=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,minTarget:Math.min(...[...document.querySelectorAll('#hub button')].map(e=>e.getBoundingClientRect().height))}));assert.equal(data.overflow,false);assert.ok(data.minTarget>=48);geometry.push({screen:'album',viewport:[width,height],...data});await page.screenshot({path:out+`/album-${width}.png`,fullPage:true});
  }
  await tap('#home');await tap('#tab-profile');await tap('#profile-rank');await page.locator('#card-dialog[open]').waitFor();assert.match(await page.locator('#card-body').innerText(),/XP/);await tap('#close-card');await tap('#tab-home');
- await page.setViewportSize({width:320,height:568});
+ await resizeViewport(320,568);
  const expectWidth = () => page.evaluate(() => ({
   layout:document.documentElement.scrollWidth, visual:Math.round(visualViewport.width), scale:visualViewport.scale,
  }));
@@ -203,6 +203,7 @@ try{
   await page.touchscreen.tap(point.x,point.y);
   await page.locator('#home:enabled').waitFor();
  };
+ assert.deepEqual(await expectWidth(),{layout:320,visual:320,scale:1});
  await visibleTap('#album-open');
  await page.locator('#hub[data-screen=album] #workbench').waitFor();
  await page.waitForFunction(()=>document.activeElement?.id==='deep-title');
