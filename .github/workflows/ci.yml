@@ -1,7 +1,7 @@
 name: D02 require real SDK dismissal on an early activity close
 on:
   push:
-    branches: [qa/issue64-native-unearned]
+    branches: [qa/issue64-native-unearned-v2]
 permissions:
   contents: read
 env:

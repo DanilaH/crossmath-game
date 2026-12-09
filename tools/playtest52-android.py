@@ -95,9 +95,9 @@ def hierarchy(timeout=20):
     until=time.monotonic()+timeout
     for attempt in range(2):
         remaining=until-time.monotonic()
-        if remaining<=0:raise TimeoutError("Current Android accessibility hierarchy")
-        shell("rm","-f",path)
-        shell("uiautomator","dump","--compressed",path,timeout=remaining)
+        if remaining<=0:raise subprocess.TimeoutExpired("uiautomator dump",timeout)
+        shell("rm","-f",path,timeout=min(3,remaining))
+        shell("uiautomator","dump","--compressed",path,timeout=max(1,until-time.monotonic()))
         try:
             xml=adb("exec-out","cat",path,timeout=max(1,until-time.monotonic()))
             root=ET.fromstring(xml)
@@ -603,7 +603,8 @@ def seeded_rewarded():
                 check_anr()
                 if time.monotonic()>=until:raise Inconclusive("Rewarded SDK activity did not gain focus")
                 time.sleep(.1)
-            shell("settings","put","global","crossmath_qa_close_rewarded",close_nonce)
+            shell("am","broadcast","-a","com.danilah.crossmath.qa.CLOSE_REWARDED",
+                  "-p",package,"--es","nonce",close_nonce)
             assert observe("QA_REWARDED_CLOSE_FINISH_"+close_nonce,5,after=show_marker),"Fixture did not finish the active SDK activity"
             report["cancelFirstAction"]="fixture finished the live SDK activity after actual show"
             if not observe(r"rewarded.dismissed placement=hint",12):
@@ -1173,6 +1174,10 @@ def seeded_banner():
     if args.inset_matrix:
         click("^Продолжить$")
         wait("^Поле 6$")
+        creative_ready()
+        mark("NORMAL_START")
+        capture("system-insets-reference",True)
+        mark("NORMAL_END")
         cutout_matrix()
         return
     creative_ready()
@@ -1887,7 +1892,7 @@ try:
         checkpoint()
 except Inconclusive as failure:
     report.update(status="INCONCLUSIVE", interruption=str(failure))
-except (AssertionError,TimeoutError,subprocess.SubprocessError) as failure:
+except (AssertionError,TimeoutError,ET.ParseError,subprocess.SubprocessError) as failure:
     if seeded or scenario=="startup":
         report["status"] = "FAIL"
     report["interruption"]=str(failure)[:240]
