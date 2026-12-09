@@ -194,13 +194,18 @@ try{
    const box = el.getBoundingClientRect();
    const x = (box.left + box.right) / 2;
    const y = (Math.max(0, box.top) + Math.min(visualViewport.height, box.bottom)) / 2;
-   return {x,y, hit:el.contains(document.elementFromPoint(x,y))};
+   const target = document.elementFromPoint(x,y);
+   return {x,y, hit:el.contains(target), box:box.toJSON(),
+     target:target?.id||target?.tagName, screen:document.querySelector('#hub').dataset.screen,
+     viewport:[visualViewport.width,visualViewport.height,visualViewport.offsetTop]};
   });
-  assert.ok(point.hit, selector);
+  assert.ok(point.hit, selector+' '+JSON.stringify(point));
   await page.touchscreen.tap(point.x,point.y);
   await page.locator('#home:enabled').waitFor();
  };
  await visibleTap('#album-open');
+ await page.locator('#hub[data-screen=album] #workbench').waitFor();
+ await page.waitForFunction(()=>document.activeElement?.id==='deep-title');
  assert.deepEqual(await expectWidth(),{layout:320,visual:320,scale:1});
  await visibleTap('#home');
  await page.locator('#hub[data-screen=home]').waitFor();

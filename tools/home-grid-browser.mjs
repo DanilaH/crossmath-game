@@ -42,7 +42,12 @@ async function measure(page,paired){
  return m;
 }
 try{
- for(const [width,height,banner] of [[320,480,true],[360,640,false],[390,844,false],[390,844,true],[412,915,true],[430,932,false],[430,932,true]])for(const language of ['ru','en'])for(const wins of [0,22]){
+ const viewports=[
+  [320,480,true],[359,681,false],[360,640,false],[360,680,false],
+  [360,681,false],[360,731,true],[390,844,false],[390,844,true],
+  [412,915,true],[430,932,false],[430,932,true],[800,1280,true],
+ ];
+ for(const [width,height,banner] of viewports)for(const language of ['ru','en'])for(const wins of [0,22]){
   const id=keyOf(width,height,banner,language,wins);
   const seed=createSave('home-grid-'+id,now,'UTC','initial');
   seed.meta.screen='home';seed.profile.solvedIds=routes.campaignSequence.slice(1,wins+1);

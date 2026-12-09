@@ -315,7 +315,8 @@ html[data-host="browser"] body.in-hub {
 /* Restore pre-RC62 Home composition on normal/tall viewports. Compact
    Home retains its current priority stack and real scrolling. */
 #hub[data-screen="home"][data-home-layout="paired"] .resume-preview {
-  height:clamp(66px,17svh,144px);
+  /* Leave room for the paired action row at the minimum usable height. */
+  height:clamp(66px,min(17svh,calc(100svh - 605px)),144px);
 }
 #hub[data-screen="home"] .home-paired {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;
