@@ -65,6 +65,7 @@ export class GameUi {
   private replacement: Replacement | undefined;
   private raceBoardChoice:RaceSource|undefined;
   private renderedLanguage?: Language;
+  private themeWritePending=false;
   private renderedDark:boolean|undefined;
   private readonly windowPaint=new AndroidWindowPaint();
   private activityReasons:readonly string[]=[];
@@ -287,7 +288,7 @@ export class GameUi {
         this.revealPlan=null;
       }
     });
-    for(const [id,key] of [['sound','sound'],['vibration','vibration'],['theme','theme'],['reduced','reducedMotion'],['timer-visible','timerVisible']] as const){$<HTMLInputElement>(id).onchange=()=>{if(this.busy||session.writing){this.render();return;}const input=$<HTMLInputElement>(id);const value=key==='theme'?(input.checked?'dark':'light'):input.checked;if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,value===false);this.run(async time=>{try{await session.update({[key]:value} as Partial<Settings>,session.state.attempt.userPaused,time);if(key==='theme')await this.windowPaint.prepare();return {committed:true};}finally{if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,false);}});};}
+    for(const [id,key] of [['sound','sound'],['vibration','vibration'],['theme','theme'],['reduced','reducedMotion'],['timer-visible','timerVisible']] as const){$<HTMLInputElement>(id).onchange=()=>{if(this.busy||session.writing){this.render();return;}const input=$<HTMLInputElement>(id);if(key==='theme'){this.changeTheme(input.checked?'dark':'light');return;}const value=input.checked;if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,!value);this.run(async time=>{try{await session.update({[key]:value} as Partial<Settings>,session.state.attempt.userPaused,time);return {committed:true};}finally{if(key==='sound'||key==='vibration')this.feedback.pendingSetting(key,false);}});};}
     $<HTMLSelectElement>('language').onchange=()=>{
       const language:Language=$<HTMLSelectElement>('language').value==='en'?'en':'ru';
       this.run(async time=>{
@@ -832,6 +833,20 @@ export class GameUi {
     $('restart').focus();
   }
 
+  private changeTheme(theme:Settings['theme']):void {
+    this.run(async time=>{
+      this.themeWritePending=true;
+      try{
+        await this.session.update({theme},this.session.state.attempt.userPaused,time);
+        await this.windowPaint.prepare();
+        return {committed:true};
+      }finally{this.themeWritePending=false;}
+    },()=>{
+      this.render();
+      this.windowPaint.finish();
+    });
+  }
+
   private showPause(): void {
     delete $('pause-dialog').dataset.confirming;
     const playing = this.session.state.meta.screen === 'play';
@@ -865,7 +880,10 @@ export class GameUi {
       $('restart-confirm').hidden = true;
     };
     if (this.session.state.meta.screen !== 'play') this.windowPaint.coordinate(close);
-    else this.run(async time => { await this.session.update({}, false, time); await this.windowPaint.prepare(); return {committed:true}; }, close);
+    else this.run(async time => { await this.session.update({}, false, time); await this.windowPaint.prepare(); return {committed:true}; }, ()=>{
+      close();
+      queueMicrotask(()=>this.windowPaint.finish());
+    });
   }
 
   private openHelp(): void {
@@ -1170,7 +1188,7 @@ export class GameUi {
         :'';
     this.renderAds();
     const workshop = settings.theme === 'dark';
-    const themeChanged=this.renderedDark!==workshop;
+    const themeChanged=!this.themeWritePending&&this.renderedDark!==workshop;
     if(themeChanged){
       this.renderedDark=workshop;
       document.body.classList.toggle('dark', workshop);

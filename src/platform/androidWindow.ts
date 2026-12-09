@@ -62,8 +62,8 @@ export class AndroidWindowPaint {
   private frame:number|undefined;
   private last='';
   private lastLayout='';
-  private reservedRevision=0;
-  private preparingRevision=0;
+  private heldRevision=0;
+  private forcePalette=false;
   private readonly nativeInsetsObserver=supported?new MutationObserver(()=>this.request()):undefined;
   private readonly dialogs:HTMLDialogElement[]=[];
   private readonly enabled=supported;
@@ -102,19 +102,23 @@ export class AndroidWindowPaint {
   async prepare():Promise<void> {
     if(!this.enabled)return;
     const reserved=++revision;
-    this.preparingRevision=reserved;
-    try{
-      await windowBridge.prepareDesk({revision:reserved});
-      this.reservedRevision=Math.max(this.reservedRevision,reserved);
-    }catch{/* An older native window bridge still paints after the DOM update. */}
-    finally{if(this.preparingRevision===reserved)this.preparingRevision=0;}
+    this.heldRevision=reserved;
+    try{await windowBridge.prepareDesk({revision:reserved});}
+    catch{/* Older window bridges still paint after the DOM update. */}
+  }
+
+  finish():void {
+    if(!this.heldRevision)return;
+    this.heldRevision=0;
+    this.forcePalette=true;
+    this.flush();
   }
 
   coordinate(change:()=>void):void {
     if(!this.enabled){change();return;}
     void this.prepare().then(()=>{
       try{change();}
-      finally{queueMicrotask(()=>this.flush());}
+      finally{queueMicrotask(()=>this.finish());}
     });
   }
 
@@ -194,7 +198,7 @@ export class AndroidWindowPaint {
 
   private paint():void {
     const width=innerWidth,height=innerHeight;
-    if(this.preparingRevision||!this.pixel||width<2||height<2)return;
+    if(this.heldRevision||!this.pixel||width<2||height<2)return;
     const scene=this.scene(width,height);
     const colors=(horizontal:boolean,edge:number)=>Array.from({length:samples},(_,i)=>{
       const along=.5+i*((horizontal?width:height)-1)/(samples-1);
@@ -204,9 +208,9 @@ export class AndroidWindowPaint {
     const paint:EdgePaint={dark:document.body.classList.contains('dark'),top:colors(true,.5),bottom:colors(true,height-.5),
       left:colors(false,.5),right:colors(false,width-.5)};
     const key=JSON.stringify(paint);
-    if(this.last!==key||this.reservedRevision){
+    if(this.last!==key||this.forcePalette){
       this.last=key;
-      this.reservedRevision=0;
+      this.forcePalette=false;
       const sent=++revision;
       document.documentElement.dataset.windowRevision=String(sent);
       void windowBridge.paintDesk({...paint,revision:sent}).catch(()=>{if(revision===sent)this.last='';});

@@ -5,4 +5,7 @@
     <instrumentation
         android:name="com.danilah.crossmath.qa.SaveFixtureInstrumentation"
         android:targetPackage="com.danilah.crossmath.releasecheck" />
+    <instrumentation
+        android:name="com.danilah.crossmath.qa.RewardedCloseInstrumentation"
+        android:targetPackage="com.danilah.crossmath.releasecheck" />
 </manifest>
