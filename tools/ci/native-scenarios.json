@@ -100,5 +100,12 @@
       "--resources-delay"
     ],
     "full": true
+  },
+  "system-insets": {
+    "scenario": "banner",
+    "flags": [
+      "--inset-matrix"
+    ],
+    "full": true
   }
 }

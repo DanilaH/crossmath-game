@@ -25,6 +25,7 @@ parser.add_argument("--old-apk", type=Path)
 parser.add_argument("--interrupt-reward", action="store_true", help="Stop the app after the real earned callback while the ad is still open")
 parser.add_argument("--system-ui", action="store_true", help="Exercise transient system bars and the external Settings IME")
 parser.add_argument("--startup-diagnostic", choices=("clean","seeded"))
+parser.add_argument("--inset-matrix", action="store_true", help="Measure the field through cutout and navigation modes")
 parser.add_argument("--resources-delay", action="store_true")
 parser.add_argument("--cancel-reward", action="store_true")
 parser.add_argument("--legacy-choices", choices=("valid", "corrupt"),
@@ -42,7 +43,7 @@ if args.legacy_choices and (not seeded or scenario != "upgrade"):
     parser.error("Legacy record coverage requires the instrumented upgrade")
 if args.interrupt_reward and (not seeded or scenario != "rewarded"):
     parser.error("The earned-receipt interruption requires the rewarded fixture")
-if args.system_ui and (not seeded or scenario != "banner"):
+if (args.system_ui or args.inset_matrix) and (not seeded or scenario != "banner"):
     parser.error("The system UI check requires the banner fixture")
 apk_hash = hashlib.sha256(apk.read_bytes()).hexdigest()
 if args.apk_sha256 is not None and args.apk_sha256 != apk_hash:
@@ -783,16 +784,32 @@ def latest_edge_paint(trace):
 
 def edge_pixels(name,previous=None):
     until=time.monotonic()+8
+    entry=None
     while time.monotonic()<until:
-        line=latest_edge_paint(logs())
+        check_anr()
+        line=latest_edge_paint(current_logs())
         if line and line!=previous:
             path=snapshot(name)
-            trace=logs()
+            trace=current_logs()
             if latest_edge_paint(trace)==line:
-                break
+                entry=measure_edge_frame(path,line,trace)
+                # A pre-draw trace can precede the composed screenshot. The
+                # transition recordings independently check those earlier frames.
+                if (len(entry["points"])>=6 and all(p["delta"]<=LIMIT for p in entry["points"])
+                        and all(p["delta"]<=LIMIT for p in entry["adjacentPixels"])):
+                    break
         time.sleep(.15)
-    else:
+    if entry is None:
         raise Inconclusive(f"{name} has no stable paint trace bracketing a frame")
+    report.setdefault("edgeSurfaces",{})[name]=entry
+    checkpoint()
+    checks=entry["points"]
+    assert len(checks)>=6 and all(p["delta"]<=LIMIT for p in checks),f"{name} edge pixels don't follow the app paint"
+    assert all(p["delta"]<=LIMIT for p in entry["adjacentPixels"]),f"{name} has a seam across the WebView boundary"
+    return entry
+
+
+def measure_edge_frame(path,line,trace):
     x,y,w,h=map(int,re.search(r"web=(\d+),(\d+),(\d+),(\d+)",line).groups())
     edges={side:json.loads(re.search(side+r"=(\[[^\]]+\])",line)[1]) for side in ("top","bottom","left","right")}
     assert all(len(edge)==33 for edge in edges.values()), "Only startup paint was applied"
@@ -836,10 +853,6 @@ def edge_pixels(name,previous=None):
     entry["adjacentPixels"]=seam_points(frame,(x,y,w,h),[creative] if creative else [])
     if banner:
         entry["banner"]={k:re.search(r"\b"+k+r"=([^ ]+)",banner)[1] for k in ("rect","root","insets","requests","sdkView")}
-    report.setdefault("edgeSurfaces",{})[name]=entry
-    checkpoint()
-    assert len(checks)>=6 and max(p["delta"] for p in checks)<=18, f"{name} edge pixels don't follow the app paint"
-    assert all(p["delta"]<=LIMIT for p in entry["adjacentPixels"]),f"{name} has a seam across the WebView boundary"
     return entry
 
 def inset_evidence(name, image=None, measure_game_pixels=True):
@@ -1021,7 +1034,7 @@ def cutout_matrix():
         for variant in ("noCutout","tall"):
             if not installed(overlay+variant):
                 entries[variant]={"status":"UNKNOWN","reason":"Android overlay is absent"}
-                continue
+                raise Inconclusive(f"Required cutout overlay {variant} is absent")
             shell("cmd","overlay","enable-exclusive","--category",overlay+variant)
             for mode in ("gestural","threebutton"):
                 shell("cmd","overlay","enable-exclusive","--category",nav+mode)
@@ -1041,7 +1054,7 @@ def cutout_matrix():
                 shell("cmd","statusbar","expand-notifications")
                 try:
                     until=time.monotonic()+8
-                    while not re.search(r"mCurrentFocus=.*NotificationShade",shell("dumpsys","window","windows")):
+                    while not re.search(r"mCurrentFocus=.*NotificationShade",shell("dumpsys","window")):
                         if time.monotonic()>=until:raise Inconclusive(f"System shade unavailable for {prefix}")
                         time.sleep(.2)
                     during=inset_evidence(prefix+"-during",measure_game_pixels=False)
@@ -1114,6 +1127,11 @@ def theme_seam_transition(web):
 
 def seeded_banner():
     wait("Выбрать режим|Новая игра")
+    if args.inset_matrix:
+        click("^Продолжить$")
+        wait("^Поле 6$")
+        cutout_matrix()
+        return
     creative_ready()
     mark("NORMAL_START")
     capture("home", True)
@@ -1164,7 +1182,6 @@ def seeded_banner():
         assert light["trace"]["statusDark"]!=dark["trace"]["statusDark"]
         assert light["trace"]["navDark"]!=dark["trace"]["navDark"]
         edge_navigation_modes()
-        cutout_matrix()
         return
     else:
         click("Настройки");click("Т[её]мная тема");click("^Продолжить$")

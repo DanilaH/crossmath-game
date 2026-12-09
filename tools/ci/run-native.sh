@@ -43,7 +43,7 @@ sudo chmod a+rw /dev/kvm
 image='system-images;android-35;google_apis_playstore;x86_64'
 timeout 150 sdkmanager emulator "$image" > "$QA_OUTPUT/emulator-setup.log" 2>&1
 profile="${QA_AVD_DEVICE:-pixel_7}"
-gpu="${QA_AVD_GPU:-swangle}"
+gpu="${QA_AVD_GPU:-swiftshader}"
 printf 'profile=%s\ngpu=%s\nrunnerCpus=%s\n' "$profile" "$gpu" "$(nproc)" > "$QA_OUTPUT/render-environment.txt"
 avdmanager create avd --force --name crossmath-p4 --device "$profile" --package "$image" <<< no >> "$QA_OUTPUT/emulator-setup.log" 2>&1
 install -d -m 700 "$HOME/.android"
