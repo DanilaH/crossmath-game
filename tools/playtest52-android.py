@@ -1343,6 +1343,14 @@ def sdk_visual_control(kind):
             light_cross=max(space_levels)<=85 and min(stroke_levels)-max(space_levels)>=70
             if dark_cross or light_cross:
                 return "close", (1014,y)
+        # On the rewarded video header the compact grey skip icon is a
+        # triangle and a separate vertical stroke, on a dark circular control.
+        for y in range(178,224):
+            strokes=((1007,y-7),(1007,y+7),(1014,y),(1021,y),(1028,y-7),(1028,y+7))
+            spaces=((996,y),(1038,y),(1019,y-7),(1019,y+7),(1024,y),(1015,y-15),(1015,y+15))
+            background=max(pixels.getpixel(point) for point in spaces)
+            if background<55 and min(pixels.getpixel(point) for point in strokes)>background+68:
+                return "header-skip",(1017,y)
         # Observed in CI 753 rc62-upgrade: right-edge half-pill with a triangle and bar.
         # The center varies with the creative, so require the complete glyph and dark backing.
         for y in range(400,2000):
