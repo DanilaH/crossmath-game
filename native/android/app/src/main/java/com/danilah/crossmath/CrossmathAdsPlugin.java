@@ -52,6 +52,8 @@ public class CrossmathAdsPlugin extends Plugin {
     // Deliberate SDK integration point. Changing this requires owner approval + native acceptance.
     protected CrossmathAdProvider createProvider(){return AdProviderFactory.create(getContext(),GameStoragePlugin.IO,main);}
     @Override public void load(){
+        MainActivity activity=getActivity() instanceof MainActivity ? (MainActivity)getActivity() : null;
+        if(activity!=null)activity.qaMark("ads.load.begin");
         foregroundOwner=this;
         provider=createProvider();
         focus=hasFocus->{if(hasFocus)refreshProvider();reconcileBanner();};bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);
@@ -79,6 +81,7 @@ public class CrossmathAdsPlugin extends Plugin {
             if(isDemoProvider())android.util.Log.i("CrossmathAdsDemo",journal!=null?"journal.available":"journal.unavailable");
             main.post(()->{if(!disposed){statusChanged();reconcileBanner();}});
         });
+        if(activity!=null)activity.qaMark("ads.load.end");
     }
     private void startProvider(){
         try{provider.start(getActivity(),new CrossmathAdProvider.Events(){

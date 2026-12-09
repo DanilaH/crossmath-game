@@ -20,10 +20,25 @@ async function prices(page,amount,currency){
   }
 }
 const windowPaint=page=>page.evaluate(()=>window.rc30.windowPaint.at(-1));
-const waitWindowPaint=(page,previous,same)=>page.waitForFunction(({previous,same})=>{
+const waitWindowPaint=async(page,previous,same,after=previous.revision)=>{
+  const expected=await page.waitForFunction(({previous,same,after})=>{
   const paint=window.rc30.windowPaint.at(-1);
-  return paint&&((JSON.stringify(paint)===JSON.stringify(previous))===same);
-},{previous,same});
+  if(!paint||paint.revision<=after||document.documentElement.dataset.windowRevision!==String(paint.revision))return false;
+  return ((JSON.stringify({...paint,revision:0})===JSON.stringify({...previous,revision:0}))===same)&&paint;
+  },{previous,same,after});
+  const paint=await expected.jsonValue();await expected.dispose();
+  const {height}=page.viewportSize();
+  for(const [edge,y] of [['top',0],['bottom',height-1]]){
+    const bytes=await page.screenshot({clip:{x:1,y,width:1,height:1},scale:'css'});
+    const rgb=await page.evaluate(async data=>{
+      const image=new Image();image.src=`data:image/png;base64,${data}`;await image.decode();
+      const canvas=document.createElement('canvas'),context=canvas.getContext('2d');
+      context.drawImage(image,0,0);return [...context.getImageData(0,0,1,1).data].slice(0,3);
+    },bytes.toString('base64'));
+    const commanded=paint[edge][0].slice(1).match(/../g).map(channel=>parseInt(channel,16));
+    assert.ok(rgb.every((value,i)=>Math.abs(value-commanded[i])<=18),`${edge} revision ${paint.revision}: ${rgb} versus ${commanded}`);
+  }
+};
 const dimensions=page=>page.locator('#help-dialog').evaluate(dialog=>{
   const box=dialog.getBoundingClientRect(),content=dialog.querySelector('#help-content');
   const reachable=id=>{
@@ -61,8 +76,9 @@ try {
         assert.ok(box.height<=228,JSON.stringify(box));
         assert.equal((await save(page)).attempt.hintsUsed,0);
         if(width===390&&language==='ru')await page.screenshot({path:`${out}/hint-${theme}.png`});
+        const dialogRevision=(await windowPaint(page)).revision;
         await tap(page,'#close-help');
-        await waitWindowPaint(page,desk,true);
+        await waitWindowPaint(page,desk,true,dialogRevision);
         assert.equal((await save(page)).profile.coins,seed.profile.coins);
         await tap(page,'#help');
         await paid(page);
@@ -100,8 +116,9 @@ try {
       await waitWindowPaint(page,desk,false);
       assert.notDeepEqual((await windowPaint(page)).top,desk.top);
       assert.notDeepEqual((await windowPaint(page)).bottom,desk.bottom);
+      const dialogRevision=(await windowPaint(page)).revision;
       await tap(page,'#resume');
-      await waitWindowPaint(page,desk,true);
+      await waitWindowPaint(page,desk,true,dialogRevision);
     }finally{await context.close();}
   }
 

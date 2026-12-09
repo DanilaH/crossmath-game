@@ -9,6 +9,9 @@ const source=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 assert.equal(source,process.env.CI_SOURCE_REVISION??source);
 const out='.test-output/ci-timings';await mkdir(out,{recursive:true});
 const rows=[];
+const analyticsReport='.test-output/playtest42/report.json';
+const analyticsProducer='node tools/playtest42-browser.mjs';
+const analyticsConsumer='node tools/playtest42-contract.mjs';
 let failed=false,buildReady=true;
 const report=async status=>writeFile(out+'/'+name+'.json',JSON.stringify({source,name,status,rows},null,2)+'\n');
 await report('RUNNING');
@@ -23,6 +26,12 @@ try{
  for(const [index,command] of group.commands.entries()){
   const isBuild=command.startsWith('npm run build:');
   if(!isBuild&&!buildReady){rows.push({index,command,status:'NOT RUN',seconds:0,reason:'Required lab build failed'});failed=true;await report('RUNNING');continue;}
+  if(command===analyticsProducer)await rm(analyticsReport,{force:true});
+  if(command===analyticsConsumer){
+   const producer=rows.find(row=>row.command===analyticsProducer);
+   const current=producer?.status==='PASS'&&await readFile(analyticsReport,'utf8').then(text=>JSON.parse(text).status==='PASS').catch(()=>false);
+   if(!current){rows.push({index,command,status:'DEPENDENCY FAILED',seconds:0,reason:'Playtest42 browser did not produce a current successful report'});failed=true;await report('RUNNING');continue;}
+  }
   console.log('::group::'+name+' '+(index+1)+'/'+group.commands.length+' '+command);
   const start=performance.now();
   const run=spawnSync('/bin/bash',['-eo','pipefail','-c',command],{stdio:'inherit',env:process.env});

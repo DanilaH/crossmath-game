@@ -1,10 +1,10 @@
 import {createServer} from 'node:http';
-import {readFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,writeFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import assert from 'node:assert/strict';
 
 export const save=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('crossmath.save.v1')));
-export const ready=p=>p.locator('html[data-state=ready]').waitFor();
+export const ready=p=>p.locator('html[data-state=ready]').waitFor({timeout:30000});
 export async function serve(initial='dist'){
  let root=resolve(initial);
  const server=createServer(async(req,res)=>{try{
@@ -37,7 +37,12 @@ export async function tap(page,selector){
 }
 export async function episode(browser,url,seed,{width=320,height=568,protocol=3,banner=false,config={},video,clockInstall=false,now,realPerformance=false}={}){
  const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,timezoneId:'UTC',reducedMotion:'reduce',...(video?{recordVideo:{dir:video,size:{width,height}}}:{})});
- const page=await context.newPage();page.setDefaultTimeout(10000);
+ let page, phase='context';
+ const errors=[],failedRequests=[];
+ try{
+ page=await context.newPage();page.setDefaultTimeout(10000);
+ page.on('pageerror',error=>errors.push(String(error)));
+ page.on('requestfailed',request=>failedRequests.push({url:request.url(),error:request.failure()?.errorText}));
  await page.exposeFunction('__rc30Resize',visible=>banner?page.setViewportSize({width,height:height-(visible?50:0)}):undefined);
  await context.addInitScript(({seed,protocol,config})=>{
   const key='crossmath.save.v1',journalKey='test.rc30.native',configKey='test.rc30.config';
@@ -50,6 +55,7 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
   const write=j=>localStorage.setItem(journalKey,JSON.stringify(j));
   const control=()=>JSON.parse(localStorage.getItem(configKey));
   const listeners=new Map();let serial=0;
+  let releaseWrite;
   if(config.layoutGate){
    // Fault injection: a native viewport change is applied but resize notifications arrive late.
    const OriginalObserver=window.ResizeObserver;
@@ -63,7 +69,9 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
   }
   const emit=(event,value)=>{for(const e of listeners.values())if(e.event===event)e.callback(value);};
   const receipt=r=>({id:r.id,profileId:r.profileId,outcome:r.outcome});
-  const c=window.rc30={journal:read,config:control,live:null,events:[],haptics:[],windowPaint:[],analytics:[],reminderRequests:0,
+  const c=window.rc30={journal:read,config:control,live:null,events:[],haptics:[],windowPaint:[],windowTrace:[],analytics:[],reminderRequests:0,
+   writeHeld:()=>!!releaseWrite,
+   releaseWrite:()=>releaseWrite?.(),
    nativeEvent:emit,
    fullscreenListeners:()=>[...listeners.values()].filter(e=>['fullscreenOpened','fullscreenClosed'].includes(e.event)).length,
    terminal(result='shown',evidence){
@@ -89,14 +97,18 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
   function status(){return {protocolVersion:protocol,rewarded:!control().offline,interstitial:!control().offline,banner:!control().offline,rewardKinds:['hint','continue',...(control().commerce?['win-bonus','store-hint','store-coin']:[])]};}
   const methods=['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner',...(config.commerce?['setInlineBanner']:[])];
   window.androidBridge={};window.Capacitor={
-   PluginHeaders:[{name:'CrossmathWindow',methods:[{name:'paintDesk',rtype:'promise'}]},{name:'CrossmathHaptics',methods:['configure','pulse'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathAds',methods:[...methods.map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]},
+   PluginHeaders:[{name:'CrossmathWindow',methods:['paintDesk','layout','qaTrace'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathHaptics',methods:['configure','pulse'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathAds',methods:[...methods.map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]},
     ...(config.analytics?[{name:'CrossmathAnalytics',methods:['configuration','report'].map(name=>({name,rtype:'promise'}))}]:[]),
     ...(config.reminder?[{name:'CrossmathReminder',methods:[...['initialEntry','requestPermission'].map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]}]:[]),
     {name:'GameStorage',methods:['get','set','remove','list','compareAndSet'].map(name=>({name,rtype:'promise'}))},
     {name:'App',methods:[{name:'addListener'},{name:'removeListener'},...['getState','minimizeApp'].map(name=>({name,rtype:'promise'}))]}],
    nativeCallback(plugin,method,options,callback){const id=String(++serial);if(method==='addListener')listeners.set(id,{event:options.eventName,callback});if(method==='removeListener')listeners.delete(options.callbackId);return id;},
    async nativePromise(plugin,method,options){
-    if(plugin==='CrossmathWindow'){c.windowPaint.push(options);return;}
+    if(plugin==='CrossmathWindow'){
+     if(method==='layout')return {top:config.nativeTop??0,qa:!!config.windowTrace};
+     if(method==='qaTrace'){c.windowTrace.push(options);return;}
+     c.windowPaint.push(options);return;
+    }
     if(plugin==='CrossmathAnalytics'){
      if(method==='configuration')return {channel:control().analytics==='test'?'test':'disabled'};
      if(method==='report'){c.analytics.push(options.event);return;}
@@ -109,7 +121,16 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
     }
     if(plugin==='CrossmathHaptics'){c.haptics.push({method,options,at:performance.now()});return {accepted:true};}
     if(plugin==='GameStorage'){
-     if(method==='compareAndSet'){for(const [key,value] of Object.entries(options.expected))if(localStorage.getItem(key)!==value)return {applied:false};for(const entry of options.puts)localStorage.setItem(entry.key,entry.value);for(const key of options.remove)localStorage.removeItem(key);return {applied:true};}
+     if(method==='compareAndSet'){
+      if(control().holdWrite&&options.puts.some(entry=>entry.key===key)){
+       c.configure({holdWrite:false});
+       await new Promise(resolve=>{releaseWrite=resolve;});releaseWrite=undefined;
+      }
+      for(const [key,value] of Object.entries(options.expected))if(localStorage.getItem(key)!==value)return {applied:false};
+      for(const entry of options.puts)localStorage.setItem(entry.key,entry.value);
+      for(const key of options.remove)localStorage.removeItem(key);
+      return {applied:true};
+     }
      if(method==='get')return {value:localStorage.getItem(options.key)};
      if(method==='set')localStorage.setItem(options.key,options.value);
      if(method==='remove')localStorage.removeItem(options.key);if(method==='list')return {keys:Object.keys(localStorage).filter(k=>k.startsWith(options.prefix))};return;
@@ -159,5 +180,18 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
  if(clockInstall)await page.clock.install({time:new Date(now??seed.meta.effectiveDay+'T12:00:00Z')});
  else if(realPerformance)await context.addInitScript(value=>{const RealDate=Date;class CalendarDate extends RealDate{constructor(...args){super(...(args.length?args:[value]));}static now(){return value;}}window.Date=CalendarDate;},Date.parse(now??seed.meta.effectiveDay+'T12:00:00Z'));
  else await page.clock.setFixedTime(new Date(now??seed.meta.effectiveDay+'T12:00:00Z'));
- await page.goto(url);await ready(page);return {page,context};
+ phase='DOMContentLoaded';await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});
+ phase='ready';await ready(page);return {page,context};
+ }catch(error){
+  try{
+   await mkdir('.test-output/web-startup',{recursive:true});
+   const folder=await mkdtemp('.test-output/web-startup/failure-');
+   const state=await page?.locator('html').evaluate(node=>({state:node.dataset.state,cover:document.querySelector('#startup')?.textContent?.trim().slice(0,400),coverHidden:document.querySelector('#startup')?.hasAttribute('hidden')}),null,{timeout:2000}).catch(()=>undefined);
+   await writeFile(folder+'/report.json',JSON.stringify({phase,url:page?.url()||url,error:String(error),errors,failedRequests,state},null,2));
+   if(page)await page.screenshot({path:folder+'/failure.png',timeout:4000}).catch(()=>undefined);
+  }catch(diagnosticError){
+   console.error('Could not write browser startup diagnostics',diagnosticError);
+  }finally{await context.close().catch(()=>undefined);}
+  throw error;
+ }
 }
