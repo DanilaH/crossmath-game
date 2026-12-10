@@ -47,7 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for ((attempt=0; attempt<100; attempt++)); do
-            if run="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f per_page=20 --jq '[.workflow_runs[] | select(.event == "push" or (.event == "workflow_dispatch" and .name == "CI"))] | first | if . then [.status, .conclusion, .html_url] | @tsv else empty end')"; then
+            if run="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f per_page=20 --jq '[.workflow_runs[] | select(.event == "push")] | first | if . then [.status, .conclusion, .html_url] | @tsv else empty end')"; then
               IFS=$'\t' read -r status conclusion url <<< "$run"
               if [[ "$status" == completed && "$conclusion" == success ]]; then
                 printf 'Project CI passed: %s\n' "$url"
