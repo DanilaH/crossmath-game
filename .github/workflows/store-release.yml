@@ -1,19 +1,40 @@
 name: Store release APK
 on:
   workflow_dispatch:
+    inputs:
+      preflight_only:
+        description: Check production credentials without signing an APK
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
-  release:
+  preflight:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    env:
-      ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
-      ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
-      ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
-      ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check production secret names
+        env:
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          CROSSMATH_APPMETRICA_KEY: ${{ secrets.CROSSMATH_APPMETRICA_KEY }}
+          CROSSMATH_YANDEX_BANNER_ID: ${{ secrets.CROSSMATH_YANDEX_BANNER_ID }}
+          CROSSMATH_YANDEX_INTERSTITIAL_ID: ${{ secrets.CROSSMATH_YANDEX_INTERSTITIAL_ID }}
+          CROSSMATH_YANDEX_REWARDED_ID: ${{ secrets.CROSSMATH_YANDEX_REWARDED_ID }}
+        run: python3 tools/setup-store-secrets.py --check
+  release:
+    needs: preflight
+    if: inputs.preflight_only == false
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
@@ -41,16 +62,21 @@ jobs:
         with:
           packages: platform-tools
       - run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
-      - name: Restore existing signer privately
+      - run: npm run check
+      - run: npm run android:sync:release
+      - name: Assemble with the production signer
+        env:
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
           export ANDROID_RELEASE_KEYSTORE="$RUNNER_TEMP/production.keystore"
           python3 tools/prepare-signing.py
-          printf 'ANDROID_RELEASE_KEYSTORE=%s\n' "$ANDROID_RELEASE_KEYSTORE" >> "$GITHUB_ENV"
-      - run: npm run release:config
-      - run: npm run check
-      - run: npm run android:sync:release
-      - run: ./gradlew --no-daemon assembleRelease
-        working-directory: native/android
+          unset ANDROID_RELEASE_KEYSTORE_BASE64
+          node tools/release-config.mjs --check
+          cd native/android
+          ./gradlew --no-daemon assembleRelease
       - run: python3 tools/verify-apk.py native/android/app/build/outputs/apk/release/app-release.apk --kind release --out .test-output/apk-verification
       - uses: actions/upload-artifact@v4
         with:
