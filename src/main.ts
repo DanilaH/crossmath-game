@@ -11,7 +11,8 @@ import { createStorage } from './app/storage';
 import { createSave } from './app/model';
 import { SaveRepository } from './app/saveRepository';
 import { GameSession } from './app/session';
-import { connectAndroidAnalytics } from './analytics/android';
+import { androidAnalytics } from './analytics/android';
+import { disabledMeasurements } from './analytics/events';
 import { markAndroidStartup } from './platform/androidWindow';
 import { GameUi } from './ui/gameUi';
 import { showStartupRecovery } from './ui/startupRecovery';
@@ -45,7 +46,7 @@ try{
   }
   const state=await repository.load();language=state.settings.language;startup.mark('storageReady');markAndroidStartup('storageReady');
   const session=new GameSession(state,repository,()=>crypto.randomUUID());
-  await session.restore(product.candidate,product.candidate);
+  await session.restore(product.fullGame,product.fullGame);
   let resolveFrame!:()=>void;const frame=new Promise<void>(resolve=>{resolveFrame=resolve;});
   const size=()=>{const r=root.getBoundingClientRect(),dpr=getRenderPixelRatio();return{cssWidth:Math.max(1,r.width),cssHeight:Math.max(1,r.height),dpr};};
   const initial=size();
@@ -63,9 +64,39 @@ try{
   const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(resize);observer?.observe(root);window.addEventListener('resize',resize);
   await frame;startup.mark('firstFrame');markAndroidStartup('firstFrame');game.loop.sleep();cover.hidden=true;await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
   startup.mark('ready');document.documentElement.dataset.state='ready';platform.activity.setGameplayDesired(true);ui.setReady();markAndroidStartup('ready');
-  void connectAndroidAnalytics().then(measurement=>{
-    if(alive&&measurement){session.measurements=measurement;ui?.analyticsReady();}
-  });
+  const analytics=androidAnalytics();
+  if(analytics){
+    const applyAnalytics=(configuration: Awaited<ReturnType<typeof analytics.configuration>>)=>{
+      if(!alive)return;
+      const previous=session.measurements;
+      session.measurements=analytics.measurements(configuration)??disabledMeasurements;
+      if(previous===disabledMeasurements&&session.measurements!==disabledMeasurements)ui?.analyticsReady();
+    };
+    const consent=document.querySelector<HTMLInputElement>('#analytics-allowed')!;
+    const message=document.querySelector<HTMLElement>('#analytics-error')!;
+    if(product.storeRelease){
+      document.querySelector<HTMLElement>('#store-privacy')!.hidden=false;
+      consent.addEventListener('change',()=>{
+        const allowed=consent.checked;
+        consent.disabled=true;
+        message.hidden=true;
+        // Stop the WebView sender immediately when consent is withdrawn.
+        if(!allowed)session.measurements=disabledMeasurements;
+        void analytics.setConsent(allowed).then(configuration=>{
+          consent.checked=configuration.allowed;
+          applyAnalytics(configuration);
+        }).catch(()=>{
+          consent.checked=!allowed;
+          message.hidden=false;
+        }).finally(()=>{consent.disabled=false;});
+      });
+    }
+    void analytics.configuration().then(configuration=>{
+      consent.checked=configuration.allowed;
+      consent.disabled=false;
+      applyAnalytics(configuration);
+    }).catch(()=>{/* Optional telemetry does not delay play. */});
+  }
   if(repository.recoveredBackup)ui.showRecoveryNotice();
   if(import.meta.env.DEV){const{installDebug}=await import('./app/debug');if(alive)removeDebug=installDebug(()=>startup.snapshot({toReady:['start','ready'],toFrame:['start','firstFrame']}));}
   const destroy=(event:PageTransitionEvent)=>{if(event.persisted)return;alive=false;window.removeEventListener('pagehide',destroy);window.removeEventListener('resize',resize);observer?.disconnect();blocked();feedbackReasons();removeDebug();ui?.dispose();platform.destroy();destroyRenderer(game);};window.addEventListener('pagehide',destroy);

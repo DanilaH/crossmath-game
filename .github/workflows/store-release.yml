@@ -1,59 +1,72 @@
 name: Store release APK
 on:
+  push:
+    branches: [release/rustore]
   workflow_dispatch:
     inputs:
       preflight_only:
         description: Check production credentials without signing an APK
         type: boolean
         default: true
+
+concurrency:
+  group: crossmath-store-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
+  actions: read
+
 jobs:
   preflight:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/rustore'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check production secret names
+      - name: Check production secret names and formats
         env:
           ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
           ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
           ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
-          CROSSMATH_APPMETRICA_KEY: ${{ secrets.CROSSMATH_APPMETRICA_KEY }}
-          CROSSMATH_YANDEX_BANNER_ID: ${{ secrets.CROSSMATH_YANDEX_BANNER_ID }}
-          CROSSMATH_YANDEX_INTERSTITIAL_ID: ${{ secrets.CROSSMATH_YANDEX_INTERSTITIAL_ID }}
-          CROSSMATH_YANDEX_REWARDED_ID: ${{ secrets.CROSSMATH_YANDEX_REWARDED_ID }}
+          APPMETRICA_API_KEY: ${{ secrets.APPMETRICA_API_KEY || secrets.CROSSMATH_APPMETRICA_KEY }}
+          YANDEX_BANNER_AD_UNIT_ID: ${{ secrets.YANDEX_BANNER_AD_UNIT_ID || secrets.CROSSMATH_YANDEX_BANNER_ID }}
+          YANDEX_INTERSTITIAL_AD_UNIT_ID: ${{ secrets.YANDEX_INTERSTITIAL_AD_UNIT_ID || secrets.CROSSMATH_YANDEX_INTERSTITIAL_ID }}
+          YANDEX_REWARDED_AD_UNIT_ID: ${{ secrets.YANDEX_REWARDED_AD_UNIT_ID || secrets.CROSSMATH_YANDEX_REWARDED_ID }}
         run: python3 tools/setup-store-secrets.py --check
+
   release:
     needs: preflight
-    if: inputs.preflight_only == false
+    if: github.event_name == 'push' || inputs.preflight_only == false
     runs-on: ubuntu-24.04
+    timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-      - uses: actions/checkout@v6
-        with:
-          repository: DanilaH/mini-games-kit
-          ref: b1bf2026eda7dd68a5ccbc883946191e03d235af
-          path: .test-output/kit
-          token: ${{ secrets.KIT_READ_TOKEN || github.token }}
-          persist-credentials: false
-      - name: Pack exact private kit checkout
-        working-directory: .test-output/kit
+      - name: Wait for the project CI on this exact revision
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build
-          npm pack --ignore-scripts --pack-destination ..
-      - run: |
-          node tools/use-ci-kit.mjs .test-output/danilah-mini-games-kit-0.2.0-experimental.0.tgz b1bf2026eda7dd68a5ccbc883946191e03d235af
-          npm install --no-audit --no-fund
+          for ((attempt=0; attempt<100; attempt++)); do
+            if run="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f per_page=20 --jq '[.workflow_runs[] | select(.event == "push" or (.event == "workflow_dispatch" and .name == "CI"))] | first | if . then [.status, .conclusion, .html_url] | @tsv else empty end')"; then
+              IFS=$'\t' read -r status conclusion url <<< "$run"
+              if [[ "$status" == completed && "$conclusion" == success ]]; then
+                printf 'Project CI passed: %s\n' "$url"
+                break
+              fi
+              if [[ "$status" == completed ]]; then
+                printf 'Project CI ended with %s: %s\n' "$conclusion" "$url"
+                exit 1
+              fi
+            fi
+            sleep 30
+          done
+          test "${conclusion:-}" = success
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ci-node
+        with:
+          kit-token: ${{ secrets.KIT_READ_TOKEN }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -61,30 +74,34 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
-      - run: npm run check
-      - run: npm run android:sync:release
-      - name: Assemble with the production signer
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: npm run android:sync:store
+      - name: Verify signer and assemble the store APK
         env:
           ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
           ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
           ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          APPMETRICA_API_KEY: ${{ secrets.APPMETRICA_API_KEY || secrets.CROSSMATH_APPMETRICA_KEY }}
+          YANDEX_BANNER_AD_UNIT_ID: ${{ secrets.YANDEX_BANNER_AD_UNIT_ID || secrets.CROSSMATH_YANDEX_BANNER_ID }}
+          YANDEX_INTERSTITIAL_AD_UNIT_ID: ${{ secrets.YANDEX_INTERSTITIAL_AD_UNIT_ID || secrets.CROSSMATH_YANDEX_INTERSTITIAL_ID }}
+          YANDEX_REWARDED_AD_UNIT_ID: ${{ secrets.YANDEX_REWARDED_AD_UNIT_ID || secrets.CROSSMATH_YANDEX_REWARDED_ID }}
         run: |
-          export ANDROID_RELEASE_KEYSTORE="$RUNNER_TEMP/production.keystore"
+          set -o pipefail
+          export ANDROID_RELEASE_KEYSTORE="$RUNNER_TEMP/crossmath-release.p12"
+          trap 'rm -f "$ANDROID_RELEASE_KEYSTORE"' EXIT
           python3 tools/prepare-signing.py
           unset ANDROID_RELEASE_KEYSTORE_BASE64
-          node tools/release-config.mjs --check
-          cd native/android
-          ./gradlew --no-daemon assembleRelease
-      - run: python3 tools/verify-apk.py native/android/app/build/outputs/apk/release/app-release.apk --kind release --out .test-output/apk-verification
+          expected="$(node -p 'require("./android-project.json").certificateSha256')"
+          actual="$(keytool -exportcert -keystore "$ANDROID_RELEASE_KEYSTORE" -storetype PKCS12 -storepass:env ANDROID_RELEASE_STORE_PASSWORD -alias "$ANDROID_RELEASE_KEY_ALIAS" | sha256sum | cut -d ' ' -f1)"
+          test "$actual" = "$expected" || { echo 'Release signer does not match the pinned certificate'; exit 1; }
+          npm run release:config
+          (cd native/android && ./gradlew --no-daemon assembleRelease)
+          python3 tools/verify-apk.py native/android/app/build/outputs/apk/release/app-release.apk --kind release --out .test-output/apk-verification
+          version="$(node -p 'require("./android-project.json").versionName')"
+          cp native/android/app/build/outputs/apk/release/app-release.apk ".test-output/apk-verification/crossmath-${version}-rustore.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: store-release-build-ONLY
-          path: |
-            native/android/app/build/outputs/apk/release/app-release.apk
-            .test-output/apk-verification/
-            native/android/app/build/outputs/mapping/release/
-      - name: Remove temporary signing material
-        if: always()
-        run: rm -f "$RUNNER_TEMP/production.keystore"
+          name: crossmath-rustore-apk
+          if-no-files-found: error
+          path: .test-output/apk-verification/

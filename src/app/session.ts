@@ -90,7 +90,7 @@ export class GameSession {
   }
 
   private prepareToday(save:Save,now:string):Promise<void>|undefined{
-    if(!product.candidate)return;
+    if(!product.fullGame)return;
     const observed=profileDay(now,save.profile.timeZone);
     const day=observed>save.meta.effectiveDay?observed:save.meta.effectiveDay;
     const pendingWin=save.attempt.status==='won'&&!save.profile.solvedIds.includes(save.attempt.puzzleId);
@@ -210,7 +210,7 @@ export class GameSession {
   }
 
   async beginStarRace(match:RaceMatch,source:RaceSource,elapsed=0):Promise<boolean>{
-    if(this.busy||!product.candidate)return false;
+    if(this.busy||!product.fullGame)return false;
     this.busy=true;
     try{
       const next=structuredClone(this.state);
@@ -334,7 +334,7 @@ export class GameSession {
     const raceEvent=cause.type==='command'
       ? cause.action==='PlaceFromTray'||cause.action==='MoveCell'?'move':cause.action==='Undo'||cause.action==='ReturnToTray'?'undo':undefined
       : cause.type==='help'&&cause.receipt.outcome==='applied'?'help':undefined;
-    const gain=product.candidate||next.meta.starRace?.active?applyRaceProgress(this.state,next,raceTime,elapsed,raceEvent):{stars:0,equations:[]};
+    const gain=product.fullGame||next.meta.starRace?.active?applyRaceProgress(this.state,next,raceTime,elapsed,raceEvent):{stars:0,equations:[]};
     if(abandonRace)forfeitRace(next,raceTime);
     refreshDay(next,timestamp);
     if(newDaily)refreshQuests(next);
@@ -421,7 +421,7 @@ export class GameSession {
     if(this.state.attempt.mode==='free') {
       const track = this.state.attempt.freeTrack;
       const prior=this.state;
-      const opened=(product.candidate
+      const opened=(product.fullGame
         ?await this.openFreeTier(getPuzzle(prior.attempt.puzzleId).difficulty,true,elapsed,'next')
         :track?await this.openFreeTrack(track,true,elapsed,false,'next')
           :await this.openFree(this.state.meta.freeDifficulty,true,elapsed,'next'))==='opened';
@@ -603,7 +603,7 @@ export class GameSession {
         next.meta.archivedDailyResults?.[offer.dayKey] ||
         (!canResumeDaily(saved?.attempt) && !dateAvailable(next.meta.effectiveDay, offer.dayKey)))) return 'unavailable';
       const replacing=saved?.attempt.status==='playing'&&(!sameBoard||restartPlaying);
-      if(replacing&&!replace&&(!product.candidate||modeRequiresConfirmation(saved.attempt,offer,restartPlaying)))return 'confirm_replace';
+      if(replacing&&!replace&&(!product.fullGame||modeRequiresConfirmation(saved.attempt,offer,restartPlaying)))return 'confirm_replace';
       const continuing=Boolean(sameBoard&&!replacing&&!(saved.attempt.status==='won'&&(track||tier||repeatCompleted)));
       if(offer.mode==='free'&&!track&&!tier&&!continuing&&next.profile.solvedIds.includes(offer.puzzleId)&&routes.freePlayPools[puzzle.difficulty].some(id=>!next.profile.solvedIds.includes(id)))return 'unavailable';
       if(offer.mode==='daily'){

@@ -343,7 +343,7 @@ export class AdsController {
       this.report('terminal',format,terminalEvidence??result,diagnosticKey);
       // Admission keeps input held; only explicit SDK failure before any shown evidence
       // overrides its protective cooldown. Legacy/generic failures stay conservative.
-      const legacyAdmission=(!product.demoCommerce||(this.availability.protocolVersion??0)<4)&&opened&&terminalEvidence!=='sdk-failed-before-shown';
+      const legacyAdmission=(!product.adCommerce||(this.availability.protocolVersion??0)<4)&&opened&&terminalEvidence!=='sdk-failed-before-shown';
       await onResult?.(legacyAdmission?'shown':result);
       return result;
     });

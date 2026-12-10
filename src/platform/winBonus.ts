@@ -16,7 +16,7 @@ export function winBonusOffer(save:Save, enabled=winBonusCandidate):WinBonusTarg
     !result.baseCoins || result.baseCoins!==config.difficultyRewards[getPuzzle(result.puzzleId).difficulty].coins ||
     Object.values(save.ads.requests).some(entry=>entry.request.win?.resultId===result.id &&
       (entry.settlement===undefined || entry.settlement==='earned'))) return null;
-  return {policy:product.demoCommerce?'p3-demo-1':'win-rv-lab-1',resultId:result.id,puzzleId:result.puzzleId,baseCoins:result.baseCoins,delta:2*result.baseCoins};
+  return {policy:product.adCommerce?'p3-demo-1':'win-rv-lab-1',resultId:result.id,puzzleId:result.puzzleId,baseCoins:result.baseCoins,delta:2*result.baseCoins};
 }
 export function validWinBonusTarget(target:unknown):target is WinBonusTarget {
   if(!target || typeof target!=='object' || Array.isArray(target))return false;

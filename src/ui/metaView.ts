@@ -348,7 +348,7 @@ export class MetaView {
     };
     const title = mode === 'campaign' ? this.t(`Поле ${campaignLevel(save,puzzle.puzzleId)}`, `Board ${campaignLevel(save,puzzle.puzzleId)}`)
       : mode === 'endless' ? this.t(`Этап ${(attempt.stageId ?? 0) + 1}`, `Stage ${(attempt.stageId ?? 0) + 1}`)
-      : mode === 'daily' ? this.shortDate(attempt.dayKey!) : product.candidate&&mode==='free'?difficultyLabel(puzzle.difficulty,this.language):attempt.freeTrack
+      : mode === 'daily' ? this.shortDate(attempt.dayKey!) : product.fullGame&&mode==='free'?difficultyLabel(puzzle.difficulty,this.language):attempt.freeTrack
         ? trackName(this.language, attempt.freeTrack) : this.t(`Поле ${campaignLevel(save,puzzle.puzzleId)}`, `Board ${campaignLevel(save,puzzle.puzzleId)}`);
 
     const stage = el('section', 'resume-card');
@@ -371,9 +371,9 @@ export class MetaView {
       stage.append(el('p', 'resume-context', contexts[mode]),heading,previewButton);
     } else stage.append(el('p', 'resume-context', contexts[mode]),
       el('h1', '', this.t('Маршрут завершён', 'Campaign complete')));
-    const newGame=this.button(this.t('Выбрать режим','Choose mode'),()=>product.candidate?this.actions.navigate('modes'):this.showChoice(save,'new',newGame),'new-game');
+    const newGame=this.button(this.t('Выбрать режим','Choose mode'),()=>product.fullGame?this.actions.navigate('modes'):this.showChoice(save,'new',newGame),'new-game');
     newGame.prepend(menuIcon('modes'));
-    if(!product.candidate){newGame.setAttribute('aria-haspopup','dialog');newGame.setAttribute('aria-controls','game-choice');}
+    if(!product.fullGame){newGame.setAttribute('aria-haspopup','dialog');newGame.setAttribute('aria-controls','game-choice');}
     const actions = el('div', 'resume-actions');
     actions.append(primary, newGame);
     stage.append(actions);
@@ -528,7 +528,7 @@ export class MetaView {
         games.append(this.modeButton('campaign','choice-campaign',restarts?this.t('Начать поле заново','Restart this board'):this.t('Кампания','Campaign'),
           this.t(`Поле ${next}`,`Board ${next}`),()=>this.actions.newGame('campaign')));
       }
-      if(product.candidate){
+      if(product.fullGame){
         const savedFree=storedSlot(save,'free')?.attempt;
         if(savedFree?.status==='playing')games.append(this.freeResumeEntry(save,savedFree,'choice-free-resume'));
         if(wins>=config.unlockProposal.freePlayAfterNewWins)games.append(this.freeChoiceEntry(save,'choice-free'));
@@ -552,7 +552,7 @@ export class MetaView {
     this.campaign(save);
     const games=el('div','mode-group mode-options');
     const savedFree=storedSlot(save,'free')?.attempt;
-    if(product.candidate){
+    if(product.fullGame){
       if(savedFree?.status==='playing')games.append(this.freeResumeEntry(save,savedFree,'free-resume'));
       games.append(this.freeChoiceEntry(save,'free-open'));
     }else{
@@ -1348,7 +1348,7 @@ export class MetaView {
       : daily?this.t('Открыть задачу дня','Open Daily challenge')
       : modes.includes('challenge')?this.t('Попробовать испытание','Try Challenge')
       : modes.includes('endless')?this.t('Попробовать Endless','Try Endless')
-      : product.candidate?this.t('Свободная игра','Free Play'):this.t('Попробовать спокойную игру','Try Relax');
+      : product.fullGame?this.t('Свободная игра','Free Play'):this.t('Попробовать спокойную игру','Try Relax');
     const action=detail.querySelector('button') ?? this.button('',()=>{},'result-unlock');
     action.className='win-unlock-action';
     if(action.textContent!==label)action.textContent=label;
@@ -1357,7 +1357,7 @@ export class MetaView {
       if(double) {
         this.showChoice(save,'unlocked',action);
       } else if(daily) this.actions.daily(save.meta.effectiveDay);
-      else if(product.candidate&&modes.includes('free'))this.openDifficulty(save,action);
+      else if(product.fullGame&&modes.includes('free'))this.openDifficulty(save,action);
       else if(modes.includes('challenge')) this.actions.free('challenge');
       else if(modes.includes('endless')) this.actions.endless();
       else this.actions.free('relax');
@@ -1382,7 +1382,7 @@ export class MetaView {
     const paid=quests?.slots.filter(q=>q.paid).length??0;
     const seen=save.meta.discovery?.seen;
     const unseen=(key:DiscoveryKey)=>Boolean(r.discoveryOffers?.includes(key)&&!seen?.includes(key));
-    const candidate=product.candidate&&save.attempt.mode!=='endless';
+    const candidate=product.fullGame&&save.attempt.mode!=='endless';
     const free=candidate&&unseen('free')&&discoveryAvailable(save,'free');
     const daily=candidate&&discoveryAvailable(save,'daily');
     const workshop=candidate&&unseen('workshop');
@@ -1477,14 +1477,14 @@ export class MetaView {
     }
     badges.hidden=!badges.childElementCount;
     const goal=document.getElementById('relax-goal-result')!;
-    goal.hidden=product.candidate||!r.trackGoal&&r.relaxGoalProgress===undefined;
+    goal.hidden=product.fullGame||!r.trackGoal&&r.relaxGoalProgress===undefined;
     if(!goal.hidden){
       goal.textContent=r.trackGoal?this.trackGoalText(r.trackGoal.id,r.trackGoal.progress)
         :this.trackGoalText('relax-easy-v1',r.relaxGoalProgress!);
       labels.push(goal.textContent);
     }
     const detail=document.getElementById('result-detail')!;
-    const announcement=!product.candidate&&unlockAnnouncement(this.language,r.unlockedModes);
+    const announcement=!product.fullGame&&unlockAnnouncement(this.language,r.unlockedModes);
     detail.hidden=!announcement;
     detail.replaceChildren();
     if(announcement){

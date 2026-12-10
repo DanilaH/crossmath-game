@@ -10,7 +10,7 @@ export function profileDay(instant:string,zone:string):string {
   return `${field('year')}-${field('month')}-${field('day')}`;
 }
 export const dayFromIndex=(index:number):string=>new Date(index*86_400_000).toISOString().slice(0,10);
-export const usesGeneratedDaily=(day:string):boolean=>product.candidate&&day>=generatedDailyStart&&isCalendarDay(day);
+export const usesGeneratedDaily=(day:string):boolean=>product.fullGame&&day>=generatedDailyStart&&isCalendarDay(day);
 function calendarIndex(day:string,length:number):number {
   const offset=calendarDayIndex(day)-calendarDayIndex(routes.dailyEpoch);
   return ((offset%length)+length)%length;

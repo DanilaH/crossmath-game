@@ -119,10 +119,10 @@ export class GameUi {
       this.windowPaint.mutations(records);
     });
     this.bannerObserver.observe(document.body,{subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['open','hidden','data-stage']});
-    if(product.demoCommerce&&this.ads)document.addEventListener('visibilitychange',this.refreshForeground);
+    if(product.adCommerce&&this.ads)document.addEventListener('visibilitychange',this.refreshForeground);
     this.feedback=new Feedback(()=>session.state.settings);
     this.buttonFeel=new ButtonFeel(()=>this.reduced(),()=>this.feedback.uiTap(),()=>this.ready&&!this.busy&&!session.writing&&!this.saveFailed);
-    if(product.demoCommerce){
+    if(product.adCommerce){
       this.resources=new ResourceSheet(this.ads,()=>this.session.state,()=>this.language,
         ()=>this.busy||this.session.writing||this.saveFailed||document.hidden,
         value=>this.blocker('resources',value),kind=>{if(this.ads)this.run(time=>this.ads!.reward(kind,time));});
@@ -145,7 +145,7 @@ export class GameUi {
     this.resultPresentation=new ResultPresentation(()=>session.state,
       (key,generation,landing)=>this.feedback.resultCue(key,generation,landing),active=>this.feedback.cancelPresentation(active),
       {lift:ordinary=>this.board.beginVictory(ordinary),land:()=>this.board.landVictory(),clear:()=>this.board.finishVictory()},receipt=>this.race?.prizeHeld(receipt)??0);
-    this.race=product.candidate?new StarRaceView(session,{
+    this.race=product.fullGame?new StarRaceView(session,{
       start:(match,source)=>this.run(async time=>({committed:await session.beginStarRace(match,source,time)}),
         ()=>{if(session.state.meta.starRace?.active){this.race?.close(true);this.race?.resetRound();}}),
       forfeit:()=>this.run(async time=>({committed:await session.updateStarRace(time,true)}),
@@ -244,7 +244,7 @@ export class GameUi {
       this.finishReadouts();
       this.run(async()=>{
         await this.writeDiscoveries(discoveries);
-        if(product.demoCommerce&&this.ads){
+        if(product.adCommerce&&this.ads){
           if(!await this.nextWhenForeground())return {committed:false};
         }else await this.ads?.beforeNext();
         await session.waitForWrite();
@@ -484,7 +484,7 @@ export class GameUi {
     const mode:Mode=choice==='campaign'||choice==='endless'?choice:'free';
     const save=this.session.state;
     const operation:OpenOperation=(replace,elapsed)=>this.session.newGame(choice,replace,elapsed);
-    if(product.candidate&&mode==='campaign'){
+    if(product.fullGame&&mode==='campaign'){
       this.open(operation,mode,true,()=>this.open((_,time)=>this.session.openCampaign(time),'campaign'));
       return;
     }
@@ -705,7 +705,7 @@ export class GameUi {
   }
   private tick():void{const now=performance.now();if(this.wasActive)this.elapsed+=(now-this.lastTime)/1000;this.lastTime=now;this.wasActive=this.ready&&!this.blocked&&!this.saveFailed&&this.session.state.meta.screen==='play'&&!this.session.state.attempt.userPaused&&this.session.state.attempt.status==='playing';}
   setReady():void{this.ready=true;this.feedback.prewarm();this.ads?.start();void this.review?.connect();this.syncNavigation();this.tick();this.render();this.connectReminders();if(this.session.state.meta.screen==='play'&&this.session.state.attempt.userPaused){this.showPause();}}
-  feedbackReasons(reasons:readonly string[]):void{if([...reasons,...this.activityReasons].some(reason=>reason==='ad'||reason==='notification-permission'||reason==='review'))this.externalReviewAt=performance.now();this.activityReasons=reasons;this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r))){this.raceBoardChoice=undefined;if(this.replacement)this.replacement.raceSource=undefined;this.buttonFeel.suspend();this.race?.clearVisuals();}if(product.demoCommerce){this.syncResourceEntry();this.refreshForeground();}}
+  feedbackReasons(reasons:readonly string[]):void{if([...reasons,...this.activityReasons].some(reason=>reason==='ad'||reason==='notification-permission'||reason==='review'))this.externalReviewAt=performance.now();this.activityReasons=reasons;this.feedback.setReasons(reasons);if(reasons.some(r=>!['user','modal','navigation','replace','resources','privacy'].includes(r))){this.raceBoardChoice=undefined;if(this.replacement)this.replacement.raceSource=undefined;this.buttonFeel.suspend();this.race?.clearVisuals();}if(product.adCommerce){this.syncResourceEntry();this.refreshForeground();}}
   private reviewSafe():boolean{
     const {meta,attempt,result}=this.session.state;
     return this.ready&&!this.disposed&&!this.blocked&&!this.busy&&!this.session.writing&&!this.saveFailed&&!document.hidden
@@ -1151,7 +1151,7 @@ export class GameUi {
   private syncBanner():void {
     if(!this.ads||this.disposed)return;
     const {attempt,meta}=this.session.state;
-    const visible=product.demoCommerce
+    const visible=product.adCommerce
       ? !document.hidden&&this.activityReasons.every(reason=>reason==='navigation')&&!document.querySelector('dialog[open]')
       : !this.blocked&&meta.screen==='play'&&attempt.status==='playing';
     this.ads.updateBanner(this.ready&&!this.saveFailed&&visible);
@@ -1170,9 +1170,9 @@ export class GameUi {
       text(label,this.t(ru,en));
       const eligible=s.meta.screen==='play'&&(kind==='hint'?a.status==='playing':a.mode==='daily'&&a.status==='out-of-lives'&&!s.ads.continued[a.id]);
       const available=this.ads?.rewardAvailable(kind)??false;
-      button.hidden=!available&&!(product.demoCommerce&&eligible&&this.ads?.supportsReward(kind));
+      button.hidden=!available&&!(product.adCommerce&&eligible&&this.ads?.supportsReward(kind));
       button.disabled=!available||this.busy||this.session.writing||this.saveFailed;
-      if(product.demoCommerce&&eligible&&!available)text(label,this.t(ru+' · недоступно',en+' · unavailable'));
+      if(product.adCommerce&&eligible&&!available)text(label,this.t(ru+' · недоступно',en+' · unavailable'));
     }
     if($<HTMLDialogElement>('help-dialog').open)this.updateHelpPrice();
     const adStatus=$('ad-hint-status'),rewardStatus=this.ads?.rewardStatus('hint');
@@ -1183,9 +1183,9 @@ export class GameUi {
       :rewardStatus?this.t('Видео недоступно.','Video is unavailable.'):'';
     if(winBonusCandidate){
       const button=$<HTMLButtonElement>('win-rv-bonus'),offer=winBonusOffer(s);
-      const claimed=product.demoCommerce&&Object.values(s.ads.requests).find(entry=>entry.settlement==='earned'&&entry.request.win?.resultId===s.result?.id&&entry.request.win);
+      const claimed=product.adCommerce&&Object.values(s.ads.requests).find(entry=>entry.settlement==='earned'&&entry.request.win?.resultId===s.result?.id&&entry.request.win);
       const available=this.ads?.rewardAvailable('win-bonus')??false;
-      const showOffer=offer&&(available||product.demoCommerce&&this.ads?.supportsReward('win-bonus'));
+      const showOffer=offer&&(available||product.adCommerce&&this.ads?.supportsReward('win-bonus'));
       button.hidden=!showOffer&&!claimed;
       button.disabled=!available||!!claimed||this.busy||this.session.writing||this.saveFailed||this.blocked||
         !this.reduced()&&this.resultPresentation.ownsVisuals(s,this.language);
@@ -1221,7 +1221,7 @@ export class GameUi {
     document.body.classList.toggle('calm',this.reduced());
     if(!this.resultPresentation.ownsVisuals(s,this.language))writeHudVisual(s.profile,this.language);
     const walletBalance=quantity(this.language,s.profile.coins,'coin');
-    attr($('wallet'),'aria-label',product.demoCommerce?this.t('Ресурсы · ','Resources · ')+walletBalance:walletBalance);
+    attr($('wallet'),'aria-label',product.adCommerce?this.t('Ресурсы · ','Resources · ')+walletBalance:walletBalance);
     const resources=document.getElementById('settings-resources');
     if(resources)text(resources,this.t('Ресурсы','Resources'));
     attr($('rank'),'aria-label',this.t(`Ранг ${s.profile.rank}. ${s.profile.xp} из ${rankThreshold(s.profile.rank)} опыта`,`Rank ${s.profile.rank}. ${s.profile.xp} of ${rankThreshold(s.profile.rank)} XP`));
@@ -1266,7 +1266,7 @@ export class GameUi {
     const planned=!!s.campaignExpansion||s.campaignPlan&&'ids' in s.campaignPlan;
     const run = s.career.run;
     $('level').textContent = a.mode === 'daily' ? dailyName(this.language)
-      : a.mode === 'free' ? a.freeTrack&&!product.candidate ? trackName(this.language, a.freeTrack) : this.t('Свободная игра', 'Free Play')
+      : a.mode === 'free' ? a.freeTrack&&!product.fullGame ? trackName(this.language, a.freeTrack) : this.t('Свободная игра', 'Free Play')
       : a.mode === 'endless' ? this.t(`Этап ${(a.stageId ?? 0) + 1}`, `Stage ${(a.stageId ?? 0) + 1}`)
       : this.t(`Поле ${level}`, `Board ${level}`);
     $('level').setAttribute('aria-description', a.mode === 'daily' ? a.dayKey ?? '' : band);
@@ -1285,7 +1285,7 @@ export class GameUi {
     if(move)this.moveFeedback=undefined;
     this.board.update(p, a, move);
     const goalChip=$<HTMLButtonElement>('play-goals');
-    goalChip.hidden=!product.candidate||!playing||a.status!=='playing'||!s.meta.quests;
+    goalChip.hidden=!product.fullGame||!playing||a.status!=='playing'||!s.meta.quests;
     goalChip.disabled=this.busy||this.session.writing||this.blocked||this.saveFailed;
     if(!goalChip.hidden){
       const paid=s.meta.quests!.slots.filter(slot=>slot.paid).length;
@@ -1345,7 +1345,7 @@ export class GameUi {
         :campaignStatus==='replay'?this.t(`Поле ${level} решено повторно`,`Board ${level} solved again`)
         :endless?this.t('Этап пройден','Stage cleared')
         :a.mode==='daily'?(s.result?.dailyStreakCount?this.t(`Задача дня · серия ${quantity(this.language,s.result.dailyStreakCount,'day')}`,`Daily · ${s.result.dailyStreakCount}-day streak`):(formattedDate??this.t('Задача дня решена','Daily challenge solved')))
-        :a.mode==='campaign'?this.t(`Поле ${level} пройдено`,`Board ${level} complete`):product.candidate&&a.mode==='free'?`${this.t('Поле решено','Board solved')} · ${band}`:this.t('Поле решено','Board solved');
+        :a.mode==='campaign'?this.t(`Поле ${level} пройдено`,`Board ${level} complete`):product.fullGame&&a.mode==='free'?`${this.t('Поле решено','Board solved')} · ${band}`:this.t('Поле решено','Board solved');
       const previous=a.history.at(-1);
       const lastEquation=previous?evaluate(p,previous).findIndex(state=>state!=='valid'):-1;
       text($('result-equation'),equationText(p,a,Math.max(0,lastEquation)));

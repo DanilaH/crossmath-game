@@ -65,7 +65,7 @@ function interstitialGate(save: Save): ActionInterstitialGate {
     pendingUntilMs: null,
   };
   // An imported deadline uses the old interval. Only newly settled shows adopt 60s.
-  const options=product.demoCommerce?{...gateConfig,minIntervalMs:60000}:gateConfig;
+  const options=product.adCommerce?{...gateConfig,minIntervalMs:60000}:gateConfig;
   return new ActionInterstitialGate(() => activeSeconds(save) * 1000, options, state);
 }
 
@@ -85,7 +85,7 @@ export function beginInterstitial(save: Save, resultId: string): boolean {
   const gate = reserveResult(save, resultId);
   if (!gate) return false;
   save.ads.interstitialGate = gate.snapshot();
-  if(product.demoCommerce)save.ads.interstitialPolicy='p3-demo-60-v1';
+  if(product.adCommerce)save.ads.interstitialPolicy='p3-demo-60-v1';
   save.result!.interstitialRequested = true;
   return true;
 }
@@ -94,7 +94,7 @@ export function settleInterstitial(save: Save, resultId: string, outcome: Inters
   const gate = interstitialGate(save);
   if (!gate.settleRequest(resultId, outcome)) return false;
   save.ads.interstitialGate = gate.snapshot();
-  if(product.demoCommerce)save.ads.interstitialPolicy='p3-demo-60-v1';
+  if(product.adCommerce)save.ads.interstitialPolicy='p3-demo-60-v1';
   if (outcome === 'shown') save.ads.lastInterstitial = activeSeconds(save);
   return true;
 }
@@ -112,7 +112,7 @@ function eligibleTarget(save: Save, attempt: Attempt): boolean {
 export function canRequestReward(save: Save, kind: RewardKind): boolean {
   // Unknown pending is not a terminal cancellation, including after a cold restart.
   if(Object.values(save.ads.requests).some(entry=>entry.settlement===undefined))return false;
-  if(isStore(kind))return product.demoCommerce&&(kind==='store-hint'||!storeCoinClaimed(save,save.meta.effectiveDay));
+  if(isStore(kind))return product.adCommerce&&(kind==='store-hint'||!storeCoinClaimed(save,save.meta.effectiveDay));
   if (save.meta.screen !== 'play' || !endlessEnabled && save.attempt.mode === 'endless') return false;
   if(kind==='win-bonus')return winBonusOffer(save)!==null;
   return kind === 'hint' ? save.attempt.status === 'playing' : eligibleTarget(save, save.attempt);
@@ -157,7 +157,7 @@ export function settleReward(save: Save, event: RewardEvent): void {
   const gate = interstitialGate(save);
   gate.recordEarnedReward();
   save.ads.interstitialGate = gate.snapshot();
-  if(product.demoCommerce)save.ads.interstitialPolicy='p3-demo-60-v1';
+  if(product.adCommerce)save.ads.interstitialPolicy='p3-demo-60-v1';
   save.ads.lastReward = activeSeconds(save);
   if (entry.request.kind === 'hint') {
     save.profile.hintCredits += config.rewardedHintCredits;

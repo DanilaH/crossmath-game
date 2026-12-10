@@ -27,9 +27,9 @@ export function availableOffers(save:Save):Offer[] {
     for(const id of remaining.length?remaining:pool)offers.push({puzzleId:id,mode:'free'});
     if(remaining.length>0&&remaining.length<3)for(const id of pool.filter(id=>profile.solvedIds.includes(id)))offers.push({puzzleId:id,mode:'free',requiresSolved:remaining});
   }
-  if(product.candidate)for(const tier of freeTiers){const offer=freeTierOffer(save,tier);if(offer)offers.push(offer);}
+  if(product.fullGame)for(const tier of freeTiers){const offer=freeTierOffer(save,tier);if(offer)offers.push(offer);}
   for (const track of freeTracks) {
-    if(product.candidate&&!meta.quests?.witness.some(offer=>offer.freeTrack===track))continue;
+    if(product.fullGame&&!meta.quests?.witness.some(offer=>offer.freeTrack===track))continue;
     const threshold = track === 'challenge' ? challengeUnlockWins : config.unlockProposal.freePlayAfterNewWins;
     if (profile.solvedIds.length >= threshold) {
       const offer = freeTrackOffer(save,track);

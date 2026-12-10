@@ -23,7 +23,7 @@ export function dailyName(language: Language): string {
 
 // Historical completions stored only "endless" at the shared Challenge/Endless milestone.
 export function availableUnlockModes(modes: readonly string[] = []): readonly string[] {
-  if(product.candidate)return modes.filter(mode=>mode==='free'||mode==='daily');
+  if(product.fullGame)return modes.filter(mode=>mode==='free'||mode==='daily');
   if (endlessEnabled || !modes.includes('endless')) return modes;
   const available = modes.filter(mode => mode !== 'endless');
   if (!available.includes('challenge') && challengeUnlockWins === config.unlockProposal.endlessAfterNewWins) available.push('challenge');
@@ -33,7 +33,7 @@ export function availableUnlockModes(modes: readonly string[] = []): readonly st
 export function unlockAnnouncement(language: Language, modes: readonly string[] = []): string {
   modes = availableUnlockModes(modes);
   const names: string[] = [];
-  if (modes.includes('free')) names.push(product.candidate?localize(language,'Свободная игра','Free Play'):trackName(language,'relax'));
+  if (modes.includes('free')) names.push(product.fullGame?localize(language,'Свободная игра','Free Play'):trackName(language,'relax'));
   if (modes.includes('daily')) names.push(dailyName(language));
   const sharedLegacyUnlock = modes.includes('endless') && challengeUnlockWins === config.unlockProposal.endlessAfterNewWins;
   if (modes.includes('challenge') || sharedLegacyUnlock) names.push(trackName(language, 'challenge'));

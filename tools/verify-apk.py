@@ -21,6 +21,8 @@ assert f"package: name='{package}'" in badging
 assert f"versionCode='{cfg['versionCode']}'" in badging and f"versionName='{cfg['versionName']}'" in badging
 assert 'application-debuggable' not in badging
 if cfg['orientation']!='responsive':assert re.search(r'android:screenOrientation[^\n]*\(type 0x10\)0x'+('1' if cfg['orientation']=='portrait' else '0')+r'(?:\s|$)',manifest)
+store=a.kind=='release'
+full_game=store or a.release_candidate
 web={};ad_sdk=None
 with zipfile.ZipFile(a.apk) as z:
     if a.kind=='releasecheck':
@@ -36,20 +38,39 @@ with zipfile.ZipFile(a.apk) as z:
         dex_bytes=b''.join(z.read(n) for n in z.namelist() if re.fullmatch(r'classes\d*\.dex',n))
         for ad_id in ad_sdk['placements'].values():assert ad_id.encode() in dex_bytes,'Demo ID missing from compiled provider'
         assert not any(n.endswith('.so') for n in z.namelist()),'New native SDK library requires independent ELF16K audit'
-    else:assert 'assets/crossmath-ad-config.json' not in z.namelist()
+    else:
+        assert 'assets/crossmath-ad-config.json' not in z.namelist(),'Demo ad manifest must stay outside the store APK'
+        ids=[os.environ.get(name,'') for name in ('YANDEX_BANNER_AD_UNIT_ID','YANDEX_INTERSTITIAL_AD_UNIT_ID','YANDEX_REWARDED_AD_UNIT_ID')]
+        analytics=os.environ.get('APPMETRICA_API_KEY','')
+        assert len(set(ids))==3 and all(re.fullmatch(r'R-M-[0-9]+-[0-9]+',value) for value in ids),'Missing production ad verification inputs'
+        assert re.fullmatch(r'[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}',analytics),'Missing production analytics verification input'
+        dex_bytes=b''.join(z.read(n) for n in z.namelist() if re.fullmatch(r'classes\d*\.dex',n))
+        assert all(value.encode() in dex_bytes for value in [*ids,analytics]),'Live service values missing from the exact APK'
+        assert all(value not in dex_bytes for value in (b'demo-banner-yandex', b'demo-interstitial-yandex', b'demo-rewarded-yandex')),'Demo IDs leaked into the store APK'
+        assert 'com.yandex.mobile.ads.core.initializer.YandexAdsInitializeProvider' in manifest
+        assert re.search(r'com.yandex.mobile.ads.AUTOMATIC_SDK_INITIALIZATION[^\n]*\n[^\n]*android:value[^\n]*0x0',manifest),'Automatic SDK initialization must be disabled'
+        assert not any(value in badging for value in ('android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION','com.google.android.gms.permission.AD_ID'))
+        approved=Path('native/android/app/src/main/res/drawable-nodpi/crossmath_launcher_foreground.webp').read_bytes()
+        assert any(z.read(n)==approved for n in z.namelist() if n.endswith('.webp')),'Approved launcher artwork missing from optimized APK'
+        assert not any(n.endswith('.so') for n in z.namelist()),'New native SDK library requires independent ELF16K audit'
+        ad_sdk={'mode':'live','sdkVersion':'8.7.0','appMetricaVersion':'8.6.0','analyticsOptIn':True}
     native=json.loads(z.read('assets/capacitor.config.json'))
     assert native['appId']==cfg['appId'] and native['android']['webContentsDebuggingEnabled'] is False
     assert native['loggingBehavior']=='debug' and native['plugins']['SystemBars']['insetsHandling']=='disable'
     public={name.removeprefix('assets/public/'):name for name in z.namelist() if name.startswith('assets/public/') and not name.endswith('/')}
     stamp=json.loads(z.read(public['native-build.json']));assert stamp['channel']=='release'
-    assert stamp.get('freeIssuancePolicy','legacy')==('d4-v2' if a.issuance_pilot or a.release_candidate else 'legacy'),'Wrong Free issuance policy in APK'
-    assert stamp.get('releaseCandidate',False)==a.release_candidate and stamp.get('additionalBank',False)==a.release_candidate
-    assert stamp.get('leagueEnabled',False)==(a.release_candidate or a.league_lab)
+    assert stamp.get('storeRelease',False)==store
+    assert stamp.get('freeIssuancePolicy','legacy')==('d4-v2' if a.issuance_pilot or full_game else 'legacy'),'Wrong Free issuance policy in APK'
+    assert stamp.get('releaseCandidate',False)==a.release_candidate and stamp.get('additionalBank',False)==full_game
+    assert stamp.get('leagueEnabled',False)==(full_game or a.league_lab)
     assert stamp.get('leagueLab',False)==a.league_lab,'Wrong league channel'
     assert stamp.get('contentLab',False)==a.content_lab,'Wrong laboratory channel'
-    assert stamp.get('winBonusCandidate',False)==a.release_candidate
+    assert stamp.get('winBonusCandidate',False)==full_game
     assert stamp.get('demoCommerce',False)==a.release_candidate and stamp['versionCode']==cfg['versionCode'],'Demo commerce excluded from regular APK'
     assert not set(cfg['releaseExcludedPaths'])&set(public)
+    if store:
+        assert 'Политика конфиденциальности'.encode() in z.read(public['index.html'])
+        assert b'analytics-allowed' in z.read(public['index.html'])
     for path in Path('dist').rglob('*'):
         if not path.is_file():continue
         name=path.relative_to('dist').as_posix();data=z.read(public[name]);assert data==path.read_bytes(),name

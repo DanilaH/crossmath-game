@@ -17,10 +17,10 @@ ALIAS = 'crossmath-release'
 SIGNING = ('ANDROID_RELEASE_KEYSTORE_BASE64', 'ANDROID_RELEASE_STORE_PASSWORD',
            'ANDROID_RELEASE_KEY_ALIAS', 'ANDROID_RELEASE_KEY_PASSWORD')
 SERVICES = {
-    'CROSSMATH_APPMETRICA_KEY': r'[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}',
-    'CROSSMATH_YANDEX_BANNER_ID': r'R-M-[0-9]+-[0-9]+',
-    'CROSSMATH_YANDEX_INTERSTITIAL_ID': r'R-M-[0-9]+-[0-9]+',
-    'CROSSMATH_YANDEX_REWARDED_ID': r'R-M-[0-9]+-[0-9]+',
+    'APPMETRICA_API_KEY': r'[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}',
+    'YANDEX_BANNER_AD_UNIT_ID': r'R-M-[0-9]+-[0-9]+',
+    'YANDEX_INTERSTITIAL_AD_UNIT_ID': r'R-M-[0-9]+-[0-9]+',
+    'YANDEX_REWARDED_AD_UNIT_ID': r'R-M-[0-9]+-[0-9]+',
 }
 
 
@@ -28,7 +28,7 @@ def check_services(values):
     invalid = [name for name, pattern in SERVICES.items() if not re.fullmatch(pattern, values.get(name, ''))]
     if invalid:
         raise ValueError('Invalid production service secrets: ' + ', '.join(invalid))
-    if len({values[name] for name in SERVICES if name.endswith('_ID')}) != 3:
+    if len({values[name] for name in SERVICES if name.endswith('_AD_UNIT_ID')}) != 3:
         raise ValueError('Banner, interstitial, and rewarded require three distinct placement IDs.')
 
 
@@ -82,7 +82,7 @@ def seed_signing_and_services(path):
     for name, value in values.items():
         if not re.fullmatch(SERVICES[name], value):
             raise ValueError('Missing or invalid value for ' + name)
-    ad_ids = [value for name, value in values.items() if name.endswith('_ID')]
+    ad_ids = [value for name, value in values.items() if name.endswith('_AD_UNIT_ID')]
     if len(set(ad_ids)) != len(ad_ids):
         raise ValueError('Use different Yandex IDs for each ad format.')
     if missing_signing:

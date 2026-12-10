@@ -13,19 +13,39 @@ import org.json.JSONObject;
 
 @CapacitorPlugin(name="CrossmathAnalytics")
 public final class CrossmathAnalyticsPlugin extends Plugin {
- private ProductAnalytics sink;
+ private ProductAnalytics sink=ProductAnalytics.DISABLED;
+ private boolean configured;
 
  @PluginMethod public void configuration(PluginCall call){
-  if(sink==null){
-   try{sink=AppMetricaMapping.connect(getContext());}
-   catch(RuntimeException error){sink=ProductAnalytics.DISABLED;}
-  }
-  call.resolve(new JSObject().put("channel",sink==ProductAnalytics.DISABLED?"disabled":"test"));
+  if(!configured)connect();
+  call.resolve(state());
+ }
+
+ @PluginMethod public void setConsent(PluginCall call){
+  Boolean allowed=call.getBoolean("allowed");
+  if(!BuildConfig.STORE_RELEASE||allowed==null){call.reject("Unavailable");return;}
+  try{
+   if(!allowed)sink=ProductAnalytics.DISABLED;
+   if(!AppMetricaMapping.setConsent(getContext(),allowed)){call.reject("Analytics preference could not be saved");return;}
+   connect();
+   call.resolve(state());
+  }catch(RuntimeException error){call.reject("Analytics preference could not be applied");}
+ }
+
+ private void connect(){
+  configured=true;
+  try{sink=AppMetricaMapping.connect(getContext());}
+  catch(RuntimeException error){sink=ProductAnalytics.DISABLED;}
+ }
+
+ private JSObject state(){
+  return new JSObject().put("channel",sink==ProductAnalytics.DISABLED?"disabled":BuildConfig.ANALYTICS_CHANNEL)
+      .put("allowed",BuildConfig.STORE_RELEASE&&AppMetricaMapping.consent(getContext()));
  }
 
  @PluginMethod public void report(PluginCall call){
   JSObject event=call.getObject("event");
-  if(sink==null||sink==ProductAnalytics.DISABLED||event==null||!"test".equals(event.getString("channel"))
+  if(sink==ProductAnalytics.DISABLED||event==null||!BuildConfig.ANALYTICS_CHANNEL.equals(event.getString("channel"))
       ||event.toString().length()>4096){call.reject("Unavailable");return;}
   String name=event.getString("name");
   if(name==null||!name.matches("[a-z][a-z0-9_]{0,95}")){call.reject("Invalid event");return;}

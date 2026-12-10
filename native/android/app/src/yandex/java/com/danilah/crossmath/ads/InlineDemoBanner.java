@@ -1,6 +1,7 @@
 package com.danilah.crossmath.ads;
 
 import android.app.Activity;
+import com.danilah.crossmath.BuildConfig;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.view.Gravity;
@@ -88,7 +89,7 @@ final class InlineDemoBanner {
             trace.accept("store-inline.load_timeout");
         },AdLoadSlot.WATCHDOG_MS);
         try{
-            candidate.loadAd(new AdRequest.Builder("demo-banner-yandex").build());
+            candidate.loadAd(new AdRequest.Builder(BuildConfig.YANDEX_BANNER_ID).build());
             trace.accept("store-inline.request");
         }catch(RuntimeException error){
             load.failed(token,SystemClock.elapsedRealtime());

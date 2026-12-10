@@ -116,7 +116,7 @@ export function leagueView(save:Save,join:()=>void,disabled:boolean,now=new Date
   }
   if(last)root.append(table(last.rows,last.id));
  }
- if(product.candidate){
+ if(product.fullGame){
   const rules=el('details','league-info');rules.id='league-rules';
   const summary=el('summary','',!week&&!last?t('Правила лиги','League rules'):pointsRule);
   summary.setAttribute('aria-label',t('О правилах Лиги','About League rules'));

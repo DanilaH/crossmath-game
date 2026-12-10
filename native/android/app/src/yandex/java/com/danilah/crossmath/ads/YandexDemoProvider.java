@@ -9,6 +9,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import com.danilah.crossmath.BuildConfig;
 import com.yandex.mobile.ads.common.*;
 import com.yandex.mobile.ads.banner.*;
 import com.yandex.mobile.ads.rewarded.*;
@@ -17,9 +18,9 @@ import java.io.File;
 import java.util.List;
 import java.util.concurrent.Executor;
 
-/** Actual typed SDK8 adapter. Compiled only into the explicit releaseCheck demo variant. */
+/** Shared SDK adapter. Each build variant supplies its own placement IDs. */
 public final class YandexDemoProvider implements CrossmathAdProvider {
- private static final String BANNER="demo-banner-yandex",INTER="demo-interstitial-yandex",REWARD="demo-rewarded-yandex";
+ private static final String BANNER=BuildConfig.YANDEX_BANNER_ID,INTER=BuildConfig.YANDEX_INTERSTITIAL_ID,REWARD=BuildConfig.YANDEX_REWARDED_ID;
  private final Context context;private final Executor io;private final Handler main;
  private Activity activity;private Events events;
  private boolean disposed,initialized,bannerVisible,rewardLoadUnavailable,interLoadUnavailable;
@@ -36,7 +37,7 @@ public final class YandexDemoProvider implements CrossmathAdProvider {
  public YandexDemoProvider(Context context,Executor io,Handler main){
   this.context=context.getApplicationContext();this.io=io;this.main=main;
  }
- public String name(){return "yandex-demo-8.7.0";}
+ public String name(){return BuildConfig.STORE_RELEASE?"yandex-8.7.0":"yandex-demo-8.7.0";}
  public boolean configured(){return !disposed&&initialized&&PROCESS_INIT.ready();}
  public boolean rewardedReady(){return configured()&&current==null&&rewards.peek()!=null;}
  public boolean interstitialReady(){return configured()&&current==null&&inters.peek()!=null;}
@@ -50,7 +51,8 @@ public final class YandexDemoProvider implements CrossmathAdProvider {
    java.io.ByteArrayOutputStream stamp=new java.io.ByteArrayOutputStream();
    byte[] buffer=new byte[1024];int count;
    while((count=input.read(buffer))!=-1)stamp.write(buffer,0,count);
-   commerce=new org.json.JSONObject(stamp.toString("UTF-8")).optBoolean("demoCommerce",false);
+   var build=new org.json.JSONObject(stamp.toString("UTF-8"));
+   commerce=build.optBoolean(BuildConfig.STORE_RELEASE?"storeRelease":"demoCommerce",false);
   }catch(Exception ignored){commerce=false;}
   if(commerce)inline=new InlineDemoBanner(activity,main,this::trace);
 
@@ -62,10 +64,10 @@ public final class YandexDemoProvider implements CrossmathAdProvider {
   File base=new File(context.getNoBackupFilesDir(),"crossmath-ad-choices-v1.bin");
   new AtomicFile(base).delete();
   if(new File(base+".bak").exists()&&!new File(base+".bak").delete()){
-   Log.i("CrossmathAdsDemo","legacy_choices.cleanup_failed");return;
+   Log.i(BuildConfig.STORE_RELEASE?"CrossmathAds":"CrossmathAdsDemo","legacy_choices.cleanup_failed");return;
   }
   boolean removed=!base.exists()&&!new File(base+".new").exists();
-  Log.i("CrossmathAdsDemo",removed?"legacy_choices.cleanup_complete":"legacy_choices.cleanup_failed");
+  Log.i(BuildConfig.STORE_RELEASE?"CrossmathAds":"CrossmathAdsDemo",removed?"legacy_choices.cleanup_complete":"legacy_choices.cleanup_failed");
  }
  public void refresh(){maybeInitialize();if(configured()&&foreground())preload();}
  private boolean foreground(){return !disposed&&activity!=null&&!activity.isFinishing()&&activity.getWindow().getDecorView().hasWindowFocus();}
@@ -75,11 +77,11 @@ public final class YandexDemoProvider implements CrossmathAdProvider {
   long token=PROCESS_INIT.begin(now());if(token<0)return;
   main.postDelayed(()->{if(PROCESS_INIT.expired(token,now()))trace("sdk.initialize slow; callback still pending");},30000);
   try{
-   // Fixed data restrictions for the separately packaged, closed demo variant.
+   // Use restricted delivery in both variants. The game does not infer consent or location.
    YandexAds.setUserConsent(false);
    YandexAds.setAgeRestricted(true);
    YandexAds.setLocationTracking(false);
-   trace("sdk.initialize requested; managed demo startup");
+   trace(BuildConfig.STORE_RELEASE?"sdk.initialize requested; managed store startup":"sdk.initialize requested; managed demo startup");
    YandexAds.initialize(context,()->main.post(()->{
    if(PROCESS_INIT.complete(token)&&!disposed)finishInitialization();
   }));}catch(RuntimeException error){PROCESS_INIT.disable();trace("sdk.initialize unknown; unavailable until process restart");}
@@ -190,5 +192,5 @@ public final class YandexDemoProvider implements CrossmathAdProvider {
  private static long now(){return SystemClock.elapsedRealtime();}
  private void changed(){if(!disposed&&events!=null)events.availabilityChanged();}
  private void diagnostic(AdDiagnostic.Format format,AdDiagnostic.Phase phase,String operation,AdDiagnostic.Outcome outcome){if(!disposed&&events!=null)try{events.diagnostic(format,phase,operation,outcome);}catch(RuntimeException ignored){/* optional diagnostics */}}
- private void trace(String message){if(!disposed)Log.i("CrossmathAdsDemo",message);}
+ private void trace(String message){if(!disposed)Log.i(BuildConfig.STORE_RELEASE?"CrossmathAds":"CrossmathAdsDemo",message);}
 }

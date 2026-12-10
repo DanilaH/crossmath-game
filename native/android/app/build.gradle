@@ -3,6 +3,18 @@ def cfg=new groovy.json.JsonSlurper().parse(rootProject.file('../../android-proj
 def analyticsTest=System.getenv('CROSSMATH_INTERNAL_ANALYTICS_TEST')=='1'
 def reviewQa=System.getenv('CROSSMATH_RUSTORE_REVIEW_QA')=='1'
 def analyticsKey=analyticsTest?System.getenv('CROSSMATH_TEST_APPMETRICA_KEY'):''
+def service = { primary, compatibility -> System.getenv(primary) ?: System.getenv(compatibility) ?: '' }
+def uuid = /[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}/
+def liveId = /R-M-[0-9]+-[0-9]+/
+def placements = [
+ YANDEX_BANNER_ID:service('YANDEX_BANNER_AD_UNIT_ID','CROSSMATH_YANDEX_BANNER_ID'),
+ YANDEX_INTERSTITIAL_ID:service('YANDEX_INTERSTITIAL_AD_UNIT_ID','CROSSMATH_YANDEX_INTERSTITIAL_ID'),
+ YANDEX_REWARDED_ID:service('YANDEX_REWARDED_AD_UNIT_ID','CROSSMATH_YANDEX_REWARDED_ID')
+]
+def liveAnalyticsKey=service('APPMETRICA_API_KEY','CROSSMATH_APPMETRICA_KEY')
+def quote={ value -> groovy.json.JsonOutput.toJson(value) }
+def validAnalytics={ value -> value ==~ uuid ? value : '' }
+def validPlacement={ value -> value ==~ liveId ? value : '' }
 if(analyticsTest && !(analyticsKey ==~ /[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}/)) {
  throw new GradleException('An AppMetrica key for the isolated internal test application is required')
 }
@@ -10,19 +22,34 @@ android {
  namespace cfg.appId
  compileSdk rootProject.ext.compileSdkVersion
  buildFeatures { buildConfig true }
- defaultConfig { manifestPlaceholders=[hostAppLabel:'@string/app_name'];applicationId cfg.appId; minSdkVersion rootProject.ext.minSdkVersion; targetSdkVersion rootProject.ext.targetSdkVersion; versionCode cfg.versionCode; versionName cfg.versionName; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner' }
+ defaultConfig { manifestPlaceholders=[hostAppLabel:'@string/app_name'];applicationId cfg.appId; minSdkVersion rootProject.ext.minSdkVersion; targetSdkVersion rootProject.ext.targetSdkVersion; versionCode cfg.versionCode; versionName cfg.versionName; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+  buildConfigField 'String','ANALYTICS_CHANNEL','"disabled"'
+  buildConfigField 'boolean','STORE_RELEASE','false'
+ }
  signingConfigs {
-  production { def path=System.getenv('ANDROID_RELEASE_KEYSTORE');if(path)storeFile file(path);storePassword System.getenv('ANDROID_RELEASE_STORE_PASSWORD');keyAlias System.getenv('ANDROID_RELEASE_KEY_ALIAS');keyPassword System.getenv('ANDROID_RELEASE_KEY_PASSWORD') }
+  production { storeType 'PKCS12';def path=System.getenv('ANDROID_RELEASE_KEYSTORE');if(path)storeFile file(path);storePassword System.getenv('ANDROID_RELEASE_STORE_PASSWORD');keyAlias System.getenv('ANDROID_RELEASE_KEY_ALIAS');keyPassword System.getenv('ANDROID_RELEASE_KEY_PASSWORD') }
   preview { def path=System.getenv('ANDROID_PREVIEW_KEYSTORE');if(path)storeFile file(path);storePassword 'android';keyAlias 'androiddebugkey';keyPassword 'android' }
  }
  buildTypes {
   debug { manifestPlaceholders=[hostAppLabel:'@string/app_preview_name'];applicationIdSuffix '.playtest';if(System.getenv('ANDROID_PREVIEW_KEYSTORE'))signingConfig signingConfigs.preview }
-  release { debuggable false;minifyEnabled true;shrinkResources true;signingConfig signingConfigs.production;proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),'proguard-rules.pro' }
-  releaseCheck { initWith release;manifestPlaceholders=[hostAppLabel:'@string/app_check_name'];applicationIdSuffix '.releasecheck';signingConfig System.getenv('ANDROID_PREVIEW_KEYSTORE')?signingConfigs.preview:signingConfigs.debug;matchingFallbacks=['release'];buildConfigField 'String','INTERNAL_ANALYTICS_KEY','"'+analyticsKey+'"' }
+  release { debuggable false;minifyEnabled true;shrinkResources true;signingConfig signingConfigs.production;proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),'proguard-rules.pro'
+   buildConfigField 'boolean','STORE_RELEASE','true'
+   buildConfigField 'String','ANALYTICS_CHANNEL','"production"'
+   buildConfigField 'String','INTERNAL_ANALYTICS_KEY',quote(validAnalytics(liveAnalyticsKey))
+   placements.each { field, value -> buildConfigField 'String',field,quote(validPlacement(value)) }
+  }
+  releaseCheck { initWith release;manifestPlaceholders=[hostAppLabel:'@string/app_check_name'];applicationIdSuffix '.releasecheck';signingConfig System.getenv('ANDROID_PREVIEW_KEYSTORE')?signingConfigs.preview:signingConfigs.debug;matchingFallbacks=['release'];buildConfigField 'boolean','STORE_RELEASE','false'
+   buildConfigField 'String','ANALYTICS_CHANNEL','"test"'
+   buildConfigField 'String','INTERNAL_ANALYTICS_KEY',quote(analyticsKey)
+   buildConfigField 'String','YANDEX_BANNER_ID','"demo-banner-yandex"'
+   buildConfigField 'String','YANDEX_INTERSTITIAL_ID','"demo-interstitial-yandex"'
+   buildConfigField 'String','YANDEX_REWARDED_ID','"demo-rewarded-yandex"'
+  }
  }
  sourceSets {
   debug.java.srcDir('src/reviewOff/java')
-  release.java.srcDir('src/reviewOff/java')
+  release.java.srcDirs('src/reviewOff/java','src/yandex/java')
+  releaseCheck.java.srcDir('src/yandex/java')
   releaseCheck.java.srcDir(reviewQa?'src/reviewRuStore/java':'src/reviewOff/java')
  }
 }
@@ -32,6 +59,8 @@ repositories {
  if(reviewQa)maven { url='https://nexus-external.rustore.ru/repository/maven-rustore-exposed'; content {includeGroupByRegex 'ru\\.rustore\\..*'} }
  flatDir { dirs '../capacitor-cordova-android-plugins/src/main/libs','libs' } }
 dependencies {
+ releaseImplementation 'com.yandex.android:mobileads:8.7.0'
+ releaseImplementation 'io.appmetrica.analytics:analytics:8.6.0'
  releaseCheckImplementation 'com.yandex.android:mobileads:8.7.0'
  releaseCheckImplementation 'io.appmetrica.analytics:analytics:8.6.0'
  if(reviewQa)releaseCheckImplementation 'ru.rustore.sdk:review:10.5.2'
@@ -48,20 +77,22 @@ if(reviewQa)configurations.configureEach {
 apply from: 'capacitor.build.gradle'
 tasks.configureEach { task ->
  if(task.name in ['preReleaseBuild','preReleaseCheckBuild'])task.doFirst {
-  // P2-43: SDK/provider and IDs are demo-only. Signing inputs or a legacy web stamp cannot activate production.
-  if(task.name=='preReleaseBuild')throw new GradleException('P2 production activation CLOSED: approve production provider, live IDs, privacy and store identity separately')
   def stamp=file('src/main/assets/public/native-build.json')
   def web=stamp.isFile()?new groovy.json.JsonSlurper().parse(stamp):null
   if(web?.channel!='release')throw new GradleException('Run npm run android:sync:release before optimized variants')
   if(task.name=='preReleaseCheckBuild') {
+   if(web.storeRelease==true)throw new GradleException('Store web payload cannot be used by releaseCheck')
    project.exec {workingDir rootProject.file('../..');commandLine 'node','tools/playtest-signing.mjs'}
   }
   if(task.name=='preReleaseBuild') {
-   if(web.releaseCandidate==true)throw new GradleException('Release candidate requires separate production activation approval')
-   if(web.winBonusCandidate==true)throw new GradleException('Win bonus candidate is exclusive to the playtest APK')
-   if(web.leagueLab==true)throw new GradleException('League lab is exclusive to the playtest APK')
-   if(web.contentLab==true)throw new GradleException('Content lab is exclusive to the playtest APK')
-   if(web.freeIssuancePolicy!='legacy')throw new GradleException('Issuance pilot is exclusive to the playtest APK')
+   if(web.storeRelease!=true || web.releaseCandidate!=false || web.demoCommerce!=false
+       || web.leagueLab!=false || web.contentLab!=false || web.leagueEnabled!=true
+       || web.additionalBank!=true || web.freeIssuancePolicy!='d4-v2' || web.versionCode!=cfg.versionCode) {
+    throw new GradleException('Store release requires its own verified web payload; run npm run android:sync:store')
+   }
+   if(placements.values().any { !(it ==~ liveId) } || placements.values().toSet().size()!=3 || !(liveAnalyticsKey ==~ uuid)) {
+    throw new GradleException('Store release requires three distinct Yandex ad IDs and an AppMetrica app key')
+   }
    project.exec {workingDir rootProject.file('../..');commandLine 'node','tools/release-config.mjs','--check'}
   }
  }

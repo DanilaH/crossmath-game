@@ -129,6 +129,19 @@
     <label><input type="checkbox" id="timer-visible"><span data-en="Show timer in Campaign and Free Play">Таймер в кампании и свободной игре</span></label>
     <button id="avatar-open" class="hub-button" type="button" aria-haspopup="dialog"><span id="avatar-current"></span><span data-en="Avatar">Аватар</span></button>
     <label for="language"><span data-en="Language">Язык</span><select id="language"><option value="ru">Русский</option><option value="en">English</option></select></label>
+    <div id="store-privacy" hidden>
+      <label><input id="analytics-allowed" type="checkbox" disabled><span data-en="Share gameplay statistics">Отправлять статистику игры</span></label>
+      <p id="analytics-error" role="status" hidden data-en="The preference could not be saved. Try again.">Не удалось сохранить настройку. Попробуйте ещё раз.</p>
+      <details>
+        <summary data-en="Privacy policy">Политика конфиденциальности</summary>
+        <p>«Математический кроссворд дня». Разработчик: Данила Хитьёв, hityov.danila@yandex.ru.</p>
+        <p>Ходы, настройки, прогресс и напоминания хранятся на устройстве. Их можно удалить через настройки Android. Аккаунт для игры не нужен.</p>
+        <p>Яндекс Mobile Ads показывает рекламу без разрешения на персонализацию или геолокацию. Для доставки и учёта рекламы Яндекс может обрабатывать IP-адрес, технические сведения и рекламные события.</p>
+        <p>По умолчанию статистика выключена. Если её включить, AppMetrica получит события игры и рекламы, версии приложения, технические сведения и псевдонимные идентификаторы событий и игровых попыток. Прикладная аналитика не запрашивает точную геопозицию, рекламный идентификатор и автоматические отчёты о сбоях.</p>
+        <p>Статистику можно отключить здесь. Порядок обработки и хранения данных сервисами описан в политике Яндекса (yandex.ru/legal/confidential/). По вопросам доступа и удаления напишите разработчику.</p>
+        <a href="https://github.com/DanilaH/crossmath-game/blob/release/rustore/docs/PRIVACY_RU.md" data-en="Full privacy policy">Полная политика конфиденциальности</a>
+      </details>
+    </div>
   </details>
   <details id="rules-options">
     <summary data-en="Mode rules">Правила режима</summary>

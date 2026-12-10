@@ -1,6 +1,6 @@
 {
   "name": "crossmath-game",
-  "version": "0.5.72",
+  "version": "0.5.73",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "npm run typecheck && vite build && node tools/verify-web.mjs",
+    "build:store": "npm run typecheck && vite build --mode store-release && node tools/verify-web.mjs --store-release",
+    "android:sync:store": "npm run build:store && cap sync android",
     "build:release": "npm run typecheck && vite build --mode release && node tools/verify-web.mjs --release",
     "build:issuance-pilot": "npm run typecheck && vite build --mode issuance-pilot && node tools/verify-web.mjs --issuance-pilot",
     "build:content-lab": "npm run typecheck && vite build --mode content-lab && node tools/verify-web.mjs --content-lab",

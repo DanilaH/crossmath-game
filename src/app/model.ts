@@ -89,7 +89,7 @@ const modeUnlockThresholds: ReadonlyArray<readonly [string, number]> = [
 ];
 
 export function settleCompletion(save: Save, now=new Date().toISOString()): Save {
-  const observedWeek=product.candidate&&save.attempt.status==='won'&&save.result?.attemptId!==save.attempt.id?save.league?.active:undefined;
+  const observedWeek=product.fullGame&&save.attempt.status==='won'&&save.result?.attemptId!==save.attempt.id?save.league?.active:undefined;
   const observedPlace=observedWeek&&save.league?leagueRows(observedWeek,save.league.lastSeenAt).find(row=>row.id==='self')?.place:undefined;
   if(leagueEnabled&&save.league){save=structuredClone(save);advanceLeague(save.league!,now);}
   if (save.attempt.status !== 'won' || save.result?.attemptId === save.attempt.id) return save;
@@ -133,7 +133,7 @@ export function settleCompletion(save: Save, now=new Date().toISOString()): Save
   if(next.attempt.mode==='endless'){next.result.stageScore=settleStage(next);next.result.runScore=next.career.run!.score;next.result.stageKey=`${next.attempt.runId}:${next.attempt.stageId}`;}
   next.result.badges=settleAchievements(next,now,next.result.id);
   let autoJoined=false;
-  if(product.candidate&&leagueEnabled&&!next.league?.active&&!next.leagueQuarantine
+  if(product.fullGame&&leagueEnabled&&!next.league?.active&&!next.leagueQuarantine
     &&next.attempt.mode!=='endless'&&profile.solvedIds.length>=6&&Date.parse(now)>=Date.parse(profile.createdAt)
     &&profileDay(now,profile.timeZone)>=next.meta.effectiveDay){
     const league=joinLeague(next.league,profile.id,profile.timeZone,now);
@@ -150,13 +150,13 @@ export function settleCompletion(save: Save, now=new Date().toISOString()): Save
       const higher=rows.find(row=>row.place===after.place-1);
       next.result.league=points?{weekId,points,fromPoints:before.points,toPoints:after.points,fromPlace:before.place,toPlace:after.place,
         ...(autoJoined?{autoJoined:true as const}:{}),
-        ...(product.candidate&&higher?{gap:Math.max(1,higher.points-after.points)}:{}),
-        ...(product.candidate&&observedWeek?.id===weekId&&observedPlace!==undefined&&observedPlace<before.place?{observedPlace}:{})
+        ...(product.fullGame&&higher?{gap:Math.max(1,higher.points-after.points)}:{}),
+        ...(product.fullGame&&observedWeek?.id===weekId&&observedPlace!==undefined&&observedPlace<before.place?{observedPlace}:{})
       }:{weekId,points};
     }
   }
   if(next.meta.leagueSeenEquations)delete next.meta.leagueSeenEquations[p.puzzleId];
-  if(product.candidate&&next.attempt.mode!=='endless'){
+  if(product.fullGame&&next.attempt.mode!=='endless'){
     const offers=discoveryKeys.filter(key=>discoveryAvailable(next,key)&&!next.meta.discovery?.seen.includes(key));
     if(offers.length)next.result.discoveryOffers=offers;
   }

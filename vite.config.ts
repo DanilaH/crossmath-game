@@ -7,7 +7,7 @@ export default defineConfig(({mode})=>{
   const pilot = profile.issuance==='d4-v2';
   const versionCode=Number(JSON.parse(readFileSync(new URL('./android-project.json',import.meta.url),'utf8')).versionCode);
   const stamp = {
-    schema:2,releaseCandidate:profile.candidate,additionalBank:profile.additionalBank,leagueEnabled:profile.league,kitRef:'b1bf2026eda7dd68a5ccbc883946191e03d235af',
+    schema:2,storeRelease:profile.storeRelease,releaseCandidate:profile.candidate,additionalBank:profile.additionalBank,leagueEnabled:profile.league,kitRef:'b1bf2026eda7dd68a5ccbc883946191e03d235af',
     channel:mode==='release'||pilot?'release':'playtest',freeIssuancePolicy:pilot?'d4-v2':'legacy',contentLab:lab,leagueLab:league,winBonusCandidate:profile.winBonusCandidate,demoCommerce:profile.demoCommerce,versionCode,
   };
   return {
