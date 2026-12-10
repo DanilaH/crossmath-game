@@ -85,7 +85,10 @@ assert expected
 wait_for(lambda: shell("getprop", "sys.boot_completed") == "1", "Android boot", 150)
 adb("root")
 adb("wait-for-device", timeout=40)
-shell("setprop persist.sys.locale ru-RU; stop; sleep 5; start", timeout=30)
+shell("setprop", "persist.sys.locale", "ru-RU")
+adb("reboot")
+adb("wait-for-device", timeout=100)
+wait_for(lambda: shell("getprop", "sys.boot_completed") == "1", "Android reboot", 125)
 
 
 def russian_config():
@@ -104,10 +107,17 @@ assert "Success" in adb("install", str(apk), timeout=75).decode()
 installed = shell("dumpsys", "package", app_id)
 version_code = int(re.search(r"\bversionCode=(\d+)", installed)[1])
 assert version_code == config["versionCode"], version_code
-component = shell("cmd", "package", "resolve-activity", "--brief", "-a",
-                  "android.intent.action.MAIN", "-c", "android.intent.category.HOME").splitlines()[-1]
+def home_component():
+    result = shell("cmd", "package", "resolve-activity", "--brief", "-a",
+                   "android.intent.action.MAIN", "-c", "android.intent.category.HOME")
+    (args.output / "home-resolution.txt").write_text(result + "\n")
+    candidate = result.splitlines()[-1]
+    return candidate if "/" in candidate and "FallbackHome" not in candidate else None
+
+
+component = wait_for(home_component, "a launcher after Android unlock")
 launcher = component.split("/")[0]
-assert launcher.startswith("com.") and "/" in component, component
+assert launcher.startswith("com."), component
 home = shell("am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME",
              "-n", component, timeout=35)
 (args.output / "launcher-start.txt").write_text(home + "\n")
