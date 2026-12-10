@@ -38,7 +38,9 @@ def wait_for(operation, description, seconds=90):
 
 
 def foreground_home():
-    focused = shell("dumpsys", "window", "windows")
+    focused = shell("dumpsys", "window")
+    fields = [line for line in focused.splitlines() if "mCurrentFocus" in line or "mFocusedApp" in line]
+    (args.output / "window-focus.txt").write_text("\n".join(fields) + "\n")
     return any("mCurrentFocus" in line and launcher in line for line in focused.splitlines())
 
 
@@ -72,7 +74,7 @@ app_id = config["appId"]
 receipt = json.loads((args.artifact / "verification.json").read_text())
 apk = args.artifact / f"crossmath-{config['versionName']}-rustore.apk"
 digest = hashlib.sha256(apk.read_bytes()).hexdigest()
-assert receipt["source"] == os.environ["GITHUB_SHA"]
+assert receipt["source"] == os.getenv("STORE_APK_SOURCE", os.environ["GITHUB_SHA"])
 assert receipt["apkSha256"] == digest
 assert receipt["certificateSha256"] == config["certificateSha256"]
 assert receipt["package"] == app_id and receipt["versionCode"] == config["versionCode"]
@@ -93,16 +95,27 @@ def russian_config():
 
 actual_locale = wait_for(russian_config, "active Android Russian resource configuration")
 (args.output / "android-config.txt").write_text(actual_locale + "\n")
+shell("settings", "put", "global", "device_provisioned", "1")
+shell("settings", "put", "secure", "user_setup_complete", "1")
+shell("svc", "power", "stayon", "true")
 shell("input", "keyevent", "82")
+shell("wm", "dismiss-keyguard")
 assert "Success" in adb("install", str(apk), timeout=75).decode()
 installed = shell("dumpsys", "package", app_id)
 version_code = int(re.search(r"\bversionCode=(\d+)", installed)[1])
 assert version_code == config["versionCode"], version_code
-launcher = shell("cmd", "package", "resolve-activity", "--brief", "-a",
-                 "android.intent.action.MAIN", "-c", "android.intent.category.HOME").splitlines()[-1].split("/")[0]
-assert launcher.startswith("com."), launcher
-shell("input", "keyevent", "KEYCODE_HOME")
-wait_for(foreground_home, "the Android launcher")
+component = shell("cmd", "package", "resolve-activity", "--brief", "-a",
+                  "android.intent.action.MAIN", "-c", "android.intent.category.HOME").splitlines()[-1]
+launcher = component.split("/")[0]
+assert launcher.startswith("com.") and "/" in component, component
+home = shell("am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME",
+             "-n", component, timeout=35)
+(args.output / "launcher-start.txt").write_text(home + "\n")
+try:
+    wait_for(foreground_home, "the Android launcher")
+except RuntimeError:
+    screenshot()
+    raise
 width, height = screen_size()
 swipe(0.88, 0.22)
 match = None
