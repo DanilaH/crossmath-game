@@ -13,6 +13,7 @@ import { SaveRepository } from './app/saveRepository';
 import { GameSession } from './app/session';
 import { androidAnalytics } from './analytics/android';
 import { disabledMeasurements } from './analytics/events';
+import { localizeDocument } from './ui/locale';
 import { markAndroidStartup } from './platform/androidWindow';
 import { GameUi } from './ui/gameUi';
 import { showStartupRecovery } from './ui/startupRecovery';
@@ -72,28 +73,34 @@ try{
       session.measurements=analytics.measurements(configuration)??disabledMeasurements;
       if(previous===disabledMeasurements&&session.measurements!==disabledMeasurements)ui?.analyticsReady();
     };
-    const consent=document.querySelector<HTMLInputElement>('#analytics-allowed')!;
-    const message=document.querySelector<HTMLElement>('#analytics-error')!;
+    let consent: HTMLInputElement | undefined;
     if(product.storeRelease){
-      document.querySelector<HTMLElement>('#store-privacy')!.hidden=false;
-      consent.addEventListener('change',()=>{
-        const allowed=consent.checked;
-        consent.disabled=true;
+      const template=document.querySelector<HTMLTemplateElement>('#store-privacy-template')!;
+      template.replaceWith(template.content.cloneNode(true));
+      const checkbox=document.querySelector<HTMLInputElement>('#analytics-allowed')!;
+      consent=checkbox;
+      const message=document.querySelector<HTMLElement>('#analytics-error')!;
+      localizeDocument(session.state.settings.language);
+      checkbox.addEventListener('change',()=>{
+        const allowed=checkbox.checked;
+        checkbox.disabled=true;
         message.hidden=true;
         // Stop the WebView sender immediately when consent is withdrawn.
         if(!allowed)session.measurements=disabledMeasurements;
         void analytics.setConsent(allowed).then(configuration=>{
-          consent.checked=configuration.allowed;
+          checkbox.checked=configuration.allowed;
           applyAnalytics(configuration);
         }).catch(()=>{
-          consent.checked=!allowed;
+          checkbox.checked=!allowed;
           message.hidden=false;
-        }).finally(()=>{consent.disabled=false;});
+        }).finally(()=>{checkbox.disabled=false;});
       });
     }
     void analytics.configuration().then(configuration=>{
-      consent.checked=configuration.allowed;
-      consent.disabled=false;
+      if(consent){
+        consent.checked=configuration.allowed;
+        consent.disabled=false;
+      }
       applyAnalytics(configuration);
     }).catch(()=>{/* Optional telemetry does not delay play. */});
   }
