@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const base=JSON.parse(await readFile('docs/acceptance/ci-parallel/coverage-baseline.json','utf8'));
+const plan=JSON.parse(await readFile('tools/ci/web-plan.json','utf8'));
+const workflow=await readFile('.github/workflows/ci.yml','utf8');
+const sorted=a=>[...a].sort();
+assert.deepEqual(sorted(Object.keys(plan.groups)),sorted(base.groups));
+const cmds=['rc-core','rc-results','rc-social','rc-layout','rc-upgrades'].flatMap(name=>plan.groups[name].commands);
+assert.deepEqual(sorted(cmds),sorted([...base.expectedRC,'node tools/audit63-r-browser.mjs','node tools/home-grid-browser.mjs','node tools/edge-surfaces-browser.mjs','node tools/issue64-addendum-browser.mjs','python3 -m unittest discover -s tools/qa -p test_native_events.py']));
+assert.deepEqual(plan.groups.standard.commands,base.standardBrowser);
+assert.deepEqual(plan.groups['rc-final-smoke'].commands,base.standardBrowser);
+assert.deepEqual(plan.groups['rc-final-meta'].commands,base.originalFinal.filter(x=>x!=='npm run test:browser'&&x!=='node tools/meta18-fixtures.mjs'));
+assert.deepEqual(plan.groups.labs.commands,base.originalLabs);
+assert.deepEqual(plan.groups['rc-banner-480'].commands,['RC30_BANNER_HEIGHT=480 node tools/rc30-banner-browser.mjs']);
+assert.deepEqual(plan.groups['rc-banner-568'].commands,['RC30_BANNER_HEIGHT=568 node tools/rc30-banner-browser.mjs']);
+assert.deepEqual(plan.groups['rc-banner-ack'].commands,['RC30_LAYOUT_ACK_ONLY=1 node tools/rc30-banner-browser.mjs']);
+assert.deepEqual(sorted([...workflow.matchAll(/^\s+group: (\[.*\])$/gm)].flatMap(m=>JSON.parse(m[1]))),sorted(Object.keys(plan.groups)));
+console.log('CI PLAN PASS: original RC commands, both smoke profiles, lab commands and all complementary banner shards');
+
+const scenarios=JSON.parse(await readFile('tools/ci/native-scenarios.json','utf8'));
+const expectedFull=['upgrade','banner','rewarded','rewarded-restore','fullscreen','daily','league','ux61','ux61-upgrade','ux61-win-ad','rc62-upgrade','hint-coins','system-ui','rewarded-cancel','resources-delay','startup-seeded','startup-clean','system-insets','notifications'];
+assert.deepEqual(sorted(Object.entries(scenarios).filter(([,v])=>v.full).map(([k])=>k)),sorted(expectedFull));
+assert.deepEqual(sorted(JSON.parse(workflow.match(/^\s+scenario: (\[.*\])$/m)[1])),sorted(expectedFull));
+assert.deepEqual(sorted(JSON.parse(workflow.match(/^\s+options: (\["upgrade".*\])$/m)[1])),sorted(expectedFull));
+console.log('CI NATIVE PLAN PASS: '+expectedFull.length+' full scenarios and targeted choices');

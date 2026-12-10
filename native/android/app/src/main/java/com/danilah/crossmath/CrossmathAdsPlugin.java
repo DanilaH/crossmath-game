@@ -1,0 +1,351 @@
+package com.danilah.crossmath;
+
+import android.os.*;
+import android.util.AtomicFile;
+import android.view.ViewTreeObserver;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.graphics.Rect;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import com.getcapacitor.*;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.danilah.crossmath.ads.*;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** Durable optional ads bridge. Explicit demo SDK variant; production remains unavailable. */
+@CapacitorPlugin(name="CrossmathAds")
+public class CrossmathAdsPlugin extends Plugin {
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private CrossmathAdProvider provider;
+    private volatile AdReceiptJournal journal;
+    private volatile AdReceiptJournal.Disk journalDisk;
+    private final Map<String,String> undelivered=new ConcurrentHashMap<>();
+    private volatile boolean disposed;
+    private boolean foreground=true,bannerDesired;
+    private NativeBannerHost banner;
+    private boolean ime;
+    private String bannerReason;
+    private Rect inlineBounds;
+    private View inlineView;
+    private int inlineBaseWidth,inlineBaseHeight;
+    private String inlineRejection;
+
+    private static volatile CrossmathAdsPlugin foregroundOwner;
+    private volatile Show current;
+    static boolean fullscreenInProgress(){CrossmathAdsPlugin owner=foregroundOwner;return owner!=null&&owner.current!=null;}
+    private ViewTreeObserver.OnWindowFocusChangeListener focus;
+    private final ViewTreeObserver.OnPreDrawListener imeObserver=()->{
+        WindowInsetsCompat insets=ViewCompat.getRootWindowInsets(getActivity().getWindow().getDecorView());
+        boolean shown=insets!=null&&insets.isVisible(WindowInsetsCompat.Type.ime());
+        if(shown!=ime){ime=shown;reconcileBanner();}
+        return true;
+    };
+    private static final class Show {
+        final FullscreenLease lease;final PluginCall call;final String requestId,profileId,kind;
+        volatile boolean reserved;
+        Show(FullscreenLease l,PluginCall c,String r,String profile,String rewardKind){lease=l;call=c;requestId=r;profileId=profile;kind=rewardKind;}
+    }
+    // Deliberate SDK integration point. Changing this requires owner approval + native acceptance.
+    protected CrossmathAdProvider createProvider(){return AdProviderFactory.create(getContext(),GameStoragePlugin.IO,main);}
+    @Override public void load(){
+        MainActivity activity=getActivity() instanceof MainActivity ? (MainActivity)getActivity() : null;
+        if(activity!=null)activity.qaMark("ads.load.begin");
+        foregroundOwner=this;
+        provider=createProvider();
+        focus=hasFocus->{if(hasFocus)refreshProvider();reconcileBanner();};bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);
+        bridge.getWebView().getViewTreeObserver().addOnPreDrawListener(imeObserver);
+        bridge.getWebView().addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot){inlineBounds=null;hideInline();reconcileBanner();}});
+        main.post(()->{if(!disposed)startProvider();});
+        GameStoragePlugin.IO.execute(()->{
+            try{
+                File directory=new File(getContext().getNoBackupFilesDir(),"crossmath-ads-v2");
+                if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException("Journal directory");
+                AtomicFile file=new AtomicFile(new File(directory,"receipts.bin"));
+                journalDisk=new AdReceiptJournal.Disk(){
+                    public byte[] read() throws IOException {
+                        try{return file.readFully();}catch(FileNotFoundException error){if(file.getBaseFile().exists()||new File(file.getBaseFile()+".bak").exists())throw error;return null;}
+                    }
+                    public void replace(byte[] bytes) throws IOException {
+                        FileOutputStream out=null;
+                        try{out=file.startWrite();out.write(bytes);file.finishWrite(out);out=null;}
+                        finally{if(out!=null)file.failWrite(out);}
+                    }
+                };
+                AdReceiptJournal opened=new AdReceiptJournal(journalDisk);
+                if(!disposed)journal=opened;
+            }catch(Exception error){journal=null;}
+            if(isDemoProvider())android.util.Log.i("CrossmathAdsDemo",journal!=null?"journal.available":"journal.unavailable");
+            main.post(()->{if(!disposed){statusChanged();reconcileBanner();}});
+        });
+        if(activity!=null)activity.qaMark("ads.load.end");
+    }
+    private void startProvider(){
+        try{provider.start(getActivity(),new CrossmathAdProvider.Events(){
+            public void availabilityChanged(){main.post(()->{if(!disposed){statusChanged();reconcileBanner();}});}
+            public void recovered(String id,String outcome){persistReceipt(id,outcome);}
+            public boolean diagnosticsEnabled(){return !disposed&&hasListeners("adDiagnostic");}
+            public void diagnostic(AdDiagnostic.Format format,AdDiagnostic.Phase phase,String operation,AdDiagnostic.Outcome outcome){
+                try{if(!disposed&&hasListeners("adDiagnostic")){JSObject e=new JSObject();e.put("format",format.name());e.put("phase",phase.name());e.put("operation",operation);e.put("outcome",outcome.name());notifyListeners("adDiagnostic",e);}}catch(RuntimeException ignored){/* optional diagnostic */}
+            }
+        });
+            // Every journal read shares the same IO owner as late callbacks/AtomicFile writes.
+            // In particular, Activity startup must not race another instance's receipt commit.
+            GameStoragePlugin.IO.execute(()->{
+                try{
+                    List<AdReceiptJournal.Receipt> unresolved=journal==null?null:journal.unresolved();
+                    main.post(()->{if(!disposed&&unresolved!=null)try{provider.recover(unresolved);}catch(Exception error){/* optional recovery */}});
+                }catch(Exception error){/* unknown remains pending; never infer cancellation */}
+            });
+        }catch(Exception error){/* unavailable, never a gameplay prerequisite */}
+    }
+    private boolean isDemoProvider(){return provider!=null&&provider.name().startsWith("yandex-demo-");}
+    private void refreshProvider(){
+        if(disposed||!foreground||provider==null)return;
+        try{provider.refresh();}catch(RuntimeException error){
+            if(isDemoProvider())android.util.Log.i("CrossmathAdsDemo","sdk.refresh_failed");
+        }
+    }
+    private boolean active(){return !disposed&&foreground&&getActivity()!=null&&!getActivity().isFinishing()&&getActivity().getWindow().getDecorView().hasWindowFocus();}
+    private JSObject status(){
+        JSObject state=new JSObject();boolean rewarded=false,interstitial=false,hasBanner=false,bonus=false,store=false;
+        try{boolean enabled=!disposed&&provider!=null&&provider.configured();
+            boolean canGrant=enabled&&journal!=null;
+            rewarded=canGrant&&provider.rewardedReady();interstitial=enabled&&provider.interstitialReady();
+            hasBanner=enabled&&provider.bannerReady();bonus=canGrant&&provider.supportsWinBonus();store=canGrant&&provider.supportsStore();}
+        catch(Exception error){rewarded=false;interstitial=false;hasBanner=false;bonus=false;store=false;}
+        state.put("protocolVersion",4);state.put("rewarded",rewarded);state.put("interstitial",interstitial);state.put("banner",hasBanner);
+        JSArray kinds=new JSArray();kinds.put("hint");kinds.put("continue");if(bonus)kinds.put("win-bonus");if(store){kinds.put("store-hint");kinds.put("store-coin");}state.put("rewardKinds",kinds);return state;
+    }
+    private void statusChanged(){if(!disposed)notifyListeners("availabilityChanged",status());}
+    @PluginMethod public void availability(PluginCall call){GameStoragePlugin.IO.execute(this::retryReceipts);main.post(()->{try{if(!disposed)provider.refresh();call.resolve(status());}catch(Exception error){call.reject("Ad availability failed");}});}
+    @PluginMethod public void pendingRewards(PluginCall call){GameStoragePlugin.IO.execute(()->{
+        try{if(journal==null)throw new IOException();JSArray receipts=new JSArray();for(AdReceiptJournal.Receipt r:journal.pending())receipts.put(event(r));JSObject result=new JSObject();result.put("receipts",receipts);call.resolve(result);}
+        catch(Exception error){journal=null;call.reject("Ad receipt recovery unavailable");}
+    });}
+    @PluginMethod public void acknowledge(PluginCall call){
+        String id=call.getString("id"),outcome=call.getString("outcome");
+        GameStoragePlugin.IO.execute(()->{try{if(journal==null||id==null||outcome==null)throw new IOException();journal.acknowledge(id,outcome);call.resolve();}catch(Exception error){journal=null;call.reject("Ad acknowledgement failed");}});
+    }
+    private JSObject event(AdReceiptJournal.Receipt r){JSObject event=new JSObject();event.put("id",r.id);event.put("profileId",r.profileId);event.put("outcome",r.outcome);return event;}
+    private void persistReceipt(String id,String outcome){
+        if(id==null||!Arrays.asList("earned","cancelled","failed").contains(outcome))return;
+        undelivered.merge(id,outcome,(old,next)->"earned".equals(old)?old:next);
+        GameStoragePlugin.IO.execute(this::retryReceipts);
+    }
+    private void retryReceipts(){
+        if(journal==null&&journalDisk!=null){try{journal=new AdReceiptJournal(journalDisk);}catch(Exception error){return;}}
+        for(Map.Entry<String,String> entry:new HashMap<>(undelivered).entrySet()){
+            try{
+                if(journal==null)throw new IOException();AdReceiptJournal.Receipt receipt=journal.settle(entry.getKey(),entry.getValue());
+                undelivered.remove(entry.getKey(),entry.getValue());
+                // Journal commit/readback precedes notification. Failure leaves the request pending.
+                main.post(()->{if(!disposed&&!receipt.acknowledged)notifyListeners("rewardSettled",event(receipt));});
+            }catch(Exception error){journal=null;return;}
+        }
+    }
+    @PluginMethod public void showRewarded(PluginCall call){main.post(()->safeShow(call,true));}
+    @PluginMethod public void showInterstitial(PluginCall call){main.post(()->safeShow(call,false));}
+    @PluginMethod public void cancelUnopened(PluginCall call){main.post(()->{
+        String id=call.getString("presentationId");Show show=current;boolean opened=show!=null&&show.lease.id.equals(id)&&show.lease.opened();
+        if(show!=null&&show.lease.id.equals(id)&&!opened)finish(show,"cancelled");
+        JSObject result=new JSObject();result.put("state",opened?"opened":"closed");call.resolve(result);
+    });}
+    @PluginMethod public void reconcileReward(PluginCall call){main.post(()->{
+        String id=call.getString("id"),profile=call.getString("profileId"),kind=call.getString("kind");
+        Show show=current;boolean owns=show!=null&&show.requestId!=null&&Objects.equals(show.requestId,id);
+        if(owns&&(!Objects.equals(show.profileId,profile)||!Objects.equals(show.kind,kind))){call.reject("Reward request identity mismatch");return;}
+        boolean opened=owns&&show.lease.opened();
+        // Main owns willOpen: invalidate its lease BEFORE enqueuing the durable fence.
+        boolean unopened=owns&&!opened;if(unopened)finish(show,"cancelled");
+        GameStoragePlugin.IO.execute(()->{
+            try{
+                retryReceipts();
+                if(journal==null)throw new IOException();
+                AdReceiptJournal.Receipt receipt=journal.reconcile(id,profile,kind,unopened);
+                main.post(()->{
+                    JSObject result=new JSObject();
+                    boolean live=current!=null&&Objects.equals(current.requestId,id)&&current.lease.opened();
+                    result.put("state",live?"opened":receipt.outcome==null?"unknown":"closed");
+                    if(receipt.outcome!=null)result.put("receipt",event(receipt));call.resolve(result);
+                });
+            }catch(Exception error){journal=null;call.reject("Reward admission recovery unavailable");}
+        });
+    });}
+    private void safeShow(PluginCall call,boolean rewarded){try{show(call,rewarded);}catch(Exception error){if(current!=null&&current.call==call){if(!current.lease.opened())finish(current,"failed");}else resolve(call,"failed");}}
+    private void show(PluginCall call,boolean rewarded){
+        String presentation=call.getString("presentationId"),id=rewarded?call.getString("id"):null;
+        long startBefore=BridgeNumbers.counter(call.getData().opt("startBefore")),remaining=startBefore-System.currentTimeMillis();
+        String kind=call.getString("kind"),profile=call.getString("profileId");
+        if(current!=null||!active()||(rewarded&&journal==null)||!provider.configured()||remaining<=0||remaining>1500||presentation==null||presentation.isEmpty()||
+          (rewarded? !provider.rewardedReady()||!provider.supportsReward(kind):!provider.interstitialReady())){
+            if(rewarded&&journal!=null){GameStoragePlugin.IO.execute(()->{try{journal.reserve(id,profile,kind);persistReceipt(id,"failed");}catch(Exception error){/* Do not overwrite a pre-existing request. */}});}
+            resolve(call,"unavailable");return;
+        }
+        Show show=new Show(new FullscreenLease(presentation,SystemClock.elapsedRealtime()+remaining),call,id,profile,kind);current=show;reconcileBanner();
+        Runnable begin=()->{
+            if(disposed||current!=show||!active()||show.lease.terminal()||show.lease.expire(SystemClock.elapsedRealtime())){if(show.reserved)persistReceipt(id,"failed");finish(show,"unavailable");return;}
+            CrossmathAdProvider.Fullscreen callbacks=new CrossmathAdProvider.Fullscreen(){
+                public boolean willOpen(){
+                    // SDK integration must call on main, immediately before show. Reject stale ownership.
+                    if(Looper.myLooper()!=Looper.getMainLooper()||current!=show||!show.lease.willOpen(SystemClock.elapsedRealtime(),active()))return false;
+                    JSObject event=new JSObject();event.put("presentationId",presentation);notifyListeners("fullscreenOpened",event);reconcileBanner();return true;
+                }
+                private void diagnostic(AdDiagnostic.Phase phase){try{if(!disposed&&show.lease.opened()&&hasListeners("adDiagnostic")){JSObject e=new JSObject();e.put("format",rewarded?"rewarded":"interstitial");e.put("phase",phase.name());e.put("operation",presentation);e.put("outcome",phase==AdDiagnostic.Phase.reward_callback?"earned":"none");notifyListeners("adDiagnostic",e);}}catch(RuntimeException ignored){/* optional diagnostic */}}
+                public void shown(){if(current==show)diagnostic(AdDiagnostic.Phase.shown);}
+                public void impression(){if(current==show)diagnostic(AdDiagnostic.Phase.impression);}
+                public void earned(){if(rewarded&&show.lease.opened()){diagnostic(AdDiagnostic.Phase.reward_callback);persistReceipt(id,"earned");}}
+                public void closed(){main.post(()->finish(show,show.lease.opened()?"shown":"cancelled"));}
+                public void failed(){main.post(()->finish(show,show.lease.opened()?"shown":"failed"));}
+                public void terminal(FullscreenOutcome outcome){main.post(()->finish(show,outcome.result,outcome.evidence));}
+            };
+            try{if(rewarded)provider.showRewarded(id,kind,callbacks);else provider.showInterstitial(callbacks);}
+            catch(Exception error){if(!show.lease.opened())finish(show,"failed");/* admitted exception is unknown, not dismissal */}
+        };
+        main.postDelayed(()->{if(current==show&&show.lease.expire(SystemClock.elapsedRealtime()))finish(show,"unavailable");},remaining);
+        if(rewarded){
+            GameStoragePlugin.IO.execute(()->{
+                try{journal.reserve(id,profile,kind);show.reserved=true;journal.arm(id);main.post(begin);}
+                catch(Exception error){journal=null;main.post(()->finish(show,"failed"));}
+            });
+        }else begin.run();
+    }
+    private void finish(Show show,String outcome){
+        finish(show,outcome,null);
+    }
+    private void finish(Show show,String outcome,String evidence){
+        if(current!=show)return;
+        show.lease.finish();current=null;
+        // A terminal no-reward receipt is revisable by an honest late earned callback.
+        if(show.requestId!=null&&show.reserved)persistReceipt(show.requestId,"cancelled".equals(outcome)||"shown".equals(outcome)?"cancelled":"failed");
+        JSObject closed=new JSObject();closed.put("presentationId",show.lease.id);closed.put("result",outcome);if(evidence!=null)closed.put("evidence",evidence);notifyListeners("fullscreenClosed",closed);
+        JSObject reply=new JSObject();reply.put("result",outcome);if(evidence!=null)reply.put("evidence",evidence);show.call.resolve(reply);reconcileBanner();statusChanged();
+    }
+    private void resolve(PluginCall call,String outcome){JSObject result=new JSObject();result.put("result",outcome);call.resolve(result);}
+    @PluginMethod public void setBanner(PluginCall call){main.post(()->{
+        try{bannerDesired=Boolean.TRUE.equals(call.getBoolean("visible",false));reconcileBanner();call.resolve();}
+        catch(Exception error){call.reject("Banner intent failed");}
+    });}
+    private void reconcileBanner(){
+        if(provider==null)return;
+        try{
+            if(!active()||current!=null)hideInline();
+            String reason=bannerBlock();
+            boolean visible=false;
+            if(reason==null){
+                if(banner==null){
+                    boolean persistent=provider.supportsStore();
+                    boolean trace=persistent&&getActivity().getIntent().getBooleanExtra("crossmath_banner_qa",false);
+                    banner=new NativeBannerHost(bridge.getWebView(),persistent,trace,provider::bannerDrawIdentity,this::reconcileBanner);
+                }
+                visible=banner.width()>0&&banner.apply(provider.banner(banner.width()));
+                if(!visible)reason="geometry-pending";
+            }else if(banner!=null){
+                banner.hide(reason);
+                if(!provider.configured())banner.releaseReservation();
+            }
+            reportBannerReason(reason);
+            provider.bannerVisible(visible);
+        }catch(RuntimeException error){
+            if(banner!=null)banner.hide("placement-error");
+            reportBannerReason("placement-error");provider.bannerVisible(false);
+        }
+    }
+    private String bannerBlock(){
+        if(disposed)return "disposed";
+        if(current!=null)return "fullscreen";
+        if(!foreground)return "background";
+        if(!active())return "window-focus";
+        if(ime)return "keyboard";
+        if(!provider.configured()||!provider.bannerReady())return "sdk-unavailable";
+        if(inlineBounds!=null)return "inline-owner";
+        return bannerDesired?null:"web-blocked";
+    }
+    private void reportBannerReason(String reason){
+        if(!isDemoProvider()||Objects.equals(reason,bannerReason))return;
+        bannerReason=reason;
+        android.util.Log.i("CrossmathAdsDemo",reason==null?"banner.placed":"banner.suppressed reason="+reason);
+    }
+    @PluginMethod public void setInlineBanner(PluginCall call){main.post(()->{
+        if(!Boolean.TRUE.equals(call.getBoolean("visible",false))){
+            inlineBounds=null;hideInline();reconcileBanner();call.resolve();return;
+        }
+        if(!active()||ime||current!=null||journal==null||!provider.configured()||!provider.supportsStore()){
+            if(provider.supportsStore())rejectInline("host or demo SDK is unavailable");
+            else hideInline();
+            call.resolve();return;
+        }
+        View web=bridge.getWebView();
+        long viewportW=BridgeNumbers.counter(call.getData().opt("viewportWidth"));
+        long viewportH=BridgeNumbers.counter(call.getData().opt("viewportHeight"));
+        long x=BridgeNumbers.counter(call.getData().opt("x")),y=BridgeNumbers.counter(call.getData().opt("y"));
+        long w=BridgeNumbers.counter(call.getData().opt("width")),h=BridgeNumbers.counter(call.getData().opt("height"));
+        if(viewportW<200||viewportW>2000||viewportH<240||viewportH>2600||x<0||y<0||w<100||h<100||w>viewportW-x||h>viewportH-y){
+            rejectInline("invalid CSS slot");call.resolve();return;
+        }
+        double scaleX=web.getWidth()/(double)viewportW;
+        double scaleY=web.getHeight()/(double)viewportH;
+        // CSS viewport dimensions are rounded independently. Bound the difference by
+        // one CSS px per axis so stale keyboard/banner geometry cannot place a view.
+        double rounding=scaleX/viewportW+scaleY/viewportH;
+        if(scaleX<=0||scaleY<=0||Math.abs(scaleX-scaleY)>rounding){
+            rejectInline("viewport size changed");call.resolve();return;
+        }
+        Rect bounds=new Rect((int)Math.ceil(x*scaleX),(int)Math.ceil(y*scaleY),
+            (int)Math.floor((x+w)*scaleX),(int)Math.floor((y+h)*scaleY));
+        inlineBounds=bounds;
+        inlineBaseWidth=web.getWidth();inlineBaseHeight=web.getHeight();
+        reconcileBanner();
+        try{showInline(web,bounds);}catch(RuntimeException failure){rejectInline("SDK view could not be attached");}
+        call.resolve();
+    });}
+    private void rejectInline(String reason){
+        if(!reason.equals(inlineRejection)){
+            inlineRejection=reason;
+            android.util.Log.i("CrossmathAdsDemo","store-inline.unavailable "+reason);
+        }
+        inlineBounds=null;hideInline();reconcileBanner();
+    }
+    private void showInline(View web,Rect bounds){
+        if(web.getWidth()!=inlineBaseWidth||web.getHeight()!=inlineBaseHeight){rejectInline("viewport size changed");return;}
+        View creative=provider.inlineBanner(bounds.width(),bounds.height());
+        if(creative==null){rejectInline("slot too small or provider unavailable");return;}
+        creative.measure(View.MeasureSpec.makeMeasureSpec(bounds.width(),View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(bounds.height(),View.MeasureSpec.AT_MOST));
+        int width=creative.getMeasuredWidth(),height=creative.getMeasuredHeight();
+        if(width<=0||height<=0||width>bounds.width()||height>bounds.height()){rejectInline("SDK view exceeds slot");return;}
+        inlineRejection=null;
+        ViewGroup content=getActivity().findViewById(android.R.id.content);
+        int[] origin=new int[2],page=new int[2];content.getLocationInWindow(origin);web.getLocationInWindow(page);
+        int left=page[0]-origin[0]-content.getPaddingLeft()+bounds.left+(bounds.width()-width)/2;
+        int top=page[1]-origin[1]-content.getPaddingTop()+bounds.top+(bounds.height()-height)/2;
+        FrameLayout.LayoutParams size=new FrameLayout.LayoutParams(width,height);
+        size.leftMargin=left;size.topMargin=top;
+        if(inlineView!=creative){hideInline();content.addView(creative,size);inlineView=creative;
+            android.util.Log.i("CrossmathAdsDemo","store-inline.view_visible x="+left+" y="+top+" width="+width+" height="+height+" paint unverified");
+        }else{
+            FrameLayout.LayoutParams previous=(FrameLayout.LayoutParams)creative.getLayoutParams();
+            if(previous.width!=width||previous.height!=height||previous.leftMargin!=left||previous.topMargin!=top)creative.setLayoutParams(size);
+        }
+    }
+    private void hideInline(){
+        if(inlineView!=null&&inlineView.getParent() instanceof ViewGroup)((ViewGroup)inlineView.getParent()).removeView(inlineView);
+        inlineView=null;
+    }
+    @Override protected void handleOnPause(){foreground=false;reconcileBanner();if(current!=null&&!current.lease.opened())finish(current,"cancelled");}
+    @Override protected void handleOnResume(){foreground=true;refreshProvider();reconcileBanner();statusChanged();}
+    @Override protected void handleOnDestroy(){
+        if(foregroundOwner==this)foregroundOwner=null;
+        disposed=true;foreground=false;hideInline();
+        if(current!=null){Show show=current;current=null;show.lease.finish();resolve(show.call,"cancelled");}
+        ViewTreeObserver observer=bridge.getWebView().getViewTreeObserver();
+        if(observer.isAlive()){
+            if(focus!=null)observer.removeOnWindowFocusChangeListener(focus);
+            observer.removeOnPreDrawListener(imeObserver);
+        }
+        if(banner!=null)banner.dispose();provider.dispose();
+    }
+}

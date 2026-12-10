@@ -1,0 +1,69 @@
+{
+  "counts": {
+    "polls": 31,
+    "writes": 5,
+    "disabledWrites": 0,
+    "structureWrites": 0,
+    "colors": {
+      "rgb(28, 71, 54)": 3782
+    }
+  },
+  "frames": {
+    "count": 3782,
+    "maxMs": 16.80000000000291
+  },
+  "layouts": [
+    {
+      "width": 320,
+      "height": 480,
+      "hud": [
+        10,
+        8,
+        300,
+        52,
+        0
+      ],
+      "scrolled": 307,
+      "restored": 307
+    },
+    {
+      "width": 360,
+      "height": 640,
+      "hud": [
+        10,
+        8,
+        340,
+        52,
+        0
+      ],
+      "scrolled": 309,
+      "restored": 309
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "hud": [
+        10,
+        8,
+        370,
+        52,
+        0
+      ],
+      "scrolled": 105,
+      "restored": 105
+    },
+    {
+      "width": 412,
+      "height": 915,
+      "hud": [
+        10,
+        8,
+        392,
+        52,
+        0
+      ],
+      "scrolled": 34,
+      "restored": 34
+    }
+  ]
+}

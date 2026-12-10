@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "apk": "Crossmath-0.5.35-40-RC.apk",
+  "sha256": "f48a793686d92d4b7c19851ca509396bcc4b3d06c46e0a252ffc3738cb15bc11",
+  "bytes": 2152495,
+  "package": "com.danilah.crossmath.releasecheck",
+  "versionName": "0.5.35",
+  "versionCode": 40,
+  "certificateSha256": "5f4432685e6ae74b9777454c1606828dbc1a5aee385662c296ef719ebc44ad22",
+  "sameSignerAsDelivered530": true,
+  "nonSignatureEntries": 413,
+  "ciPayloadIdentical": true,
+  "webPayloadIdentical": true,
+  "v2": true,
+  "zipalign16k": true,
+  "nativeBridgesVerified": true,
+  "kitRef": "b1bf2026eda7dd68a5ccbc883946191e03d235af",
+  "ciSource": "7d9ea0a0fd40453d18bb48740322de7f0479878b",
+  "ciApkSha256": "195f5ef55bf52a00beb3eabe89704e6065130dcad272d78b89089717752143f2",
+  "r8Mapping": "Checked by original full project CI; identical DEX independently inspected here",
+  "physicalAndroid": "NOT RUN",
+  "sdk": "Unconfigured; unchanged from 0.5.30"
+}

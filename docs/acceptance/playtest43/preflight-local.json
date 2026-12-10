@@ -1,0 +1,74 @@
+{
+  "status": "PASS",
+  "version": "0.5.40",
+  "versionCode": 45,
+  "source": "local",
+  "scope": "Configuration/static preflight only. Actual Gradle guard attempts and native build are separate reports; device runtime NOT RUN.",
+  "identity": {
+    "baseAppId": "com.danilah.crossmath",
+    "baseRole": "existing namespace/base ID; approved store identity remains outstanding",
+    "playtestPackage": "com.danilah.crossmath.releasecheck",
+    "productionCertificate": null,
+    "playtestCertificate": "5f4432685e6ae74b9777454c1606828dbc1a5aee385662c296ef719ebc44ad22",
+    "issue43Correction": "appId is NOT null in the actual file; certificateSha256 is null. Do not invent/change package or production identity."
+  },
+  "production": {
+    "status": "BLOCKED",
+    "explicitGate": true,
+    "releaseProvider": "Unconfigured",
+    "configuration": {
+      "missing": [
+        "ANDROID_RELEASE_KEYSTORE",
+        "ANDROID_RELEASE_STORE_PASSWORD",
+        "ANDROID_RELEASE_KEY_ALIAS",
+        "ANDROID_RELEASE_KEY_PASSWORD"
+      ],
+      "invalid": [
+        "android-project.json.certificateSha256"
+      ]
+    },
+    "requiredSigningInputs": [
+      "ANDROID_RELEASE_KEYSTORE",
+      "ANDROID_RELEASE_STORE_PASSWORD",
+      "ANDROID_RELEASE_KEY_ALIAS",
+      "ANDROID_RELEASE_KEY_PASSWORD"
+    ],
+    "signingInputPresence": {
+      "ANDROID_RELEASE_KEYSTORE": false,
+      "ANDROID_RELEASE_STORE_PASSWORD": false,
+      "ANDROID_RELEASE_KEY_ALIAS": false,
+      "ANDROID_RELEASE_KEY_PASSWORD": false
+    },
+    "requiredLater": [
+      "owner-approved store package/signing inputs and public certificate pin",
+      "three separately approved live Yandex banner/interstitial/rewarded IDs + production provider/dependency configuration",
+      "AppMetrica custom API key ONLY if separately approved with analytics permission/data policy; not ad personalization consent",
+      "privacy policy/support/legal/store metadata for the actual approved distribution"
+    ],
+    "publication": "NOT AUTHORIZED / NOT PERFORMED",
+    "productionKeyGenerated": false,
+    "playtestKeyGeneratedByThisPackage": false,
+    "ciPreviewSigner": "existing project ephemeral CI mechanism; not delivered"
+  },
+  "demo": {
+    "placements": {
+      "banner": "demo-banner-yandex",
+      "interstitial": "demo-interstitial-yandex",
+      "rewarded": "demo-rewarded-yandex"
+    },
+    "sdkVersion": "8.7.0",
+    "appMetricaVersion": "8.6.0",
+    "customTelemetry": "DISABLED / NO-OP",
+    "liveIdsConfigured": false
+  },
+  "device": {
+    "status": "NOT RUN",
+    "scope": "This static preflight does not execute Android. Inspect the separate developer/CI device inventory; browser/JVM/compile proof does not establish install/update, SDK initialize/paint/show/earned, audio or haptics."
+  },
+  "sourceProof": {
+    "gradle": "fe4b79cc30ac0d91f0e2cba4180dcb442951d71d39ca96ea0232979d8b9a736e",
+    "releaseFactory": "e2eb6c451c9214fdbfe40870ace034fd51af398b4c234161d147c1cc0c2da68a",
+    "measurements": "fa2bea00113d8f09091c19b2ae5b93afbd44bc9108669c449b83b3b7d2dfee3c",
+    "main": "7dd61bc573ec80fc544d1f698853c02d9e9a4bf1e4a84bbbb96089d826ead6ec"
+  }
+}

@@ -1,0 +1,68 @@
+/* Keep the difficulty pill in the existing stats row. */
+body #play-screen .play-stats #play-context[data-difficulty] {
+  white-space:nowrap;
+  border-radius:6px;
+  padding-inline:5px;
+  line-height:1.25;
+}
+:root {
+  --campaign-hard-paper:#f2dfc0;
+  --campaign-hard-ink:#79501d;
+  --campaign-hard-action:#89602a;
+  --campaign-expert-paper:#f1d8dc;
+  --campaign-expert-ink:#8b344c;
+  --campaign-expert-action:#963c50;
+}
+body.dark {
+  --campaign-hard-paper:#533b24;
+  --campaign-hard-ink:#ffdb9e;
+  --campaign-hard-action:#79501d;
+  --campaign-expert-paper:#512a3d;
+  --campaign-expert-ink:#ffd8e4;
+  --campaign-expert-action:#8e3b54;
+}
+body :is(#play-context,.campaign-stops li,.replay-list button)[data-difficulty="hard"] {
+  background:var(--campaign-hard-paper);
+  color:var(--campaign-hard-ink);
+}
+body :is(#play-context,.campaign-stops li,.replay-list button)[data-difficulty="expert"] {
+  background:var(--campaign-expert-paper);
+  color:var(--campaign-expert-ink);
+}
+body #result #next[data-next-difficulty="hard"] { background:var(--campaign-hard-action); color:#fff; }
+body #result #next[data-next-difficulty="expert"] { background:var(--campaign-expert-action); color:#fff; }
+
+#game-choice[data-choice="difficulty"] [data-difficulty] {
+  min-height:52px;
+  padding-block:5px;
+}
+#game-choice[data-choice="difficulty"] [data-difficulty="hard"] .menu-icon { color:var(--campaign-hard-ink); }
+#game-choice[data-choice="difficulty"] [data-difficulty="expert"] .menu-icon { color:var(--campaign-expert-ink); }
+
+#result-meta { display:grid; gap:4px; }
+.result-meta-row { display:flex; gap:4px; flex-wrap:wrap; }
+.result-meta-row button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex:1;
+  gap:3px;
+  min-height:44px;
+  min-width:0;
+  padding:3px 6px;
+  border:1px solid var(--play-line);
+  border-radius:8px;
+  background:var(--play-panel);
+  color:var(--action-ink);
+  font-size:.78rem;
+  font-weight:720;
+}
+.result-meta-league { display:grid; grid-template-columns:1fr auto; gap:0 8px; width:100%; align-items:center; }
+.result-meta-league > small { grid-row:2; font-size:.7rem; }
+.result-meta-league > button { grid-area:1 / 2 / 3; min-width:72px; }
+#result-daily-open .date-ticket { flex:none; width:32px; height:37px; margin-block:2px; }
+#result-daily-open .tear-day { font-size:19px; }
+.league-info { color:var(--play-muted); font-size:.83rem; }
+.league-info summary { cursor:pointer; min-height:36px; padding:7px; }
+.league-info p { margin:4px 7px; }
+#result:not([data-stage="league"],[data-stage="award"],[data-stage="settled"]) .result-league-delta { visibility:hidden; }

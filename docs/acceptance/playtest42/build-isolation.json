@@ -1,0 +1,63 @@
+{
+  "status": "PASS",
+  "scope": "Local actual issuance-pilot build and browser; no UI exclusion weakened",
+  "baselineHead": "20d400661f52fe67b78473015114b16c72a6dfd5",
+  "baselineVersion": "0.5.39",
+  "ciFailure": {
+    "run": 46395735277,
+    "job": 141769173250,
+    "step": "build:issuance-pilot / verify-web",
+    "error": "Experimental league UI in production web",
+    "literalOccurrence": "internal MeasurementCause type league-join, not a dynamic UI activation"
+  },
+  "correction": "Internal cause join-league in Session and Measurements; stable public event league_joined unchanged",
+  "exclusionGuardByteForByteUnchanged": true,
+  "exclusionGuardSha256": "9b2b0a4ed5c70c393fe0d58f49bc110b38491023092ba2d58bf1c12c3e882543",
+  "afterBuild": "PASS",
+  "afterBrowser": {
+    "status": "PASS",
+    "browser": "141.0.7390.37",
+    "stamp": {
+      "schema": 2,
+      "releaseCandidate": false,
+      "additionalBank": false,
+      "leagueEnabled": false,
+      "kitRef": "b1bf2026eda7dd68a5ccbc883946191e03d235af",
+      "channel": "release",
+      "freeIssuancePolicy": "d4-v2",
+      "contentLab": false,
+      "leagueLab": false,
+      "winBonusCandidate": false
+    },
+    "cases": [
+      {
+        "viewport": [
+          320,
+          568
+        ],
+        "language": "ru",
+        "theme": "light",
+        "relax": "cm-own-02-001",
+        "challenge": "cm-own-02-188",
+        "resumed": "cm-own-02-001",
+        "oldAssignmentRestored": true,
+        "coins": 120
+      },
+      {
+        "viewport": [
+          390,
+          844
+        ],
+        "language": "en",
+        "theme": "dark",
+        "relax": "cm-own-02-040",
+        "challenge": "cm-own-02-188",
+        "resumed": "cm-own-02-040",
+        "oldAssignmentRestored": false,
+        "coins": 120
+      }
+    ]
+  },
+  "sdkRuntime": "NOT RUN",
+  "fullProjectCI": "Required again on this correction"
+}

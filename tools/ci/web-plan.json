@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "base": "2617e6f9635e8971def968942c0c068f93b8b84a",
+  "groups": {
+    "standard": {
+      "mode": "standard",
+      "commands": [
+        "node tools/browser-smoke.mjs",
+        "node tools/meta-browser-smoke.mjs",
+        "node tools/core00-browser.mjs",
+        "node tools/help-coverage-browser.mjs",
+        "node tools/ads-browser-smoke.mjs",
+        "node tools/feel-browser-smoke.mjs"
+      ],
+      "history": false
+    },
+    "rc-core": {
+      "mode": "rc",
+      "commands": [
+        "node tools/functional31-browser.mjs",
+        "node tools/settings31-browser.mjs",
+        "node tools/save33-browser.mjs",
+        "node tools/playtest34-browser.mjs",
+        "node tools/playtest39-browser.mjs",
+        "node tools/playtest-p5-browser.mjs",
+        "node tools/playtest64-browser.mjs",
+        "node tools/audit63-browser.mjs",
+        "node tools/playtest40-browser.mjs",
+        "node tools/playtest43-preflight.mjs",
+        "node tools/playtest51-browser.mjs",
+        "node tools/playtest51-cadence.mjs",
+        "node tools/rc30-protocol-browser.mjs"
+      ],
+      "history": false
+    },
+    "rc-results": {
+      "mode": "rc",
+      "commands": [
+        "node tools/playtest36-browser.mjs",
+        "PT38_RESULT_CAPTURE=1 node tools/playtest37-browser.mjs",
+        "node tools/playtest38-browser.mjs",
+        "node tools/playtest41-browser.mjs",
+        "npx vitest run --mode release-candidate tests/playtest42.test.ts tests/playtest59-review.test.ts tests/playtest59-daily.test.ts --reporter=default --reporter=json --outputFile=.test-output/playtest42/unit.json",
+        "node tools/playtest42-browser.mjs",
+        "node tools/playtest42-contract.mjs"
+      ],
+      "history": true
+    },
+    "rc-social": {
+      "mode": "rc",
+      "commands": [
+        "node tools/playtest59-analytics-browser.mjs",
+        "node tools/playtest59-daily-browser.mjs",
+        "npx vitest run --mode release-candidate tests/generated-daily.test.ts",
+        "node tools/generated-daily-browser.mjs",
+        "RACE_CAPTURE=1 node tools/star-race-browser.mjs",
+        "UX61_VIDEO=1 node tools/ux61-browser.mjs",
+        "node tools/rc62-feel-ux-browser.mjs",
+        "node tools/league-equations-browser.mjs",
+        "node tools/audit63-r-browser.mjs",
+        "node tools/home-grid-browser.mjs",
+        "node tools/edge-surfaces-browser.mjs",
+        "node tools/issue64-addendum-browser.mjs",
+        "python3 -m unittest discover -s tools/qa -p test_native_events.py"
+      ],
+      "history": false
+    },
+    "rc-layout": {
+      "mode": "rc",
+      "commands": [
+        "node tools/playtest44-browser.mjs",
+        "node tools/playtest45-browser.mjs",
+        "node tools/playtest46-browser.mjs",
+        "node tools/ui32-browser.mjs",
+        "node tools/ui32-interactions.mjs"
+      ],
+      "history": false
+    },
+    "rc-upgrades": {
+      "mode": "rc",
+      "commands": [
+        "node tools/campaign47-manifest.mjs",
+        "node tools/playtest47-migration.mjs",
+        "node tools/playtest47-browser.mjs",
+        "node tools/playtest48-browser.mjs",
+        "node tools/content04-browser.mjs",
+        "node tools/playtest49-league.mjs",
+        "node tools/playtest49-browser.mjs",
+        "node tools/rc30-update-browser.mjs",
+        "RELEASE29_BASELINE=../rc30-baselines/legacy526 node tools/release29-update-browser.mjs"
+      ],
+      "history": true
+    },
+    "rc-final-smoke": {
+      "mode": "rc",
+      "commands": [
+        "node tools/browser-smoke.mjs",
+        "node tools/meta-browser-smoke.mjs",
+        "node tools/core00-browser.mjs",
+        "node tools/help-coverage-browser.mjs",
+        "node tools/ads-browser-smoke.mjs",
+        "node tools/feel-browser-smoke.mjs"
+      ],
+      "history": false
+    },
+    "rc-final-meta": {
+      "mode": "rc",
+      "commands": [
+        "node tools/release29-browser.mjs",
+        "node tools/release29-record.mjs",
+        "node tools/release29-issuance.mjs",
+        "META18_MODE=release-candidate META18_ECONOMY_OUT=.test-output/release29-economy node tools/meta18-economy.mjs",
+        "META18_OUTPUT=.test-output/release29-meta node tools/meta18-browser.mjs",
+        "LEAGUE22_OUTPUT=.test-output/release29-league node tools/league22-browser.mjs",
+        "MON27_OUT=.test-output/release29-ads node tools/monetization27-browser.mjs"
+      ],
+      "history": false
+    },
+    "labs": {
+      "mode": "none",
+      "commands": [
+        "npm run build:issuance-pilot",
+        "node tools/issuance-pilot-browser.mjs",
+        "npm run build:content-lab",
+        "node tools/content03-browser.mjs",
+        "npm run build:league-lab",
+        "node tools/league22-browser.mjs",
+        "node tools/league22-record.mjs",
+        "node tools/meta18-browser.mjs",
+        "node tools/monetization27-browser.mjs",
+        "npm run build:win-rv-lab",
+        "MON27_OUT=.test-output/mon27-win-ui node tools/monetization27-browser.mjs"
+      ],
+      "history": false
+    },
+    "rc-banner-480": {
+      "mode": "rc",
+      "commands": [
+        "RC30_BANNER_HEIGHT=480 node tools/rc30-banner-browser.mjs"
+      ],
+      "history": false
+    },
+    "rc-banner-568": {
+      "mode": "rc",
+      "commands": [
+        "RC30_BANNER_HEIGHT=568 node tools/rc30-banner-browser.mjs"
+      ],
+      "history": false
+    },
+    "rc-banner-ack": {
+      "mode": "rc",
+      "commands": [
+        "RC30_LAYOUT_ACK_ONLY=1 node tools/rc30-banner-browser.mjs"
+      ],
+      "history": false
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "scope": "RACE-01 approved HUD shelf after unlock. UI32 still applies the historical floor to the same boards before unlock. Values are CSS pixels.",
+  "floors": {
+    "320x430-medium": { "cellMin": 22.7, "digitMin": 12.7 },
+    "320x480-medium": { "cellMin": 28.2, "digitMin": 16.5 },
+    "320x480-dense": { "cellMin": 19, "digitMin": 10.3 },
+    "320x568-dense": { "cellMin": 22.2, "digitMin": 12.4 }
+  }
+}

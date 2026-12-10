@@ -1,0 +1,211 @@
+[
+  {
+    "id": "guru-star-fly",
+    "before": [
+      "RESEARCHED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-round",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-weight",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-tie",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-a",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-b",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-retry",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-award",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-task-join-star-race",
+    "before": [
+      "RESEARCHED",
+      "MISSING"
+    ],
+    "after": [
+      "DEFERRED",
+      "MISSING"
+    ]
+  },
+  {
+    "id": "guru-task-win-star-race",
+    "before": [
+      "RESEARCHED",
+      "MISSING"
+    ],
+    "after": [
+      "DEFERRED",
+      "MISSING"
+    ]
+  },
+  {
+    "id": "guru-star-a-endpoint-draw",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-a-interval-catchup",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-a-terminal-clamp",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-b-round-diff-interval",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-b-schedule-normalization",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-b-due-gate",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-b-saved-lists",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-entry-min-levels",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  },
+  {
+    "id": "guru-star-claim-date-round-key",
+    "before": [
+      "DEFERRED",
+      "MISSING"
+    ],
+    "after": [
+      "IMPLEMENTED_UNVERIFIED",
+      "PARTIAL"
+    ]
+  }
+]

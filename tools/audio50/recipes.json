@@ -1,0 +1,26 @@
+{
+  "A": {
+    "ui": [["wood", 6188, 55]], "pick": [["paper", 177, 60]],
+    "wood0": [["wood", 6506, 80]], "wood1": [["wood", 14678, 75]], "wood2": [["wood", 18837, 85]],
+    "swap": [["paper", 176, 53], ["wood", 6506, 76, 48]],
+    "right": [["bell", 72, 175]], "right-contact": [["wood", 14678, 52], ["bell", 72, 165, 29]],
+    "right-double": [["wood", 18837, 54], ["bell", 72, 170, 35]], "right-swap": [["paper", 174, 50], ["bell", 72, 172, 37]],
+    "wrong": [["wood", 23093, 97]], "wrong-contact": [["wood", 18423, 97]], "wrong-swap": [["paper", 177, 50], ["wood", 23093, 86, 38]],
+    "return": [["paper", 378, 110]], "sort": [["paper", 375, 158]], "undo": [["paper", 177, 105]],
+    "start": [["paper", 34, 118]], "win": [["bell", 72, 210], ["softbell", 222, 290, 151]],
+    "coin": [["coin", 4365, 220]], "xp": [["paper", 177, 100]],
+    "rank": [["softbell", 221, 410], ["bell", 72, 386, 180]], "league": [["softbell", 224, 220]], "award": [["bell", 72, 230]]
+  },
+  "B": {
+    "ui": [["ceramic", 6055, 53]], "pick": [["paper", 381, 65]],
+    "wood0": [["ceramic", 172, 81]], "wood1": [["ceramic", 2295, 73]], "wood2": [["ceramic", 4028, 87]],
+    "swap": [["paper", 383, 61], ["ceramic", 8906, 80, 46]],
+    "right": [["softbell", 225, 174]], "right-contact": [["ceramic", 172, 51], ["softbell", 225, 162, 30]],
+    "right-double": [["ceramic", 2295, 48], ["softbell", 225, 166, 38]], "right-swap": [["paper", 175, 54], ["softbell", 225, 167, 32]],
+    "wrong": [["pencil", 18368, 98]], "wrong-contact": [["ceramic", 15700, 96]], "wrong-swap": [["paper", 381, 57], ["ceramic", 15700, 82, 40]],
+    "return": [["paper", 177, 115]], "sort": [["paper", 32, 147]], "undo": [["paper", 382, 112]],
+    "start": [["paper", 177, 103]], "win": [["softbell", 225, 205], ["bell", 72, 255, 164]],
+    "coin": [["coin", 8118, 225]], "xp": [["paper", 381, 105]],
+    "rank": [["bell", 72, 390], ["softbell", 225, 415, 151]], "league": [["bell", 72, 211]], "award": [["softbell", 225, 236]]
+  }
+}

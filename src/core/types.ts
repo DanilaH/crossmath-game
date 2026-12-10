@@ -19,8 +19,12 @@ export interface Attempt extends Layout {
   status: 'playing' | 'won' | 'out-of-lives'; lives: number; assisted: boolean;
   hintsUsed: number; elapsedPlaying: number; userPaused: boolean; lastRejectedSignature: string | null;
   dayKey?: string;
+  leagueDailyPromise?: true;
   freeTrack?: FreeTrack;
+  freeTierPolicy?:'tier-v1';
+  freeTierIndex?:number;
   freeIndex?: number;
+  freeAssignmentVersion?: 1;
   runId?:string; stageId?:number;
 }
 export type BoardAction =
