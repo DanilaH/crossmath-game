@@ -31,15 +31,20 @@ def wait_for(operation, description, seconds=90):
             value = operation()
             if value:
                 return value
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ET.ParseError):
             pass
         time.sleep(2)
     raise RuntimeError(f"Timed out waiting for {description}")
 
 
 def foreground_home():
-    focused = shell("dumpsys", "window", "windows")
-    return any("mCurrentFocus" in line and launcher in line for line in focused.splitlines())
+    focused = shell("dumpsys", "window")
+    fields = [line for line in focused.splitlines() if "mCurrentFocus" in line or "mFocusedApp" in line]
+    (args.output / "window-focus.txt").write_text("\n".join(fields) + "\n")
+    return any(
+        "mCurrentFocus" in line and f"{launcher}/" in line
+        for line in fields
+    )
 
 
 def screen_size():
@@ -54,11 +59,14 @@ def swipe(start, end):
 
 
 def launcher_tree():
-    remote = "/data/local/tmp/crossmath-store-launcher.xml"
+    remote = "/sdcard/crossmath-store-launcher.xml"
     shell("rm", "-f", remote)
-    shell("uiautomator", "dump", remote, timeout=30)
+    dump = shell("uiautomator", "dump", "--compressed", remote, timeout=30)
+    (args.output / "launcher-uiautomator.txt").write_text(dump + "\n")
     xml = adb("exec-out", "cat", remote)
     root = ET.fromstring(xml)
+    if root.tag != "hierarchy":
+        raise ET.ParseError(f"Unexpected UI Automator root {root.tag}")
     (args.output / "launcher.xml").write_bytes(xml)
     return root
 
@@ -83,7 +91,10 @@ assert expected
 wait_for(lambda: shell("getprop", "sys.boot_completed") == "1", "Android boot", 150)
 adb("root")
 adb("wait-for-device", timeout=40)
-shell("setprop persist.sys.locale ru-RU; stop; sleep 5; start", timeout=30)
+shell("setprop", "persist.sys.locale", "ru-RU")
+adb("reboot")
+adb("wait-for-device", timeout=100)
+wait_for(lambda: shell("getprop", "sys.boot_completed") == "1", "Android reboot", 125)
 
 
 def russian_config():
@@ -93,21 +104,40 @@ def russian_config():
 
 actual_locale = wait_for(russian_config, "active Android Russian resource configuration")
 (args.output / "android-config.txt").write_text(actual_locale + "\n")
+shell("settings", "put", "global", "device_provisioned", "1")
+shell("settings", "put", "secure", "user_setup_complete", "1")
+shell("svc", "power", "stayon", "true")
 shell("input", "keyevent", "82")
+shell("wm", "dismiss-keyguard")
 assert "Success" in adb("install", str(apk), timeout=75).decode()
 installed = shell("dumpsys", "package", app_id)
 version_code = int(re.search(r"\bversionCode=(\d+)", installed)[1])
 assert version_code == config["versionCode"], version_code
-launcher = shell("cmd", "package", "resolve-activity", "--brief", "-a",
-                 "android.intent.action.MAIN", "-c", "android.intent.category.HOME").splitlines()[-1].split("/")[0]
-assert launcher.startswith("com."), launcher
-shell("input", "keyevent", "KEYCODE_HOME")
-wait_for(foreground_home, "the Android launcher")
+def home_component():
+    result = shell("cmd", "package", "resolve-activity", "--brief", "-a",
+                   "android.intent.action.MAIN", "-c", "android.intent.category.HOME")
+    (args.output / "home-resolution.txt").write_text(result + "\n")
+    candidate = result.splitlines()[-1]
+    return candidate if "/" in candidate and "FallbackHome" not in candidate else None
+
+
+component = wait_for(home_component, "a launcher after Android unlock")
+launcher = component.split("/")[0]
+assert launcher.startswith("com."), component
+home = shell("am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME",
+             "-n", component, timeout=35)
+(args.output / "launcher-start.txt").write_text(home + "\n")
+try:
+    wait_for(foreground_home, "the Android launcher")
+except RuntimeError:
+    screenshot()
+    raise
 width, height = screen_size()
 swipe(0.88, 0.22)
 match = None
 for position in range(7):
-    tree = launcher_tree()
+    screenshot()
+    tree = wait_for(launcher_tree, "launcher UI hierarchy", seconds=30)
     match = next((node.attrib for node in tree.iter("node")
                   if node.get("package") == launcher
                   and expected in (" ".join(node.get("text", "").split()),

@@ -128,16 +128,16 @@ jobs:
           mkdir -p "$evidence"
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
-          image='system-images;android-35;google_apis;x86_64'
+          image='system-images;android-34;default;x86_64'
           timeout 180 sdkmanager emulator "$image" > "$evidence/emulator-setup.log" 2>&1
           export ANDROID_AVD_HOME="$RUNNER_TEMP/crossmath-store-avd"
           export ANDROID_SERIAL=emulator-5554
           mkdir -p "$ANDROID_AVD_HOME"
-          avdmanager create avd --force --name crossmath-store --device pixel_7 --package "$image" <<< no >> "$evidence/emulator-setup.log" 2>&1
+          avdmanager create avd --force --name crossmath-store --device pixel_2 --package "$image" <<< no >> "$evidence/emulator-setup.log" 2>&1
           install -d -m 700 "$HOME/.android"
           if [ ! -s "$HOME/.android/adbkey" ]; then (umask 077; adb keygen "$HOME/.android/adbkey"); fi
           adb start-server
-          "$ANDROID_HOME/emulator/emulator" -avd crossmath-store -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 4096 -cores 3 > "$evidence/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd crossmath-store -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swangle -memory 4096 -cores 3 > "$evidence/emulator.log" 2>&1 &
           emulator_pid=$!
           trap 'timeout 8 adb emu kill || kill "$emulator_pid" || true' EXIT
           timeout 420 python3 -u tools/ci/verify-store-launcher.py .store-apk "$evidence"
