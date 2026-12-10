@@ -41,7 +41,10 @@ def foreground_home():
     focused = shell("dumpsys", "window")
     fields = [line for line in focused.splitlines() if "mCurrentFocus" in line or "mFocusedApp" in line]
     (args.output / "window-focus.txt").write_text("\n".join(fields) + "\n")
-    return any("mCurrentFocus" in line and launcher in line for line in focused.splitlines())
+    return any(
+        "mCurrentFocus" in line and f"{launcher}/" in line
+        for line in fields
+    )
 
 
 def screen_size():
