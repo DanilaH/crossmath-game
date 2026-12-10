@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: DanilaH/mini-games-kit
-          ref: e77f438ac695c412e04f9cba7db0fd8c30234b01
+          ref: feca23f08f781a42310d11b0ffdd2594d3ee5703
           token: ${{ secrets.KIT_READ_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v6
@@ -32,6 +32,14 @@ jobs:
           npm run game:new -- "${args[@]}"
           if npm run game:new -- "${args[@]}"; then exit 1; fi
           npm run guidance:doctor -- "$target" --expected-kit-ref "$(git rev-parse HEAD)" --strict
+          if [[ "$PLATFORM" == yandex ]]; then
+            for orientation in portrait landscape; do
+              sample="$RUNNER_TEMP/game-$orientation"
+              npm run game:new -- yandex "$sample" --orientation "$orientation"
+              grep -Fq "This game uses $orientation orientation." "$sample/index.html"
+              grep -Fq "$orientation selected during generation" "$sample/docs/PROJECT_DECISIONS.md"
+            done
+          fi
           npm run bootstrap:check
       - name: Build and exercise generated game with exact local kit package
         env:
