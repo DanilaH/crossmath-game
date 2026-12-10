@@ -31,7 +31,7 @@ def wait_for(operation, description, seconds=90):
             value = operation()
             if value:
                 return value
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ET.ParseError):
             pass
         time.sleep(2)
     raise RuntimeError(f"Timed out waiting for {description}")
@@ -56,11 +56,14 @@ def swipe(start, end):
 
 
 def launcher_tree():
-    remote = "/data/local/tmp/crossmath-store-launcher.xml"
+    remote = "/sdcard/crossmath-store-launcher.xml"
     shell("rm", "-f", remote)
-    shell("uiautomator", "dump", remote, timeout=30)
+    dump = shell("uiautomator", "dump", "--compressed", remote, timeout=30)
+    (args.output / "launcher-uiautomator.txt").write_text(dump + "\n")
     xml = adb("exec-out", "cat", remote)
     root = ET.fromstring(xml)
+    if root.tag != "hierarchy":
+        raise ET.ParseError(f"Unexpected UI Automator root {root.tag}")
     (args.output / "launcher.xml").write_bytes(xml)
     return root
 
@@ -130,7 +133,8 @@ width, height = screen_size()
 swipe(0.88, 0.22)
 match = None
 for position in range(7):
-    tree = launcher_tree()
+    screenshot()
+    tree = wait_for(launcher_tree, "launcher UI hierarchy", seconds=30)
     match = next((node.attrib for node in tree.iter("node")
                   if node.get("package") == launcher
                   and expected in (" ".join(node.get("text", "").split()),
