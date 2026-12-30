@@ -1,0 +1,24 @@
+[
+  {
+    "path": "src/ui/board.ts",
+    "beforeSha256": "f8a51fec39108da2b6a684ba75e6759e59ebd23985b9894de4d8ad180a90284f",
+    "afterSha256": "882b79af7a227a983e5bebec2d3f85b3c1948a85a6f108b28e6909c4df7afc1d",
+    "changes": [
+      {
+        "before": "  get hasGesture():boolean{return this.gesture!==null;}\n  get hasPendingDrop():boolean{return this.pending!==undefined;}",
+        "after": "  get hasGesture():boolean{return this.gesture!==null;}\n  get hasSelection():boolean{return this.selected!==null;}\n  get hasPendingDrop():boolean{return this.pending!==undefined;}"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/gameUi.ts",
+    "beforeSha256": "f8cb2a4f9fd1b756f59dcf16883295cc766302649b4ec9e87cb096c8ca09f610",
+    "afterSha256": "4405620f58f4ce3741cb1d1c38eba60b77c3025abea5a6148229c0f74d7a927f",
+    "changes": [
+      {
+        "before": "      }else if(this.elapsed>=10)this.checkpoint();",
+        "after": "      }else if(this.elapsed>=10&&(!this.board.hasSelection||this.elapsed>=40))this.checkpoint();"
+      }
+    ]
+  }
+]

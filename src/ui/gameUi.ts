@@ -320,7 +320,7 @@ export class GameUi {
       this.trackRaceInvite();
       if(!this.busy&&this.ready&&!this.saveFailed&&(session.hasDayChange()||session.hasLeagueUpdate())){
         this.run(async()=>({committed:await session.refreshDay()}),undefined,undefined,false,'calendar');
-      }else if(this.elapsed>=10)this.checkpoint();
+      }else if(this.elapsed>=10&&(!this.board.hasSelection||this.elapsed>=40))this.checkpoint();
     },2000);this.render();
   }
   private closeAvatar():boolean {

@@ -120,6 +120,7 @@ export class BoardView {
   }
   private t(ru:string,en:string):string {return localize(this.language(),ru,en);}
   get hasGesture():boolean{return this.gesture!==null;}
+  get hasSelection():boolean{return this.selected!==null;}
   get hasPendingDrop():boolean{return this.pending!==undefined;}
   update(puzzle: Puzzle, attempt: Attempt, move?: MoveFeedback): void {
     const before = this.attempt;
