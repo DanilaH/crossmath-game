@@ -1,9 +1,9 @@
-name: Crossmath rewarded focus integration QA
+name: Crossmath rewarded two-phase integration QA
 on:
   push:
-    branches: [qa/crossmath-reward-focus-20261230]
+    branches: [qa/crossmath-reward-two-phase-20261230]
 concurrency:
-  group: crossmath-reward-focus-20261230
+  group: crossmath-reward-two-phase-20261230
   cancel-in-progress: false
 permissions:
   contents: read
@@ -28,7 +28,7 @@ env:
   CROSSMATH_TEST_APPMETRICA_KEY: ''
 jobs:
   host-static:
-    if: ${{ github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-reward-focus-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
+    if: ${{ github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-reward-two-phase-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -39,7 +39,7 @@ jobs:
       - name: Require exact authorized QA branch and immutable checkout
         shell: bash
         run: |
-          test "$GITHUB_REF" = "refs/heads/qa/crossmath-reward-focus-20261230"
+          test "$GITHUB_REF" = "refs/heads/qa/crossmath-reward-two-phase-20261230"
           test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
           test "$CI_SOURCE_REVISION" = "$GITHUB_SHA"
       - uses: ./.github/actions/ci-node
@@ -54,7 +54,7 @@ jobs:
       - name: Exact clock selection and checkpoint browser regression
         run: node tools/clock-selection-checkpoint-browser.mjs
   android-build:
-    if: ${{ github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-reward-focus-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
+    if: ${{ github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-reward-two-phase-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -68,7 +68,7 @@ jobs:
       - name: Require exact authorized QA branch and immutable checkout
         shell: bash
         run: |
-          test "$GITHUB_REF" = "refs/heads/qa/crossmath-reward-focus-20261230"
+          test "$GITHUB_REF" = "refs/heads/qa/crossmath-reward-two-phase-20261230"
           test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
           test "$CI_SOURCE_REVISION" = "$GITHUB_SHA"
       - uses: ./.github/actions/ci-node
@@ -214,7 +214,7 @@ jobs:
       - name: Require exact authorized QA branch and immutable checkout
         shell: bash
         run: |
-          test "$GITHUB_REF" = "refs/heads/qa/crossmath-reward-focus-20261230"
+          test "$GITHUB_REF" = "refs/heads/qa/crossmath-reward-two-phase-20261230"
           test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
           test "$CI_SOURCE_REVISION" = "$GITHUB_SHA"
       - uses: actions/download-artifact@v4
@@ -237,7 +237,7 @@ jobs:
           include-hidden-files: true
           path: ${{ env.QA_OUTPUT }}/
   focused-acceptance:
-    if: ${{ always() && github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-reward-focus-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
+    if: ${{ always() && github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-reward-two-phase-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
     needs: [host-static, android-build, native-demo]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

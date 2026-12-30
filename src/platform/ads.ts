@@ -7,7 +7,8 @@ import type { RewardEvent, RewardKind, RewardRequest } from './adState';
 
 export interface AdDiagnostic {format:'rewarded'|'interstitial'|'banner';phase:'load_result'|'shown'|'impression'|'reward_callback';operation:string;outcome:'loaded'|'failed'|'timeout'|'earned'|'none'}
 export interface AdAvailability { rewarded: boolean; interstitial: boolean; banner: boolean; rewardKinds?:RewardKind[]; protocolVersion?:number; rewardFocusGuard?:boolean; rewardFocusToken?:string }
-export interface AdTrace { phase:'intent'|'eligibility'|'reserved'|'provider-call'|'opened'|'terminal'|'receipt'|'committed'|'acknowledged'|'error'; format:'rewarded'|'interstitial'|'banner'; outcome?:string }
+export interface AdTrace { phase:'intent'|'eligibility'|'reserved'|'provider-call'|'opened'|'terminal'|'receipt'|'committed'|'acknowledged'|'error'|'preparation'; format:'rewarded'|'interstitial'|'banner'; outcome?:string }
+export type RewardPreparationTrace='web-empty'|'web-cancelled'|'web-expired'|'native-window'|'closed-listener-ready'|'opened-listener-ready'|'dispatch-cancelled'|'dispatch-expired'|'native-dispatch'|'adapter-error';
 export type FullscreenResult = InterstitialRequestOutcome;
 // Protocol4 evidence is scoped to one exact native presentation, independent of admission.
 export type FullscreenEvidence = 'sdk-failed-before-shown'|'sdk-dismissed'|'sdk-failed-after-shown';
@@ -20,8 +21,10 @@ export interface FullscreenContext {
   terminal?(evidence:FullscreenEvidence):void;
   cancelled?():boolean;
   rewardFocusToken?:string;
+  preparationTrace?(stage:RewardPreparationTrace):void;
 }
-interface RewardPreparation { startBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void; rewardFocusToken?:string }
+interface RewardPreparation { intentBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void; rewardFocusToken?:string }
+const REWARDED_INTENT_MS=6000, REWARDED_NATIVE_MS=3000;
 
 export interface InlineBannerBounds {x:number;y:number;width:number;height:number;viewportWidth:number;viewportHeight:number}
 export interface AdsProvider {
@@ -279,19 +282,23 @@ export class AdsController {
     const reason=this.rewardReason(kind);this.report('eligibility','rewarded',reason);
     if(reason!=='eligible')return {committed:false};
     // Protocol3+ can durably fence a request that never reached native show.
-    // Start once at the user intent, including both web and native durable storage.
+    // One total input authority covers BOTH durable writes; the native phase
+    // gets its own bounded window only after the original web reservation is saved.
     const rewardFocusToken=this.availability.rewardFocusGuard===true?this.availability.rewardFocusToken:undefined;
     const preparation=this.provider.reconcileReward&&(this.availability.protocolVersion??0)>=3?
-      {startBefore:Date.now()+3000,cancelled:false,opened:false,...(rewardFocusToken?{rewardFocusToken}:{})}:undefined;
+      {intentBefore:Date.now()+REWARDED_INTENT_MS,cancelled:false,opened:false,...(rewardFocusToken?{rewardFocusToken}:{})}:undefined;
     this.rewardPreparation=preparation;
     this.admission=true;
     try{
       const request=await this.session.beginReward(kind,elapsed);
-      if(!request||this.disposed)return {committed:!!request};
+      if(!request||this.disposed){if(preparation)this.report('preparation','rewarded','web-empty');return {committed:!!request};}
       this.activeReward=request.id;
       this.recentRewards.set(kind,request.id);
       this.report('reserved','rewarded',kind);
-      if(preparation&&(preparation.cancelled||Date.now()>=preparation.startBefore)){
+      if(preparation?.rewardFocusToken&&(this.availability.rewardFocusGuard!==true||
+        this.availability.rewardFocusToken!==preparation.rewardFocusToken))preparation.cancelled=true;
+      if(preparation&&(preparation.cancelled||Date.now()>=preparation.intentBefore)){
+        this.report('preparation','rewarded',preparation.cancelled?'web-cancelled':'web-expired');
         // No show was dispatched. Keep native receipt authority, even if the fence
         // is temporarily unavailable; recoverAdmissions may retry that proof.
         void this.reconcile(request).catch(()=>this.report('error','rewarded','admission-recovery'));
@@ -337,7 +344,11 @@ export class AdsController {
     preparation?:RewardPreparation,
   ):Promise<FullscreenResult> {
     const diagnosticKey=this.diagnosticKey;
-    const startBefore=preparation?.startBefore??Date.now()+1500;
+    const now=Date.now();
+    // Never renew the original authority. Listener setup and native durable
+    // reserve/arm share this one absolute deadline; interstitial stays 1500ms.
+    const startBefore=preparation?Math.min(preparation.intentBefore,now+REWARDED_NATIVE_MS):now+1500;
+    if(preparation)this.report('preparation','rewarded','native-window');
     let timer:ReturnType<typeof setTimeout>|undefined;
     let waiting=true;
     let opened=false;
@@ -347,7 +358,9 @@ export class AdsController {
     const context:FullscreenContext={
       presentationId:`crossmath-ad-${Date.now()}-${++this.presentationCount}`,
       startBefore,
-      ...(preparation?{cancelled:()=>preparation.cancelled}:{}),
+      ...(preparation?{cancelled:()=>preparation.cancelled,preparationTrace:(stage:RewardPreparationTrace)=>{
+        if(!operationDone&&!this.disposed&&this.rewardPreparation===preparation)this.report('preparation','rewarded',stage);
+      }}:{}),
       ...(preparation?.rewardFocusToken?{rewardFocusToken:preparation.rewardFocusToken}:{}),
       opened:()=>{if(!operationDone&&!this.disposed){opened=true;if(preparation)preparation.opened=true;clearTimeout(timer);if(!this.fullscreen){this.fullscreen=true;this.block(true);}this.report('opened',format,undefined,diagnosticKey);}},
       terminal:evidence=>{if(!operationDone&&!this.disposed)terminalEvidence=evidence;},

@@ -747,7 +747,7 @@ describe('MON-01 request-ID admission reconciliation',()=>{
 
 describe('Rewarded input freshness with protocol3 durable cancellation',()=>{
  const proof=()=>vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:{id:request.id,profileId:request.profileId,outcome:'cancelled' as const}}));
- it.each([2999,3000])('includes web preparation in the original rewarded deadline (%i ms)',async delay=>{
+ it.each([0,2999,3000,5999,6000])('two-phase deadline never exceeds original 6s intent (%i ms web preparation)',async delay=>{
   const reconcileReward=proof(),showRewarded=vi.fn(async(_request:RewardRequest,_context:FullscreenContext):Promise<FullscreenResult>=>'unavailable');
   const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward,showRewarded});
   const {session,controller}=await setup(provider);
@@ -756,8 +756,8 @@ describe('Rewarded input freshness with protocol3 durable cancellation',()=>{
   vi.useFakeTimers();try{
    const start=Date.now(),work=controller.reward('hint',0);
    await vi.advanceTimersByTimeAsync(delay);gate.resolve();await work;await vi.advanceTimersByTimeAsync(5);
-   expect(showRewarded).toHaveBeenCalledTimes(delay<3000?1:0);
-   if(delay<3000)expect(showRewarded.mock.calls[0]![1].startBefore).toBe(start+3000);
+   expect(showRewarded).toHaveBeenCalledTimes(delay<6000?1:0);
+   if(delay<6000)expect(showRewarded.mock.calls[0]![1].startBefore).toBe(Math.min(start+6000,start+delay+3000));
    const [entry]=Object.values(session.state.ads.requests);
    expect(reconcileReward).toHaveBeenCalledWith(entry!.request);
    expect(reconcileReward.mock.calls.every(([request])=>request.id===entry!.request.id)).toBe(true);
@@ -795,5 +795,46 @@ describe('Rewarded input freshness with protocol3 durable cancellation',()=>{
   expect(session.state.profile.hintCredits).toBe(1);expect(blocks.has('ad')).toBe(false);
   expect(Object.values(session.state.ads.requests)[0]!.settlement).toBe('earned');
   controller.dispose();
+ });
+});
+
+describe('Two-phase rewarded preparation: original intent cannot be extended',()=>{
+ it.each([[2200,2900,true],[3500,2499,true],[3500,2500,false],[0,3000,false]] as const)(
+  'web %i ms + mock provider prep %i ms -> opens %s',async(webDelay,nativeDelay,expected)=>{
+   const receipt=(request:RewardRequest)=>({id:request.id,profileId:request.profileId,outcome:'cancelled' as const});
+   const reconcileReward=vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:receipt(request)}));
+   const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward});
+   const {session,controller,blocks}=await setup(provider);
+   const gate=deferred<void>(),begin=session.beginReward.bind(session);let calls=0;
+   vi.spyOn(session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate.promise;return request;});
+   const showRewarded=vi.fn(async(request:RewardRequest,context:FullscreenContext):Promise<FullscreenResult>=>{
+    await new Promise<void>(resolve=>setTimeout(resolve,nativeDelay));
+    if(context.cancelled?.()||Date.now()>=context.startBefore)return 'unavailable';
+    calls++;context.opened();provider.emit(request,'earned');provider.emit(request,'earned');return 'shown';
+   });
+   Object.assign(provider,{showRewarded});
+   vi.useFakeTimers();try{
+    const start=Date.now(),work=controller.reward('hint',0);
+    await vi.advanceTimersByTimeAsync(webDelay);gate.resolve();await vi.advanceTimersByTimeAsync(0);
+    expect(showRewarded).toHaveBeenCalledOnce();
+    expect(showRewarded.mock.calls[0]![1].startBefore).toBe(Math.min(start+6000,start+webDelay+3000));
+    await vi.advanceTimersByTimeAsync(nativeDelay+10);await work;await vi.advanceTimersByTimeAsync(5);
+    expect(calls).toBe(expected?1:0);expect(session.state.profile.hintCredits).toBe(expected?1:0);
+    expect(Object.values(session.state.ads.requests)[0]!.settlement).toBe(expected?'earned':'cancelled');
+    expect(blocks.has('ad')).toBe(false);
+   }finally{vi.useRealTimers();controller.dispose();}
+ });
+ it('explicit Back after the old 3s deadline still cancels before the new finite intent deadline',async()=>{
+  const reconcileReward=vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:{id:request.id,profileId:request.profileId,outcome:'cancelled' as const}}));
+  const showRewarded=vi.fn(async(_r:RewardRequest,_c:FullscreenContext):Promise<FullscreenResult>=>'shown');
+  const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward,showRewarded});
+  const {session,controller}=await setup(provider);const gate=deferred<void>(),begin=session.beginReward.bind(session);
+  vi.spyOn(session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate.promise;return request;});
+  vi.useFakeTimers();try{
+   const work=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(4000);
+   expect(controller.cancelPreparingReward()).toBe(true);gate.resolve();await work;await vi.advanceTimersByTimeAsync(10);
+   expect(showRewarded).not.toHaveBeenCalled();expect(session.state.profile.hintCredits).toBe(0);
+   expect(Object.values(session.state.ads.requests)[0]!.settlement).toBe('cancelled');
+  }finally{vi.useRealTimers();controller.dispose();}
  });
 });

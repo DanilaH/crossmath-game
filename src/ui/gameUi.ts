@@ -23,7 +23,7 @@ import type {DailyReminderChoice,ReminderChannel} from '../meta/dailyEngagement'
 import {reminderEntryAllowed} from '../meta/notifications';
 import type {ReminderEntry} from '../meta/notifications';
 import type {AndroidReview} from '../platform/androidReview';
-import type { AdsProvider } from '../platform/ads';
+import type { AdsProvider,AdTrace } from '../platform/ads';
 import { winBonusCandidate, winBonusOffer } from '../platform/winBonus';
 import { dailyName, localize, localizeDocument, missingCoinsLabel, quantity, trackName } from './locale';
 import type { Language } from './locale';
@@ -55,6 +55,33 @@ const text=(node:Element,value:string):void=>{if(node.textContent!==value)node.t
 const attr=(node:Element,key:string,value:string):void=>{if(node.getAttribute(key)!==value)node.setAttribute(key,value);};
 type OpenOperation = (replace: boolean, elapsed: number) => Promise<OpenOutcome>;
 interface Replacement { operation: OpenOperation; triggerId: string; recovery: boolean; restoreModes?: ((save: Save) => void) | undefined; resume?: (()=>void)|undefined; raceSource:RaceSource|undefined }
+// releaseCheck-only observation. Buffer finite fixed enums and elapsed bands;
+// one bridge message AFTER a terminal/early refusal avoids perturbing admission.
+function rewardQaTrace():(event:AdTrace)=>void {
+  let start:number|undefined,emissions=0,stages:[string,number][]=[];
+  const preparationStages=['web-empty','web-cancelled','web-expired','native-window','closed-listener-ready','opened-listener-ready','dispatch-cancelled','dispatch-expired','native-dispatch','adapter-error'];
+  const terminalStages=['shown','unavailable','failed','cancelled','sdk-dismissed','sdk-failed-before-shown','sdk-failed-after-shown'];
+  return event=>{
+    // One trace per controller is sufficient for the focused user-entry gate.
+    // A very late reply from an obsolete attempt cannot enter a second buffer.
+    if(!androidWindowQaEnabled()||event.format!=='rewarded'||emissions>=1)return;
+    if(event.phase==='intent'){start=performance.now();stages=[];}
+    if(start===undefined)return;
+    let stage:string|undefined,flush=false;
+    if(event.phase==='intent')stage='intent';
+    else if(event.phase==='eligibility'){stage=event.outcome==='eligible'?'eligible':'ineligible';flush=stage==='ineligible';}
+    else if(event.phase==='reserved'||event.phase==='provider-call'||event.phase==='opened')stage=event.phase;
+    else if(event.phase==='preparation'&&event.outcome&&preparationStages.includes(event.outcome)){
+      stage=event.outcome;flush=['web-empty','web-cancelled','web-expired'].includes(stage);
+    }else if(event.phase==='terminal'){stage='terminal-'+(event.outcome&&terminalStages.includes(event.outcome)?event.outcome:'unknown');flush=true;}
+    if(stage&&stages.length<16){
+      const ms=Math.max(0,performance.now()-start);
+      // 0..6: <1s, <2s, <3s, <4s, <5s, <6s, >=6s.
+      stages.push([stage,Math.min(6,Math.floor(ms/1000))]);
+    }
+    if(flush){emissions++;start=undefined;traceAndroidWindow('rewardPreparation',{stages});stages=[];}
+  };
+}
 export class GameUi {
   private disposed=false;
   private readonly ads:AdsController|undefined;
@@ -110,7 +137,7 @@ export class GameUi {
   private clock:ReturnType<typeof setInterval>;private timer:ReturnType<typeof setInterval>;private retryAction:(()=>void)|null=null;
   constructor(readonly session:GameSession,private readonly blocker:(reason:string,blocked:boolean)=>void,private readonly repaint:()=>void,adsProvider?:AdsProvider){
     this.review=androidReview(session,()=>this.reviewSafe(),value=>{this.blocker('review',value);$('shell').inert=value;});
-    this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),scope=>{if(scope==='availability')this.renderAds();else if(scope==='geometry')this.board.resize();else this.render();}):undefined;
+    this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),scope=>{if(scope==='availability')this.renderAds();else if(scope==='geometry')this.board.resize();else this.render();},rewardQaTrace()):undefined;
     this.bannerObserver=new MutationObserver(records=>{
       if(records.some(record=>record.target instanceof HTMLDialogElement)){
         this.refreshForeground();

@@ -146,3 +146,18 @@ describe('Native reward focus generation (mock bridge; real adapter/session)',()
   expect(f.session.state.profile.hintCredits).toBe(1);f.controller.dispose();
  });
 });
+
+it('guarded focus loss during a slow 4s web save cannot acquire fresh native input authority',async()=>{
+ const native=new FocusGuardNative(),f=await setup(native);
+ let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
+ const begin=f.session.beginReward.bind(f.session);
+ vi.spyOn(f.session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate;return request;});
+ vi.useFakeTimers();try{
+  const work=f.controller.reward('hint',0);await vi.advanceTimersByTimeAsync(4000);
+  native.token='fixture-owner:1'; // Deliberately missed availability update.
+  release();await work;await flush();
+  expect(native.attemptedTokens).toEqual(['fixture-owner:0']);expect(native.sdkCalls).toBe(0);
+  expect(f.session.state.profile.hintCredits).toBe(0);
+  expect(Object.values(f.session.state.ads.requests)[0]!.settlement).toBe('failed');
+ }finally{vi.useRealTimers();f.controller.dispose();}
+});

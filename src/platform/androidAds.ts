@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
-import type { AdAvailability, AdsProvider, FullscreenContext, FullscreenResult, FullscreenEvidence, RewardReconciliation, AdDiagnostic, InlineBannerBounds } from './ads';
+import type { AdAvailability, AdsProvider, FullscreenContext, FullscreenResult, FullscreenEvidence, RewardReconciliation, AdDiagnostic, InlineBannerBounds, RewardPreparationTrace } from './ads';
 import type { RewardEvent, RewardRequest } from './adState';
 
 interface Presentation { presentationId:string; startBefore:number; rewardFocusToken?:string }
@@ -60,12 +60,16 @@ export function createAndroidAdsProvider(bridge:NativeAds):AdsProvider {
       const handle=await bridge.addListener(event as 'fullscreenOpened',callback);
       if(retired)void handle.remove().catch(()=>undefined);else handles.push(handle);
     };
+    const observe=(stage:RewardPreparationTrace)=>{try{context.preparationTrace?.(stage);}catch{/* QA observation never owns admission. */}};
     const run=async():Promise<FullscreenResult>=>{try{
       await listen('fullscreenClosed',event=>{if(!retired&&dispatched&&event?.presentationId===presentationId&&valid(event))finish(event);});
-      if(retired||context.cancelled?.())return 'cancelled';
+      observe('closed-listener-ready');
+      if(retired||context.cancelled?.()){observe('dispatch-cancelled');return 'cancelled';}
       await listen('fullscreenOpened',event=>{if(!retired&&!first&&dispatched&&event?.presentationId===presentationId){admitted=true;context.opened();}});
-      if(retired||context.cancelled?.())return 'cancelled';
-      if(Date.now()>=startBefore)return 'unavailable';
+      observe('opened-listener-ready');
+      if(retired||context.cancelled?.()){observe('dispatch-cancelled');return 'cancelled';}
+      if(Date.now()>=startBefore){observe('dispatch-expired');return 'unavailable';}
+      observe('native-dispatch');
       dispatched=true;
       const result=await showNative({presentationId,startBefore,...(request&&context.rewardFocusToken?{rewardFocusToken:context.rewardFocusToken}:{})});
       // A generic failed/malformed RPC is not SDK terminal evidence after admission.
@@ -73,6 +77,7 @@ export function createAndroidAdsProvider(bridge:NativeAds):AdsProvider {
       if(!retired&&admitted&&(!valid(result)||result.result!=='shown'&&!result.evidence))return await dismissal;
       return retired?'cancelled':finish(valid(result)?result:{result:'failed'});
     }catch(error){
+      if(!dispatched)observe('adapter-error');
       // A rejected bridge reply is not proof that the SDK did not open.
       try{if(request){
         const status=await reconcile(request);

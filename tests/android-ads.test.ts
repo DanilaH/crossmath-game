@@ -59,3 +59,18 @@ it('passes original opaque native focus token only for a rewarded presentation',
  expect(reward).toHaveBeenCalledWith({id:'r',profileId:'p',kind:'hint',presentationId:'r0',startBefore,rewardFocusToken:'fixture:0'});
  expect(interstitial).toHaveBeenCalledWith({presentationId:'i0',startBefore});
 });
+
+it.each([[1499,1499,true],[1500,1500,false]] as const)('both listener registrations share the once-issued native cap (%i + %i ms)',async(first,second,expected)=>{
+ const remove=vi.fn(async()=>{}),show=vi.fn(async()=>({result:'shown'})),phases:string[]=[];
+ let count=0;
+ state.bridge.addListener=vi.fn(async()=>{await new Promise<void>(resolve=>setTimeout(resolve,++count===1?first:second));return {remove};});
+ state.bridge.showRewarded=show;
+ vi.useFakeTimers();try{
+  const pending=androidAdsProvider()!.showRewarded({id:'r',profileId:'p',kind:'hint'},{presentationId:'p',startBefore:Date.now()+3000,opened:()=>{},preparationTrace:stage=>phases.push(stage)});
+  await vi.advanceTimersByTimeAsync(first+second+10);
+  expect(await pending).toBe(expected?'shown':'unavailable');
+  expect(show).toHaveBeenCalledTimes(expected?1:0);
+  expect(phases).toEqual(['closed-listener-ready','opened-listener-ready',expected?'native-dispatch':'dispatch-expired']);
+  expect(remove).toHaveBeenCalledTimes(2);
+ }finally{vi.useRealTimers();}
+});

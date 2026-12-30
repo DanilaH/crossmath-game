@@ -1,0 +1,172 @@
+[
+  {
+    "path": "src/platform/ads.ts",
+    "beforeSha256": "94ac873bb42ccd0a748ce8e50fae91ce30a72b9b8fc3c589a006c5c8b917fda3",
+    "afterSha256": "8a2bdf385cc0295853f5aea4e8b145259b1e4cd2a9c75184f7b947571be8446e",
+    "changes": [
+      {
+        "before": "      ...(preparation?{cancelled:()=>preparation.cancelled,preparationTrace:(stage:RewardPreparationTrace)=>this.report('preparation','rewarded',stage)}:{}),",
+        "after": "      ...(preparation?{cancelled:()=>preparation.cancelled,preparationTrace:(stage:RewardPreparationTrace)=>{\n        if(!operationDone&&!this.disposed&&this.rewardPreparation===preparation)this.report('preparation','rewarded',stage);\n      }}:{}),"
+      },
+      {
+        "before": "      ...(preparation?{cancelled:()=>preparation.cancelled}:{}),",
+        "after": "      ...(preparation?{cancelled:()=>preparation.cancelled,preparationTrace:(stage:RewardPreparationTrace)=>this.report('preparation','rewarded',stage)}:{}),"
+      },
+      {
+        "before": "    const startBefore=preparation?Math.min(preparation.intentBefore,now+REWARDED_NATIVE_MS):now+1500;\n    let timer",
+        "after": "    const startBefore=preparation?Math.min(preparation.intentBefore,now+REWARDED_NATIVE_MS):now+1500;\n    if(preparation)this.report('preparation','rewarded','native-window');\n    let timer"
+      },
+      {
+        "before": "      if(preparation&&(preparation.cancelled||Date.now()>=preparation.intentBefore)){\n        // No show was dispatched.",
+        "after": "      if(preparation&&(preparation.cancelled||Date.now()>=preparation.intentBefore)){\n        this.report('preparation','rewarded',preparation.cancelled?'web-cancelled':'web-expired');\n        // No show was dispatched."
+      },
+      {
+        "before": "      if(!request||this.disposed)return {committed:!!request};",
+        "after": "      if(!request||this.disposed){if(preparation)this.report('preparation','rewarded','web-empty');return {committed:!!request};}"
+      },
+      {
+        "before": "  rewardFocusToken?:string;\n}\ninterface RewardPreparation",
+        "after": "  rewardFocusToken?:string;\n  preparationTrace?(stage:RewardPreparationTrace):void;\n}\ninterface RewardPreparation"
+      },
+      {
+        "before": "export interface AdTrace { phase:'intent'|'eligibility'|'reserved'|'provider-call'|'opened'|'terminal'|'receipt'|'committed'|'acknowledged'|'error'; format:'rewarded'|'interstitial'|'banner'; outcome?:string }",
+        "after": "export interface AdTrace { phase:'intent'|'eligibility'|'reserved'|'provider-call'|'opened'|'terminal'|'receipt'|'committed'|'acknowledged'|'error'|'preparation'; format:'rewarded'|'interstitial'|'banner'; outcome?:string }\nexport type RewardPreparationTrace='web-empty'|'web-cancelled'|'web-expired'|'native-window'|'closed-listener-ready'|'opened-listener-ready'|'dispatch-cancelled'|'dispatch-expired'|'native-dispatch'|'adapter-error';"
+      },
+      {
+        "before": "    const startBefore=preparation?.startBefore??Date.now()+1500;",
+        "after": "    const now=Date.now();\n    // Never renew the original authority. Listener setup and native durable\n    // reserve/arm share this one absolute deadline; interstitial stays 1500ms.\n    const startBefore=preparation?Math.min(preparation.intentBefore,now+REWARDED_NATIVE_MS):now+1500;"
+      },
+      {
+        "before": "      if(preparation&&(preparation.cancelled||Date.now()>=preparation.startBefore)){",
+        "after": "      if(preparation?.rewardFocusToken&&(this.availability.rewardFocusGuard!==true||\n        this.availability.rewardFocusToken!==preparation.rewardFocusToken))preparation.cancelled=true;\n      if(preparation&&(preparation.cancelled||Date.now()>=preparation.intentBefore)){"
+      },
+      {
+        "before": "{startBefore:Date.now()+3000,cancelled:false,opened:false,...(rewardFocusToken?{rewardFocusToken}:{})}:undefined;",
+        "after": "{intentBefore:Date.now()+REWARDED_INTENT_MS,cancelled:false,opened:false,...(rewardFocusToken?{rewardFocusToken}:{})}:undefined;"
+      },
+      {
+        "before": "    // Start once at the user intent, including both web and native durable storage.",
+        "after": "    // One total input authority covers BOTH durable writes; the native phase\n    // gets its own bounded window only after the original web reservation is saved."
+      },
+      {
+        "before": "interface RewardPreparation { startBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void; rewardFocusToken?:string }",
+        "after": "interface RewardPreparation { intentBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void; rewardFocusToken?:string }\nconst REWARDED_INTENT_MS=6000, REWARDED_NATIVE_MS=3000;"
+      }
+    ]
+  },
+  {
+    "path": "src/platform/androidAds.ts",
+    "beforeSha256": "c72ccebe6a30455efc3afc8dfc24a2d0481311e254064d3dd02137607b1030c7",
+    "afterSha256": "f19fbbec78bfe92c42c9b12fc2c89be9cb4c49b0be5f065bb8191b91593787ff",
+    "changes": [
+      {
+        "before": "context.preparationTrace?.('adapter-error')",
+        "after": "observe('adapter-error')"
+      },
+      {
+        "before": "context.preparationTrace?.('native-dispatch')",
+        "after": "observe('native-dispatch')"
+      },
+      {
+        "before": "context.preparationTrace?.('dispatch-expired')",
+        "after": "observe('dispatch-expired')"
+      },
+      {
+        "before": "context.preparationTrace?.('opened-listener-ready')",
+        "after": "observe('opened-listener-ready')"
+      },
+      {
+        "before": "      if(retired||context.cancelled?.()){context.preparationTrace?.('dispatch-cancelled');return 'cancelled';}\n      if(Date.now()>=startBefore)",
+        "after": "      if(retired||context.cancelled?.()){observe('dispatch-cancelled');return 'cancelled';}\n      if(Date.now()>=startBefore)"
+      },
+      {
+        "before": "      if(retired||context.cancelled?.()){context.preparationTrace?.('dispatch-cancelled');return 'cancelled';}\n      await listen('fullscreenOpened'",
+        "after": "      if(retired||context.cancelled?.()){observe('dispatch-cancelled');return 'cancelled';}\n      await listen('fullscreenOpened'"
+      },
+      {
+        "before": "context.preparationTrace?.('closed-listener-ready')",
+        "after": "observe('closed-listener-ready')"
+      },
+      {
+        "before": "    const run=async():Promise<FullscreenResult>=>{try{",
+        "after": "    const observe=(stage:RewardPreparationTrace)=>{try{context.preparationTrace?.(stage);}catch{/* QA observation never owns admission. */}};\n    const run=async():Promise<FullscreenResult>=>{try{"
+      },
+      {
+        "before": "import type { AdAvailability, AdsProvider, FullscreenContext, FullscreenResult, FullscreenEvidence, RewardReconciliation, AdDiagnostic, InlineBannerBounds } from './ads';",
+        "after": "import type { AdAvailability, AdsProvider, FullscreenContext, FullscreenResult, FullscreenEvidence, RewardReconciliation, AdDiagnostic, InlineBannerBounds, RewardPreparationTrace } from './ads';"
+      },
+      {
+        "before": "    }catch(error){\n      // A rejected bridge reply is not proof that the SDK did not open.",
+        "after": "    }catch(error){\n      if(!dispatched)context.preparationTrace?.('adapter-error');\n      // A rejected bridge reply is not proof that the SDK did not open."
+      },
+      {
+        "before": "      await listen('fullscreenClosed',event=>{if(!retired&&dispatched&&event?.presentationId===presentationId&&valid(event))finish(event);});\n      if(retired||context.cancelled?.())return 'cancelled';\n      await listen('fullscreenOpened',event=>{if(!retired&&!first&&dispatched&&event?.presentationId===presentationId){admitted=true;context.opened();}});\n      if(retired||context.cancelled?.())return 'cancelled';\n      if(Date.now()>=startBefore)return 'unavailable';\n      dispatched=true;",
+        "after": "      await listen('fullscreenClosed',event=>{if(!retired&&dispatched&&event?.presentationId===presentationId&&valid(event))finish(event);});\n      context.preparationTrace?.('closed-listener-ready');\n      if(retired||context.cancelled?.()){context.preparationTrace?.('dispatch-cancelled');return 'cancelled';}\n      await listen('fullscreenOpened',event=>{if(!retired&&!first&&dispatched&&event?.presentationId===presentationId){admitted=true;context.opened();}});\n      context.preparationTrace?.('opened-listener-ready');\n      if(retired||context.cancelled?.()){context.preparationTrace?.('dispatch-cancelled');return 'cancelled';}\n      if(Date.now()>=startBefore){context.preparationTrace?.('dispatch-expired');return 'unavailable';}\n      context.preparationTrace?.('native-dispatch');\n      dispatched=true;"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/gameUi.ts",
+    "beforeSha256": "df7834842e29bf6a90656e677fff5d8f67d0a5de8bb1037534db23411b448470",
+    "afterSha256": "9534d22d1bb91ad1badb7aba40b13daafcd7a96364716611b68537e55a0c4614",
+    "changes": [
+      {
+        "before": "    if(!androidWindowQaEnabled()||event.format!=='rewarded'||emissions>=8)return;",
+        "after": "    // One trace per controller is sufficient for the focused user-entry gate.\n    // A very late reply from an obsolete attempt cannot enter a second buffer.\n    if(!androidWindowQaEnabled()||event.format!=='rewarded'||emissions>=1)return;"
+      },
+      {
+        "before": "this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),scope=>{if(scope==='availability')this.renderAds();else if(scope==='geometry')this.board.resize();else this.render();}):undefined;",
+        "after": "this.ads=adsProvider?new AdsController(session,adsProvider,value=>this.blocker('ad',value),scope=>{if(scope==='availability')this.renderAds();else if(scope==='geometry')this.board.resize();else this.render();},rewardQaTrace()):undefined;"
+      },
+      {
+        "before": "interface Replacement { operation: OpenOperation; triggerId: string; recovery: boolean; restoreModes?: ((save: Save) => void) | undefined; resume?: (()=>void)|undefined; raceSource:RaceSource|undefined }\nexport class GameUi {",
+        "after": "interface Replacement { operation: OpenOperation; triggerId: string; recovery: boolean; restoreModes?: ((save: Save) => void) | undefined; resume?: (()=>void)|undefined; raceSource:RaceSource|undefined }\n// releaseCheck-only observation. Buffer finite fixed enums and elapsed bands;\n// one bridge message AFTER a terminal/early refusal avoids perturbing admission.\nfunction rewardQaTrace():(event:AdTrace)=>void {\n  let start:number|undefined,emissions=0,stages:[string,number][]=[];\n  const preparationStages=['web-empty','web-cancelled','web-expired','native-window','closed-listener-ready','opened-listener-ready','dispatch-cancelled','dispatch-expired','native-dispatch','adapter-error'];\n  const terminalStages=['shown','unavailable','failed','cancelled','sdk-dismissed','sdk-failed-before-shown','sdk-failed-after-shown'];\n  return event=>{\n    if(!androidWindowQaEnabled()||event.format!=='rewarded'||emissions>=8)return;\n    if(event.phase==='intent'){start=performance.now();stages=[];}\n    if(start===undefined)return;\n    let stage:string|undefined,flush=false;\n    if(event.phase==='intent')stage='intent';\n    else if(event.phase==='eligibility'){stage=event.outcome==='eligible'?'eligible':'ineligible';flush=stage==='ineligible';}\n    else if(event.phase==='reserved'||event.phase==='provider-call'||event.phase==='opened')stage=event.phase;\n    else if(event.phase==='preparation'&&event.outcome&&preparationStages.includes(event.outcome)){\n      stage=event.outcome;flush=['web-empty','web-cancelled','web-expired'].includes(stage);\n    }else if(event.phase==='terminal'){stage='terminal-'+(event.outcome&&terminalStages.includes(event.outcome)?event.outcome:'unknown');flush=true;}\n    if(stage&&stages.length<16){\n      const ms=Math.max(0,performance.now()-start);\n      // 0..6: <1s, <2s, <3s, <4s, <5s, <6s, >=6s.\n      stages.push([stage,Math.min(6,Math.floor(ms/1000))]);\n    }\n    if(flush){emissions++;start=undefined;traceAndroidWindow('rewardPreparation',{stages});stages=[];}\n  };\n}\nexport class GameUi {"
+      },
+      {
+        "before": "import type { AdsProvider } from '../platform/ads';",
+        "after": "import type { AdsProvider,AdTrace } from '../platform/ads';"
+      }
+    ]
+  },
+  {
+    "path": "tests/ads.test.ts",
+    "beforeSha256": "b88bd216246a29387fa0d454f5513f9ce0f6198149c68f1ca6b8129bfbaa9e38",
+    "afterSha256": "2856507e78ca454c27cd8a360b721dcb722ff25e6c391b8e89a97fc0d80c82ac",
+    "changes": [
+      {
+        "before": "",
+        "after": "\ndescribe('Two-phase rewarded preparation: original intent cannot be extended',()=>{\n it.each([[2200,2900,true],[3500,2499,true],[3500,2500,false],[0,3000,false]] as const)(\n  'web %i ms + mock provider prep %i ms -> opens %s',async(webDelay,nativeDelay,expected)=>{\n   const receipt=(request:RewardRequest)=>({id:request.id,profileId:request.profileId,outcome:'cancelled' as const});\n   const reconcileReward=vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:receipt(request)}));\n   const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward});\n   const {session,controller,blocks}=await setup(provider);\n   const gate=deferred<void>(),begin=session.beginReward.bind(session);let calls=0;\n   vi.spyOn(session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate.promise;return request;});\n   const showRewarded=vi.fn(async(request:RewardRequest,context:FullscreenContext):Promise<FullscreenResult>=>{\n    await new Promise<void>(resolve=>setTimeout(resolve,nativeDelay));\n    if(context.cancelled?.()||Date.now()>=context.startBefore)return 'unavailable';\n    calls++;context.opened();provider.emit(request,'earned');provider.emit(request,'earned');return 'shown';\n   });\n   Object.assign(provider,{showRewarded});\n   vi.useFakeTimers();try{\n    const start=Date.now(),work=controller.reward('hint',0);\n    await vi.advanceTimersByTimeAsync(webDelay);gate.resolve();await vi.advanceTimersByTimeAsync(0);\n    expect(showRewarded).toHaveBeenCalledOnce();\n    expect(showRewarded.mock.calls[0]![1].startBefore).toBe(Math.min(start+6000,start+webDelay+3000));\n    await vi.advanceTimersByTimeAsync(nativeDelay+10);await work;await vi.advanceTimersByTimeAsync(5);\n    expect(calls).toBe(expected?1:0);expect(session.state.profile.hintCredits).toBe(expected?1:0);\n    expect(Object.values(session.state.ads.requests)[0]!.settlement).toBe(expected?'earned':'cancelled');\n    expect(blocks.has('ad')).toBe(false);\n   }finally{vi.useRealTimers();controller.dispose();}\n });\n it('explicit Back after the old 3s deadline still cancels before the new finite intent deadline',async()=>{\n  const reconcileReward=vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:{id:request.id,profileId:request.profileId,outcome:'cancelled' as const}}));\n  const showRewarded=vi.fn(async(_r:RewardRequest,_c:FullscreenContext):Promise<FullscreenResult>=>'shown');\n  const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward,showRewarded});\n  const {session,controller}=await setup(provider);const gate=deferred<void>(),begin=session.beginReward.bind(session);\n  vi.spyOn(session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate.promise;return request;});\n  vi.useFakeTimers();try{\n   const work=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(4000);\n   expect(controller.cancelPreparingReward()).toBe(true);gate.resolve();await work;await vi.advanceTimersByTimeAsync(10);\n   expect(showRewarded).not.toHaveBeenCalled();expect(session.state.profile.hintCredits).toBe(0);\n   expect(Object.values(session.state.ads.requests)[0]!.settlement).toBe('cancelled');\n  }finally{vi.useRealTimers();controller.dispose();}\n });\n});\n"
+      },
+      {
+        "before": "   expect(showRewarded).toHaveBeenCalledTimes(delay<3000?1:0);\n   if(delay<3000)expect(showRewarded.mock.calls[0]![1].startBefore).toBe(start+3000);",
+        "after": "   expect(showRewarded).toHaveBeenCalledTimes(delay<6000?1:0);\n   if(delay<6000)expect(showRewarded.mock.calls[0]![1].startBefore).toBe(Math.min(start+6000,start+delay+3000));"
+      },
+      {
+        "before": " it.each([2999,3000])('includes web preparation in the original rewarded deadline (%i ms)',async delay=>{",
+        "after": " it.each([0,2999,3000,5999,6000])('two-phase deadline never exceeds original 6s intent (%i ms web preparation)',async delay=>{"
+      }
+    ]
+  },
+  {
+    "path": "tests/android-ads.test.ts",
+    "beforeSha256": "2c16751f551f2382d30123a9c278587824232ae1f856357cf0a4d159e3a3e074",
+    "afterSha256": "184b1d8a2d74385832d620ccd500829ef0884ce548641f7fbb46432e038837f1",
+    "changes": [
+      {
+        "before": "",
+        "after": "\nit.each([[1499,1499,true],[1500,1500,false]] as const)('both listener registrations share the once-issued native cap (%i + %i ms)',async(first,second,expected)=>{\n const remove=vi.fn(async()=>{}),show=vi.fn(async()=>({result:'shown'})),phases:string[]=[];\n let count=0;\n state.bridge.addListener=vi.fn(async()=>{await new Promise<void>(resolve=>setTimeout(resolve,++count===1?first:second));return {remove};});\n state.bridge.showRewarded=show;\n vi.useFakeTimers();try{\n  const pending=androidAdsProvider()!.showRewarded({id:'r',profileId:'p',kind:'hint'},{presentationId:'p',startBefore:Date.now()+3000,opened:()=>{},preparationTrace:stage=>phases.push(stage)});\n  await vi.advanceTimersByTimeAsync(first+second+10);\n  expect(await pending).toBe(expected?'shown':'unavailable');\n  expect(show).toHaveBeenCalledTimes(expected?1:0);\n  expect(phases).toEqual(['closed-listener-ready','opened-listener-ready',expected?'native-dispatch':'dispatch-expired']);\n  expect(remove).toHaveBeenCalledTimes(2);\n }finally{vi.useRealTimers();}\n});\n"
+      }
+    ]
+  },
+  {
+    "path": "tests/mon01-admission.test.ts",
+    "beforeSha256": "ac3572b065cc8d7e58925a34062ad0837b2d9f14f5e3482ea84923aa31ee2864",
+    "afterSha256": "f02a5194bbdf341d65cbf7299a668ca5121cba482006d7d83919d7e87c5cd88f",
+    "changes": [
+      {
+        "before": "",
+        "after": "\nit('guarded focus loss during a slow 4s web save cannot acquire fresh native input authority',async()=>{\n const native=new FocusGuardNative(),f=await setup(native);\n let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});\n const begin=f.session.beginReward.bind(f.session);\n vi.spyOn(f.session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate;return request;});\n vi.useFakeTimers();try{\n  const work=f.controller.reward('hint',0);await vi.advanceTimersByTimeAsync(4000);\n  native.token='fixture-owner:1'; // Deliberately missed availability update.\n  release();await work;await flush();\n  expect(native.attemptedTokens).toEqual(['fixture-owner:0']);expect(native.sdkCalls).toBe(0);\n  expect(f.session.state.profile.hintCredits).toBe(0);\n  expect(Object.values(f.session.state.ads.requests)[0]!.settlement).toBe('failed');\n }finally{vi.useRealTimers();f.controller.dispose();}\n});\n"
+      }
+    ]
+  }
+]
