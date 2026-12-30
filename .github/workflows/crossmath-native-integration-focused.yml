@@ -1,0 +1,249 @@
+name: Crossmath focused native integration QA
+on:
+  push:
+    branches: [qa/crossmath-native-integration-focused-20261230]
+concurrency:
+  group: crossmath-native-integration-focused-20261230
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  CI_SOURCE_REVISION: ${{ github.sha }}
+  CROSSMATH_QA_FULLSCREEN_TRACE: '0'
+  CROSSMATH_INTERNAL_ANALYTICS_TEST: '0'
+  CROSSMATH_RUSTORE_REVIEW_QA: '0'
+  ANDROID_RELEASE_KEYSTORE: ''
+  ANDROID_RELEASE_STORE_PASSWORD: ''
+  ANDROID_RELEASE_KEY_ALIAS: ''
+  ANDROID_RELEASE_KEY_PASSWORD: ''
+  ANDROID_PREVIEW_KEYSTORE: ''
+  YANDEX_BANNER_AD_UNIT_ID: ''
+  YANDEX_INTERSTITIAL_AD_UNIT_ID: ''
+  YANDEX_REWARDED_AD_UNIT_ID: ''
+  CROSSMATH_YANDEX_BANNER_ID: ''
+  CROSSMATH_YANDEX_INTERSTITIAL_ID: ''
+  CROSSMATH_YANDEX_REWARDED_ID: ''
+  APPMETRICA_API_KEY: ''
+  CROSSMATH_APPMETRICA_KEY: ''
+  CROSSMATH_TEST_APPMETRICA_KEY: ''
+jobs:
+  host-static:
+    if: ${{ github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-native-integration-focused-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CI_SOURCE_REVISION }}
+          persist-credentials: false
+      - name: Require exact authorized QA branch and immutable checkout
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = "refs/heads/qa/crossmath-native-integration-focused-20261230"
+          test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
+          test "$CI_SOURCE_REVISION" = "$GITHUB_SHA"
+      - uses: ./.github/actions/ci-node
+        with:
+          kit-token: ${{ secrets.KIT_READ_TOKEN }}
+      - name: Exact authorized MON27 source scope
+        run: node tools/monetization27-invariants.mjs
+      - run: npm run build:rc
+      - run: npx playwright install --with-deps chromium
+      - name: Exact clock selection and checkpoint browser regression
+        run: node tools/clock-selection-checkpoint-browser.mjs
+  android-build:
+    if: ${{ github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-native-integration-focused-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CI_SOURCE_REVISION }}
+          persist-credentials: false
+      - name: Require exact authorized QA branch and immutable checkout
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = "refs/heads/qa/crossmath-native-integration-focused-20261230"
+          test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
+          test "$CI_SOURCE_REVISION" = "$GITHUB_SHA"
+      - uses: ./.github/actions/ci-node
+        with:
+          kit-token: ${{ secrets.KIT_READ_TOKEN }}
+      - run: npm run android:sync:rc
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Configure the Maven Central mirror for Android CI
+        run: |
+          install -D -m 644 tools/ci-maven-central.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/crossmath-central.gradle"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+      - name: Assemble exact instrumented keyless demo and run existing Java suite
+        working-directory: native/android
+        env:
+          ANDROID_ALLOW_EPHEMERAL_PREVIEW: '1'
+          CROSSMATH_QA_FULLSCREEN_TRACE: '1'
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleReleaseCheck verifyDemoDependencies
+      - name: Put the built payload under an explicit disposable runner signer
+        shell: bash
+        run: |
+          install -d -m 700 "$HOME/.android"
+          key="$RUNNER_TEMP/crossmath-p4-fixture.jks"
+          keytool -genkeypair -alias androiddebugkey -keystore "$key" -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Crossmath P4 disposable CI"
+          apk=native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
+          signed="$RUNNER_TEMP/app-releaseCheck.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false --out "$signed" "$apk"
+          mkdir -p .test-output/p4-upgrade
+          python3 tools/p4-apk-parity.py "$apk" "$signed" > .test-output/p4-upgrade/p4-ci-signer-equivalence.json
+          mv "$signed" "$apk"
+          install -m 600 "$key" "$HOME/.android/debug.keystore"
+      - name: Verify unchanged store denial and existing Android preflight
+        run: |
+          export GITHUB_SHA="$CI_SOURCE_REVISION"
+          node tools/playtest43-production.mjs && node tools/playtest43-preflight.mjs --after-gradle
+      - name: Verify the exact releaseCheck payload and source
+        run: |
+          test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
+          GITHUB_SHA="$CI_SOURCE_REVISION" python3 tools/verify-apk.py native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk --kind releasecheck --release-candidate --out .test-output/apk-verification
+          git rev-parse 'HEAD^{tree}' > .test-output/apk-verification/tree.txt
+      - name: Prove exact installed QA configuration, diagnostic bytecode and trace unit tests
+        run: |
+          python3 - <<'PY'
+          import json,os,re,zipfile,xml.etree.ElementTree as ET
+          from pathlib import Path
+          build=Path("native/android/app/build")
+          keys=["ANDROID_RELEASE_KEYSTORE","ANDROID_RELEASE_STORE_PASSWORD","ANDROID_RELEASE_KEY_ALIAS","ANDROID_RELEASE_KEY_PASSWORD","ANDROID_PREVIEW_KEYSTORE","YANDEX_BANNER_AD_UNIT_ID","YANDEX_INTERSTITIAL_AD_UNIT_ID","YANDEX_REWARDED_AD_UNIT_ID","CROSSMATH_YANDEX_BANNER_ID","CROSSMATH_YANDEX_INTERSTITIAL_ID","CROSSMATH_YANDEX_REWARDED_ID","APPMETRICA_API_KEY","CROSSMATH_APPMETRICA_KEY","CROSSMATH_TEST_APPMETRICA_KEY"]
+          assert all(not os.environ.get(k) for k in keys), "Real app/signing service inputs forbidden"
+          assert os.environ["CROSSMATH_INTERNAL_ANALYTICS_TEST"]=="0"
+          assert os.environ["CROSSMATH_RUSTORE_REVIEW_QA"]=="0"
+          assert os.environ["CROSSMATH_QA_FULLSCREEN_TRACE"]=="0", "Trace only in the assembly step"
+          def config(variant):
+              p=build/"generated/source/buildConfig"/variant/"com/danilah/crossmath/BuildConfig.java"
+              return p.read_text()
+          def field(content, kind, name, value):
+              assert re.search(r"\b"+kind+r"\s+"+name+r"\s*=\s*"+re.escape(value)+r"\s*;",content), "Unexpected generated field: "+name
+          demo=config("releaseCheck")
+          debug=config("debug")
+          field(demo,"boolean","QA_FULLSCREEN_TRACE","true")
+          field(demo,"boolean","STORE_RELEASE","false")
+          field(debug,"boolean","QA_FULLSCREEN_TRACE","false")
+          field(demo,"String","INTERNAL_ANALYTICS_KEY",'""')
+          for name,value in {"YANDEX_BANNER_ID":"demo-banner-yandex","YANDEX_INTERSTITIAL_ID":"demo-interstitial-yandex","YANDEX_REWARDED_ID":"demo-rewarded-yandex"}.items():
+              field(demo,"String",name,json.dumps(value))
+          verification=json.loads(Path(".test-output/apk-verification/verification.json").read_text())
+          game=build/"outputs/apk/releaseCheck/app-releaseCheck.apk"
+          with zipfile.ZipFile(game) as z:
+              dex=b"".join(z.read(n) for n in z.namelist() if re.fullmatch(r"classes\d*\.dex",n))
+              assert b"CrossmathAdsQA" in dex, "Trace log tag absent from exact demo APK"
+          trace=ET.parse(build/"test-results/testDebugUnitTest/TEST-com.danilah.crossmath.ads.QaFullscreenTraceTest.xml").getroot()
+          assert int(trace.attrib["tests"])>=3
+          assert all(int(trace.attrib.get(k,0))==0 for k in ("failures","errors","skipped"))
+          assert verification["source"]==os.environ["CI_SOURCE_REVISION"]
+          assert verification["package"]=="com.danilah.crossmath.releasecheck"
+          assert verification["adSdk"]["mode"]=="demo" and not verification["productionSigner"] and not verification["stablePlaytestSigner"]
+          Path(".test-output/apk-verification/qa-trace-config.json").write_text(json.dumps({
+              "status":"PASS","source":verification["source"],"apkSha256":verification["apkSha256"],
+              "traceEnabledReleaseCheck":True,"traceEnabledDebug":False,"analyticsKeyConfigured":False,
+              "officialDemoPlacements":True,"storeCredentialsProvided":False,"ephemeralSigner":True,
+              "traceTagInDex":True,"traceUnitTests":int(trace.attrib["tests"]),"runtime":"NOT RUN"
+          },indent=2)+"\n")
+          PY
+      - uses: ./.github/actions/ci-native-baselines
+        with:
+          github-token: ${{ github.token }}
+          archive-repo: ${{ vars.CROSSMATH_BASELINE_ARCHIVE_REPO }}
+          archive-tag: ${{ vars.CROSSMATH_BASELINE_ARCHIVE_TAG || 'crossmath-ci-baselines-v1' }}
+          archive-token: ${{ secrets.BASELINE_READ_TOKEN }}
+      - name: Align the P3 artifact with the isolated CI signer
+        shell: bash
+        run: |
+          old="$(find .ci-baselines/p3 -name app-releaseCheck.apk -type f -print -quit)"
+          printf '%s  %s\n' bd3417b2423e2d27f6ff03db732ebc67f080944264cf30999221ee89f51bdb3a "$old" | sha256sum -c -
+          mkdir -p .test-output/p4-upgrade
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$signer" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out .test-output/p4-upgrade/p3-same-ci-signer.apk "$old"
+          python3 tools/p4-apk-parity.py "$old" .test-output/p4-upgrade/p3-same-ci-signer.apk > .test-output/p4-upgrade/p3-equivalence.json
+      - name: Package separate same-signer Android QA fixture APK
+        run: bash tools/qa/package-playtest52-fixtures.sh native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk .test-output/playtest52-fixture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          if-no-files-found: error
+          include-hidden-files: true
+          path: |
+            native/android/app/build/outputs/apk/releaseCheck/app-releaseCheck.apk
+            .test-output/apk-verification/
+            native/android/app/build/test-results/testDebugUnitTest/
+            native/android/app/build/outputs/mapping/releaseCheck/mapping.txt
+            .test-output/playtest39/resolved-demo-dependencies.json
+            .test-output/playtest43/
+            .test-output/playtest52-fixture/
+            .test-output/p4-upgrade/
+  native-demo:
+    needs: [host-static, android-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ["upgrade","daily","ux61-win-ad"]
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      APK_SOURCE: ${{ github.sha }}
+      QA_OUTPUT: .test-output/p4-android
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CI_SOURCE_REVISION }}
+          persist-credentials: false
+      - name: Require exact authorized QA branch and immutable checkout
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = "refs/heads/qa/crossmath-native-integration-focused-20261230"
+          test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
+          test "$CI_SOURCE_REVISION" = "$GITHUB_SHA"
+      - uses: actions/download-artifact@v4
+        with:
+          name: crossmath-build-check-EPHEMERAL-NOT-UPDATE
+          path: .ci-native
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: python3 -m pip install --break-system-packages Pillow
+      - name: Run native acceptance on the exact APK
+        run: bash tools/ci/run-native.sh
+      - name: Require measured PASS
+        if: always()
+        run: python3 tools/ci/native-verdict.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crossmath-p4-android-${{ matrix.scenario }}-${{ github.run_attempt }}
+          include-hidden-files: true
+          path: ${{ env.QA_OUTPUT }}/
+  focused-acceptance:
+    if: ${{ always() && github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-native-integration-focused-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
+    needs: [host-static, android-build, native-demo]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CI_SOURCE_REVISION }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Require every focused group
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: node tools/ci/require-jobs.mjs host-static android-build native-demo
