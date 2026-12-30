@@ -4,6 +4,33 @@ import type {AnalyticsConfiguration} from '../src/analytics/android';
 const ready:AnalyticsConfiguration={health:'ready',channel:'production',generation:2,allowed:true};
 const off:AnalyticsConfiguration={health:'off',channel:'disabled',generation:1,allowed:false};
 describe('analytics preference status (offline, mock bridge)',()=>{
+ it('shows the saved default-on choice without enabling delivery in a keyless build, and keeps explicit off',async()=>{
+  const noKey:AnalyticsConfiguration={health:'unconfigured',channel:'disabled',generation:1,allowed:true};
+  let saved=noKey;
+  const states:Parameters<Parameters<typeof createAnalyticsPreferences>[1]>[0][]=[];
+  const applied:(AnalyticsConfiguration|undefined)[]=[];
+  const choices:boolean[]=[];
+  let stopped=0;
+  const bridge={
+   stop(){++stopped;},
+   async configuration(){return saved;},
+   async setConsent(choice:boolean){choices.push(choice);saved=choice?noKey:off;return saved;}
+  };
+  const p=createAnalyticsPreferences(()=>bridge,s=>states.push(s),s=>applied.push(s));
+  await p.refresh();
+  expect(states.at(-1)?.configuration).toEqual(noKey);
+  expect(applied.at(-1)).toBeUndefined();
+  expect(stopped).toBeGreaterThan(0);
+  expect(choices).toEqual([]);
+  await p.choose(false);
+  expect(choices).toEqual([false]);
+  expect(states.at(-1)?.configuration?.allowed).toBe(false);
+  expect(applied.at(-1)).toBeUndefined();
+  await p.retry();
+  expect(states.at(-1)?.configuration?.allowed).toBe(false);
+  expect(choices).toEqual([false]);
+  expect(applied.every(value=>value===undefined)).toBe(true);
+ });
  it('handles late bridge, query failure, explicit opt-in and failed withdrawal without implicit re-enable',async()=>{
   let bridge:Parameters<typeof createAnalyticsPreferences>[0] extends ()=>infer B?B:never;
   const states:Parameters<Parameters<typeof createAnalyticsPreferences>[1]>[0][]=[];
