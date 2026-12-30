@@ -721,7 +721,7 @@ describe('MON-01 request-ID admission reconciliation',()=>{
   const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward:vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:{id:request.id,profileId:request.profileId,outcome:'cancelled' as const}}))});
   const {session,controller,blocks}=await setup(provider);const old=deferred<FullscreenResult>(),next=deferred<FullscreenResult>();
   provider.onRewarded=()=>old.promise;
-  vi.useFakeTimers();const first=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(1600);await first;
+  vi.useFakeTimers();const first=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(3100);await first;
   expect(blocks.size).toBe(0);expect(provider.reconcileReward.mock.calls.length).toBeGreaterThanOrEqual(1);
   await vi.advanceTimersByTimeAsync(10);expect(controller.rewardAvailable('hint')).toBe(true);
   provider.onRewarded=()=>next.promise;const second=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(10);
@@ -735,7 +735,7 @@ describe('MON-01 request-ID admission reconciliation',()=>{
   proof.mockRejectedValueOnce(Error('Fence commit/reply unavailable'));
   const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward:proof});
   const {session,controller,blocks}=await setup(provider);provider.onRewarded=()=>new Promise<FullscreenResult>(()=>{});
-  vi.useFakeTimers();const work=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(1600);
+  vi.useFakeTimers();const work=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(3100);
   expect(blocks.has('ad')).toBe(true);expect(Object.values(session.state.ads.requests)[0]!.settlement).toBeUndefined();
   await vi.advanceTimersByTimeAsync(600);await work;await vi.advanceTimersByTimeAsync(10);
   expect(blocks.size).toBe(0);expect(provider.requests).toHaveLength(1);expect(proof.mock.calls.length).toBeGreaterThanOrEqual(2);
@@ -743,4 +743,57 @@ describe('MON-01 request-ID admission reconciliation',()=>{
   expect(session.state.profile.hintCredits).toBe(0);vi.useRealTimers();controller.dispose();
  });
 
+});
+
+describe('Rewarded input freshness with protocol3 durable cancellation',()=>{
+ const proof=()=>vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:{id:request.id,profileId:request.profileId,outcome:'cancelled' as const}}));
+ it.each([2999,3000])('includes web preparation in the original rewarded deadline (%i ms)',async delay=>{
+  const reconcileReward=proof(),showRewarded=vi.fn(async(_request:RewardRequest,_context:FullscreenContext):Promise<FullscreenResult>=>'unavailable');
+  const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward,showRewarded});
+  const {session,controller}=await setup(provider);
+  const gate=deferred<void>(),begin=session.beginReward.bind(session);
+  vi.spyOn(session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate.promise;return request;});
+  vi.useFakeTimers();try{
+   const start=Date.now(),work=controller.reward('hint',0);
+   await vi.advanceTimersByTimeAsync(delay);gate.resolve();await work;await vi.advanceTimersByTimeAsync(5);
+   expect(showRewarded).toHaveBeenCalledTimes(delay<3000?1:0);
+   if(delay<3000)expect(showRewarded.mock.calls[0]![1].startBefore).toBe(start+3000);
+   const [entry]=Object.values(session.state.ads.requests);
+   expect(reconcileReward).toHaveBeenCalledWith(entry!.request);
+   expect(reconcileReward.mock.calls.every(([request])=>request.id===entry!.request.id)).toBe(true);
+   expect(entry!.settlement).toBe('cancelled');
+   expect(session.state.profile.hintCredits).toBe(0);
+  }finally{vi.useRealTimers();controller.dispose();}
+ });
+ it('Back during web preparation never dispatches and durably fences the exact request',async()=>{
+  const reconcileReward=proof(),showRewarded=vi.fn(async(_request:RewardRequest,_context:FullscreenContext):Promise<FullscreenResult>=>'shown');
+  const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward,showRewarded});
+  const {session,controller,blocks}=await setup(provider);
+  const gate=deferred<void>(),begin=session.beginReward.bind(session);
+  vi.spyOn(session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate.promise;return request;});
+  const work=controller.reward('hint',0);await flush();
+  expect(controller.cancelPreparingReward()).toBe(true);expect(controller.cancelPreparingReward()).toBe(true);
+  gate.resolve();await work;for(let i=0;i<3;i++)await flush();
+  const [entry]=Object.values(session.state.ads.requests);
+  expect(showRewarded).not.toHaveBeenCalled();expect(entry!.settlement).toBe('cancelled');
+  expect(reconcileReward).toHaveBeenCalledWith(entry!.request);
+  expect(session.state.profile.hintCredits).toBe(0);expect(blocks.has('ad')).toBe(false);
+  expect(controller.rewardAvailable('hint')).toBe(true);expect(controller.cancelPreparingReward()).toBe(false);
+  controller.dispose();
+ });
+ it('once actual admission is confirmed Back cannot manufacture closure, release input or cancel the earned grant',async()=>{
+  const reconcileReward=proof(),terminal=deferred<FullscreenResult>();let context!:FullscreenContext;
+  const showRewarded=vi.fn(async(_request:RewardRequest,c:FullscreenContext)=>{context=c;c.opened();return terminal.promise;});
+  const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward,showRewarded});
+  const {session,controller,blocks}=await setup(provider);
+  const work=controller.reward('hint',0);await flush();
+  expect(showRewarded).toHaveBeenCalledOnce();expect(controller.cancelPreparingReward()).toBe(true);
+  expect(context.cancelled?.()).toBe(false);expect(reconcileReward).not.toHaveBeenCalled();
+  expect(blocks.has('ad')).toBe(true);
+  const request=showRewarded.mock.calls[0]![0];provider.emit(request,'earned');provider.emit(request,'earned');
+  terminal.resolve('shown');await work;for(let i=0;i<3;i++)await flush();
+  expect(session.state.profile.hintCredits).toBe(1);expect(blocks.has('ad')).toBe(false);
+  expect(Object.values(session.state.ads.requests)[0]!.settlement).toBe('earned');
+  controller.dispose();
+ });
 });

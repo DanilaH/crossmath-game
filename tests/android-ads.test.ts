@@ -38,3 +38,24 @@ it('asks native for the matching presentation lease before accepting pre-show ca
  const cancelUnopened=vi.fn(async()=>({state:'opened'}));state.bridge.cancelUnopened=cancelUnopened;
  expect(await androidAdsProvider()!.cancelUnopened!('presentation')).toBe('opened');expect(cancelUnopened).toHaveBeenCalledWith({presentationId:'presentation'});
 });
+
+it('sticky cancellation while listener registration is pending never dispatches a late rewarded show',async()=>{
+ let finish!:()=>void,cancelled=false;const remove=vi.fn(async()=>{}),show=vi.fn(async()=>({result:'shown'}));
+ const gate=new Promise<void>(resolve=>{finish=resolve;});
+ state.bridge.addListener=vi.fn(async()=>{await gate;return {remove};});
+ state.bridge.showRewarded=show;
+ const pending=androidAdsProvider()!.showRewarded({id:'r',profileId:'p',kind:'hint'},{presentationId:'p',startBefore:Date.now()+3000,opened:()=>{},cancelled:()=>cancelled});
+ cancelled=true;finish();
+ expect(await pending).toBe('cancelled');expect(show).not.toHaveBeenCalled();expect(remove).toHaveBeenCalledOnce();
+});
+
+it('passes original opaque native focus token only for a rewarded presentation',async()=>{
+ const remove=vi.fn(async()=>{});state.bridge.addListener=vi.fn(async()=>({remove}));
+ const reward=vi.fn(async()=>({result:'unavailable'})),interstitial=vi.fn(async()=>({result:'unavailable'}));
+ state.bridge.showRewarded=reward;state.bridge.showInterstitial=interstitial;
+ const provider=androidAdsProvider()!,startBefore=Date.now()+3000,opened=()=>{};
+ await provider.showRewarded({id:'r',profileId:'p',kind:'hint'},{presentationId:'r0',startBefore,opened,rewardFocusToken:'fixture:0'});
+ await provider.showInterstitial({presentationId:'i0',startBefore,opened,rewardFocusToken:'fixture:0'});
+ expect(reward).toHaveBeenCalledWith({id:'r',profileId:'p',kind:'hint',presentationId:'r0',startBefore,rewardFocusToken:'fixture:0'});
+ expect(interstitial).toHaveBeenCalledWith({presentationId:'i0',startBefore});
+});

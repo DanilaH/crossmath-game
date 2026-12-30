@@ -1,9 +1,9 @@
-name: Crossmath focused native integration QA
+name: Crossmath rewarded focus integration QA
 on:
   push:
-    branches: [qa/crossmath-native-integration-focused-20261230]
+    branches: [qa/crossmath-reward-focus-20261230]
 concurrency:
-  group: crossmath-native-integration-focused-20261230
+  group: crossmath-reward-focus-20261230
   cancel-in-progress: false
 permissions:
   contents: read
@@ -28,7 +28,7 @@ env:
   CROSSMATH_TEST_APPMETRICA_KEY: ''
 jobs:
   host-static:
-    if: ${{ github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-native-integration-focused-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
+    if: ${{ github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-reward-focus-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -39,7 +39,7 @@ jobs:
       - name: Require exact authorized QA branch and immutable checkout
         shell: bash
         run: |
-          test "$GITHUB_REF" = "refs/heads/qa/crossmath-native-integration-focused-20261230"
+          test "$GITHUB_REF" = "refs/heads/qa/crossmath-reward-focus-20261230"
           test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
           test "$CI_SOURCE_REVISION" = "$GITHUB_SHA"
       - uses: ./.github/actions/ci-node
@@ -47,12 +47,14 @@ jobs:
           kit-token: ${{ secrets.KIT_READ_TOKEN }}
       - name: Exact authorized MON27 source scope
         run: node tools/monetization27-invariants.mjs
+      - name: Deterministic rewarded deadline, focus and receipt regressions
+        run: npx vitest run tests/ads.test.ts tests/android-ads.test.ts tests/mon01-admission.test.ts tests/reward-preparation-ui.test.ts
       - run: npm run build:rc
       - run: npx playwright install --with-deps chromium
       - name: Exact clock selection and checkpoint browser regression
         run: node tools/clock-selection-checkpoint-browser.mjs
   android-build:
-    if: ${{ github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-native-integration-focused-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
+    if: ${{ github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-reward-focus-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -66,7 +68,7 @@ jobs:
       - name: Require exact authorized QA branch and immutable checkout
         shell: bash
         run: |
-          test "$GITHUB_REF" = "refs/heads/qa/crossmath-native-integration-focused-20261230"
+          test "$GITHUB_REF" = "refs/heads/qa/crossmath-reward-focus-20261230"
           test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
           test "$CI_SOURCE_REVISION" = "$GITHUB_SHA"
       - uses: ./.github/actions/ci-node
@@ -146,6 +148,10 @@ jobs:
               assert b"CrossmathAdsQA" in dex, "Trace log tag absent from exact demo APK"
           trace=ET.parse(build/"test-results/testDebugUnitTest/TEST-com.danilah.crossmath.ads.QaFullscreenTraceTest.xml").getroot()
           assert int(trace.attrib["tests"])>=3
+          focus=ET.parse(build/"test-results/testDebugUnitTest/TEST-com.danilah.crossmath.ads.RewardFocusEpochTest.xml").getroot()
+          assert int(focus.attrib["tests"])>=2
+          assert all(int(focus.attrib.get(k,0))==0 for k in ("failures","errors","skipped"))
+          assert b"rewardFocusGuard" in dex and b"rewardFocusToken" in dex, "Guard protocol absent from exact demo APK"
           assert all(int(trace.attrib.get(k,0))==0 for k in ("failures","errors","skipped"))
           assert verification["source"]==os.environ["CI_SOURCE_REVISION"]
           assert verification["package"]=="com.danilah.crossmath.releasecheck"
@@ -154,7 +160,7 @@ jobs:
               "status":"PASS","source":verification["source"],"apkSha256":verification["apkSha256"],
               "traceEnabledReleaseCheck":True,"traceEnabledDebug":False,"analyticsKeyConfigured":False,
               "officialDemoPlacements":True,"storeCredentialsProvided":False,"ephemeralSigner":True,
-              "traceTagInDex":True,"traceUnitTests":int(trace.attrib["tests"]),"runtime":"NOT RUN"
+              "traceTagInDex":True,"traceUnitTests":int(trace.attrib["tests"]),"focusGuardProtocolInDex":True,"focusUnitTests":int(focus.attrib["tests"]),"runtime":"NOT RUN"
           },indent=2)+"\n")
           PY
       - uses: ./.github/actions/ci-native-baselines
@@ -195,7 +201,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ["upgrade","daily","ux61-win-ad"]
+        scenario: ["daily","ux61-win-ad"]
     env:
       SCENARIO: ${{ matrix.scenario }}
       APK_SOURCE: ${{ github.sha }}
@@ -208,7 +214,7 @@ jobs:
       - name: Require exact authorized QA branch and immutable checkout
         shell: bash
         run: |
-          test "$GITHUB_REF" = "refs/heads/qa/crossmath-native-integration-focused-20261230"
+          test "$GITHUB_REF" = "refs/heads/qa/crossmath-reward-focus-20261230"
           test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
           test "$CI_SOURCE_REVISION" = "$GITHUB_SHA"
       - uses: actions/download-artifact@v4
@@ -231,7 +237,7 @@ jobs:
           include-hidden-files: true
           path: ${{ env.QA_OUTPUT }}/
   focused-acceptance:
-    if: ${{ always() && github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-native-integration-focused-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
+    if: ${{ always() && github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-reward-focus-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
     needs: [host-static, android-build, native-demo]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -45,15 +45,18 @@ export class ResourceSheet {
     this.render();
     this.unstable();
   }
-  close():boolean{
+  close(dispose=false):boolean{
     if(!this.dialog.open)return false;
+    // A close intent during ad preparation cancels the pending request. Keep
+    // this sheet as the input owner until native confirms closure or actual SDK return.
+    if(!dispose&&this.ads?.cancelPreparingReward())return true;
     this.dialog.close();
     this.unstable();this.balanceMotion?.cancel();
     this.block(false);this.returnFocus?.focus({preventScroll:true});
     return true;
   }
   dispose():void{
-    this.close();
+    this.close(true);
     this.observer.disconnect();
     window.removeEventListener('resize',this.unstable);
     document.removeEventListener('visibilitychange',this.unstable);

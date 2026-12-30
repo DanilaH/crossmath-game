@@ -10,6 +10,38 @@ public class AdReceiptJournalTest {
         public byte[] read() throws IOException {if(readFail)throw new IOException();return bytes;}
         public void replace(byte[] next) throws IOException {if(fail)throw new IOException();bytes=next;if(ambiguous)throw new IOException();}
     }
+    @Test public void slowDurableReservePastLeaseCanBeFencedWithoutArming() throws Exception {
+        long[] now={250};Disk disk=new Disk(){@Override public void replace(byte[] bytes)throws IOException{super.replace(bytes);now[0]=3200;}};
+        FullscreenLease lease=new FullscreenLease("reward",3000);AdReceiptJournal journal=new AdReceiptJournal(disk);
+        assertTrue(lease.canPrepare(now[0]));journal.reserve("a","p","continue");
+        assertFalse(lease.canPrepare(now[0]));assertFalse(lease.willOpen(now[0],true));
+        // Same native rule: settle a known never-armed receipt rather than risk an
+        // ambiguous armed receipt after expiration. A cold restart can fence it too.
+        AdReceiptJournal reopened=new AdReceiptJournal(disk);
+        assertFalse(reopened.unresolved().get(0).armed);
+        assertEquals("cancelled",reopened.reconcile("a","p","continue",false).outcome);
+        assertTrue(new AdReceiptJournal(disk).unresolved().isEmpty());
+    }
+    @Test public void cancellationDuringArmIsStillProvablyUnopened() throws Exception {
+        RewardFocusEpoch focus=new RewardFocusEpoch();String intent=focus.token();
+        FullscreenLease lease=new FullscreenLease("reward",3000,true);
+        Disk disk=new Disk(){
+            int writes;
+            @Override public void replace(byte[] bytes)throws IOException{
+                super.replace(bytes);
+                if(++writes==2){focus.invalidate();lease.finish();}
+            }
+        };
+        AdReceiptJournal journal=new AdReceiptJournal(disk);journal.reserve("a","p","continue");
+        assertTrue(lease.canPrepare(100));journal.arm("a");
+        assertFalse(focus.matches(intent));assertFalse(lease.canPrepare(101));assertFalse(lease.willOpen(101,true));
+        assertTrue(journal.unresolved().get(0).armed);
+        // An armed receipt without positive proof is still unknown after a crash;
+        // the alive owner here positively denied SDK admission and may settle it.
+        assertNull(journal.reconcile("a","p","continue",false).outcome);
+        assertEquals("cancelled",journal.settle("a","cancelled").outcome);
+        assertTrue(new AdReceiptJournal(disk).unresolved().isEmpty());
+    }
     @Test public void survivesReservationAndEarnedColdRestarts() throws Exception {
         Disk disk=new Disk();AdReceiptJournal j=new AdReceiptJournal(disk);j.reserve("a","p","hint");
         j=new AdReceiptJournal(disk);assertEquals(1,j.unresolved().size());assertTrue(j.pending().isEmpty());

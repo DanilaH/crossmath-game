@@ -1,0 +1,302 @@
+[
+  {
+    "path": "src/platform/ads.ts",
+    "beforeSha256": "2995eb11e3f1c5a5af0596bf800f394886962ac92862f20370e16359755416c2",
+    "afterSha256": "94ac873bb42ccd0a748ce8e50fae91ce30a72b9b8fc3c589a006c5c8b917fda3",
+    "changes": [
+      {
+        "before": "      if(preparation)preparation.interrupt=undefined;",
+        "after": "      if(preparation)delete preparation.interrupt;"
+      },
+      {
+        "before": "      ...(preparation?{cancelled:()=>preparation.cancelled,rewardFocusToken:preparation.rewardFocusToken}:{}),",
+        "after": "      ...(preparation?{cancelled:()=>preparation.cancelled}:{}),\n      ...(preparation?.rewardFocusToken?{rewardFocusToken:preparation.rewardFocusToken}:{}),"
+      },
+      {
+        "before": "    const preparation=this.provider.reconcileReward&&(this.availability.protocolVersion??0)>=3?\n      {startBefore:Date.now()+3000,cancelled:false,opened:false,\n        ...(this.availability.rewardFocusGuard===true?{rewardFocusToken:this.availability.rewardFocusToken}: {})}:undefined;",
+        "after": "    const rewardFocusToken=this.availability.rewardFocusGuard===true?this.availability.rewardFocusToken:undefined;\n    const preparation=this.provider.reconcileReward&&(this.availability.protocolVersion??0)>=3?\n      {startBefore:Date.now()+3000,cancelled:false,opened:false,...(rewardFocusToken?{rewardFocusToken}:{})}:undefined;"
+      },
+      {
+        "before": "    if(preparation?.rewardFocusToken&&(!status.rewardFocusGuard||status.rewardFocusToken!==preparation.rewardFocusToken))this.cancelPreparingReward();",
+        "after": "    if(preparation&&(preparation.rewardFocusToken||status.rewardFocusGuard===true)&&\n      (!preparation.rewardFocusToken||status.rewardFocusGuard!==true||status.rewardFocusToken!==preparation.rewardFocusToken))this.cancelPreparingReward();"
+      },
+      {
+        "before": "        if(operationDone||this.disposed||opened||!waiting)return;\n        clearTimeout(timer);",
+        "after": "        if(operationDone||this.disposed||opened||!waiting)return;\n        if(preparation)preparation.cancelled=true;\n        clearTimeout(timer);"
+      },
+      {
+        "before": "      ...(preparation?{cancelled:()=>preparation.cancelled}:{}),",
+        "after": "      ...(preparation?{cancelled:()=>preparation.cancelled,rewardFocusToken:preparation.rewardFocusToken}:{}),"
+      },
+      {
+        "before": "      {startBefore:Date.now()+3000,cancelled:false,opened:false}:undefined;",
+        "after": "      {startBefore:Date.now()+3000,cancelled:false,opened:false,\n        ...(this.availability.rewardFocusGuard===true?{rewardFocusToken:this.availability.rewardFocusToken}: {})}:undefined;"
+      },
+      {
+        "before": "    if(!this.availability.rewarded)return 'provider-unavailable';",
+        "after": "    if(!this.availability.rewarded)return 'provider-unavailable';\n    if(this.availability.rewardFocusGuard===true&&(\n      typeof this.availability.rewardFocusToken!=='string'||!this.availability.rewardFocusToken||this.availability.rewardFocusToken.length>96||\n      !this.provider.reconcileReward||(this.availability.protocolVersion??0)<3))return 'provider-unavailable';"
+      },
+      {
+        "before": "      ||previous.banner!==status.banner||kinds(previous)!==kinds(status))this.changed('availability');",
+        "after": "      ||previous.banner!==status.banner||kinds(previous)!==kinds(status)\n      ||previous.rewardFocusGuard!==status.rewardFocusGuard||previous.rewardFocusToken!==status.rewardFocusToken)this.changed('availability');"
+      },
+      {
+        "before": "    this.availability=status;\n    this.recoverAdmissions();",
+        "after": "    this.availability=status;\n    // Native's ephemeral owner/focus generation is captured at the tap, never\n    // refreshed for an old intent. A later availability cannot renew that authority.\n    const preparation=this.rewardPreparation;\n    if(preparation?.rewardFocusToken&&(!status.rewardFocusGuard||status.rewardFocusToken!==preparation.rewardFocusToken))this.cancelPreparingReward();\n    this.recoverAdmissions();"
+      },
+      {
+        "before": "  cancelled?():boolean;\n}\ninterface RewardPreparation { startBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void }",
+        "after": "  cancelled?():boolean;\n  rewardFocusToken?:string;\n}\ninterface RewardPreparation { startBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void; rewardFocusToken?:string }"
+      },
+      {
+        "before": "export interface AdAvailability { rewarded: boolean; interstitial: boolean; banner: boolean; rewardKinds?:RewardKind[]; protocolVersion?:number }",
+        "after": "export interface AdAvailability { rewarded: boolean; interstitial: boolean; banner: boolean; rewardKinds?:RewardKind[]; protocolVersion?:number; rewardFocusGuard?:boolean; rewardFocusToken?:string }"
+      },
+      {
+        "before": "      if(preparation?.cancelled)return 'cancelled' as const;",
+        "after": "      if(preparation?.cancelled){\n        if(request)void this.reconcile(request).catch(()=>this.report('error','rewarded','admission-recovery'));\n        return 'cancelled' as const;\n      }"
+      },
+      {
+        "before": "  dispose():void {\n    if(this.disposed)return;\n    this.disposed=true;",
+        "after": "  dispose():void {\n    if(this.disposed)return;\n    this.cancelPreparingReward();\n    this.disposed=true;"
+      },
+      {
+        "before": "      waiting=false;\n      clearTimeout(timer);\n      this.fullscreen=false;",
+        "after": "      waiting=false;\n      clearTimeout(timer);\n      if(preparation)preparation.interrupt=undefined;\n      this.fullscreen=false;"
+      },
+      {
+        "before": "      timer=setTimeout(recover,startWindow);\n    });\n    const work=Promise.resolve().then(()=>{this.report('provider-call',format);return operation(context);})",
+        "after": "      timer=setTimeout(recover,Math.max(0,startBefore-Date.now()));\n      if(preparation)preparation.interrupt=recover;\n    });\n    const work=Promise.resolve().then(()=>{\n      if(preparation?.cancelled)return 'cancelled' as const;\n      this.report('provider-call',format);return operation(context);\n    })"
+      },
+      {
+        "before": "        if(operationDone||this.disposed||opened||!waiting)return;\n        if(request&&this.provider.reconcileReward",
+        "after": "        if(operationDone||this.disposed||opened||!waiting)return;\n        clearTimeout(timer);\n        if(request&&this.provider.reconcileReward"
+      },
+      {
+        "before": "      startBefore:Date.now()+startWindow,\n      opened:()=>{if(!operationDone&&!this.disposed){opened=true;clearTimeout(timer);if(!this.fullscreen){this.fullscreen=true;this.block(true);}this.report('opened',format,undefined,diagnosticKey);}},",
+        "after": "      startBefore,\n      ...(preparation?{cancelled:()=>preparation.cancelled}:{}),\n      opened:()=>{if(!operationDone&&!this.disposed){opened=true;if(preparation)preparation.opened=true;clearTimeout(timer);if(!this.fullscreen){this.fullscreen=true;this.block(true);}this.report('opened',format,undefined,diagnosticKey);}},"
+      },
+      {
+        "before": "    request?:RewardRequest,\n  ):Promise<FullscreenResult> {\n    const diagnosticKey=this.diagnosticKey;\n    const startWindow=1500;",
+        "after": "    request?:RewardRequest,\n    preparation?:RewardPreparation,\n  ):Promise<FullscreenResult> {\n    const diagnosticKey=this.diagnosticKey;\n    const startBefore=preparation?.startBefore??Date.now()+1500;"
+      },
+      {
+        "before": "  async reward(kind:RewardKind,elapsed:number):Promise<{committed:boolean}> {\n    this.report('intent','rewarded',kind);\n    const reason=this.rewardReason(kind);this.report('eligibility','rewarded',reason);\n    if(reason!=='eligible')return {committed:false};\n    this.admission=true;\n    try{\n      const request=await this.session.beginReward(kind,elapsed);\n      if(!request||this.disposed)return {committed:!!request};\n      this.activeReward=request.id;\n      this.recentRewards.set(kind,request.id);\n      this.report('reserved','rewarded',kind);\n      await this.show(context=>this.provider.showRewarded(request,context),undefined,'rewarded',request);\n      return {committed:true};\n    }finally{this.admission=false;this.activeReward=undefined;this.refresh();}\n  }",
+        "after": "  // Back/visibility may retire intent, but only native authority can close an admitted SDK.\n  cancelPreparingReward():boolean {\n    const preparation=this.rewardPreparation;\n    if(!preparation)return false;\n    if(!preparation.opened&&!preparation.cancelled){\n      preparation.cancelled=true;\n      preparation.interrupt?.();\n    }\n    return true;\n  }\n\n  async reward(kind:RewardKind,elapsed:number):Promise<{committed:boolean}> {\n    this.report('intent','rewarded',kind);\n    const reason=this.rewardReason(kind);this.report('eligibility','rewarded',reason);\n    if(reason!=='eligible')return {committed:false};\n    // Protocol3+ can durably fence a request that never reached native show.\n    // Start once at the user intent, including both web and native durable storage.\n    const preparation=this.provider.reconcileReward&&(this.availability.protocolVersion??0)>=3?\n      {startBefore:Date.now()+3000,cancelled:false,opened:false}:undefined;\n    this.rewardPreparation=preparation;\n    this.admission=true;\n    try{\n      const request=await this.session.beginReward(kind,elapsed);\n      if(!request||this.disposed)return {committed:!!request};\n      this.activeReward=request.id;\n      this.recentRewards.set(kind,request.id);\n      this.report('reserved','rewarded',kind);\n      if(preparation&&(preparation.cancelled||Date.now()>=preparation.startBefore)){\n        // No show was dispatched. Keep native receipt authority, even if the fence\n        // is temporarily unavailable; recoverAdmissions may retry that proof.\n        void this.reconcile(request).catch(()=>this.report('error','rewarded','admission-recovery'));\n        return {committed:true};\n      }\n      await this.show(context=>this.provider.showRewarded(request,context),undefined,'rewarded',request,preparation);\n      return {committed:true};\n    }finally{\n      if(this.rewardPreparation===preparation)this.rewardPreparation=undefined;\n      this.admission=false;this.activeReward=undefined;this.refresh();\n    }\n  }"
+      },
+      {
+        "before": "  private activeReward:string|undefined;",
+        "after": "  private activeReward:string|undefined;\n  private rewardPreparation:RewardPreparation|undefined;"
+      },
+      {
+        "before": "  terminal?(evidence:FullscreenEvidence):void;\n}",
+        "after": "  terminal?(evidence:FullscreenEvidence):void;\n  cancelled?():boolean;\n}\ninterface RewardPreparation { startBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void }"
+      }
+    ]
+  },
+  {
+    "path": "src/platform/androidAds.ts",
+    "beforeSha256": "baafc43d9a80ddf94c383729d420bf214145fa4b4d4750f2241b3310c825dcc4",
+    "afterSha256": "c72ccebe6a30455efc3afc8dfc24a2d0481311e254064d3dd02137607b1030c7",
+    "changes": [
+      {
+        "before": "      const result=await showNative({presentationId,startBefore});",
+        "after": "      const result=await showNative({presentationId,startBefore,...(request&&context.rewardFocusToken?{rewardFocusToken:context.rewardFocusToken}:{})});"
+      },
+      {
+        "before": "interface Presentation { presentationId:string; startBefore:number }",
+        "after": "interface Presentation { presentationId:string; startBefore:number; rewardFocusToken?:string }"
+      },
+      {
+        "before": "      if(retired||Date.now()>=startBefore)return 'unavailable';",
+        "after": "      if(retired||context.cancelled?.())return 'cancelled';\n      if(Date.now()>=startBefore)return 'unavailable';"
+      },
+      {
+        "before": "      if(retired)return 'cancelled';\n      await listen('fullscreenOpened'",
+        "after": "      if(retired||context.cancelled?.())return 'cancelled';\n      await listen('fullscreenOpened'"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/gameUi.ts",
+    "beforeSha256": "4405620f58f4ce3741cb1d1c38eba60b77c3025abea5a6148229c0f74d7a927f",
+    "afterSha256": "df7834842e29bf6a90656e677fff5d8f67d0a5de8bb1037534db23411b448470",
+    "changes": [
+      {
+        "before": "  onBack():boolean{if(this.resultPresentation.skipOpening())",
+        "after": "  onBack():boolean{if(this.ads?.cancelPreparingReward())return true;if(this.resultPresentation.skipOpening())"
+      },
+      {
+        "before": "  private readonly refreshForeground=()=>{\n    if(this.disposed)return;\n    this.syncBanner();",
+        "after": "  private readonly refreshForeground=()=>{\n    if(this.disposed)return;\n    if(document.hidden||this.activityReasons.includes('native-background')||this.activityReasons.includes('window-blur'))this.ads?.cancelPreparingReward();\n    this.syncBanner();"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/resourceSheet.ts",
+    "beforeSha256": "5553da98a9b8cade551c8ea501423977b81011f36285f61781500e9f8232ea38",
+    "afterSha256": "76c230492e8a9a9a03ff1fd0c0a2ac6e350092183f4f0c57735367c7d7c9105a",
+    "changes": [
+      {
+        "before": "  dispose():void{\n    this.close();",
+        "after": "  dispose():void{\n    this.close(true);"
+      },
+      {
+        "before": "  close():boolean{\n    if(!this.dialog.open)return false;\n    this.dialog.close();",
+        "after": "  close(dispose=false):boolean{\n    if(!this.dialog.open)return false;\n    // A close intent during ad preparation cancels the pending request. Keep\n    // this sheet as the input owner until native confirms closure or actual SDK return.\n    if(!dispose&&this.ads?.cancelPreparingReward())return true;\n    this.dialog.close();"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/main/java/com/danilah/crossmath/CrossmathAdsPlugin.java",
+    "beforeSha256": "37ee0572aae1cf0d8dafa28966d9531c929354f21c0fea65bb587185bbe55e29",
+    "afterSha256": "6fcd607f5b73c6d9e761b8438a6597c9e64c59507b8597e6d95bc92145cea476",
+    "changes": [
+      {
+        "before": "        if(foregroundOwner==this)foregroundOwner=null;\n        disposed=true;foreground=false;hideInline();",
+        "after": "        rewardFocus.invalidate();\n        if(foregroundOwner==this)foregroundOwner=null;\n        disposed=true;foreground=false;hideInline();"
+      },
+      {
+        "before": "    @Override protected void handleOnPause(){foreground=false;reconcileBanner();if(current!=null&&!current.lease.opened()){note(current.qa,OWNER_PAUSE);finish(current,\"cancelled\");}}",
+        "after": "    @Override protected void handleOnPause(){\n        rewardFocus.invalidate();foreground=false;reconcileBanner();\n        if(current!=null&&!current.lease.opened()){note(current.qa,OWNER_PAUSE);finish(current,\"cancelled\");}\n        statusChanged();\n    }"
+      },
+      {
+        "before": "    private void finish(Show show,String outcome){",
+        "after": "    private boolean prepareStillAllowed(Show show,String id,QaFullscreenTrace qa){\n        if(show.lease.canPrepare(SystemClock.elapsedRealtime()))return true;\n        persistReceipt(id,show.unopenedReceiptOutcome);\n        main.post(()->{if(current==show){qaExpire(show,SystemClock.elapsedRealtime(),false);finish(show,\"unavailable\");}else qaEmit(qa);});\n        return false;\n    }\n    private void finish(Show show,String outcome){"
+      },
+      {
+        "before": "                    if(!show.lease.canPrepare(SystemClock.elapsedRealtime())){\n                        persistReceipt(id,show.unopenedReceiptOutcome);\n                        main.post(()->{if(current==show){qaExpire(show,SystemClock.elapsedRealtime(),false);finish(show,\"unavailable\");}else qaEmit(qa);});\n                        return;\n                    }\n                    note(qa,ARM_ENTER);journal.arm(id);note(qa,ARM_OK);note(qa,BEGIN_ENQUEUE);main.post(begin);",
+        "after": "                    if(!prepareStillAllowed(show,id,qa))return;\n                    note(qa,ARM_ENTER);journal.arm(id);note(qa,ARM_OK);\n                    // Native cancellation may occur during the arm's durable I/O.\n                    // Once that commit completes, fence the known unopened request\n                    // rather than enqueueing even a stale provider entry.\n                    if(!prepareStillAllowed(show,id,qa))return;\n                    note(qa,BEGIN_ENQUEUE);main.post(begin);"
+      },
+      {
+        "before": "reject(qa,current!=show,ADMIT_STALE)||!qaWillOpen(show,SystemClock.elapsedRealtime(),active())",
+        "after": "reject(qa,current!=show,ADMIT_STALE)||reject(qa,rewarded&&!rewardFocusMatches(focusToken),ADMIT_FOCUS_STALE)||!qaWillOpen(show,SystemClock.elapsedRealtime(),active())"
+      },
+      {
+        "before": "reject(qa,current!=show,BEGIN_STALE)||reject(qa,!active(),BEGIN_INACTIVE)||",
+        "after": "reject(qa,current!=show,BEGIN_STALE)||reject(qa,rewarded&&!rewardFocusMatches(focusToken),BEGIN_FOCUS_STALE)||reject(qa,!active(),BEGIN_INACTIVE)||"
+      },
+      {
+        "before": "new FullscreenLease(presentation,SystemClock.elapsedRealtime()+remaining),call",
+        "after": "new FullscreenLease(presentation,SystemClock.elapsedRealtime()+remaining,rewarded),call"
+      },
+      {
+        "before": "          reject(qa,remaining<=0,GATE_EXPIRED)||reject(qa,remaining>(rewarded?3000:1500),GATE_OVER_LIMIT)||reject(qa,presentation==null||presentation.isEmpty(),GATE_PRESENTATION)||",
+        "after": "          reject(qa,remaining<=0,GATE_EXPIRED)||reject(qa,remaining>FullscreenLease.maxWindow(rewarded),GATE_OVER_LIMIT)||reject(qa,presentation==null||presentation.isEmpty(),GATE_PRESENTATION)||\n          reject(qa,rewarded&&!rewardFocusMatches(focusToken),GATE_FOCUS_STALE)||"
+      },
+      {
+        "before": "        String kind=call.getString(\"kind\"),profile=call.getString(\"profileId\");\n        if(qa!=null){note(qa,\"win-bonus\".equals(kind)?WIN_BONUS:OTHER_REWARD);note(qa,INPUT_LEASE);note(qa,budget(remaining));}",
+        "after": "        String kind=call.getString(\"kind\"),profile=call.getString(\"profileId\");\n        Object focusToken=rewarded?call.getData().opt(\"rewardFocusToken\"):null;\n        if(qa!=null){note(qa,\"win-bonus\".equals(kind)?WIN_BONUS:OTHER_REWARD);note(qa,INPUT_LEASE);note(qa,budget(remaining,rewarded));}"
+      },
+      {
+        "before": "        state.put(\"protocolVersion\",4);state.put(\"rewarded\",rewarded);state.put(\"interstitial\",interstitial);state.put(\"banner\",hasBanner);",
+        "after": "        state.put(\"protocolVersion\",4);state.put(\"rewarded\",rewarded);state.put(\"interstitial\",interstitial);state.put(\"banner\",hasBanner);\n        state.put(\"rewardFocusGuard\",true);\n        if(active()&&foregroundOwner==this)state.put(\"rewardFocusToken\",rewardFocus.token());"
+      },
+      {
+        "before": "    private boolean active(){return !disposed&&foreground&&getActivity()!=null&&!getActivity().isFinishing()&&getActivity().getWindow().getDecorView().hasWindowFocus();}",
+        "after": "    private boolean active(){return !disposed&&foreground&&getActivity()!=null&&!getActivity().isFinishing()&&getActivity().getWindow().getDecorView().hasWindowFocus();}\n    private boolean rewardFocusMatches(Object token){return foregroundOwner==this&&rewardFocus.matches(token);}"
+      },
+      {
+        "before": "        focus=hasFocus->{\n            if(!hasFocus&&current!=null&&!current.lease.opened())finish(current,\"cancelled\");\n            if(hasFocus)refreshProvider();\n            reconcileBanner();\n        };",
+        "after": "        focus=hasFocus->{\n            if(!hasFocus){\n                rewardFocus.invalidate();\n                if(current!=null&&current.requestId!=null&&!current.lease.opened()){note(current.qa,OWNER_FOCUS_LOST);finish(current,\"cancelled\");}\n            }\n            if(hasFocus)refreshProvider();\n            reconcileBanner();statusChanged();\n        };"
+      },
+      {
+        "before": "    private boolean foreground=true,bannerDesired;",
+        "after": "    private boolean foreground=true,bannerDesired;\n    private final RewardFocusEpoch rewardFocus=new RewardFocusEpoch();"
+      },
+      {
+        "before": "            Show show=current;current=null;\n            if(!show.lease.opened()){\n                show.unopenedReceiptOutcome=\"cancelled\";\n                if(show.requestId!=null&&show.reserved)persistReceipt(show.requestId,\"cancelled\");\n            }\n            show.lease.finish();resolve(show.call,\"cancelled\");note(show.qa,OWNER_DESTROY);qaEmit(show.qa);",
+        "after": "            Show show=current;boolean unopened=!show.lease.opened();\n            if(unopened)show.unopenedReceiptOutcome=\"cancelled\";\n            show.lease.finish();current=null;\n            if(unopened&&show.requestId!=null&&show.reserved)persistReceipt(show.requestId,\"cancelled\");\n            resolve(show.call,\"cancelled\");note(show.qa,OWNER_DESTROY);qaEmit(show.qa);"
+      },
+      {
+        "before": "        if(current!=null){Show show=current;current=null;show.lease.finish();resolve(show.call,\"cancelled\");note(show.qa,OWNER_DESTROY);qaEmit(show.qa);}",
+        "after": "        if(current!=null){\n            Show show=current;current=null;\n            if(!show.lease.opened()){\n                show.unopenedReceiptOutcome=\"cancelled\";\n                if(show.requestId!=null&&show.reserved)persistReceipt(show.requestId,\"cancelled\");\n            }\n            show.lease.finish();resolve(show.call,\"cancelled\");note(show.qa,OWNER_DESTROY);qaEmit(show.qa);\n        }"
+      },
+      {
+        "before": "        show.lease.finish();current=null;",
+        "after": "        if(!show.lease.opened())show.unopenedReceiptOutcome=\"cancelled\".equals(outcome)?\"cancelled\":\"failed\";\n        show.lease.finish();current=null;"
+      },
+      {
+        "before": "                try{note(qa,RESERVE_ENTER);journal.reserve(id,profile,kind);show.reserved=true;note(qa,RESERVE_OK);note(qa,ARM_ENTER);journal.arm(id);note(qa,ARM_OK);note(qa,BEGIN_ENQUEUE);main.post(begin);}",
+        "after": "                try{\n                    note(qa,RESERVE_ENTER);journal.reserve(id,profile,kind);show.reserved=true;note(qa,RESERVE_OK);\n                    // A slow reserve may finish after the main-thread lease was cancelled\n                    // or its deadline passed. Never arm a request already known unopened.\n                    if(!show.lease.canPrepare(SystemClock.elapsedRealtime())){\n                        persistReceipt(id,show.unopenedReceiptOutcome);\n                        main.post(()->{if(current==show){qaExpire(show,SystemClock.elapsedRealtime(),false);finish(show,\"unavailable\");}else qaEmit(qa);});\n                        return;\n                    }\n                    note(qa,ARM_ENTER);journal.arm(id);note(qa,ARM_OK);note(qa,BEGIN_ENQUEUE);main.post(begin);\n                }"
+      },
+      {
+        "before": "if(show.reserved)persistReceipt(id,\"failed\");finish(show,\"unavailable\");return;}",
+        "after": "if(show.reserved)persistReceipt(id,show.unopenedReceiptOutcome);finish(show,\"unavailable\");return;}"
+      },
+      {
+        "before": "reject(qa,remaining>1500,GATE_OVER_LIMIT)",
+        "after": "reject(qa,remaining>(rewarded?3000:1500),GATE_OVER_LIMIT)"
+      },
+      {
+        "before": "        focus=hasFocus->{if(hasFocus)refreshProvider();reconcileBanner();};bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);",
+        "after": "        focus=hasFocus->{\n            if(!hasFocus&&current!=null&&!current.lease.opened())finish(current,\"cancelled\");\n            if(hasFocus)refreshProvider();\n            reconcileBanner();\n        };bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);"
+      },
+      {
+        "before": "        volatile boolean reserved;",
+        "after": "        volatile boolean reserved;\n        volatile String unopenedReceiptOutcome=\"failed\";"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/main/java/com/danilah/crossmath/ads/FullscreenLease.java",
+    "beforeSha256": "425aa24a06017b73d6279fcda018cc51cbdccb5d3a13b0159f2041f29c208d94",
+    "afterSha256": "8938c889958a67ca9b559ebd350676dc1cefbe0fb9bf42c9dd54b3581cfa6112",
+    "changes": [
+      {
+        "before": "return QaFullscreenTrace.budget(deadline-observedNow);",
+        "after": "return QaFullscreenTrace.budget(deadline-observedNow,rewarded);"
+      },
+      {
+        "before": "    private final long deadline;\n    private boolean opened, terminal;\n    public FullscreenLease(String id,long deadline){this.id=id;this.deadline=deadline;}",
+        "after": "    private final long deadline;\n    private final boolean rewarded;\n    private boolean opened, terminal;\n    public static long maxWindow(boolean rewarded){return rewarded?3000:1500;}\n    public FullscreenLease(String id,long deadline){this(id,deadline,false);}\n    public FullscreenLease(String id,long deadline,boolean rewarded){this.id=id;this.deadline=deadline;this.rewarded=rewarded;}"
+      },
+      {
+        "before": "    public synchronized boolean expire(long now){",
+        "after": "    /** Worker-side read only: no authority to open or extend the main-thread lease. */\n    public synchronized boolean canPrepare(long now){return !terminal&&!opened&&now<deadline;}\n    public synchronized boolean expire(long now){"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/main/java/com/danilah/crossmath/ads/RewardFocusEpoch.java",
+    "beforeSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "afterSha256": "6eecdd9497b47a489a05268bb9ab37496451d5e64d01cfbc7409ac43e4403d96",
+    "changes": [
+      {
+        "before": "",
+        "after": "package com.danilah.crossmath.ads;\n\nimport java.util.UUID;\n\n/** Ephemeral native owner capability. Never persisted, diagnosed or sent to SDK analytics. */\npublic final class RewardFocusEpoch {\n    private final String owner=UUID.randomUUID().toString();\n    private long generation;\n    public String token(){return owner+\":\"+generation;}\n    /** Main-thread lifecycle invalidation; duplicate invalidations remain safe. */\n    public void invalidate(){generation++;}\n    public boolean matches(Object candidate){return candidate instanceof String&&token().equals(candidate);}\n}\n"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/main/java/com/danilah/crossmath/ads/QaFullscreenTrace.java",
+    "beforeSha256": "af420f263a7e8f38301a8685194ba2fc454852ef15210a0c027c6ca7dcf67ac4",
+    "afterSha256": "bb1032b56fbc5cc3e3b3e348bf96bc03ece268a03c40855f763f43acc56846b3",
+    "changes": [
+      {
+        "before": "    public static Step budget(long remaining){\n        if(remaining<=0)return Step.LEASE_EXPIRED;\n        if(remaining<=250)return Step.LEASE_SHORT;\n        if(remaining<=750)return Step.LEASE_MID;\n        if(remaining<=1500)return Step.LEASE_LONG;\n        return Step.LEASE_OVER_LIMIT;\n    }",
+        "after": "    public static Step budget(long remaining){return budget(remaining,false);}\n    public static Step budget(long remaining,boolean rewarded){\n        if(remaining<=0)return Step.LEASE_EXPIRED;\n        if(remaining<=250)return Step.LEASE_SHORT;\n        if(remaining<=750)return Step.LEASE_MID;\n        if(remaining<=1500)return Step.LEASE_LONG;\n        if(remaining<=FullscreenLease.maxWindow(rewarded))return Step.LEASE_EXTENDED;\n        return Step.LEASE_OVER_LIMIT;\n    }"
+      },
+      {
+        "before": "RECONCILE_UNOPENED, OWNER_PAUSE, OWNER_DESTROY,",
+        "after": "RECONCILE_UNOPENED, OWNER_PAUSE, OWNER_FOCUS_LOST, OWNER_DESTROY,"
+      },
+      {
+        "before": "BEGIN_ACCEPT, ADMIT_WRONG_THREAD, ADMIT_STALE, ADMIT_LEASE,",
+        "after": "BEGIN_ACCEPT, ADMIT_WRONG_THREAD, ADMIT_STALE, ADMIT_FOCUS_STALE, ADMIT_LEASE,"
+      },
+      {
+        "before": "BEGIN_STALE, BEGIN_INACTIVE,",
+        "after": "BEGIN_STALE, BEGIN_FOCUS_STALE, BEGIN_INACTIVE,"
+      },
+      {
+        "before": "GATE_UNSUPPORTED, GATE_ACCEPT,",
+        "after": "GATE_UNSUPPORTED, GATE_FOCUS_STALE, GATE_ACCEPT,"
+      },
+      {
+        "before": "        LEASE_LONG, LEASE_OVER_LIMIT, GATE_BUSY,",
+        "after": "        LEASE_LONG, LEASE_EXTENDED, LEASE_OVER_LIMIT, GATE_BUSY,"
+      }
+    ]
+  }
+]

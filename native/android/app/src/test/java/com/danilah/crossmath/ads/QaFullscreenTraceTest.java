@@ -24,6 +24,12 @@ public class QaFullscreenTraceTest {
         assertEquals(LEASE_MID,QaFullscreenTrace.budget(251));assertEquals(LEASE_MID,QaFullscreenTrace.budget(750));
         assertEquals(LEASE_LONG,QaFullscreenTrace.budget(751));assertEquals(LEASE_LONG,QaFullscreenTrace.budget(1500));
         assertEquals(LEASE_OVER_LIMIT,QaFullscreenTrace.budget(1501));
+        assertEquals(LEASE_LONG,QaFullscreenTrace.budget(1500,true));
+        assertEquals(LEASE_EXTENDED,QaFullscreenTrace.budget(1501,true));
+        assertEquals(LEASE_EXTENDED,QaFullscreenTrace.budget(3000,true));
+        assertEquals(LEASE_OVER_LIMIT,QaFullscreenTrace.budget(3001,true));
+        assertEquals(LEASE_OVER_LIMIT,QaFullscreenTrace.budget(1501,false));
+        assertEquals(LEASE_EXTENDED,new FullscreenLease("reward",3000,true).qaBudget(0));
     }
     @Test public void readingLeaseBudgetDoesNotMutateAuthority(){
         for(long now:new long[]{0,1499,1500,1501}){

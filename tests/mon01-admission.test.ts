@@ -56,7 +56,7 @@ async function setup(native=new NativeContract()){
 describe('MON-01 actual Android JS adapter + durable game session',()=>{
  it.each(['listener-reject','listener-hang'] as const)('%s fences the saved game request before allowing another ad, late registration cannot dispatch',async fault=>{
   const f=await setup();f.native.fault=fault;vi.useFakeTimers();const work=f.controller.reward('hint',0);
-  await vi.advanceTimersByTimeAsync(1700);await work;await flush();
+  await vi.advanceTimersByTimeAsync(3200);await work;await flush();
   const request=Object.values(f.session.state.ads.requests)[0]!;
   expect(request.settlement).toBe('cancelled');expect(f.native.sdkCalls).toBe(0);expect(f.controller.rewardAvailable('hint')).toBe(true);
   f.native.lateListener?.();await flush();expect(f.native.sdkCalls).toBe(0);expect(f.blocks.at(-1)).toBe(false);
@@ -89,4 +89,60 @@ describe('MON-01 actual Android JS adapter + durable game session',()=>{
   f.controller.dispose();
  });
 
+});
+
+class FocusGuardNative extends NativeContract {
+ token='fixture-owner:0';focusGuard=true;publishedToken=true;
+ attemptedTokens:(string|undefined)[]=[];
+ async availability(){return {...await super.availability(),rewardFocusGuard:this.focusGuard,...(this.publishedToken?{rewardFocusToken:this.token}:{})};}
+ async showRewarded(request:RewardRequest&{presentationId:string;rewardFocusToken?:string}){
+  this.attemptedTokens.push(request.rewardFocusToken);
+  if(request.rewardFocusToken!==this.token){
+   if(this.phase.has(request.id))return {result:'cancelled'};
+   this.phase.set(request.id,{request,armed:false,outcome:'failed'});
+   this.emit('rewardSettled',this.receipt(request.id));return {result:'unavailable'};
+  }
+  return super.showRewarded(request);
+ }
+}
+describe('Native reward focus generation (mock bridge; real adapter/session)',()=>{
+ it('does not expose a guarded reward until native has supplied the owner focus token',async()=>{
+  const native=new FocusGuardNative();native.publishedToken=false;
+  const f=await setup(native);expect(f.controller.rewardAvailable('hint')).toBe(false);
+  expect(await f.controller.reward('hint',0)).toEqual({committed:false});expect(native.attemptedTokens).toHaveLength(0);
+  native.publishedToken=true;native.emit('availabilityChanged',await native.availability());await flush();
+  expect(f.controller.rewardAvailable('hint')).toBe(true);f.controller.dispose();
+ });
+ it.each([true,false])('focus loss/regain during web persistence never shows even if availability update is missed (%s notified)',async notified=>{
+  const native=new FocusGuardNative(),f=await setup(native);
+  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
+  const begin=f.session.beginReward.bind(f.session);
+  vi.spyOn(f.session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate;return request;});
+  const work=f.controller.reward('hint',0);await flush();
+  native.token='fixture-owner:1';
+  if(notified)native.emit('availabilityChanged',await native.availability());
+  release();await work;await flush();
+  expect(native.sdkCalls).toBe(0);
+  expect(native.attemptedTokens).toEqual(notified?[]:['fixture-owner:0']);
+  expect(f.session.state.profile.hintCredits).toBe(0);
+  expect(Object.values(f.session.state.ads.requests)[0]!.settlement).toBe(notified?'cancelled':'failed');
+  f.controller.dispose();
+ });
+ it('focus loss/regain while native listener registration waits cannot dispatch the old token to SDK',async()=>{
+  const native=new FocusGuardNative();native.fault='listener-hang';const f=await setup(native);
+  const work=f.controller.reward('hint',0);await flush();expect(native.lateListener).toBeTypeOf('function');
+  native.token='fixture-owner:1'; // Deliberately drop availability callback; native gate remains authoritative.
+  native.lateListener!();await work;await flush();
+  expect(native.attemptedTokens).toEqual(['fixture-owner:0']);expect(native.sdkCalls).toBe(0);
+  expect(f.session.state.profile.hintCredits).toBe(0);
+  expect(Object.values(f.session.state.ads.requests)[0]!.settlement).toBe('failed');f.controller.dispose();
+ });
+ it('a deliberate fresh tap after owner focus returns uses new token and only one mock SDK show',async()=>{
+  const native=new FocusGuardNative(),f=await setup(native);
+  native.token='fixture-owner:1';native.emit('availabilityChanged',await native.availability());await flush();
+  const work=f.controller.reward('hint',0);await flush();
+  expect(native.attemptedTokens).toEqual(['fixture-owner:1']);expect(native.sdkCalls).toBe(1);
+  native.earn();native.close();await work;await flush();
+  expect(f.session.state.profile.hintCredits).toBe(1);f.controller.dispose();
+ });
 });

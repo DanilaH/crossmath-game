@@ -3,7 +3,7 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import type { AdAvailability, AdsProvider, FullscreenContext, FullscreenResult, FullscreenEvidence, RewardReconciliation, AdDiagnostic, InlineBannerBounds } from './ads';
 import type { RewardEvent, RewardRequest } from './adState';
 
-interface Presentation { presentationId:string; startBefore:number }
+interface Presentation { presentationId:string; startBefore:number; rewardFocusToken?:string }
 interface Terminal { result:FullscreenResult; evidence?:FullscreenEvidence }
 export interface NativeAds {
   availability(): Promise<AdAvailability>;
@@ -62,11 +62,12 @@ export function createAndroidAdsProvider(bridge:NativeAds):AdsProvider {
     };
     const run=async():Promise<FullscreenResult>=>{try{
       await listen('fullscreenClosed',event=>{if(!retired&&dispatched&&event?.presentationId===presentationId&&valid(event))finish(event);});
-      if(retired)return 'cancelled';
+      if(retired||context.cancelled?.())return 'cancelled';
       await listen('fullscreenOpened',event=>{if(!retired&&!first&&dispatched&&event?.presentationId===presentationId){admitted=true;context.opened();}});
-      if(retired||Date.now()>=startBefore)return 'unavailable';
+      if(retired||context.cancelled?.())return 'cancelled';
+      if(Date.now()>=startBefore)return 'unavailable';
       dispatched=true;
-      const result=await showNative({presentationId,startBefore});
+      const result=await showNative({presentationId,startBefore,...(request&&context.rewardFocusToken?{rewardFocusToken:context.rewardFocusToken}:{})});
       // A generic failed/malformed RPC is not SDK terminal evidence after admission.
       // Legacy successful shown replies and confirmed exact close events still decode.
       if(!retired&&admitted&&(!valid(result)||result.result!=='shown'&&!result.evidence))return await dismissal;
