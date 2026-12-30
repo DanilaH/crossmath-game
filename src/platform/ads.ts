@@ -6,7 +6,7 @@ import { canRequestReward, canShowInterstitial } from './adState';
 import type { RewardEvent, RewardKind, RewardRequest } from './adState';
 
 export interface AdDiagnostic {format:'rewarded'|'interstitial'|'banner';phase:'load_result'|'shown'|'impression'|'reward_callback';operation:string;outcome:'loaded'|'failed'|'timeout'|'earned'|'none'}
-export interface AdAvailability { rewarded: boolean; interstitial: boolean; banner: boolean; rewardKinds?:RewardKind[]; protocolVersion?:number }
+export interface AdAvailability { rewarded: boolean; interstitial: boolean; banner: boolean; rewardKinds?:RewardKind[]; protocolVersion?:number; rewardFocusGuard?:boolean; rewardFocusToken?:string }
 export interface AdTrace { phase:'intent'|'eligibility'|'reserved'|'provider-call'|'opened'|'terminal'|'receipt'|'committed'|'acknowledged'|'error'; format:'rewarded'|'interstitial'|'banner'; outcome?:string }
 export type FullscreenResult = InterstitialRequestOutcome;
 // Protocol4 evidence is scoped to one exact native presentation, independent of admission.
@@ -18,7 +18,11 @@ export interface FullscreenContext {
   startBefore:number;
   opened():void;
   terminal?(evidence:FullscreenEvidence):void;
+  cancelled?():boolean;
+  rewardFocusToken?:string;
 }
+interface RewardPreparation { intentBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void; rewardFocusToken?:string }
+const REWARDED_INTENT_MS=6000, REWARDED_NATIVE_MS=3000;
 
 export interface InlineBannerBounds {x:number;y:number;width:number;height:number;viewportWidth:number;viewportHeight:number}
 export interface AdsProvider {
@@ -55,6 +59,7 @@ export class AdsController {
   private presentationCount=0;
   private admission=false;
   private activeReward:string|undefined;
+  private rewardPreparation:RewardPreparation|undefined;
   private readonly reconciliations=new Map<string,Promise<RewardReconciliation>>();
   private statusRefresh:Promise<void>|undefined;
   private pendingRefresh:Promise<void>|undefined;
@@ -179,10 +184,16 @@ export class AdsController {
   private acceptAvailability(status:AdAvailability):void {
     const previous=this.availability;
     this.availability=status;
+    // Native's ephemeral owner/focus generation is captured at the tap, never
+    // refreshed for an old intent. A later availability cannot renew that authority.
+    const preparation=this.rewardPreparation;
+    if(preparation&&(preparation.rewardFocusToken||status.rewardFocusGuard===true)&&
+      (!preparation.rewardFocusToken||status.rewardFocusGuard!==true||status.rewardFocusToken!==preparation.rewardFocusToken))this.cancelPreparingReward();
     this.recoverAdmissions();
     const kinds=(value:AdAvailability)=>value.rewardKinds?.slice().sort().join(',');
     if(previous.rewarded!==status.rewarded||previous.interstitial!==status.interstitial
-      ||previous.banner!==status.banner||kinds(previous)!==kinds(status))this.changed('availability');
+      ||previous.banner!==status.banner||kinds(previous)!==kinds(status)
+      ||previous.rewardFocusGuard!==status.rewardFocusGuard||previous.rewardFocusToken!==status.rewardFocusToken)this.changed('availability');
   }
 
   private reconcile(request:RewardRequest):Promise<RewardReconciliation> {
@@ -245,15 +256,36 @@ export class AdsController {
     if(this.disposed)return 'disposed';
     if(this.admission||this.fullscreen||this.fullscreenWork)return 'fullscreen-in-flight';
     if(!this.availability.rewarded)return 'provider-unavailable';
+    if(this.availability.rewardFocusGuard===true&&(
+      typeof this.availability.rewardFocusToken!=='string'||!this.availability.rewardFocusToken||this.availability.rewardFocusToken.length>96||
+      !this.provider.reconcileReward||(this.availability.protocolVersion??0)<3))return 'provider-unavailable';
     if(kind!=='hint'&&kind!=='continue'&&((this.availability.protocolVersion??0)<(kind==='win-bonus'?2:4)||!this.availability.rewardKinds?.includes(kind)))return 'unsupported-placement';
     if(Object.values(this.session.state.ads.requests).some(entry=>entry.settlement===undefined))return 'pending-receipt';
     return canRequestReward(this.session.state,kind)?'eligible':'ineligible-target';
+  }
+
+  // Back/visibility may retire intent, but only native authority can close an admitted SDK.
+  cancelPreparingReward():boolean {
+    const preparation=this.rewardPreparation;
+    if(!preparation)return false;
+    if(!preparation.opened&&!preparation.cancelled){
+      preparation.cancelled=true;
+      preparation.interrupt?.();
+    }
+    return true;
   }
 
   async reward(kind:RewardKind,elapsed:number):Promise<{committed:boolean}> {
     this.report('intent','rewarded',kind);
     const reason=this.rewardReason(kind);this.report('eligibility','rewarded',reason);
     if(reason!=='eligible')return {committed:false};
+    // Protocol3+ can durably fence a request that never reached native show.
+    // One total input authority covers BOTH durable writes; the native phase
+    // gets its own bounded window only after the original web reservation is saved.
+    const rewardFocusToken=this.availability.rewardFocusGuard===true?this.availability.rewardFocusToken:undefined;
+    const preparation=this.provider.reconcileReward&&(this.availability.protocolVersion??0)>=3?
+      {intentBefore:Date.now()+REWARDED_INTENT_MS,cancelled:false,opened:false,...(rewardFocusToken?{rewardFocusToken}:{})}:undefined;
+    this.rewardPreparation=preparation;
     this.admission=true;
     try{
       const request=await this.session.beginReward(kind,elapsed);
@@ -261,9 +293,20 @@ export class AdsController {
       this.activeReward=request.id;
       this.recentRewards.set(kind,request.id);
       this.report('reserved','rewarded',kind);
-      await this.show(context=>this.provider.showRewarded(request,context),undefined,'rewarded',request);
+      if(preparation?.rewardFocusToken&&(this.availability.rewardFocusGuard!==true||
+        this.availability.rewardFocusToken!==preparation.rewardFocusToken))preparation.cancelled=true;
+      if(preparation&&(preparation.cancelled||Date.now()>=preparation.intentBefore)){
+        // No show was dispatched. Keep native receipt authority, even if the fence
+        // is temporarily unavailable; recoverAdmissions may retry that proof.
+        void this.reconcile(request).catch(()=>this.report('error','rewarded','admission-recovery'));
+        return {committed:true};
+      }
+      await this.show(context=>this.provider.showRewarded(request,context),undefined,'rewarded',request,preparation);
       return {committed:true};
-    }finally{this.admission=false;this.activeReward=undefined;this.refresh();}
+    }finally{
+      if(this.rewardPreparation===preparation)this.rewardPreparation=undefined;
+      this.admission=false;this.activeReward=undefined;this.refresh();
+    }
   }
 
   async beforeNext():Promise<void> {
@@ -295,9 +338,13 @@ export class AdsController {
     onResult?:(result:FullscreenResult)=>Promise<void>,
     format:'rewarded'|'interstitial'='rewarded',
     request?:RewardRequest,
+    preparation?:RewardPreparation,
   ):Promise<FullscreenResult> {
     const diagnosticKey=this.diagnosticKey;
-    const startWindow=1500;
+    const now=Date.now();
+    // Never renew the original authority. Listener setup and native durable
+    // reserve/arm share this one absolute deadline; interstitial stays 1500ms.
+    const startBefore=preparation?Math.min(preparation.intentBefore,now+REWARDED_NATIVE_MS):now+1500;
     let timer:ReturnType<typeof setTimeout>|undefined;
     let waiting=true;
     let opened=false;
@@ -306,8 +353,10 @@ export class AdsController {
     const cancelUnopened=(this.availability.protocolVersion??0)>=2?this.provider.cancelUnopened?.bind(this.provider):undefined;
     const context:FullscreenContext={
       presentationId:`crossmath-ad-${Date.now()}-${++this.presentationCount}`,
-      startBefore:Date.now()+startWindow,
-      opened:()=>{if(!operationDone&&!this.disposed){opened=true;clearTimeout(timer);if(!this.fullscreen){this.fullscreen=true;this.block(true);}this.report('opened',format,undefined,diagnosticKey);}},
+      startBefore,
+      ...(preparation?{cancelled:()=>preparation.cancelled}:{}),
+      ...(preparation?.rewardFocusToken?{rewardFocusToken:preparation.rewardFocusToken}:{}),
+      opened:()=>{if(!operationDone&&!this.disposed){opened=true;if(preparation)preparation.opened=true;clearTimeout(timer);if(!this.fullscreen){this.fullscreen=true;this.block(true);}this.report('opened',format,undefined,diagnosticKey);}},
       terminal:evidence=>{if(!operationDone&&!this.disposed)terminalEvidence=evidence;},
     };
     this.fullscreen=true;
@@ -315,6 +364,8 @@ export class AdsController {
     const deadline=new Promise<FullscreenResult>(resolve=>{
       const recover=()=>{
         if(operationDone||this.disposed||opened||!waiting)return;
+        if(preparation)preparation.cancelled=true;
+        clearTimeout(timer);
         if(request&&this.provider.reconcileReward&&(this.availability.protocolVersion??0)>=3){
           void this.reconcile(request).then(result=>{
             if(result.state==='opened')context.opened();
@@ -337,9 +388,16 @@ export class AdsController {
           }).catch(()=>this.report('error',format,'native-presentation-unknown',diagnosticKey));
         }else resolve('unavailable');
       };
-      timer=setTimeout(recover,startWindow);
+      timer=setTimeout(recover,Math.max(0,startBefore-Date.now()));
+      if(preparation)preparation.interrupt=recover;
     });
-    const work=Promise.resolve().then(()=>{this.report('provider-call',format);return operation(context);}).catch(()=>'failed' as const).then(async result=>{
+    const work=Promise.resolve().then(()=>{
+      if(preparation?.cancelled){
+        if(request)void this.reconcile(request).catch(()=>this.report('error','rewarded','admission-recovery'));
+        return 'cancelled' as const;
+      }
+      this.report('provider-call',format);return operation(context);
+    }).catch(()=>'failed' as const).then(async result=>{
       this.report('terminal',format,terminalEvidence??result,diagnosticKey);
       // Admission keeps input held; only explicit SDK failure before any shown evidence
       // overrides its protective cooldown. Legacy/generic failures stay conservative.
@@ -359,6 +417,7 @@ export class AdsController {
     finally{
       waiting=false;
       clearTimeout(timer);
+      if(preparation)delete preparation.interrupt;
       this.fullscreen=false;
       if(!this.disposed){this.block(false);this.changed();}
     }
@@ -401,6 +460,7 @@ export class AdsController {
 
   dispose():void {
     if(this.disposed)return;
+    this.cancelPreparingReward();
     this.disposed=true;
     this.bannerDesired=false;
     this.finalBannerHidePending=true;

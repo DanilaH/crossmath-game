@@ -1,0 +1,332 @@
+[
+  {
+    "path": "native/android/app/src/main/java/com/danilah/crossmath/CrossmathAdsPlugin.java",
+    "beforeSha256": "b317cce827c5d0453b4493ba11f13f87e49fe8679f3e6b3ab5c0f0c7cded3df0",
+    "afterSha256": "3c1b3347ce4219a8beb3e2ac3c5e7b33f091d53ce026db179804261e980e5d46",
+    "changes": [
+      {
+        "before": "        if(foregroundOwner==this)foregroundOwner=null;\n        disposed=true;foreground=false;hideInline();\n        if(current!=null){Show show=current;current=null;show.lease.finish();resolve(show.call,\"cancelled\");}",
+        "after": "        rewardFocus.invalidate();\n        if(foregroundOwner==this)foregroundOwner=null;\n        disposed=true;foreground=false;hideInline();\n        if(current!=null){\n            Show show=current;boolean unopened=!show.lease.opened();\n            if(unopened)show.unopenedReceiptOutcome=\"cancelled\";\n            show.lease.finish();current=null;\n            if(unopened&&show.requestId!=null&&show.reserved)persistReceipt(show.requestId,\"cancelled\");\n            resolve(show.call,\"cancelled\");\n        }"
+      },
+      {
+        "before": "    @Override protected void handleOnPause(){foreground=false;reconcileBanner();if(current!=null&&!current.lease.opened())finish(current,\"cancelled\");}",
+        "after": "    @Override protected void handleOnPause(){\n        rewardFocus.invalidate();foreground=false;reconcileBanner();\n        if(current!=null&&!current.lease.opened())finish(current,\"cancelled\");\n        statusChanged();\n    }"
+      },
+      {
+        "before": "        if(current!=show)return;\n        show.lease.finish();current=null;",
+        "after": "        if(current!=show)return;\n        if(!show.lease.opened())show.unopenedReceiptOutcome=\"cancelled\".equals(outcome)?\"cancelled\":\"failed\";\n        show.lease.finish();current=null;"
+      },
+      {
+        "before": "    private void finish(Show show,String outcome){",
+        "after": "    private boolean prepareStillAllowed(Show show,String id){\n        if(show.lease.canPrepare(SystemClock.elapsedRealtime()))return true;\n        persistReceipt(id,show.unopenedReceiptOutcome);\n        main.post(()->{if(current==show){show.lease.expire(SystemClock.elapsedRealtime());finish(show,\"unavailable\");}});\n        return false;\n    }\n    private void finish(Show show,String outcome){"
+      },
+      {
+        "before": "                try{journal.reserve(id,profile,kind);show.reserved=true;journal.arm(id);main.post(begin);}",
+        "after": "                try{\n                    journal.reserve(id,profile,kind);show.reserved=true;\n                    // A slow reserve may finish after the main-thread lease was cancelled\n                    // or its deadline passed. Never arm a request already known unopened.\n                    if(!prepareStillAllowed(show,id))return;\n                    journal.arm(id);\n                    // Native cancellation may occur during the arm's durable I/O.\n                    // Once that commit completes, fence the known unopened request\n                    // rather than enqueueing even a stale provider entry.\n                    if(!prepareStillAllowed(show,id))return;\n                    main.post(begin);\n                }"
+      },
+      {
+        "before": "                    if(Looper.myLooper()!=Looper.getMainLooper()||current!=show||!show.lease.willOpen(SystemClock.elapsedRealtime(),active()))return false;",
+        "after": "                    if(Looper.myLooper()!=Looper.getMainLooper()||current!=show||(rewarded&&!rewardFocusMatches(focusToken))||!show.lease.willOpen(SystemClock.elapsedRealtime(),active()))return false;"
+      },
+      {
+        "before": "            if(disposed||current!=show||!active()||show.lease.terminal()||show.lease.expire(SystemClock.elapsedRealtime())){if(show.reserved)persistReceipt(id,\"failed\");finish(show,\"unavailable\");return;}",
+        "after": "            if(disposed||current!=show||(rewarded&&!rewardFocusMatches(focusToken))||!active()||show.lease.terminal()||show.lease.expire(SystemClock.elapsedRealtime())){if(show.reserved)persistReceipt(id,show.unopenedReceiptOutcome);finish(show,\"unavailable\");return;}"
+      },
+      {
+        "before": "        String kind=call.getString(\"kind\"),profile=call.getString(\"profileId\");\n        if(current!=null||!active()||(rewarded&&journal==null)||!provider.configured()||remaining<=0||remaining>1500||presentation==null||presentation.isEmpty()||\n          (rewarded? !provider.rewardedReady()||!provider.supportsReward(kind):!provider.interstitialReady())){",
+        "after": "        String kind=call.getString(\"kind\"),profile=call.getString(\"profileId\");\n        Object focusToken=rewarded?call.getData().opt(\"rewardFocusToken\"):null;\n        if(current!=null||!active()||(rewarded&&journal==null)||!provider.configured()||remaining<=0||remaining>FullscreenLease.maxWindow(rewarded)||presentation==null||presentation.isEmpty()||\n          (rewarded&&!rewardFocusMatches(focusToken))||\n          (rewarded? !provider.rewardedReady()||!provider.supportsReward(kind):!provider.interstitialReady())){"
+      },
+      {
+        "before": "        state.put(\"protocolVersion\",4);state.put(\"rewarded\",rewarded);state.put(\"interstitial\",interstitial);state.put(\"banner\",hasBanner);",
+        "after": "        state.put(\"protocolVersion\",4);state.put(\"rewarded\",rewarded);state.put(\"interstitial\",interstitial);state.put(\"banner\",hasBanner);\n        state.put(\"rewardFocusGuard\",true);\n        if(active()&&foregroundOwner==this)state.put(\"rewardFocusToken\",rewardFocus.token());"
+      },
+      {
+        "before": "    private boolean active(){return !disposed&&foreground&&getActivity()!=null&&!getActivity().isFinishing()&&getActivity().getWindow().getDecorView().hasWindowFocus();}",
+        "after": "    private boolean active(){return !disposed&&foreground&&getActivity()!=null&&!getActivity().isFinishing()&&getActivity().getWindow().getDecorView().hasWindowFocus();}\n    private boolean rewardFocusMatches(Object token){return foregroundOwner==this&&rewardFocus.matches(token);}"
+      },
+      {
+        "before": "        focus=hasFocus->{if(hasFocus)refreshProvider();reconcileBanner();};bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);",
+        "after": "        focus=hasFocus->{\n            if(!hasFocus){\n                rewardFocus.invalidate();\n                if(current!=null&&current.requestId!=null&&!current.lease.opened())finish(current,\"cancelled\");\n            }\n            if(hasFocus)refreshProvider();\n            reconcileBanner();statusChanged();\n        };bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);"
+      },
+      {
+        "before": "        volatile boolean reserved;",
+        "after": "        volatile boolean reserved;\n        volatile String unopenedReceiptOutcome=\"failed\";"
+      },
+      {
+        "before": "    private boolean foreground=true,bannerDesired;",
+        "after": "    private boolean foreground=true,bannerDesired;\n    private final RewardFocusEpoch rewardFocus=new RewardFocusEpoch();"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/main/java/com/danilah/crossmath/ads/FullscreenLease.java",
+    "beforeSha256": "ecd139f18862261507ce76260c1b2646ee0ee067880fee4a330c8227b11e585f",
+    "afterSha256": "6c29b5c03668d50109a3e4721313f9cc462a60e5ad8d49e9eebb447c78ec6a50",
+    "changes": [
+      {
+        "before": "    public synchronized boolean expire(long now){",
+        "after": "    /** Worker-side read only: no authority to open or extend the main-thread lease. */\n    public synchronized boolean canPrepare(long now){return !terminal&&!opened&&now<deadline;}\n    public synchronized boolean expire(long now){"
+      },
+      {
+        "before": "    private boolean opened, terminal;",
+        "after": "    private boolean opened, terminal;\n    public static long maxWindow(boolean rewarded){return rewarded?3000:1500;}"
+      }
+    ]
+  },
+  {
+    "path": "src/platform/ads.ts",
+    "beforeSha256": "2995eb11e3f1c5a5af0596bf800f394886962ac92862f20370e16359755416c2",
+    "afterSha256": "4f7b93ceb1268b039f3a1e0efc6672ec874c17614828779a396fa5dadf47df72",
+    "changes": [
+      {
+        "before": "    const startBefore=preparation?.startBefore??Date.now()+1500;",
+        "after": "    const now=Date.now();\n    // Never renew the original authority. Listener setup and native durable\n    // reserve/arm share this one absolute deadline; interstitial stays 1500ms.\n    const startBefore=preparation?Math.min(preparation.intentBefore,now+REWARDED_NATIVE_MS):now+1500;"
+      },
+      {
+        "before": "      if(preparation&&(preparation.cancelled||Date.now()>=preparation.startBefore)){",
+        "after": "      if(preparation?.rewardFocusToken&&(this.availability.rewardFocusGuard!==true||\n        this.availability.rewardFocusToken!==preparation.rewardFocusToken))preparation.cancelled=true;\n      if(preparation&&(preparation.cancelled||Date.now()>=preparation.intentBefore)){"
+      },
+      {
+        "before": "{startBefore:Date.now()+3000,cancelled:false,opened:false,...(rewardFocusToken?{rewardFocusToken}:{})}:undefined;",
+        "after": "{intentBefore:Date.now()+REWARDED_INTENT_MS,cancelled:false,opened:false,...(rewardFocusToken?{rewardFocusToken}:{})}:undefined;"
+      },
+      {
+        "before": "    // Start once at the user intent, including both web and native durable storage.",
+        "after": "    // One total input authority covers BOTH durable writes; the native phase\n    // gets its own bounded window only after the original web reservation is saved."
+      },
+      {
+        "before": "interface RewardPreparation { startBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void; rewardFocusToken?:string }",
+        "after": "interface RewardPreparation { intentBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void; rewardFocusToken?:string }\nconst REWARDED_INTENT_MS=6000, REWARDED_NATIVE_MS=3000;"
+      },
+      {
+        "before": "      if(preparation)preparation.interrupt=undefined;",
+        "after": "      if(preparation)delete preparation.interrupt;"
+      },
+      {
+        "before": "      ...(preparation?{cancelled:()=>preparation.cancelled,rewardFocusToken:preparation.rewardFocusToken}:{}),",
+        "after": "      ...(preparation?{cancelled:()=>preparation.cancelled}:{}),\n      ...(preparation?.rewardFocusToken?{rewardFocusToken:preparation.rewardFocusToken}:{}),"
+      },
+      {
+        "before": "    const preparation=this.provider.reconcileReward&&(this.availability.protocolVersion??0)>=3?\n      {startBefore:Date.now()+3000,cancelled:false,opened:false,\n        ...(this.availability.rewardFocusGuard===true?{rewardFocusToken:this.availability.rewardFocusToken}: {})}:undefined;",
+        "after": "    const rewardFocusToken=this.availability.rewardFocusGuard===true?this.availability.rewardFocusToken:undefined;\n    const preparation=this.provider.reconcileReward&&(this.availability.protocolVersion??0)>=3?\n      {startBefore:Date.now()+3000,cancelled:false,opened:false,...(rewardFocusToken?{rewardFocusToken}:{})}:undefined;"
+      },
+      {
+        "before": "    if(preparation?.rewardFocusToken&&(!status.rewardFocusGuard||status.rewardFocusToken!==preparation.rewardFocusToken))this.cancelPreparingReward();",
+        "after": "    if(preparation&&(preparation.rewardFocusToken||status.rewardFocusGuard===true)&&\n      (!preparation.rewardFocusToken||status.rewardFocusGuard!==true||status.rewardFocusToken!==preparation.rewardFocusToken))this.cancelPreparingReward();"
+      },
+      {
+        "before": "        if(operationDone||this.disposed||opened||!waiting)return;\n        clearTimeout(timer);",
+        "after": "        if(operationDone||this.disposed||opened||!waiting)return;\n        if(preparation)preparation.cancelled=true;\n        clearTimeout(timer);"
+      },
+      {
+        "before": "      ...(preparation?{cancelled:()=>preparation.cancelled}:{}),",
+        "after": "      ...(preparation?{cancelled:()=>preparation.cancelled,rewardFocusToken:preparation.rewardFocusToken}:{}),"
+      },
+      {
+        "before": "      {startBefore:Date.now()+3000,cancelled:false,opened:false}:undefined;",
+        "after": "      {startBefore:Date.now()+3000,cancelled:false,opened:false,\n        ...(this.availability.rewardFocusGuard===true?{rewardFocusToken:this.availability.rewardFocusToken}: {})}:undefined;"
+      },
+      {
+        "before": "    if(!this.availability.rewarded)return 'provider-unavailable';",
+        "after": "    if(!this.availability.rewarded)return 'provider-unavailable';\n    if(this.availability.rewardFocusGuard===true&&(\n      typeof this.availability.rewardFocusToken!=='string'||!this.availability.rewardFocusToken||this.availability.rewardFocusToken.length>96||\n      !this.provider.reconcileReward||(this.availability.protocolVersion??0)<3))return 'provider-unavailable';"
+      },
+      {
+        "before": "      ||previous.banner!==status.banner||kinds(previous)!==kinds(status))this.changed('availability');",
+        "after": "      ||previous.banner!==status.banner||kinds(previous)!==kinds(status)\n      ||previous.rewardFocusGuard!==status.rewardFocusGuard||previous.rewardFocusToken!==status.rewardFocusToken)this.changed('availability');"
+      },
+      {
+        "before": "    this.availability=status;\n    this.recoverAdmissions();",
+        "after": "    this.availability=status;\n    // Native's ephemeral owner/focus generation is captured at the tap, never\n    // refreshed for an old intent. A later availability cannot renew that authority.\n    const preparation=this.rewardPreparation;\n    if(preparation?.rewardFocusToken&&(!status.rewardFocusGuard||status.rewardFocusToken!==preparation.rewardFocusToken))this.cancelPreparingReward();\n    this.recoverAdmissions();"
+      },
+      {
+        "before": "  cancelled?():boolean;\n}\ninterface RewardPreparation { startBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void }",
+        "after": "  cancelled?():boolean;\n  rewardFocusToken?:string;\n}\ninterface RewardPreparation { startBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void; rewardFocusToken?:string }"
+      },
+      {
+        "before": "export interface AdAvailability { rewarded: boolean; interstitial: boolean; banner: boolean; rewardKinds?:RewardKind[]; protocolVersion?:number }",
+        "after": "export interface AdAvailability { rewarded: boolean; interstitial: boolean; banner: boolean; rewardKinds?:RewardKind[]; protocolVersion?:number; rewardFocusGuard?:boolean; rewardFocusToken?:string }"
+      },
+      {
+        "before": "      if(preparation?.cancelled)return 'cancelled' as const;",
+        "after": "      if(preparation?.cancelled){\n        if(request)void this.reconcile(request).catch(()=>this.report('error','rewarded','admission-recovery'));\n        return 'cancelled' as const;\n      }"
+      },
+      {
+        "before": "  dispose():void {\n    if(this.disposed)return;\n    this.disposed=true;",
+        "after": "  dispose():void {\n    if(this.disposed)return;\n    this.cancelPreparingReward();\n    this.disposed=true;"
+      },
+      {
+        "before": "      waiting=false;\n      clearTimeout(timer);\n      this.fullscreen=false;",
+        "after": "      waiting=false;\n      clearTimeout(timer);\n      if(preparation)preparation.interrupt=undefined;\n      this.fullscreen=false;"
+      },
+      {
+        "before": "      timer=setTimeout(recover,startWindow);\n    });\n    const work=Promise.resolve().then(()=>{this.report('provider-call',format);return operation(context);})",
+        "after": "      timer=setTimeout(recover,Math.max(0,startBefore-Date.now()));\n      if(preparation)preparation.interrupt=recover;\n    });\n    const work=Promise.resolve().then(()=>{\n      if(preparation?.cancelled)return 'cancelled' as const;\n      this.report('provider-call',format);return operation(context);\n    })"
+      },
+      {
+        "before": "        if(operationDone||this.disposed||opened||!waiting)return;\n        if(request&&this.provider.reconcileReward",
+        "after": "        if(operationDone||this.disposed||opened||!waiting)return;\n        clearTimeout(timer);\n        if(request&&this.provider.reconcileReward"
+      },
+      {
+        "before": "      startBefore:Date.now()+startWindow,\n      opened:()=>{if(!operationDone&&!this.disposed){opened=true;clearTimeout(timer);if(!this.fullscreen){this.fullscreen=true;this.block(true);}this.report('opened',format,undefined,diagnosticKey);}},",
+        "after": "      startBefore,\n      ...(preparation?{cancelled:()=>preparation.cancelled}:{}),\n      opened:()=>{if(!operationDone&&!this.disposed){opened=true;if(preparation)preparation.opened=true;clearTimeout(timer);if(!this.fullscreen){this.fullscreen=true;this.block(true);}this.report('opened',format,undefined,diagnosticKey);}},"
+      },
+      {
+        "before": "    request?:RewardRequest,\n  ):Promise<FullscreenResult> {\n    const diagnosticKey=this.diagnosticKey;\n    const startWindow=1500;",
+        "after": "    request?:RewardRequest,\n    preparation?:RewardPreparation,\n  ):Promise<FullscreenResult> {\n    const diagnosticKey=this.diagnosticKey;\n    const startBefore=preparation?.startBefore??Date.now()+1500;"
+      },
+      {
+        "before": "  async reward(kind:RewardKind,elapsed:number):Promise<{committed:boolean}> {\n    this.report('intent','rewarded',kind);\n    const reason=this.rewardReason(kind);this.report('eligibility','rewarded',reason);\n    if(reason!=='eligible')return {committed:false};\n    this.admission=true;\n    try{\n      const request=await this.session.beginReward(kind,elapsed);\n      if(!request||this.disposed)return {committed:!!request};\n      this.activeReward=request.id;\n      this.recentRewards.set(kind,request.id);\n      this.report('reserved','rewarded',kind);\n      await this.show(context=>this.provider.showRewarded(request,context),undefined,'rewarded',request);\n      return {committed:true};\n    }finally{this.admission=false;this.activeReward=undefined;this.refresh();}\n  }",
+        "after": "  // Back/visibility may retire intent, but only native authority can close an admitted SDK.\n  cancelPreparingReward():boolean {\n    const preparation=this.rewardPreparation;\n    if(!preparation)return false;\n    if(!preparation.opened&&!preparation.cancelled){\n      preparation.cancelled=true;\n      preparation.interrupt?.();\n    }\n    return true;\n  }\n\n  async reward(kind:RewardKind,elapsed:number):Promise<{committed:boolean}> {\n    this.report('intent','rewarded',kind);\n    const reason=this.rewardReason(kind);this.report('eligibility','rewarded',reason);\n    if(reason!=='eligible')return {committed:false};\n    // Protocol3+ can durably fence a request that never reached native show.\n    // Start once at the user intent, including both web and native durable storage.\n    const preparation=this.provider.reconcileReward&&(this.availability.protocolVersion??0)>=3?\n      {startBefore:Date.now()+3000,cancelled:false,opened:false}:undefined;\n    this.rewardPreparation=preparation;\n    this.admission=true;\n    try{\n      const request=await this.session.beginReward(kind,elapsed);\n      if(!request||this.disposed)return {committed:!!request};\n      this.activeReward=request.id;\n      this.recentRewards.set(kind,request.id);\n      this.report('reserved','rewarded',kind);\n      if(preparation&&(preparation.cancelled||Date.now()>=preparation.startBefore)){\n        // No show was dispatched. Keep native receipt authority, even if the fence\n        // is temporarily unavailable; recoverAdmissions may retry that proof.\n        void this.reconcile(request).catch(()=>this.report('error','rewarded','admission-recovery'));\n        return {committed:true};\n      }\n      await this.show(context=>this.provider.showRewarded(request,context),undefined,'rewarded',request,preparation);\n      return {committed:true};\n    }finally{\n      if(this.rewardPreparation===preparation)this.rewardPreparation=undefined;\n      this.admission=false;this.activeReward=undefined;this.refresh();\n    }\n  }"
+      },
+      {
+        "before": "  private activeReward:string|undefined;",
+        "after": "  private activeReward:string|undefined;\n  private rewardPreparation:RewardPreparation|undefined;"
+      },
+      {
+        "before": "  terminal?(evidence:FullscreenEvidence):void;\n}",
+        "after": "  terminal?(evidence:FullscreenEvidence):void;\n  cancelled?():boolean;\n}\ninterface RewardPreparation { startBefore:number; cancelled:boolean; opened:boolean; interrupt?:()=>void }"
+      }
+    ]
+  },
+  {
+    "path": "src/platform/androidAds.ts",
+    "beforeSha256": "baafc43d9a80ddf94c383729d420bf214145fa4b4d4750f2241b3310c825dcc4",
+    "afterSha256": "c72ccebe6a30455efc3afc8dfc24a2d0481311e254064d3dd02137607b1030c7",
+    "changes": [
+      {
+        "before": "      const result=await showNative({presentationId,startBefore});",
+        "after": "      const result=await showNative({presentationId,startBefore,...(request&&context.rewardFocusToken?{rewardFocusToken:context.rewardFocusToken}:{})});"
+      },
+      {
+        "before": "interface Presentation { presentationId:string; startBefore:number }",
+        "after": "interface Presentation { presentationId:string; startBefore:number; rewardFocusToken?:string }"
+      },
+      {
+        "before": "      if(retired||Date.now()>=startBefore)return 'unavailable';",
+        "after": "      if(retired||context.cancelled?.())return 'cancelled';\n      if(Date.now()>=startBefore)return 'unavailable';"
+      },
+      {
+        "before": "      if(retired)return 'cancelled';\n      await listen('fullscreenOpened'",
+        "after": "      if(retired||context.cancelled?.())return 'cancelled';\n      await listen('fullscreenOpened'"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/gameUi.ts",
+    "beforeSha256": "4405620f58f4ce3741cb1d1c38eba60b77c3025abea5a6148229c0f74d7a927f",
+    "afterSha256": "df7834842e29bf6a90656e677fff5d8f67d0a5de8bb1037534db23411b448470",
+    "changes": [
+      {
+        "before": "  onBack():boolean{if(this.resultPresentation.skipOpening())",
+        "after": "  onBack():boolean{if(this.ads?.cancelPreparingReward())return true;if(this.resultPresentation.skipOpening())"
+      },
+      {
+        "before": "  private readonly refreshForeground=()=>{\n    if(this.disposed)return;\n    this.syncBanner();",
+        "after": "  private readonly refreshForeground=()=>{\n    if(this.disposed)return;\n    if(document.hidden||this.activityReasons.includes('native-background')||this.activityReasons.includes('window-blur'))this.ads?.cancelPreparingReward();\n    this.syncBanner();"
+      }
+    ]
+  },
+  {
+    "path": "src/ui/resourceSheet.ts",
+    "beforeSha256": "5553da98a9b8cade551c8ea501423977b81011f36285f61781500e9f8232ea38",
+    "afterSha256": "76c230492e8a9a9a03ff1fd0c0a2ac6e350092183f4f0c57735367c7d7c9105a",
+    "changes": [
+      {
+        "before": "  dispose():void{\n    this.close();",
+        "after": "  dispose():void{\n    this.close(true);"
+      },
+      {
+        "before": "  close():boolean{\n    if(!this.dialog.open)return false;\n    this.dialog.close();",
+        "after": "  close(dispose=false):boolean{\n    if(!this.dialog.open)return false;\n    // A close intent during ad preparation cancels the pending request. Keep\n    // this sheet as the input owner until native confirms closure or actual SDK return.\n    if(!dispose&&this.ads?.cancelPreparingReward())return true;\n    this.dialog.close();"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/main/java/com/danilah/crossmath/ads/RewardFocusEpoch.java",
+    "beforeSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "afterSha256": "6eecdd9497b47a489a05268bb9ab37496451d5e64d01cfbc7409ac43e4403d96",
+    "changes": [
+      {
+        "before": "",
+        "after": "package com.danilah.crossmath.ads;\n\nimport java.util.UUID;\n\n/** Ephemeral native owner capability. Never persisted, diagnosed or sent to SDK analytics. */\npublic final class RewardFocusEpoch {\n    private final String owner=UUID.randomUUID().toString();\n    private long generation;\n    public String token(){return owner+\":\"+generation;}\n    /** Main-thread lifecycle invalidation; duplicate invalidations remain safe. */\n    public void invalidate(){generation++;}\n    public boolean matches(Object candidate){return candidate instanceof String&&token().equals(candidate);}\n}\n"
+      }
+    ]
+  },
+  {
+    "path": "tests/ads.test.ts",
+    "beforeSha256": "cb53b9f4434760a0f2c5684dc1329e2f8a76af5f698609ec0dfa054ebc82029c",
+    "afterSha256": "2856507e78ca454c27cd8a360b721dcb722ff25e6c391b8e89a97fc0d80c82ac",
+    "changes": [
+      {
+        "before": "  provider.onRewarded=()=>old.promise;\n  vi.useFakeTimers();const first=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(1600);await first;\n  expect(blocks.size).toBe(0);expect(provider.reconcileReward.mock.calls.length).toBeGreaterThanOrEqual(1);\n  await vi.advanceTimersByTimeAsync(10);expect(controller.rewardAvailable('hint')).toBe(true);\n  provider.onRewarded=()=>next.promise;const second=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(10);\n  expect(blocks.has('ad')).toBe(true);old.resolve('failed');await vi.advanceTimersByTimeAsync(10);\n  expect(blocks.has('ad')).toBe(true);expect(controller.rewardAvailable('hint')).toBe(false);\n  next.resolve('cancelled');await second;vi.useRealTimers();controller.dispose();\n  expect(Object.values(session.state.ads.requests)).toHaveLength(2);\n });\n it('retries a rejected fence proof after transient IO/bridge failure and restores eligibility without a new show',async()=>{\n  const proof=vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:{id:request.id,profileId:request.profileId,outcome:'cancelled' as const}}));\n  proof.mockRejectedValueOnce(Error('Fence commit/reply unavailable'));\n  const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward:proof});\n  const {session,controller,blocks}=await setup(provider);provider.onRewarded=()=>new Promise<FullscreenResult>(()=>{});\n  vi.useFakeTimers();const work=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(1600);\n  expect(blocks.has('ad')).toBe(true);expect(Object.values(session.state.ads.requests)[0]!.settlement).toBeUndefined();\n  await vi.advanceTimersByTimeAsync(600);await work;await vi.advanceTimersByTimeAsync(10);\n  expect(blocks.size).toBe(0);expect(provider.requests).toHaveLength(1);expect(proof.mock.calls.length).toBeGreaterThanOrEqual(2);\n  expect(Object.values(session.state.ads.requests)[0]!.settlement).toBe('cancelled');expect(controller.rewardAvailable('hint')).toBe(true);\n  expect(session.state.profile.hintCredits).toBe(0);vi.useRealTimers();controller.dispose();\n });\n\n});\n",
+        "after": "  provider.onRewarded=()=>old.promise;\n  vi.useFakeTimers();const first=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(3100);await first;\n  expect(blocks.size).toBe(0);expect(provider.reconcileReward.mock.calls.length).toBeGreaterThanOrEqual(1);\n  await vi.advanceTimersByTimeAsync(10);expect(controller.rewardAvailable('hint')).toBe(true);\n  provider.onRewarded=()=>next.promise;const second=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(10);\n  expect(blocks.has('ad')).toBe(true);old.resolve('failed');await vi.advanceTimersByTimeAsync(10);\n  expect(blocks.has('ad')).toBe(true);expect(controller.rewardAvailable('hint')).toBe(false);\n  next.resolve('cancelled');await second;vi.useRealTimers();controller.dispose();\n  expect(Object.values(session.state.ads.requests)).toHaveLength(2);\n });\n it('retries a rejected fence proof after transient IO/bridge failure and restores eligibility without a new show',async()=>{\n  const proof=vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:{id:request.id,profileId:request.profileId,outcome:'cancelled' as const}}));\n  proof.mockRejectedValueOnce(Error('Fence commit/reply unavailable'));\n  const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward:proof});\n  const {session,controller,blocks}=await setup(provider);provider.onRewarded=()=>new Promise<FullscreenResult>(()=>{});\n  vi.useFakeTimers();const work=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(3100);\n  expect(blocks.has('ad')).toBe(true);expect(Object.values(session.state.ads.requests)[0]!.settlement).toBeUndefined();\n  await vi.advanceTimersByTimeAsync(600);await work;await vi.advanceTimersByTimeAsync(10);\n  expect(blocks.size).toBe(0);expect(provider.requests).toHaveLength(1);expect(proof.mock.calls.length).toBeGreaterThanOrEqual(2);\n  expect(Object.values(session.state.ads.requests)[0]!.settlement).toBe('cancelled');expect(controller.rewardAvailable('hint')).toBe(true);\n  expect(session.state.profile.hintCredits).toBe(0);vi.useRealTimers();controller.dispose();\n });\n\n});\n\ndescribe('Rewarded input freshness with protocol3 durable cancellation',()=>{\n const proof=()=>vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:{id:request.id,profileId:request.profileId,outcome:'cancelled' as const}}));\n it.each([0,2999,3000,5999,6000])('two-phase deadline never exceeds original 6s intent (%i ms web preparation)',async delay=>{\n  const reconcileReward=proof(),showRewarded=vi.fn(async(_request:RewardRequest,_context:FullscreenContext):Promise<FullscreenResult>=>'unavailable');\n  const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward,showRewarded});\n  const {session,controller}=await setup(provider);\n  const gate=deferred<void>(),begin=session.beginReward.bind(session);\n  vi.spyOn(session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate.promise;return request;});\n  vi.useFakeTimers();try{\n   const start=Date.now(),work=controller.reward('hint',0);\n   await vi.advanceTimersByTimeAsync(delay);gate.resolve();await work;await vi.advanceTimersByTimeAsync(5);\n   expect(showRewarded).toHaveBeenCalledTimes(delay<6000?1:0);\n   if(delay<6000)expect(showRewarded.mock.calls[0]![1].startBefore).toBe(Math.min(start+6000,start+delay+3000));\n   const [entry]=Object.values(session.state.ads.requests);\n   expect(reconcileReward).toHaveBeenCalledWith(entry!.request);\n   expect(reconcileReward.mock.calls.every(([request])=>request.id===entry!.request.id)).toBe(true);\n   expect(entry!.settlement).toBe('cancelled');\n   expect(session.state.profile.hintCredits).toBe(0);\n  }finally{vi.useRealTimers();controller.dispose();}\n });\n it('Back during web preparation never dispatches and durably fences the exact request',async()=>{\n  const reconcileReward=proof(),showRewarded=vi.fn(async(_request:RewardRequest,_context:FullscreenContext):Promise<FullscreenResult>=>'shown');\n  const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward,showRewarded});\n  const {session,controller,blocks}=await setup(provider);\n  const gate=deferred<void>(),begin=session.beginReward.bind(session);\n  vi.spyOn(session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate.promise;return request;});\n  const work=controller.reward('hint',0);await flush();\n  expect(controller.cancelPreparingReward()).toBe(true);expect(controller.cancelPreparingReward()).toBe(true);\n  gate.resolve();await work;for(let i=0;i<3;i++)await flush();\n  const [entry]=Object.values(session.state.ads.requests);\n  expect(showRewarded).not.toHaveBeenCalled();expect(entry!.settlement).toBe('cancelled');\n  expect(reconcileReward).toHaveBeenCalledWith(entry!.request);\n  expect(session.state.profile.hintCredits).toBe(0);expect(blocks.has('ad')).toBe(false);\n  expect(controller.rewardAvailable('hint')).toBe(true);expect(controller.cancelPreparingReward()).toBe(false);\n  controller.dispose();\n });\n it('once actual admission is confirmed Back cannot manufacture closure, release input or cancel the earned grant',async()=>{\n  const reconcileReward=proof(),terminal=deferred<FullscreenResult>();let context!:FullscreenContext;\n  const showRewarded=vi.fn(async(_request:RewardRequest,c:FullscreenContext)=>{context=c;c.opened();return terminal.promise;});\n  const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward,showRewarded});\n  const {session,controller,blocks}=await setup(provider);\n  const work=controller.reward('hint',0);await flush();\n  expect(showRewarded).toHaveBeenCalledOnce();expect(controller.cancelPreparingReward()).toBe(true);\n  expect(context.cancelled?.()).toBe(false);expect(reconcileReward).not.toHaveBeenCalled();\n  expect(blocks.has('ad')).toBe(true);\n  const request=showRewarded.mock.calls[0]![0];provider.emit(request,'earned');provider.emit(request,'earned');\n  terminal.resolve('shown');await work;for(let i=0;i<3;i++)await flush();\n  expect(session.state.profile.hintCredits).toBe(1);expect(blocks.has('ad')).toBe(false);\n  expect(Object.values(session.state.ads.requests)[0]!.settlement).toBe('earned');\n  controller.dispose();\n });\n});\n\ndescribe('Two-phase rewarded preparation: original intent cannot be extended',()=>{\n it.each([[2200,2900,true],[3500,2499,true],[3500,2500,false],[0,3000,false]] as const)(\n  'web %i ms + mock provider prep %i ms -> opens %s',async(webDelay,nativeDelay,expected)=>{\n   const receipt=(request:RewardRequest)=>({id:request.id,profileId:request.profileId,outcome:'cancelled' as const});\n   const reconcileReward=vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:receipt(request)}));\n   const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward});\n   const {session,controller,blocks}=await setup(provider);\n   const gate=deferred<void>(),begin=session.beginReward.bind(session);let calls=0;\n   vi.spyOn(session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate.promise;return request;});\n   const showRewarded=vi.fn(async(request:RewardRequest,context:FullscreenContext):Promise<FullscreenResult>=>{\n    await new Promise<void>(resolve=>setTimeout(resolve,nativeDelay));\n    if(context.cancelled?.()||Date.now()>=context.startBefore)return 'unavailable';\n    calls++;context.opened();provider.emit(request,'earned');provider.emit(request,'earned');return 'shown';\n   });\n   Object.assign(provider,{showRewarded});\n   vi.useFakeTimers();try{\n    const start=Date.now(),work=controller.reward('hint',0);\n    await vi.advanceTimersByTimeAsync(webDelay);gate.resolve();await vi.advanceTimersByTimeAsync(0);\n    expect(showRewarded).toHaveBeenCalledOnce();\n    expect(showRewarded.mock.calls[0]![1].startBefore).toBe(Math.min(start+6000,start+webDelay+3000));\n    await vi.advanceTimersByTimeAsync(nativeDelay+10);await work;await vi.advanceTimersByTimeAsync(5);\n    expect(calls).toBe(expected?1:0);expect(session.state.profile.hintCredits).toBe(expected?1:0);\n    expect(Object.values(session.state.ads.requests)[0]!.settlement).toBe(expected?'earned':'cancelled');\n    expect(blocks.has('ad')).toBe(false);\n   }finally{vi.useRealTimers();controller.dispose();}\n });\n it('explicit Back after the old 3s deadline still cancels before the new finite intent deadline',async()=>{\n  const reconcileReward=vi.fn(async(request:RewardRequest)=>({state:'closed' as const,receipt:{id:request.id,profileId:request.profileId,outcome:'cancelled' as const}}));\n  const showRewarded=vi.fn(async(_r:RewardRequest,_c:FullscreenContext):Promise<FullscreenResult>=>'shown');\n  const provider=Object.assign(new ScriptedProvider(),{status:{...ready,protocolVersion:3},reconcileReward,showRewarded});\n  const {session,controller}=await setup(provider);const gate=deferred<void>(),begin=session.beginReward.bind(session);\n  vi.spyOn(session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate.promise;return request;});\n  vi.useFakeTimers();try{\n   const work=controller.reward('hint',0);await vi.advanceTimersByTimeAsync(4000);\n   expect(controller.cancelPreparingReward()).toBe(true);gate.resolve();await work;await vi.advanceTimersByTimeAsync(10);\n   expect(showRewarded).not.toHaveBeenCalled();expect(session.state.profile.hintCredits).toBe(0);\n   expect(Object.values(session.state.ads.requests)[0]!.settlement).toBe('cancelled');\n  }finally{vi.useRealTimers();controller.dispose();}\n });\n});\n"
+      }
+    ]
+  },
+  {
+    "path": "tests/android-ads.test.ts",
+    "beforeSha256": "ab6c87d8a0908db09f37dee2ee230875b9bc67c56c6c37378e074f7ede7f46a8",
+    "afterSha256": "4d044afcd2b27c3e90ac5f67c2087598a85be160bfad28f470cdc2a3d520fed6",
+    "changes": [
+      {
+        "before": " expect(await androidAdsProvider()!.cancelUnopened!('presentation')).toBe('opened');expect(cancelUnopened).toHaveBeenCalledWith({presentationId:'presentation'});\n});\n",
+        "after": " expect(await androidAdsProvider()!.cancelUnopened!('presentation')).toBe('opened');expect(cancelUnopened).toHaveBeenCalledWith({presentationId:'presentation'});\n});\n\nit('sticky cancellation while listener registration is pending never dispatches a late rewarded show',async()=>{\n let finish!:()=>void,cancelled=false;const remove=vi.fn(async()=>{}),show=vi.fn(async()=>({result:'shown'}));\n const gate=new Promise<void>(resolve=>{finish=resolve;});\n state.bridge.addListener=vi.fn(async()=>{await gate;return {remove};});\n state.bridge.showRewarded=show;\n const pending=androidAdsProvider()!.showRewarded({id:'r',profileId:'p',kind:'hint'},{presentationId:'p',startBefore:Date.now()+3000,opened:()=>{},cancelled:()=>cancelled});\n cancelled=true;finish();\n expect(await pending).toBe('cancelled');expect(show).not.toHaveBeenCalled();expect(remove).toHaveBeenCalledOnce();\n});\n\nit('passes original opaque native focus token only for a rewarded presentation',async()=>{\n const remove=vi.fn(async()=>{});state.bridge.addListener=vi.fn(async()=>({remove}));\n const reward=vi.fn(async()=>({result:'unavailable'})),interstitial=vi.fn(async()=>({result:'unavailable'}));\n state.bridge.showRewarded=reward;state.bridge.showInterstitial=interstitial;\n const provider=androidAdsProvider()!,startBefore=Date.now()+3000,opened=()=>{};\n await provider.showRewarded({id:'r',profileId:'p',kind:'hint'},{presentationId:'r0',startBefore,opened,rewardFocusToken:'fixture:0'});\n await provider.showInterstitial({presentationId:'i0',startBefore,opened,rewardFocusToken:'fixture:0'});\n expect(reward).toHaveBeenCalledWith({id:'r',profileId:'p',kind:'hint',presentationId:'r0',startBefore,rewardFocusToken:'fixture:0'});\n expect(interstitial).toHaveBeenCalledWith({presentationId:'i0',startBefore});\n});\n\nit.each([[1499,1499,true],[1500,1500,false]] as const)('both listener registrations share the once-issued native cap (%i + %i ms)',async(first,second,expected)=>{\n const remove=vi.fn(async()=>{}),show=vi.fn(async()=>({result:'shown'}));\n let count=0;\n state.bridge.addListener=vi.fn(async()=>{await new Promise<void>(resolve=>setTimeout(resolve,++count===1?first:second));return {remove};});\n state.bridge.showRewarded=show;\n vi.useFakeTimers();try{\n  const pending=androidAdsProvider()!.showRewarded({id:'r',profileId:'p',kind:'hint'},{presentationId:'p',startBefore:Date.now()+3000,opened:()=>{}});\n  await vi.advanceTimersByTimeAsync(first+second+10);\n  expect(await pending).toBe(expected?'shown':'unavailable');\n  expect(show).toHaveBeenCalledTimes(expected?1:0);\n  expect(remove).toHaveBeenCalledTimes(2);\n }finally{vi.useRealTimers();}\n});\n"
+      }
+    ]
+  },
+  {
+    "path": "tests/mon01-admission.test.ts",
+    "beforeSha256": "2123fde09ec24af662fbdb51858eeb663417f9d577d0e85a0611b6d5fe7f7db4",
+    "afterSha256": "f02a5194bbdf341d65cbf7299a668ca5121cba482006d7d83919d7e87c5cd88f",
+    "changes": [
+      {
+        "before": "  const f=await setup();f.native.fault=fault;vi.useFakeTimers();const work=f.controller.reward('hint',0);\n  await vi.advanceTimersByTimeAsync(1700);await work;await flush();\n  const request=Object.values(f.session.state.ads.requests)[0]!;\n  expect(request.settlement).toBe('cancelled');expect(f.native.sdkCalls).toBe(0);expect(f.controller.rewardAvailable('hint')).toBe(true);\n  f.native.lateListener?.();await flush();expect(f.native.sdkCalls).toBe(0);expect(f.blocks.at(-1)).toBe(false);\n  f.controller.dispose();\n });\n it('lost show reply after native opening holds input and competing ads until native dismissal; duplicate earned is one atomic reward',async()=>{\n  const f=await setup();f.native.fault='reply-lost';f.native.ackLost=true;\n  const work=f.controller.reward('hint',0);await flush();expect(f.native.sdkCalls).toBe(1);expect(f.blocks.at(-1)).toBe(true);expect(f.controller.rewardAvailable('hint')).toBe(false);\n  f.native.earn();f.native.earn();await flush();expect(f.session.state.profile.hintCredits).toBe(1);\n  f.native.close();await work;await flush();expect(f.blocks.at(-1)).toBe(false);\n  f.native.ackLost=false;f.controller.refresh();await flush();expect(f.session.state.profile.hintCredits).toBe(1);expect(f.session.state.ads.interstitialGate).toBeDefined();f.controller.dispose();\n });\n it('cold restart between game commit and native dispatch durably fences absence; a delayed old dispatch cannot show',async()=>{\n  const f=await setup();const req=(await f.session.beginReward('hint',0))!;f.controller.dispose();\n  const restored=new GameSession(await f.repo.load(),f.repo,()=> 'new-request',()=>now);\n  const next=new AdsController(restored,f.provider,()=>{},()=>{});next.start();await flush();\n  expect(restored.state.ads.requests[req.id]!.settlement).toBe('cancelled');\n  await f.native.showRewarded({...req,presentationId:'delayed'});expect(f.native.sdkCalls).toBe(0);expect(next.rewardAvailable('hint')).toBe(true);next.dispose();\n });\n it('lost fence reply remains safe and a later refresh completes game settlement',async()=>{\n  const f=await setup();f.controller.dispose();const req=(await f.session.beginReward('hint',0))!;f.native.reconcileLost=true;\n  const next=new AdsController(f.session,f.provider,()=>{},()=>{});next.start();await flush();\n  next.refresh();await flush();expect(f.session.state.ads.requests[req.id]!.settlement).toBe('cancelled');expect(f.native.sdkCalls).toBe(0);next.dispose();\n });\n it('a mismatched profile/kind cannot invalidate an owned unopened lease',async()=>{\n  const f=await setup();const req=(await f.session.beginReward('hint',0))!;\n  f.native.phase.set(req.id,{request:req,armed:true});f.native.current={id:req.id,presentationId:'unopened',opened:false};\n  for(const wrong of [{...req,profileId:'wrong'},{...req,kind:'continue' as const}])await expect(f.provider.reconcileReward!(wrong)).rejects.toThrow('identity mismatch');\n  expect(f.native.current).toEqual({id:req.id,presentationId:'unopened',opened:false});expect(f.native.phase.get(req.id)!.outcome).toBeUndefined();\n  f.controller.dispose();\n });\n\n});\n",
+        "after": "  const f=await setup();f.native.fault=fault;vi.useFakeTimers();const work=f.controller.reward('hint',0);\n  await vi.advanceTimersByTimeAsync(3200);await work;await flush();\n  const request=Object.values(f.session.state.ads.requests)[0]!;\n  expect(request.settlement).toBe('cancelled');expect(f.native.sdkCalls).toBe(0);expect(f.controller.rewardAvailable('hint')).toBe(true);\n  f.native.lateListener?.();await flush();expect(f.native.sdkCalls).toBe(0);expect(f.blocks.at(-1)).toBe(false);\n  f.controller.dispose();\n });\n it('lost show reply after native opening holds input and competing ads until native dismissal; duplicate earned is one atomic reward',async()=>{\n  const f=await setup();f.native.fault='reply-lost';f.native.ackLost=true;\n  const work=f.controller.reward('hint',0);await flush();expect(f.native.sdkCalls).toBe(1);expect(f.blocks.at(-1)).toBe(true);expect(f.controller.rewardAvailable('hint')).toBe(false);\n  f.native.earn();f.native.earn();await flush();expect(f.session.state.profile.hintCredits).toBe(1);\n  f.native.close();await work;await flush();expect(f.blocks.at(-1)).toBe(false);\n  f.native.ackLost=false;f.controller.refresh();await flush();expect(f.session.state.profile.hintCredits).toBe(1);expect(f.session.state.ads.interstitialGate).toBeDefined();f.controller.dispose();\n });\n it('cold restart between game commit and native dispatch durably fences absence; a delayed old dispatch cannot show',async()=>{\n  const f=await setup();const req=(await f.session.beginReward('hint',0))!;f.controller.dispose();\n  const restored=new GameSession(await f.repo.load(),f.repo,()=> 'new-request',()=>now);\n  const next=new AdsController(restored,f.provider,()=>{},()=>{});next.start();await flush();\n  expect(restored.state.ads.requests[req.id]!.settlement).toBe('cancelled');\n  await f.native.showRewarded({...req,presentationId:'delayed'});expect(f.native.sdkCalls).toBe(0);expect(next.rewardAvailable('hint')).toBe(true);next.dispose();\n });\n it('lost fence reply remains safe and a later refresh completes game settlement',async()=>{\n  const f=await setup();f.controller.dispose();const req=(await f.session.beginReward('hint',0))!;f.native.reconcileLost=true;\n  const next=new AdsController(f.session,f.provider,()=>{},()=>{});next.start();await flush();\n  next.refresh();await flush();expect(f.session.state.ads.requests[req.id]!.settlement).toBe('cancelled');expect(f.native.sdkCalls).toBe(0);next.dispose();\n });\n it('a mismatched profile/kind cannot invalidate an owned unopened lease',async()=>{\n  const f=await setup();const req=(await f.session.beginReward('hint',0))!;\n  f.native.phase.set(req.id,{request:req,armed:true});f.native.current={id:req.id,presentationId:'unopened',opened:false};\n  for(const wrong of [{...req,profileId:'wrong'},{...req,kind:'continue' as const}])await expect(f.provider.reconcileReward!(wrong)).rejects.toThrow('identity mismatch');\n  expect(f.native.current).toEqual({id:req.id,presentationId:'unopened',opened:false});expect(f.native.phase.get(req.id)!.outcome).toBeUndefined();\n  f.controller.dispose();\n });\n\n});\n\nclass FocusGuardNative extends NativeContract {\n token='fixture-owner:0';focusGuard=true;publishedToken=true;\n attemptedTokens:(string|undefined)[]=[];\n async availability(){return {...await super.availability(),rewardFocusGuard:this.focusGuard,...(this.publishedToken?{rewardFocusToken:this.token}:{})};}\n async showRewarded(request:RewardRequest&{presentationId:string;rewardFocusToken?:string}){\n  this.attemptedTokens.push(request.rewardFocusToken);\n  if(request.rewardFocusToken!==this.token){\n   if(this.phase.has(request.id))return {result:'cancelled'};\n   this.phase.set(request.id,{request,armed:false,outcome:'failed'});\n   this.emit('rewardSettled',this.receipt(request.id));return {result:'unavailable'};\n  }\n  return super.showRewarded(request);\n }\n}\ndescribe('Native reward focus generation (mock bridge; real adapter/session)',()=>{\n it('does not expose a guarded reward until native has supplied the owner focus token',async()=>{\n  const native=new FocusGuardNative();native.publishedToken=false;\n  const f=await setup(native);expect(f.controller.rewardAvailable('hint')).toBe(false);\n  expect(await f.controller.reward('hint',0)).toEqual({committed:false});expect(native.attemptedTokens).toHaveLength(0);\n  native.publishedToken=true;native.emit('availabilityChanged',await native.availability());await flush();\n  expect(f.controller.rewardAvailable('hint')).toBe(true);f.controller.dispose();\n });\n it.each([true,false])('focus loss/regain during web persistence never shows even if availability update is missed (%s notified)',async notified=>{\n  const native=new FocusGuardNative(),f=await setup(native);\n  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});\n  const begin=f.session.beginReward.bind(f.session);\n  vi.spyOn(f.session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate;return request;});\n  const work=f.controller.reward('hint',0);await flush();\n  native.token='fixture-owner:1';\n  if(notified)native.emit('availabilityChanged',await native.availability());\n  release();await work;await flush();\n  expect(native.sdkCalls).toBe(0);\n  expect(native.attemptedTokens).toEqual(notified?[]:['fixture-owner:0']);\n  expect(f.session.state.profile.hintCredits).toBe(0);\n  expect(Object.values(f.session.state.ads.requests)[0]!.settlement).toBe(notified?'cancelled':'failed');\n  f.controller.dispose();\n });\n it('focus loss/regain while native listener registration waits cannot dispatch the old token to SDK',async()=>{\n  const native=new FocusGuardNative();native.fault='listener-hang';const f=await setup(native);\n  const work=f.controller.reward('hint',0);await flush();expect(native.lateListener).toBeTypeOf('function');\n  native.token='fixture-owner:1'; // Deliberately drop availability callback; native gate remains authoritative.\n  native.lateListener!();await work;await flush();\n  expect(native.attemptedTokens).toEqual(['fixture-owner:0']);expect(native.sdkCalls).toBe(0);\n  expect(f.session.state.profile.hintCredits).toBe(0);\n  expect(Object.values(f.session.state.ads.requests)[0]!.settlement).toBe('failed');f.controller.dispose();\n });\n it('a deliberate fresh tap after owner focus returns uses new token and only one mock SDK show',async()=>{\n  const native=new FocusGuardNative(),f=await setup(native);\n  native.token='fixture-owner:1';native.emit('availabilityChanged',await native.availability());await flush();\n  const work=f.controller.reward('hint',0);await flush();\n  expect(native.attemptedTokens).toEqual(['fixture-owner:1']);expect(native.sdkCalls).toBe(1);\n  native.earn();native.close();await work;await flush();\n  expect(f.session.state.profile.hintCredits).toBe(1);f.controller.dispose();\n });\n});\n\nit('guarded focus loss during a slow 4s web save cannot acquire fresh native input authority',async()=>{\n const native=new FocusGuardNative(),f=await setup(native);\n let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});\n const begin=f.session.beginReward.bind(f.session);\n vi.spyOn(f.session,'beginReward').mockImplementation(async(kind,elapsed)=>{const request=await begin(kind,elapsed);await gate;return request;});\n vi.useFakeTimers();try{\n  const work=f.controller.reward('hint',0);await vi.advanceTimersByTimeAsync(4000);\n  native.token='fixture-owner:1'; // Deliberately missed availability update.\n  release();await work;await flush();\n  expect(native.attemptedTokens).toEqual(['fixture-owner:0']);expect(native.sdkCalls).toBe(0);\n  expect(f.session.state.profile.hintCredits).toBe(0);\n  expect(Object.values(f.session.state.ads.requests)[0]!.settlement).toBe('failed');\n }finally{vi.useRealTimers();f.controller.dispose();}\n});\n"
+      }
+    ]
+  },
+  {
+    "path": "tests/reward-preparation-ui.test.ts",
+    "beforeSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "afterSha256": "ed39f12b5e7f068934c8791a3a332af987d6fea87ae870c45a3bf4b076ba60b6",
+    "changes": [
+      {
+        "before": "",
+        "after": "import {expect,it,vi} from 'vitest';\nvi.mock('../src/ui/navigationFocus',()=>({navigationFocus:vi.fn()}));\nimport {GameUi} from '../src/ui/gameUi';\nimport {ResourceSheet} from '../src/ui/resourceSheet';\n\n// Exercise the actual entry methods without constructing gameplay DOM or a fake SDK.\nit('Android Back consumes pending ad preparation before any modal closes',()=>{\n const cancelPreparingReward=vi.fn(()=>true),skipOpening=vi.fn(()=>false),close=vi.fn(()=>true);\n const ui=Object.assign(Object.create(GameUi.prototype),{ads:{cancelPreparingReward},resultPresentation:{skipOpening},resources:{close}});\n expect(ui.onBack()).toBe(true);\n expect(cancelPreparingReward).toHaveBeenCalledOnce();\n expect(skipOpening).not.toHaveBeenCalled();expect(close).not.toHaveBeenCalled();\n});\nit('resource close and dialog cancel share a guarded entry that does not dismiss the input owner early',()=>{\n const cancelPreparingReward=vi.fn(()=>true),close=vi.fn(),block=vi.fn(),unstable=vi.fn();\n const sheet=Object.assign(Object.create(ResourceSheet.prototype),{dialog:{open:true,close},ads:{cancelPreparingReward},block,unstable});\n expect(sheet.close()).toBe(true);expect(cancelPreparingReward).toHaveBeenCalledOnce();\n expect(close).not.toHaveBeenCalled();expect(block).not.toHaveBeenCalled();expect(unstable).not.toHaveBeenCalled();\n cancelPreparingReward.mockReturnValue(false);\n expect(sheet.close()).toBe(true);\n expect(close).toHaveBeenCalledOnce();expect(block).toHaveBeenCalledWith(false);\n});\n"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/test/java/com/danilah/crossmath/ads/FullscreenLeaseTest.java",
+    "beforeSha256": "c82d17a20979788eaef34989c2f81e563fd2f31ae04761e36735dcb451a13530",
+    "afterSha256": "95c7c4c602cc9a889fcdb11f4db0703144ac62eb1f2cea2fe0c970705d9fc19f",
+    "changes": [
+      {
+        "before": "    @Test public void exactBoundaryIsExpired(){assertFalse(new FullscreenLease(\"a\",1500).willOpen(1500,true));assertFalse(new FullscreenLease(\"b\",1500).expire(1499));}\n}\n",
+        "after": "    @Test public void exactBoundaryIsExpired(){assertFalse(new FullscreenLease(\"a\",1500).willOpen(1500,true));assertFalse(new FullscreenLease(\"b\",1500).expire(1499));}\n    @Test public void exactFormatCaps(){\n        assertEquals(1500L,FullscreenLease.maxWindow(false));assertEquals(3000L,FullscreenLease.maxWindow(true));\n        assertTrue(new FullscreenLease(\"interstitial\",1500).willOpen(1499,true));\n        assertFalse(new FullscreenLease(\"interstitial\",1500).willOpen(1500,true));\n        assertTrue(new FullscreenLease(\"reward\",3000).willOpen(2999,true));\n        assertFalse(new FullscreenLease(\"reward\",3000).willOpen(3000,true));\n    }\n    @Test public void preparationCannotRenewDeadlineOrUndoStickyOwnerCancellation(){\n        FullscreenLease lease=new FullscreenLease(\"reward\",3000);\n        assertTrue(lease.canPrepare(2999));assertFalse(lease.canPrepare(3000));assertFalse(lease.willOpen(3000,true));\n        FullscreenLease lostFocus=new FullscreenLease(\"reward2\",3000);\n        assertTrue(lostFocus.canPrepare(100));assertTrue(lostFocus.finish());\n        assertFalse(lostFocus.canPrepare(101));assertFalse(lostFocus.willOpen(102,true));\n        FullscreenLease opened=new FullscreenLease(\"reward3\",3000);\n        assertTrue(opened.willOpen(2999,true));assertFalse(opened.canPrepare(3000));assertFalse(opened.expire(60000));\n        assertTrue(opened.opened());assertFalse(opened.terminal());\n    }\n}\n"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/test/java/com/danilah/crossmath/ads/AdReceiptJournalTest.java",
+    "beforeSha256": "cdfc6b7fa66682042fabc51636d1000eafdf4e3b41fc8d5f4f5d28b4cd86d32a",
+    "afterSha256": "567ce98378065e5807031b59c04428e5d4ad6fded7a99fd64c9be4ba96348cbe",
+    "changes": [
+      {
+        "before": "    }\n    @Test public void survivesReservationAndEarnedColdRestarts() throws Exception {\n        Disk disk=new Disk();AdReceiptJournal j=new AdReceiptJournal(disk);j.reserve(\"a\",\"p\",\"hint\");\n",
+        "after": "    }\n    @Test public void slowDurableReservePastLeaseCanBeFencedWithoutArming() throws Exception {\n        long[] now={250};Disk disk=new Disk(){@Override public void replace(byte[] bytes)throws IOException{super.replace(bytes);now[0]=3200;}};\n        FullscreenLease lease=new FullscreenLease(\"reward\",3000);AdReceiptJournal journal=new AdReceiptJournal(disk);\n        assertTrue(lease.canPrepare(now[0]));journal.reserve(\"a\",\"p\",\"continue\");\n        assertFalse(lease.canPrepare(now[0]));assertFalse(lease.willOpen(now[0],true));\n        // Same native rule: settle a known never-armed receipt rather than risk an\n        // ambiguous armed receipt after expiration. A cold restart can fence it too.\n        AdReceiptJournal reopened=new AdReceiptJournal(disk);\n        assertFalse(reopened.unresolved().get(0).armed);\n        assertEquals(\"cancelled\",reopened.reconcile(\"a\",\"p\",\"continue\",false).outcome);\n        assertTrue(new AdReceiptJournal(disk).unresolved().isEmpty());\n    }\n    @Test public void cancellationDuringArmIsStillProvablyUnopened() throws Exception {\n        RewardFocusEpoch focus=new RewardFocusEpoch();String intent=focus.token();\n        FullscreenLease lease=new FullscreenLease(\"reward\",3000);\n        Disk disk=new Disk(){\n            int writes;\n            @Override public void replace(byte[] bytes)throws IOException{\n                super.replace(bytes);\n                if(++writes==2){focus.invalidate();lease.finish();}\n            }\n        };\n        AdReceiptJournal journal=new AdReceiptJournal(disk);journal.reserve(\"a\",\"p\",\"continue\");\n        assertTrue(lease.canPrepare(100));journal.arm(\"a\");\n        assertFalse(focus.matches(intent));assertFalse(lease.canPrepare(101));assertFalse(lease.willOpen(101,true));\n        assertTrue(journal.unresolved().get(0).armed);\n        // An armed receipt without positive proof is still unknown after a crash;\n        // the alive owner here positively denied SDK admission and may settle it.\n        assertNull(journal.reconcile(\"a\",\"p\",\"continue\",false).outcome);\n        assertEquals(\"cancelled\",journal.settle(\"a\",\"cancelled\").outcome);\n        assertTrue(new AdReceiptJournal(disk).unresolved().isEmpty());\n    }\n    @Test public void survivesReservationAndEarnedColdRestarts() throws Exception {\n        Disk disk=new Disk();AdReceiptJournal j=new AdReceiptJournal(disk);j.reserve(\"a\",\"p\",\"hint\");\n"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/test/java/com/danilah/crossmath/ads/RewardFocusEpochTest.java",
+    "beforeSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "afterSha256": "c30490e761490cfff6d9edbf2f67dcbc2166d641820f39f16d9492aaac10ccb4",
+    "changes": [
+      {
+        "before": "",
+        "after": "package com.danilah.crossmath.ads;\nimport org.junit.Test;\nimport static org.junit.Assert.*;\npublic class RewardFocusEpochTest {\n    @Test public void focusLossIsStickyEvenAfterRegain(){\n        RewardFocusEpoch focus=new RewardFocusEpoch();String before=focus.token();\n        assertTrue(focus.matches(before));focus.invalidate();\n        assertFalse(focus.matches(before));String after=focus.token();assertTrue(focus.matches(after));\n        focus.invalidate();assertFalse(focus.matches(after));assertTrue(focus.matches(focus.token()));\n    }\n    @Test public void newActivityAndMalformedOrMissingTokenAreRejected(){\n        RewardFocusEpoch old=new RewardFocusEpoch(),replacement=new RewardFocusEpoch();\n        assertFalse(replacement.matches(old.token()));assertFalse(old.matches(null));assertFalse(old.matches(1L));\n        assertFalse(old.matches(\"\"));assertFalse(old.matches(old.token()+\"suffix\"));\n        assertTrue(replacement.matches(replacement.token()));\n    }\n}\n"
+      }
+    ]
+  }
+]
