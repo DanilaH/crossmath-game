@@ -1,0 +1,135 @@
+name: Crossmath approved one-shot AppMetrica control (analytics only)
+on:
+  push:
+    branches: [qa/crossmath-analytics-cloud-one-20261230]
+concurrency:
+  group: crossmath-analytics-cloud-one-20261230
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  CI_SOURCE_REVISION: '973089647b02fbdfd147627cc6e6cb709cdc2e13'
+  CROSSMATH_INTERNAL_ANALYTICS_TEST: '0'
+  CROSSMATH_RUSTORE_REVIEW_QA: '0'
+  CROSSMATH_QA_CLOUD_ANALYTICS: '0'
+  CROSSMATH_QA_APPMETRICA_KEY: ''
+  ANDROID_RELEASE_KEYSTORE: ''
+  ANDROID_RELEASE_KEYSTORE_BASE64: ''
+  ANDROID_RELEASE_STORE_PASSWORD: ''
+  ANDROID_RELEASE_KEY_ALIAS: ''
+  ANDROID_RELEASE_KEY_PASSWORD: ''
+  ANDROID_PREVIEW_KEYSTORE: ''
+  YANDEX_BANNER_AD_UNIT_ID: ''
+  YANDEX_INTERSTITIAL_AD_UNIT_ID: ''
+  YANDEX_REWARDED_AD_UNIT_ID: ''
+  CROSSMATH_YANDEX_BANNER_ID: ''
+  CROSSMATH_YANDEX_INTERSTITIAL_ID: ''
+  CROSSMATH_YANDEX_REWARDED_ID: ''
+  APPMETRICA_API_KEY: ''
+  CROSSMATH_APPMETRICA_KEY: ''
+  CROSSMATH_TEST_APPMETRICA_KEY: ''
+jobs:
+  analytics-one:
+    if: ${{ github.repository == 'DanilaH/crossmath-game' && github.event_name == 'push' && github.ref == 'refs/heads/qa/crossmath-analytics-cloud-one-20261230' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CI_SOURCE_REVISION }}
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: .qa-wrapper
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require immutable approved source and one-shot wrapper
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = 'refs/heads/qa/crossmath-analytics-cloud-one-20261230'
+          test "$GITHUB_RUN_ATTEMPT" = '1'
+          test "$(git rev-parse HEAD)" = "$CI_SOURCE_REVISION"
+          test "$(git -C .qa-wrapper rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C .qa-wrapper rev-parse HEAD^)" = "$CI_SOURCE_REVISION"
+      - uses: ./.github/actions/ci-node
+        with:
+          kit-token: ${{ secrets.KIT_READ_TOKEN }}
+      - name: Build exact store-profile web entry point with no service keys
+        run: |
+          node tools/monetization27-invariants.mjs
+          npm run android:sync:store
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Configure existing legitimate CI dependency repository
+        run: install -D -m 644 tools/ci-maven-central.gradle "$HOME/.gradle/init.d/crossmath-central.gradle"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Provision fresh native runner before any real analytics input
+        run: |
+          set -euo pipefail
+          umask 077
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          image='system-images;android-35;google_apis_playstore;x86_64'
+          timeout 180 sdkmanager emulator "$image" > "$RUNNER_TEMP/cross-analytics-provision.log" 2>&1
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/cross-analytics-avd"
+          export ANDROID_SERIAL=emulator-5554
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --force --name cross-analytics --device pixel_2 --package "$image" <<< no >> "$RUNNER_TEMP/cross-analytics-provision.log" 2>&1
+          install -d -m 700 "$HOME/.android"
+          if [ ! -s "$HOME/.android/adbkey" ]; then adb keygen "$HOME/.android/adbkey"; fi
+          adb start-server
+          nohup "$ANDROID_HOME/emulator/emulator" -avd cross-analytics -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swangle -memory 4096 -cores 3 > "$RUNNER_TEMP/cross-analytics-emulator.log" 2>&1 </dev/null &
+          timeout 180 bash -c 'ready=0; while [ "$ready" -lt 3 ]; do if [ "$(timeout 8 adb get-state 2>/dev/null)" = device ] && [ "$(timeout 8 adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ] && timeout 8 adb shell pm path android | grep -q "^package:"; then ready=$((ready+1)); else ready=0; fi; sleep 2; done'
+          adb shell setprop debug.hwui.renderer skiagl
+          adb shell svc power stayon true
+          adb shell input keyevent 82
+          echo 'Emulator boot readiness PASS (no app installed)'
+      - name: Apply exact analytics-only debug overlay (source untouched in repository)
+        run: |
+          python3 .qa-wrapper/tools/qa/crossmath-cloud-analytics-guarded.py prepare
+      - name: One quiet ephemeral build, ONLY AppMetrica secret
+        env:
+          CROSSMATH_QA_CLOUD_ANALYTICS: '1'
+          CROSSMATH_QA_APPMETRICA_KEY: ${{ secrets.APPMETRICA_API_KEY || secrets.CROSSMATH_APPMETRICA_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 .qa-wrapper/tools/qa/crossmath-cloud-analytics-guarded.py preflight
+          cd native/android
+          if ! ./gradlew --no-daemon --no-build-cache --console=plain verifyQaCloudAnalyticsDependencies assembleDebug > "$RUNNER_TEMP/cross-analytics-build-private.log" 2>&1; then
+            echo 'Analytics-only build failed (raw build log intentionally not exposed)'
+            exit 1
+          fi
+          cd ../..
+          python3 .qa-wrapper/tools/qa/crossmath-cloud-analytics-guarded.py verify
+          unset CROSSMATH_QA_APPMETRICA_KEY
+          rm -f "$RUNNER_TEMP/cross-analytics-build-private.log"
+      - name: One actual fresh native game launch and one move; no ad SDK
+        run: |
+          set -euo pipefail
+          test -z "$CROSSMATH_QA_APPMETRICA_KEY"
+          export ANDROID_SERIAL=emulator-5554
+          python3 -u .qa-wrapper/tools/qa/crossmath-cloud-analytics-guarded.py runtime
+      - name: Destroy disposable APK and emulator, preserve only categorical evidence
+        if: always()
+        run: |
+          set +e
+          export ANDROID_SERIAL=emulator-5554
+          timeout 10 adb shell am force-stop com.danilah.crossmath.playtest >/dev/null 2>&1
+          timeout 10 adb emu kill >/dev/null 2>&1
+          rm -rf native/android/app/build native/android/.gradle "$RUNNER_TEMP/cross-analytics-avd"
+          rm -f "$RUNNER_TEMP/cross-analytics-build-private.log" "$RUNNER_TEMP/cross-analytics-provision.log" "$RUNNER_TEMP/cross-analytics-emulator.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crossmath-analytics-control-CATEGORICAL-ONLY
+          if-no-files-found: warn
+          path: |
+            .test-output/cross-analytics-control/build.json
+            .test-output/cross-analytics-control/runtime.json
