@@ -14,38 +14,79 @@ import org.json.JSONObject;
 @CapacitorPlugin(name="CrossmathAnalytics")
 public final class CrossmathAnalyticsPlugin extends Plugin {
  private ProductAnalytics sink=ProductAnalytics.DISABLED;
- private boolean configured;
+ private String health="not_checked";
+ private String channel="disabled";
+ private long generation=0;
+ private boolean revocationPending;
+ private boolean preferenceFailed;
 
- @PluginMethod public void configuration(PluginCall call){
-  if(!configured)connect();
+ @PluginMethod public synchronized void configuration(PluginCall call){
+  refresh();
   call.resolve(state());
  }
 
- @PluginMethod public void setConsent(PluginCall call){
+ @PluginMethod public synchronized void setConsent(PluginCall call){
   Boolean allowed=call.getBoolean("allowed");
   if(!BuildConfig.STORE_RELEASE||allowed==null){call.reject("Unavailable");return;}
+  ++generation;
+  sink=ProductAnalytics.DISABLED;
+  channel="disabled";
+  preferenceFailed=false;
+  revocationPending=!allowed;
   try{
-   if(!allowed)sink=ProductAnalytics.DISABLED;
-   if(!AppMetricaMapping.setConsent(getContext(),allowed)){call.reject("Analytics preference could not be saved");return;}
-   connect();
-   call.resolve(state());
-  }catch(RuntimeException error){call.reject("Analytics preference could not be applied");}
+   if(!AppMetricaMapping.setConsent(getContext(),allowed)){
+    preferenceFailed=true;
+   }else{
+    revocationPending=false;
+   }
+  }catch(RuntimeException error){preferenceFailed=true;}
+  if(preferenceFailed){
+   // Even when the preference failed to save, an explicit withdrawal must stop the in-process sender.
+   suspendSdkIfStore();
+   health="preference_failed";
+  }else refresh();
+  call.resolve(state());
  }
 
- private void connect(){
-  configured=true;
-  try{sink=AppMetricaMapping.connect(getContext());}
-  catch(RuntimeException error){sink=ProductAnalytics.DISABLED;}
+ private void suspendSdkIfStore(){
+  if(BuildConfig.STORE_RELEASE)try{AppMetricaMapping.suspend();}catch(RuntimeException ignored){}
+ }
+
+ private void refresh(){
+  String oldChannel=channel;
+  sink=ProductAnalytics.DISABLED;
+  channel="disabled";
+  try{
+   if(revocationPending){
+    if(!AppMetricaMapping.setConsent(getContext(),false)){health="preference_failed";return;}
+    revocationPending=false;
+    preferenceFailed=false;
+   }
+   if(preferenceFailed&&!revocationPending){health="preference_failed";return;}
+   if(BuildConfig.STORE_RELEASE&&!AppMetricaMapping.consent(getContext())){
+    AppMetricaMapping.suspend();
+    health="off";return;
+   }
+   if(!AppMetricaMapping.hasKey()){health="unconfigured";return;}
+   sink=AppMetricaMapping.connect(getContext());
+   if(sink==ProductAnalytics.DISABLED){health="unavailable";return;}
+   channel=BuildConfig.ANALYTICS_CHANNEL;
+   health="ready";
+  }catch(RuntimeException error){sink=ProductAnalytics.DISABLED;channel="disabled";suspendSdkIfStore();health="sdk_unavailable";}
+  finally{if(!oldChannel.equals(channel))++generation;}
  }
 
  private JSObject state(){
-  return new JSObject().put("channel",sink==ProductAnalytics.DISABLED?"disabled":BuildConfig.ANALYTICS_CHANNEL)
-      .put("allowed",BuildConfig.STORE_RELEASE&&AppMetricaMapping.consent(getContext()));
+  Boolean allowed=null;
+  try{allowed=BuildConfig.STORE_RELEASE&&AppMetricaMapping.consent(getContext());}
+  catch(RuntimeException error){sink=ProductAnalytics.DISABLED;channel="disabled";++generation;suspendSdkIfStore();health="preference_unavailable";}
+  return new JSObject().put("channel",channel).put("health",health)
+      .put("generation",generation).put("allowed",allowed==null?JSONObject.NULL:allowed);
  }
 
- @PluginMethod public void report(PluginCall call){
+ @PluginMethod public synchronized void report(PluginCall call){
   JSObject event=call.getObject("event");
-  if(sink==ProductAnalytics.DISABLED||event==null||!BuildConfig.ANALYTICS_CHANNEL.equals(event.getString("channel"))
+  if(call.getInt("generation")==null||call.getInt("generation")!=generation||sink==ProductAnalytics.DISABLED||event==null||!BuildConfig.ANALYTICS_CHANNEL.equals(event.getString("channel"))
       ||event.toString().length()>4096){call.reject("Unavailable");return;}
   String name=event.getString("name");
   if(name==null||!name.matches("[a-z][a-z0-9_]{0,95}")){call.reject("Invalid event");return;}

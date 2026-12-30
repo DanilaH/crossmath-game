@@ -8,4 +8,5 @@ public final class SdkInitGate {
  public boolean expired(long token,long now){if(token!=generation||!pending||timeoutReported||now-startedAt<30000)return false;timeoutReported=true;return true;}
  public void disable(){pending=false;ready=false;unavailable=true;++generation;}
  public boolean ready(){return ready;}
+ public AdHealth.Init health(){return unavailable?AdHealth.Init.unavailable_until_restart:ready?AdHealth.Init.ready:pending?timeoutReported?AdHealth.Init.slow_callback:AdHealth.Init.awaiting_callback:AdHealth.Init.not_started;}
 }

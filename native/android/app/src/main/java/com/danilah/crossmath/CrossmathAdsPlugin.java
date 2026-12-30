@@ -29,6 +29,8 @@ public class CrossmathAdsPlugin extends Plugin {
     private NativeBannerHost banner;
     private boolean ime;
     private String bannerReason;
+    // Read-only local support snapshot; no collection or SDK work is initiated by it.
+    private String providerStartState="not_started",providerHealthReason="not_started",bannerHealthReason="not_evaluated";
     private Rect inlineBounds;
     private View inlineView;
     private int inlineBaseWidth,inlineBaseHeight;
@@ -56,6 +58,7 @@ public class CrossmathAdsPlugin extends Plugin {
         if(activity!=null)activity.qaMark("ads.load.begin");
         foregroundOwner=this;
         provider=createProvider();
+        providerStartState="created";providerHealthReason="created";
         focus=hasFocus->{if(hasFocus)refreshProvider();reconcileBanner();};bridge.getWebView().getViewTreeObserver().addOnWindowFocusChangeListener(focus);
         bridge.getWebView().getViewTreeObserver().addOnPreDrawListener(imeObserver);
         bridge.getWebView().addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot){inlineBounds=null;hideInline();reconcileBanner();}});
@@ -92,6 +95,7 @@ public class CrossmathAdsPlugin extends Plugin {
                 try{if(!disposed&&hasListeners("adDiagnostic")){JSObject e=new JSObject();e.put("format",format.name());e.put("phase",phase.name());e.put("operation",operation);e.put("outcome",outcome.name());notifyListeners("adDiagnostic",e);}}catch(RuntimeException ignored){/* optional diagnostic */}
             }
         });
+            providerStartState="started";providerHealthReason="started";
             // Every journal read shares the same IO owner as late callbacks/AtomicFile writes.
             // In particular, Activity startup must not race another instance's receipt commit.
             GameStoragePlugin.IO.execute(()->{
@@ -100,12 +104,13 @@ public class CrossmathAdsPlugin extends Plugin {
                     main.post(()->{if(!disposed&&unresolved!=null)try{provider.recover(unresolved);}catch(Exception error){/* optional recovery */}});
                 }catch(Exception error){/* unknown remains pending; never infer cancellation */}
             });
-        }catch(Exception error){/* unavailable, never a gameplay prerequisite */}
+        }catch(Exception error){providerStartState="start_failed";providerHealthReason="start_failed";/* unavailable, never a gameplay prerequisite */}
     }
     private boolean isDemoProvider(){return provider!=null&&provider.name().startsWith("yandex-demo-");}
     private void refreshProvider(){
         if(disposed||!foreground||provider==null)return;
-        try{provider.refresh();}catch(RuntimeException error){
+        try{provider.refresh();providerHealthReason="refresh_ok";}catch(RuntimeException error){
+            providerHealthReason="refresh_failed";
             if(isDemoProvider())android.util.Log.i("CrossmathAdsDemo","sdk.refresh_failed");
         }
     }
@@ -116,12 +121,34 @@ public class CrossmathAdsPlugin extends Plugin {
             boolean canGrant=enabled&&journal!=null;
             rewarded=canGrant&&provider.rewardedReady();interstitial=enabled&&provider.interstitialReady();
             hasBanner=enabled&&provider.bannerReady();bonus=canGrant&&provider.supportsWinBonus();store=canGrant&&provider.supportsStore();}
-        catch(Exception error){rewarded=false;interstitial=false;hasBanner=false;bonus=false;store=false;}
+        catch(Exception error){providerHealthReason="status_failed";rewarded=false;interstitial=false;hasBanner=false;bonus=false;store=false;}
         state.put("protocolVersion",4);state.put("rewarded",rewarded);state.put("interstitial",interstitial);state.put("banner",hasBanner);
         JSArray kinds=new JSArray();kinds.put("hint");kinds.put("continue");if(bonus)kinds.put("win-bonus");if(store){kinds.put("store-hint");kinds.put("store-coin");}state.put("rewardKinds",kinds);return state;
     }
     private void statusChanged(){if(!disposed)notifyListeners("availabilityChanged",status());}
-    @PluginMethod public void availability(PluginCall call){GameStoragePlugin.IO.execute(this::retryReceipts);main.post(()->{try{if(!disposed)provider.refresh();call.resolve(status());}catch(Exception error){call.reject("Ad availability failed");}});}
+    @PluginMethod public void availability(PluginCall call){GameStoragePlugin.IO.execute(this::retryReceipts);main.post(()->{try{if(!disposed){provider.refresh();providerHealthReason="refresh_ok";}call.resolve(status());}catch(Exception error){providerHealthReason="refresh_failed";call.reject("Ad availability failed");}});}
+    /** Explicit read-only local snapshot. Never refreshes, loads, shows or sends an event. */
+    @PluginMethod public void adHealth(PluginCall call){main.post(()->{
+        AdHealth.Snapshot snapshot;
+        String reason=disposed?"disposed":providerHealthReason;
+        try{snapshot=provider==null?AdHealth.empty():provider.healthSnapshot();}
+        catch(RuntimeException error){snapshot=AdHealth.empty();reason="snapshot_failed";}
+        JSObject result=new JSObject();
+        result.put("scope","owner_lifetime");result.put("sdkInit",snapshot.init().name());
+        result.put("providerReady",!disposed&&snapshot.ownerReady());
+        result.put("providerStartState",providerStartState);result.put("providerLastOperation",reason);result.put("foreground",foreground&&!disposed);
+        result.put("bannerReason",bannerHealthReason);
+        JSObject formats=new JSObject();
+        for(AdDiagnostic.Format f:AdDiagnostic.Format.values()){
+            AdHealth.Count c=snapshot.formats().get(f);
+            JSObject row=new JSObject();
+            row.put("attempted",c.attempted());row.put("loaded",c.loaded());
+            row.put("failed",c.failed());row.put("timedOut",c.timedOut());
+            row.put("exceptions",c.exceptions());row.put("lastResult",c.last().name());
+            formats.put(f.name(),row);
+        }
+        result.put("formats",formats);call.resolve(result);
+    });}
     @PluginMethod public void pendingRewards(PluginCall call){GameStoragePlugin.IO.execute(()->{
         try{if(journal==null)throw new IOException();JSArray receipts=new JSArray();for(AdReceiptJournal.Receipt r:journal.pending())receipts.put(event(r));JSObject result=new JSObject();result.put("receipts",receipts);call.resolve(result);}
         catch(Exception error){journal=null;call.reject("Ad receipt recovery unavailable");}
@@ -265,6 +292,7 @@ public class CrossmathAdsPlugin extends Plugin {
         return bannerDesired?null:"web-blocked";
     }
     private void reportBannerReason(String reason){
+        bannerHealthReason=reason==null?"view_attached":reason;
         if(!isDemoProvider()||Objects.equals(reason,bannerReason))return;
         bannerReason=reason;
         android.util.Log.i("CrossmathAdsDemo",reason==null?"banner.placed":"banner.suppressed reason="+reason);

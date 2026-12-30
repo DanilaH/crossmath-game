@@ -1,0 +1,27 @@
+name: Integration health evidence (QA only)
+on:
+  push:
+    branches: [qa/crossmath-integration-health-20261230]
+permissions:
+  contents: read
+jobs:
+  privacy-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ci-node
+        with:
+          kit-token: ${{ secrets.KIT_READ_TOKEN }}
+      - name: Verify source and gated observer behavior
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm run typecheck
+          npx vitest run tests/analytics-preferences.test.ts tests/playtest42.test.ts tests/starRace.test.ts
+      - name: Store profile, local mock bridge, outbound requests blocked
+        run: |
+          npm run build:store
+          npx playwright install --with-deps chromium
+          node tools/analytics-privacy-store-browser.mjs

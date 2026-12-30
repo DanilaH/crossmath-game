@@ -25,6 +25,8 @@ public final class YandexDemoProvider implements CrossmathAdProvider {
  private Activity activity;private Events events;
  private boolean disposed,initialized,bannerVisible,rewardLoadUnavailable,interLoadUnavailable;
  private static final SdkInitGate PROCESS_INIT=new SdkInitGate();
+ private final AdHealth health=new AdHealth();
+ @Override public AdHealth.Snapshot healthSnapshot(){return health.snapshot(PROCESS_INIT.health(),configured());}
  private final AdLoadSlot<RewardedAd> rewards=new AdLoadSlot<>();
  private final AdLoadSlot<InterstitialAd> inters=new AdLoadSlot<>();
  private RewardedAdLoader rewardLoader;private InterstitialAdLoader interLoader;
@@ -54,7 +56,7 @@ public final class YandexDemoProvider implements CrossmathAdProvider {
    var build=new org.json.JSONObject(stamp.toString("UTF-8"));
    commerce=build.optBoolean(BuildConfig.STORE_RELEASE?"storeRelease":"demoCommerce",false);
   }catch(Exception ignored){commerce=false;}
-  if(commerce)inline=new InlineDemoBanner(activity,main,this::trace);
+  if(commerce)inline=new InlineDemoBanner(activity,main,this::trace,health);
 
   // As in Solitaire, native startup owns SDK init. The WebView supplies placement intent separately.
   main.post(this::maybeInitialize);
@@ -93,18 +95,18 @@ public final class YandexDemoProvider implements CrossmathAdProvider {
   if(!configured()||!foreground())return;
   if(rewardLoader==null)rewardLoader=new RewardedAdLoader(context);
   if(interLoader==null)interLoader=new InterstitialAdLoader(context);
-  long r=rewardLoadUnavailable?-1:rewards.begin(now());if(r>=0){trace("rewarded.request");
-   main.postDelayed(()->{if(!disposed&&rewards.expired(r,now())){retireRewardLoad(r);diagnostic(AdDiagnostic.Format.rewarded,AdDiagnostic.Phase.load_result,"rewarded:"+r,AdDiagnostic.Outcome.timeout);trace("rewarded.load_timeout; reserve retry");changed();}},AdLoadSlot.WATCHDOG_MS);
+  long r=rewardLoadUnavailable?-1:rewards.begin(now());if(r>=0){health.attempted(AdDiagnostic.Format.rewarded);trace("rewarded.request");
+   main.postDelayed(()->{if(!disposed&&rewards.expired(r,now())){health.result(AdDiagnostic.Format.rewarded,AdHealth.Result.timeout);retireRewardLoad(r);diagnostic(AdDiagnostic.Format.rewarded,AdDiagnostic.Phase.load_result,"rewarded:"+r,AdDiagnostic.Outcome.timeout);trace("rewarded.load_timeout; reserve retry");changed();}},AdLoadSlot.WATCHDOG_MS);
    try{rewardLoader.loadAd(request(REWARD),new RewardedAdLoadListener(){
-   public void onAdLoaded(RewardedAd ad){main.post(()->{if(!disposed&&rewards.loaded(r,ad)){diagnostic(AdDiagnostic.Format.rewarded,AdDiagnostic.Phase.load_result,"rewarded:"+r,AdDiagnostic.Outcome.loaded);trace("rewarded.loaded");changed();}else if(ad!=rewards.peek()&&current==null)ad.setAdEventListener(null);});}
-   public void onAdFailedToLoad(AdRequestError error){main.post(()->{if(!disposed&&rewards.failed(r,now())){diagnostic(AdDiagnostic.Format.rewarded,AdDiagnostic.Phase.load_result,"rewarded:"+r,AdDiagnostic.Outcome.failed);trace("rewarded.load_failed code="+error.getCode());changed();}});}
-  });}catch(RuntimeException error){trace("rewarded.load_exception");retireRewardLoad(r);}}
-  long i=interLoadUnavailable?-1:inters.begin(now());if(i>=0){trace("interstitial.request");
-   main.postDelayed(()->{if(!disposed&&inters.expired(i,now())){retireInterLoad(i);diagnostic(AdDiagnostic.Format.interstitial,AdDiagnostic.Phase.load_result,"interstitial:"+i,AdDiagnostic.Outcome.timeout);trace("interstitial.load_timeout; reserve retry");changed();}},AdLoadSlot.WATCHDOG_MS);
+   public void onAdLoaded(RewardedAd ad){main.post(()->{if(!disposed&&rewards.loaded(r,ad)){health.result(AdDiagnostic.Format.rewarded,AdHealth.Result.loaded);diagnostic(AdDiagnostic.Format.rewarded,AdDiagnostic.Phase.load_result,"rewarded:"+r,AdDiagnostic.Outcome.loaded);trace("rewarded.loaded");changed();}else if(ad!=rewards.peek()&&current==null)ad.setAdEventListener(null);});}
+   public void onAdFailedToLoad(AdRequestError error){main.post(()->{if(!disposed&&rewards.failed(r,now())){health.result(AdDiagnostic.Format.rewarded,AdHealth.Result.failed);diagnostic(AdDiagnostic.Format.rewarded,AdDiagnostic.Phase.load_result,"rewarded:"+r,AdDiagnostic.Outcome.failed);trace("rewarded.load_failed code="+error.getCode());changed();}});}
+  });}catch(RuntimeException error){health.result(AdDiagnostic.Format.rewarded,AdHealth.Result.exception);trace("rewarded.load_exception");retireRewardLoad(r);}}
+  long i=interLoadUnavailable?-1:inters.begin(now());if(i>=0){health.attempted(AdDiagnostic.Format.interstitial);trace("interstitial.request");
+   main.postDelayed(()->{if(!disposed&&inters.expired(i,now())){health.result(AdDiagnostic.Format.interstitial,AdHealth.Result.timeout);retireInterLoad(i);diagnostic(AdDiagnostic.Format.interstitial,AdDiagnostic.Phase.load_result,"interstitial:"+i,AdDiagnostic.Outcome.timeout);trace("interstitial.load_timeout; reserve retry");changed();}},AdLoadSlot.WATCHDOG_MS);
    try{interLoader.loadAd(request(INTER),new InterstitialAdLoadListener(){
-   public void onAdLoaded(InterstitialAd ad){main.post(()->{if(!disposed&&inters.loaded(i,ad)){diagnostic(AdDiagnostic.Format.interstitial,AdDiagnostic.Phase.load_result,"interstitial:"+i,AdDiagnostic.Outcome.loaded);trace("interstitial.loaded");changed();}else if(ad!=inters.peek()&&current==null)ad.setAdEventListener(null);});}
-   public void onAdFailedToLoad(AdRequestError error){main.post(()->{if(!disposed&&inters.failed(i,now())){diagnostic(AdDiagnostic.Format.interstitial,AdDiagnostic.Phase.load_result,"interstitial:"+i,AdDiagnostic.Outcome.failed);trace("interstitial.load_failed code="+error.getCode());changed();}});}
-  });}catch(RuntimeException error){trace("interstitial.load_exception");retireInterLoad(i);}}
+   public void onAdLoaded(InterstitialAd ad){main.post(()->{if(!disposed&&inters.loaded(i,ad)){health.result(AdDiagnostic.Format.interstitial,AdHealth.Result.loaded);diagnostic(AdDiagnostic.Format.interstitial,AdDiagnostic.Phase.load_result,"interstitial:"+i,AdDiagnostic.Outcome.loaded);trace("interstitial.loaded");changed();}else if(ad!=inters.peek()&&current==null)ad.setAdEventListener(null);});}
+   public void onAdFailedToLoad(AdRequestError error){main.post(()->{if(!disposed&&inters.failed(i,now())){health.result(AdDiagnostic.Format.interstitial,AdHealth.Result.failed);diagnostic(AdDiagnostic.Format.interstitial,AdDiagnostic.Phase.load_result,"interstitial:"+i,AdDiagnostic.Outcome.failed);trace("interstitial.load_failed code="+error.getCode());changed();}});}
+  });}catch(RuntimeException error){health.result(AdDiagnostic.Format.interstitial,AdHealth.Result.exception);trace("interstitial.load_exception");retireInterLoad(i);}}
  }
  private void retireRewardLoad(long token){try{rewardLoader.cancelLoading();rewards.failed(token,now());}catch(RuntimeException error){rewardLoadUnavailable=true;rewards.invalidate();trace("rewarded.cancel unknown; unavailable for this owner");}}
  private void retireInterLoad(long token){try{interLoader.cancelLoading();inters.failed(token,now());}catch(RuntimeException error){interLoadUnavailable=true;inters.invalidate();trace("interstitial.cancel unknown; unavailable for this owner");}}
@@ -158,17 +160,17 @@ public final class YandexDemoProvider implements CrossmathAdProvider {
   if(bannerAd==null){++bannerGeneration;bannerAd=new BannerAdView(activity);bannerAd.setAdSize(size);bannerAd.setAutomaticRefreshingEnabled(!commerce&&bannerVisible);
    bannerFrame.addView(bannerAd,new FrameLayout.LayoutParams(size.getWidthInPixels(activity),height,android.view.Gravity.BOTTOM|android.view.Gravity.CENTER_HORIZONTAL));}
   if(!bannerLoaded){long token=bannerLoad.begin(now());if(token>=0){
-   long generation=bannerGeneration;BannerAdView view=bannerAd;++bannerRequests;trace("banner.request");
+   long generation=bannerGeneration;BannerAdView view=bannerAd;++bannerRequests;health.attempted(AdDiagnostic.Format.banner);trace("banner.request");
    main.postDelayed(()->{if(!disposed&&generation==bannerGeneration&&view==bannerAd&&bannerLoad.expired(token,now())){
-    view.setBannerAdEventListener(null);view.destroy();bannerFrame.removeView(view);bannerAd=null;++bannerGeneration;bannerLoad.failed(token,now());diagnostic(AdDiagnostic.Format.banner,AdDiagnostic.Phase.load_result,"banner:"+generation+":"+token,AdDiagnostic.Outcome.timeout);trace("banner.load_timeout; retired SDK view; reserve retained");changed();
+    health.result(AdDiagnostic.Format.banner,AdHealth.Result.timeout);view.setBannerAdEventListener(null);view.destroy();bannerFrame.removeView(view);bannerAd=null;++bannerGeneration;bannerLoad.failed(token,now());diagnostic(AdDiagnostic.Format.banner,AdDiagnostic.Phase.load_result,"banner:"+generation+":"+token,AdDiagnostic.Outcome.timeout);trace("banner.load_timeout; retired SDK view; reserve retained");changed();
    }},AdLoadSlot.WATCHDOG_MS);
    view.setBannerAdEventListener(new BannerAdEventListener(){
-    public void onAdLoaded(){main.post(()->{if(!disposed&&generation==bannerGeneration&&view==bannerAd){if(!bannerLoaded&&!bannerLoad.loaded(token,"loaded"))return;bannerLoaded=true;diagnostic(AdDiagnostic.Format.banner,AdDiagnostic.Phase.load_result,"banner:"+generation+":"+token,AdDiagnostic.Outcome.loaded);trace("banner.loaded");changed();}});}
-    public void onAdFailedToLoad(AdRequestError error){main.post(()->{if(!disposed&&generation==bannerGeneration&&view==bannerAd&&!bannerLoaded){bannerLoad.failed(token,now());diagnostic(AdDiagnostic.Format.banner,AdDiagnostic.Phase.load_result,"banner:"+generation+":"+token,AdDiagnostic.Outcome.failed);trace("banner.load_failed code="+error.getCode()+"; reserve retained");}});}
+    public void onAdLoaded(){main.post(()->{if(!disposed&&generation==bannerGeneration&&view==bannerAd){if(!bannerLoaded){if(!bannerLoad.loaded(token,"loaded"))return;health.result(AdDiagnostic.Format.banner,AdHealth.Result.loaded);}bannerLoaded=true;diagnostic(AdDiagnostic.Format.banner,AdDiagnostic.Phase.load_result,"banner:"+generation+":"+token,AdDiagnostic.Outcome.loaded);trace("banner.loaded");changed();}});}
+    public void onAdFailedToLoad(AdRequestError error){main.post(()->{if(!disposed&&generation==bannerGeneration&&view==bannerAd&&!bannerLoaded){if(bannerLoad.failed(token,now()))health.result(AdDiagnostic.Format.banner,AdHealth.Result.failed);diagnostic(AdDiagnostic.Format.banner,AdDiagnostic.Phase.load_result,"banner:"+generation+":"+token,AdDiagnostic.Outcome.failed);trace("banner.load_failed code="+error.getCode()+"; reserve retained");}});}
     public void onAdClicked(){}
     public void onImpression(ImpressionData data){main.post(()->{if(!disposed&&generation==bannerGeneration&&view==bannerAd){if(events!=null&&events.diagnosticsEnabled())diagnostic(AdDiagnostic.Format.banner,AdDiagnostic.Phase.impression,"banner:"+generation+":"+(++bannerImpressions),AdDiagnostic.Outcome.none);trace("banner.impression");}});}
    });
-   try{view.loadAd(request(BANNER));}catch(RuntimeException error){trace("banner.load_exception");bannerLoad.failed(token,now());}
+   try{view.loadAd(request(BANNER));}catch(RuntimeException error){trace("banner.load_exception");if(bannerLoad.failed(token,now()))health.result(AdDiagnostic.Format.banner,AdHealth.Result.exception);}
   }}
   return bannerFrame;
  }

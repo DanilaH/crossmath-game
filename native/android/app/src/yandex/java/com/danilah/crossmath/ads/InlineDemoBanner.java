@@ -21,15 +21,17 @@ final class InlineDemoBanner {
     private final Activity activity;
     private final Handler main;
     private final Consumer<String> trace;
+    private final AdHealth health;
     private final AdLoadSlot<BannerAdView> load=new AdLoadSlot<>();
     private FrameLayout frame;
     private BannerAdView banner;
     private int width,height,generation;
     private boolean loaded;
-    InlineDemoBanner(Activity activity,Handler main,Consumer<String> trace){
+    InlineDemoBanner(Activity activity,Handler main,Consumer<String> trace,AdHealth health){
         this.activity=activity;
         this.main=main;
         this.trace=trace;
+        this.health=health;
     }
     View view(int widthPx,int maxHeightPx){
         float density=activity.getResources().getDisplayMetrics().density;
@@ -71,10 +73,11 @@ final class InlineDemoBanner {
             public void onAdLoaded(){main.post(()->{
                 if(owner!=generation||!load.loaded(token,candidate))return;
                 loaded=true;
+                health.result(AdDiagnostic.Format.banner,AdHealth.Result.loaded);
                 trace.accept("store-inline.loaded");
             });}
             public void onAdFailedToLoad(AdRequestError error){main.post(()->{
-                if(owner==generation&&load.failed(token,SystemClock.elapsedRealtime()))trace.accept("store-inline.load_failed code="+error.getCode());
+                if(owner==generation&&load.failed(token,SystemClock.elapsedRealtime())){health.result(AdDiagnostic.Format.banner,AdHealth.Result.failed);trace.accept("store-inline.load_failed code="+error.getCode());}
             });}
             public void onAdClicked(){}
             public void onImpression(ImpressionData data){main.post(()->{
@@ -83,16 +86,17 @@ final class InlineDemoBanner {
         });
         main.postDelayed(()->{
             if(owner!=generation||!load.expired(token,SystemClock.elapsedRealtime()))return;
-            load.failed(token,SystemClock.elapsedRealtime());
+            if(load.failed(token,SystemClock.elapsedRealtime()))health.result(AdDiagnostic.Format.banner,AdHealth.Result.timeout);
             ++generation;
             destroy();
             trace.accept("store-inline.load_timeout");
         },AdLoadSlot.WATCHDOG_MS);
+        health.attempted(AdDiagnostic.Format.banner);
         try{
             candidate.loadAd(new AdRequest.Builder(BuildConfig.YANDEX_BANNER_ID).build());
             trace.accept("store-inline.request");
         }catch(RuntimeException error){
-            load.failed(token,SystemClock.elapsedRealtime());
+            if(load.failed(token,SystemClock.elapsedRealtime()))health.result(AdDiagnostic.Format.banner,AdHealth.Result.exception);
             trace.accept("store-inline.load_exception");
         }
     }

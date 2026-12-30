@@ -114,3 +114,10 @@
 .tools button .menu-icon { width:23px; height:23px; }
 #life-icons { display:inline-flex; align-items:center; gap:1px; }
 #life-icons .menu-icon { width:16px; height:16px; }
+
+/* Store privacy is a separate discoverable section, with touch-sized controls. */
+#store-privacy { border-bottom:1px solid var(--play-line); padding:4px 0; }
+#store-privacy summary,#store-privacy label { min-height:44px; box-sizing:border-box; display:flex; align-items:center; gap:9px; padding:6px 3px; cursor:pointer; }
+#store-privacy label input { accent-color:var(--action-ink); width:1.1em; height:1.1em; }
+#store-privacy #analytics-status p { margin:8px 3px; line-height:1.4; }
+#store-privacy #analytics-retry:not([hidden]) { min-height:44px; width:100%; }

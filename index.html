@@ -129,10 +129,25 @@
     <label><input type="checkbox" id="timer-visible"><span data-en="Show timer in Campaign and Free Play">Таймер в кампании и свободной игре</span></label>
     <button id="avatar-open" class="hub-button" type="button" aria-haspopup="dialog"><span id="avatar-current"></span><span data-en="Avatar">Аватар</span></button>
     <label for="language"><span data-en="Language">Язык</span><select id="language"><option value="ru">Русский</option><option value="en">English</option></select></label>
+
+  </details>
     <template id="store-privacy-template">
-      <div id="store-privacy">
+      <details id="store-privacy">
+      <summary data-en="Statistics and privacy">Статистика и конфиденциальность</summary>
       <label><input id="analytics-allowed" type="checkbox" disabled><span data-en="Share gameplay statistics">Отправлять статистику игры</span></label>
-      <p id="analytics-error" role="status" hidden data-en="The preference could not be saved. Try again.">Не удалось сохранить настройку. Попробуйте ещё раз.</p>
+      <div id="analytics-status" role="status" aria-live="polite">
+        <p data-analytics-status="checking" data-en="Checking statistics settings…" hidden>Проверяем настройку статистики…</p>
+        <p data-analytics-status="off" data-en="Statistics are off." hidden>Статистика выключена.</p>
+        <p data-analytics-status="ready" data-en="Statistics are enabled. Delivery depends on the connection." hidden>Статистика включена. Отправка зависит от соединения.</p>
+        <p data-analytics-status="preference_failed" data-en="Could not confirm the selection. Game events are paused; retry." hidden>Не удалось подтвердить выбор. Отправка игровых событий приостановлена; повторите.</p>
+        <p data-analytics-status="preference_unavailable" data-en="Could not read the saved selection." hidden>Не удалось прочитать сохранённый выбор.</p>
+        <p data-analytics-status="bridge_unavailable" data-en="Statistics are unavailable on this device." hidden>Статистика недоступна на этом устройстве.</p>
+        <p id="analytics-error" data-analytics-status="request_failed" data-en="Could not check statistics. Game events are paused; try again." hidden>Не удалось проверить статистику. Отправка игровых событий приостановлена; повторите.</p>
+        <p data-analytics-status="unconfigured" data-en="Statistics are not configured in this build." hidden>Статистика в этой версии не настроена.</p>
+        <p data-analytics-status="sdk_unavailable" data-en="Statistics service is unavailable. Retry or restart the game." hidden>Сервис статистики недоступен. Повторите или перезапустите игру.</p>
+        <p data-analytics-status="unavailable" data-en="Statistics are unavailable." hidden>Статистика недоступна.</p>
+      </div>
+      <button type="button" class="hub-button" id="analytics-retry" data-en="Retry" hidden>Повторить</button>
       <details>
         <summary data-en="Privacy policy">Политика конфиденциальности</summary>
         <p>«Математический кроссворд в уме». Разработчик: Данила Хитьёв, hityov.danila@yandex.ru.</p>
@@ -142,9 +157,8 @@
         <p>Статистику можно отключить здесь. Порядок обработки и хранения данных сервисами описан в политике Яндекса (yandex.ru/legal/confidential/). По вопросам доступа и удаления напишите разработчику.</p>
         <a href="https://github.com/DanilaH/crossmath-game/blob/release/rustore/docs/PRIVACY_RU.md" data-en="Full privacy policy">Полная политика конфиденциальности</a>
       </details>
-      </div>
+      </details>
     </template>
-  </details>
   <details id="rules-options">
     <summary data-en="Mode rules">Правила режима</summary>
     <p id="mode-rules"></p>

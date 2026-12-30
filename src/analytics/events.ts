@@ -78,17 +78,29 @@ export class Measurements {
  private readonly attempts=new Map<string,Counts>();
  private readonly seen=new Set<string>();
  private inFlight=0;
+ private deliveryEpoch=0;
+ private suspended=false;
  private opened=false;
  private readonly visits=new Map<string,number>();
  private readonly returnKeys=new Set<string>();
  private pendingReturn:{key:string;format:AdFormat;at:number}|undefined;
  constructor(private readonly sink?:EventSink,private readonly channel:'demo'|'test'|'production'='test'){}
- get enabled():boolean{return this.sink!==undefined;}
+ get enabled():boolean{return this.sink!==undefined&&!this.suspended;}
+ /** Retire in-flight hashes without reviving them on an immediate reattach. */
+ suspendDelivery():void {
+  if(this.suspended)return;
+  this.suspended=true;++this.deliveryEpoch;
+  // The app may continue playing while the observer is retired: never report
+  // complete attempt counters or a return-to-input latency across that gap.
+  for(const count of this.attempts.values()){count.complete=false;count.presentedAt=null;}
+  this.pendingReturn=undefined;
+ }
+ resumeDelivery():void { this.suspended=false; }
  private counts(a:Attempt):Counts {
   let c=this.attempts.get(a.id);if(!c){c={complete:pristine(a),mistakes:0,undo:0,explain:0,reveal:0,started:false,first:false,source:'system',presentedAt:null};this.attempts.set(a.id,c);if(this.attempts.size>32)this.attempts.delete(this.attempts.keys().next().value!);}return c;
  }
  emit<N extends EventName>(save:Save,name:N,key:string,params:EventParams[N],source:EntrySource='system',attempt:AttemptContext|null=save.attempt):void {
-  if(!this.sink||attempt?.mode==='endless'||this.inFlight>=32)return;
+  if(!this.sink||this.suspended||attempt?.mode==='endless'||this.inFlight>=32)return;
   try{
    if(['album_opened','quest_set_issued','quest_set_replaced','quest_set_completed','league_joined'].includes(name))attempt=null;
    if(!sourceSet.has(source)||!Object.hasOwn(fields,name))return;
@@ -103,8 +115,9 @@ export class Measurements {
    this.seen.add(identity);if(this.seen.size>512)this.seen.delete(this.seen.values().next().value!);
    // Capture bounded primitive fields before returning to the caller. Never retain a Save in a queue.
    const context={schemaVersion:1 as const,clientVersion:version,versionCode,contentVersion:save.contentVersion,balanceVersion:save.balanceVersion,channel:this.channel,mode:attempt?.mode??null,difficulty:attempt?getPuzzle(attempt.puzzleId).difficulty:null,puzzleId:attempt?.puzzleId??null,profileDay:save.meta.effectiveDay,entrySource:source,name,params:Object.freeze(payload)};
-   const profile=save.profile.id,attemptId=attempt?.id;++this.inFlight;
+   const profile=save.profile.id,attemptId=attempt?.id,epoch=this.deliveryEpoch;++this.inFlight;
    void Promise.all([hash(identity),hash('cohort:'+profile),attemptId?hash(JSON.stringify(['attempt',profile,attemptId])):Promise.resolve(null)]).then(async([eventId,cohortKey,attemptKey])=>{
+    if(this.suspended||epoch!==this.deliveryEpoch)return;
     await this.sink!.send(Object.freeze({...context,eventId:eventId!,cohortKey:cohortKey!,attemptKey:attemptKey!}) as unknown as ProductEvent);
    }).catch(()=>undefined).finally(()=>{--this.inFlight;});
   }catch{/* optional measurement must not change a commit/UI result */}

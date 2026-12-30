@@ -23,6 +23,7 @@ public interface CrossmathAdProvider {
         default void diagnostic(AdDiagnostic.Format format,AdDiagnostic.Phase phase,String operation,AdDiagnostic.Outcome outcome){}
     }
     String name();
+    default AdHealth.Snapshot healthSnapshot(){return AdHealth.empty();}
     boolean configured(); // includes approved configuration and SDK readiness; false prohibits SDK requests
     boolean rewardedReady();
     boolean interstitialReady();

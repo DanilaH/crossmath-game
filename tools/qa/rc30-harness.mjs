@@ -35,8 +35,9 @@ export async function tap(page,selector){
  // Fullscreen calls deliberately stay pending so the test can deliver their native callbacks.
  if(!['#ad-hint','#ad-continue','#next','#win-rv-bonus','#store-coin','#store-hint'].includes(selector))await page.locator('#pause:not([disabled])').waitFor({state:'attached'});
 }
-export async function episode(browser,url,seed,{width=320,height=568,protocol=3,banner=false,config={},video,clockInstall=false,now,realPerformance=false}={}){
+export async function episode(browser,url,seed,{width=320,height=568,protocol=3,banner=false,config={},video,clockInstall=false,now,realPerformance=false,denyExternal=false}={}){
  const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,timezoneId:'UTC',reducedMotion:'reduce',...(video?{recordVideo:{dir:video,size:{width,height}}}:{})});
+ if(denyExternal)await context.route('**/*',route=>{const request=route.request().url();return request.startsWith(new URL(url).origin+'/')||request.startsWith('data:')||request.startsWith('blob:')?route.continue():route.abort();});
  let page, phase='context';
  const errors=[],failedRequests=[],httpErrors=[];
  try{
@@ -99,7 +100,7 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
   const methods=['availability','pendingRewards','acknowledge','showRewarded','showInterstitial','cancelUnopened','reconcileReward','setBanner',...(config.commerce?['setInlineBanner']:[])];
   window.androidBridge={};window.Capacitor={
    PluginHeaders:[{name:'CrossmathWindow',methods:['prepareDesk','paintDesk','layout','qaTrace'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathHaptics',methods:['configure','pulse'].map(name=>({name,rtype:'promise'}))},{name:'CrossmathAds',methods:[...methods.map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]},
-    ...(config.analytics?[{name:'CrossmathAnalytics',methods:['configuration','report'].map(name=>({name,rtype:'promise'}))}]:[]),
+    ...(config.analytics?[{name:'CrossmathAnalytics',methods:['configuration','setConsent','report'].map(name=>({name,rtype:'promise'}))}]:[]),
     ...(config.reminder?[{name:'CrossmathReminder',methods:[...['initialEntry','requestPermission'].map(name=>({name,rtype:'promise'})),{name:'addListener'},{name:'removeListener'}]}]:[]),
     {name:'GameStorage',methods:['get','set','remove','list','compareAndSet'].map(name=>({name,rtype:'promise'}))},
     {name:'App',methods:[{name:'addListener'},{name:'removeListener'},...['getState','minimizeApp'].map(name=>({name,rtype:'promise'}))]}],
@@ -112,8 +113,13 @@ export async function episode(browser,url,seed,{width=320,height=568,protocol=3,
      c.windowPaint.push(options);return;
     }
     if(plugin==='CrossmathAnalytics'){
-     if(method==='configuration')return {channel:control().analytics==='test'?'test':'disabled'};
-     if(method==='report'){c.analytics.push(options.event);return;}
+     const analyticsState=()=>{const cfg=control();const allowed=cfg.analytics==='store'?!!cfg.analyticsAllowed:false;const channel=cfg.analytics==='test'?'test':allowed?'production':'disabled';return {channel,allowed,health:channel==='disabled'?'off':'ready',generation:cfg.analyticsGeneration??1};};
+     if(method==='configuration'){if(control().analyticsFailQuery)throw Error('Injected analytics query failure');return analyticsState();}
+     if(method==='setConsent'){
+      if(control().analytics!=='store'||control().analyticsFailChoice)throw Error('Injected analytics choice failure');
+      c.configure({analyticsAllowed:!!options.allowed,analyticsGeneration:(control().analyticsGeneration??1)+1});return analyticsState();
+     }
+     if(method==='report'){const state=analyticsState();if(state.channel==='disabled'||state.generation!==options.generation)throw Error('Unavailable');c.analytics.push(options.event);return;}
     }
     if(plugin==='CrossmathReminder'){
      if(method==='initialEntry'){

@@ -11,7 +11,8 @@ import { createStorage } from './app/storage';
 import { createSave } from './app/model';
 import { SaveRepository } from './app/saveRepository';
 import { GameSession } from './app/session';
-import { androidAnalytics } from './analytics/android';
+import { androidAnalytics, type AnalyticsConfiguration } from './analytics/android';
+import { createAnalyticsPreferences } from './analytics/preferences';
 import { disabledMeasurements } from './analytics/events';
 import { localizeDocument } from './ui/locale';
 import { markAndroidStartup } from './platform/androidWindow';
@@ -36,7 +37,7 @@ import './ui/playtest38.css';
 
 const startup=new StartupTimeline<'hostReady'|'storageReady'|'firstFrame'|'ready'>(),cover=document.querySelector<HTMLElement>('#startup')!,root=document.querySelector<HTMLElement>('#game-root')!;
 let language:Language='ru';
-let alive=true,ui:GameUi|undefined,removeDebug=()=>{},dispose=()=>{};
+let alive=true,ui:GameUi|undefined,removeDebug=()=>{},dispose=()=>{},disposeAnalytics=()=>{};
 let repository:SaveRepository|undefined;
 try{
   markAndroidStartup('startup');
@@ -65,48 +66,54 @@ try{
   const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(resize);observer?.observe(root);window.addEventListener('resize',resize);
   await frame;startup.mark('firstFrame');markAndroidStartup('firstFrame');game.loop.sleep();cover.hidden=true;await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
   startup.mark('ready');document.documentElement.dataset.state='ready';platform.activity.setGameplayDesired(true);ui.setReady();markAndroidStartup('ready');
-  const analytics=androidAnalytics();
-  if(analytics){
-    const applyAnalytics=(configuration: Awaited<ReturnType<typeof analytics.configuration>>)=>{
-      if(!alive)return;
-      const previous=session.measurements;
-      session.measurements=analytics.measurements(configuration)??disabledMeasurements;
-      if(previous===disabledMeasurements&&session.measurements!==disabledMeasurements)ui?.analyticsReady();
-    };
-    let consent: HTMLInputElement | undefined;
-    if(product.storeRelease){
-      const template=document.querySelector<HTMLTemplateElement>('#store-privacy-template')!;
-      template.replaceWith(template.content.cloneNode(true));
-      const checkbox=document.querySelector<HTMLInputElement>('#analytics-allowed')!;
-      consent=checkbox;
-      const message=document.querySelector<HTMLElement>('#analytics-error')!;
-      localizeDocument(session.state.settings.language);
-      checkbox.addEventListener('change',()=>{
-        const allowed=checkbox.checked;
-        checkbox.disabled=true;
-        message.hidden=true;
-        // Stop the WebView sender immediately when consent is withdrawn.
-        if(!allowed)session.measurements=disabledMeasurements;
-        void analytics.setConsent(allowed).then(configuration=>{
-          checkbox.checked=configuration.allowed;
-          applyAnalytics(configuration);
-        }).catch(()=>{
-          checkbox.checked=!allowed;
-          message.hidden=false;
-        }).finally(()=>{checkbox.disabled=false;});
-      });
+  let analytics=androidAnalytics(),activeGeneration:number|undefined;
+  const applyAnalytics=(configuration:AnalyticsConfiguration|undefined)=>{
+    if(!alive)return;
+    if(!configuration||configuration.health!=='ready'||configuration.channel==='disabled'){
+      activeGeneration=undefined;
+      session.measurements=disabledMeasurements;
+      return;
     }
-    void analytics.configuration().then(configuration=>{
-      if(consent){
-        consent.checked=configuration.allowed;
-        consent.disabled=false;
-      }
-      applyAnalytics(configuration);
-    }).catch(()=>{/* Optional telemetry does not delay play. */});
+    if(activeGeneration===configuration.generation)return;
+    const next=analytics?.measurements(configuration);
+    session.measurements=next??disabledMeasurements;
+    activeGeneration=next?configuration.generation:undefined;
+    if(next)ui?.analyticsReady();
+  };
+  if(product.storeRelease){
+    const template=document.querySelector<HTMLTemplateElement>('#store-privacy-template')!;
+    template.replaceWith(template.content.cloneNode(true));
+    const checkbox=document.querySelector<HTMLInputElement>('#analytics-allowed')!;
+    const retry=document.querySelector<HTMLButtonElement>('#analytics-retry')!;
+    const statuses=Array.from(document.querySelectorAll<HTMLElement>('[data-analytics-status]'));
+    localizeDocument(session.state.settings.language);
+    const prefs=createAnalyticsPreferences(
+      ()=>analytics??=androidAnalytics(),
+      ({busy,configuration,error})=>{
+        // Never guess consent if the native preference could not be read.
+        checkbox.checked=configuration?.allowed===true;
+        checkbox.disabled=busy||configuration?.allowed==null;
+        retry.disabled=busy;
+        const health=busy?'checking':error??configuration?.health??'request_failed';
+        const status=['off','ready','checking','preference_failed','preference_unavailable','bridge_unavailable','request_failed','unconfigured','sdk_unavailable','unavailable'].includes(health)?health:'unavailable';
+        for(const node of statuses)node.hidden=node.dataset.analyticsStatus!==status;
+        retry.hidden=status==='off'||status==='ready'||status==='checking';
+      },
+      applyAnalytics,
+    );
+    checkbox.addEventListener('change',()=>{void prefs.choose(checkbox.checked);});
+    retry.addEventListener('click',()=>{void prefs.retry();});
+    const visibility=()=>{if(document.visibilityState==='visible')void prefs.refresh();};
+    document.addEventListener('visibilitychange',visibility);
+    disposeAnalytics=()=>{document.removeEventListener('visibilitychange',visibility);prefs.dispose();};
+    void prefs.refresh();
+  }else if(analytics){
+    void analytics.configuration().then(applyAnalytics).catch(()=>{/* Optional test telemetry never delays play. */});
+    disposeAnalytics=()=>analytics?.stop();
   }
   if(repository.recoveredBackup)ui.showRecoveryNotice();
   if(import.meta.env.DEV){const{installDebug}=await import('./app/debug');if(alive)removeDebug=installDebug(()=>startup.snapshot({toReady:['start','ready'],toFrame:['start','firstFrame']}));}
-  const destroy=(event:PageTransitionEvent)=>{if(event.persisted)return;alive=false;window.removeEventListener('pagehide',destroy);window.removeEventListener('resize',resize);observer?.disconnect();blocked();feedbackReasons();removeDebug();ui?.dispose();platform.destroy();destroyRenderer(game);};window.addEventListener('pagehide',destroy);
+  const destroy=(event:PageTransitionEvent)=>{if(event.persisted)return;disposeAnalytics();alive=false;window.removeEventListener('pagehide',destroy);window.removeEventListener('resize',resize);observer?.disconnect();blocked();feedbackReasons();removeDebug();ui?.dispose();platform.destroy();destroyRenderer(game);};window.addEventListener('pagehide',destroy);
 }catch(error){
   markAndroidStartup('recovery');
   dispose();showStartupRecovery(cover,language,error,repository);
