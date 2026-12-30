@@ -1,0 +1,25 @@
+[
+  {
+    "path": "tools/playtest52-android.py",
+    "beforeSha256": "829904479cb79f6ab734f9f1803d9046c0bf5368c24da117297f69982a408b07",
+    "afterSha256": "56baf48737fea0b98d746400dcd4eb88a3e51acfa10f4f4e87a952d1a4150c3e",
+    "changes": [
+      {
+        "before": "\ndef sdk_visual_control(kind):\n",
+        "after": "\ndef pixel2_demo_header_skip(screenshot):\n    if screenshot.size != (1080, 1920):\n        return None\n    pixels = screenshot.convert(\"RGB\")\n    if hashlib.sha256(pixels.crop((990, 25, 1045, 78)).tobytes()).hexdigest() != \"8f2c0677270d79638f26a43fbb24e52a10339fae6d1734ce83bd1ae250987958\":\n        return None\n    if hashlib.sha256(pixels.crop((0, 20, 160, 75)).tobytes()).hexdigest() != \"e64db6895d9feadf85a418a476cff7ebde0369400413ed6b88f8e5597828aa07\":\n        return None\n    return (\"pixel2-header-skip\", (1017, 52))\n\ndef sdk_visual_control(kind):\n"
+      },
+      {
+        "before": "    with Image.open(snapshot(kind+\"-control-poll\")) as screenshot:\n        if screenshot.size != (1080, 2400):\n",
+        "after": "    with Image.open(snapshot(kind+\"-control-poll\")) as screenshot:\n        if screenshot.size == (1080, 1920):\n            return pixel2_demo_header_skip(screenshot) if kind == \"continue\" else None\n        if screenshot.size != (1080, 2400):\n"
+      },
+      {
+        "before": "    back_at=0\n    observations=[]\n",
+        "after": "    back_at=0\n    pixel2_skip_attempted=False\n    observations=[]\n"
+      },
+      {
+        "before": "                    name, point=control\n                    snapshot(f\"{kind}-{name}-control\")\n                    shell(\"input\", \"tap\", *map(str, point))\n                    report.setdefault(kind+\"Controls\", []).append({name:point})\n                    back_at=time.monotonic()\n                    time.sleep(.6)\n                    continue\n            nodes=hierarchy(timeout=2 if cancel else 6)\n",
+        "after": "                    name, point=control\n                    if name==\"pixel2-header-skip\":\n                        # Exact observed Daily demo glyph, after the actual rewarded callback.\n                        if (not pixel2_skip_attempted and not cancel and kind==\"continue\"\n                            and \"rewarded.earned_callback placement=continue\" in trace):\n                            fresh_trace=current_logs(show_marker)\n                            if re.search(terminal_pattern, fresh_trace):\n                                return True\n                            fresh_focus=shell(\"dumpsys\", \"window\")\n                            focused=any(\"mCurrentFocus=\" in line and \"/com.yandex.mobile.ads.common.AdActivity\" in line for line in fresh_focus.splitlines())\n                            if focused and \"rewarded.earned_callback placement=continue\" in fresh_trace:\n                                with Image.open(snapshot(f\"{kind}-{name}-control\")) as fresh:\n                                    verified=pixel2_demo_header_skip(fresh)\n                                if verified==control:\n                                    pixel2_skip_attempted=True\n                                    shell(\"input\", \"tap\", *map(str, point))\n                                    report.setdefault(kind+\"Controls\", []).append({name:point})\n                                    back_at=time.monotonic()\n                                    time.sleep(.6)\n                                    continue\n                        # No repeat; continue the existing semantic AX/Back path.\n                    else:\n                        snapshot(f\"{kind}-{name}-control\")\n                        shell(\"input\", \"tap\", *map(str, point))\n                        report.setdefault(kind+\"Controls\", []).append({name:point})\n                        back_at=time.monotonic()\n                        time.sleep(.6)\n                        continue\n            nodes=hierarchy(timeout=2 if cancel else 6)\n"
+      }
+    ]
+  }
+]

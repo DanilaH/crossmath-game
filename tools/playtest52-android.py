@@ -1407,10 +1407,22 @@ def game_foreground():
     focus=shell("dumpsys","window")
     return any("mCurrentFocus=" in line and activity in line for line in focus.splitlines())
 
+def pixel2_demo_header_skip(screenshot):
+    if screenshot.size != (1080, 1920):
+        return None
+    pixels = screenshot.convert("RGB")
+    if hashlib.sha256(pixels.crop((990, 25, 1045, 78)).tobytes()).hexdigest() != "8f2c0677270d79638f26a43fbb24e52a10339fae6d1734ce83bd1ae250987958":
+        return None
+    if hashlib.sha256(pixels.crop((0, 20, 160, 75)).tobytes()).hexdigest() != "e64db6895d9feadf85a418a476cff7ebde0369400413ed6b88f8e5597828aa07":
+        return None
+    return ("pixel2-header-skip", (1017, 52))
+
 def sdk_visual_control(kind):
     # Pixel 7 demo formats draw unlabeled controls in the video header, the
     # row between a card image and CTA, and the final two-offer screen header.
     with Image.open(snapshot(kind+"-control-poll")) as screenshot:
+        if screenshot.size == (1080, 1920):
+            return pixel2_demo_header_skip(screenshot) if kind == "continue" else None
         if screenshot.size != (1080, 2400):
             return None
         pixels=screenshot.convert("L")
@@ -1452,6 +1464,7 @@ def sdk_close(kind,cancel=False):
     # Interstitial demos may chain multiple creatives and video decodes slowly on CI.
     until=time.monotonic()+(160 if kind=="interstitial" else 70)
     back_at=0
+    pixel2_skip_attempted=False
     observations=[]
     close=r"^(close|dismiss|skip|закрыть|пропустить)( рекламу| видео| ad| video)?[.!]?$"
     terminal_pattern = (r"\binterstitial\.dismissed\b" if kind == "interstitial"
@@ -1482,12 +1495,33 @@ def sdk_close(kind,cancel=False):
                 control=sdk_visual_control(kind)
                 if control:
                     name, point=control
-                    snapshot(f"{kind}-{name}-control")
-                    shell("input", "tap", *map(str, point))
-                    report.setdefault(kind+"Controls", []).append({name:point})
-                    back_at=time.monotonic()
-                    time.sleep(.6)
-                    continue
+                    if name=="pixel2-header-skip":
+                        # Exact observed Daily demo glyph, after the actual rewarded callback.
+                        if (not pixel2_skip_attempted and not cancel and kind=="continue"
+                            and "rewarded.earned_callback placement=continue" in trace):
+                            fresh_trace=current_logs(show_marker)
+                            if re.search(terminal_pattern, fresh_trace):
+                                return True
+                            fresh_focus=shell("dumpsys", "window")
+                            focused=any("mCurrentFocus=" in line and "/com.yandex.mobile.ads.common.AdActivity" in line for line in fresh_focus.splitlines())
+                            if focused and "rewarded.earned_callback placement=continue" in fresh_trace:
+                                with Image.open(snapshot(f"{kind}-{name}-control")) as fresh:
+                                    verified=pixel2_demo_header_skip(fresh)
+                                if verified==control:
+                                    pixel2_skip_attempted=True
+                                    shell("input", "tap", *map(str, point))
+                                    report.setdefault(kind+"Controls", []).append({name:point})
+                                    back_at=time.monotonic()
+                                    time.sleep(.6)
+                                    continue
+                        # No repeat; continue the existing semantic AX/Back path.
+                    else:
+                        snapshot(f"{kind}-{name}-control")
+                        shell("input", "tap", *map(str, point))
+                        report.setdefault(kind+"Controls", []).append({name:point})
+                        back_at=time.monotonic()
+                        time.sleep(.6)
+                        continue
             nodes=hierarchy(timeout=2 if cancel else 6)
             if system_intro(nodes):
                 continue
