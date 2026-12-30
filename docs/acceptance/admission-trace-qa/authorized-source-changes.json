@@ -1,0 +1,172 @@
+[
+  {
+    "path": "native/android/app/src/main/java/com/danilah/crossmath/ads/FullscreenLease.java",
+    "beforeSha256": "ecd139f18862261507ce76260c1b2646ee0ee067880fee4a330c8227b11e585f",
+    "afterSha256": "425aa24a06017b73d6279fcda018cc51cbdccb5d3a13b0159f2041f29c208d94",
+    "changes": [
+      {
+        "before": "    public synchronized boolean terminal(){return terminal;}\n",
+        "after": "    public synchronized boolean terminal(){return terminal;}\n    /** QA category only, using the same observed time as the real lease decision. */\n    public QaFullscreenTrace.Step qaBudget(long observedNow){return QaFullscreenTrace.budget(deadline-observedNow);}\n"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/main/java/com/danilah/crossmath/ads/CrossmathAdProvider.java",
+    "beforeSha256": "b427b57bd07d5e7ca5f20f99c18325fe3b0d9f5c7d12ee411560b3da13604be4",
+    "afterSha256": "f4bb23741af6880aecf8b930e6da5dcd1c4f4d692cad6767ab5fd70805d81782",
+    "changes": [
+      {
+        "before": "        default void impression(){}\n",
+        "after": "        default void impression(){}\n        default void qaStep(QaFullscreenTrace.Step step){} // opt-in test observer only\n"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/main/java/com/danilah/crossmath/CrossmathAdsPlugin.java",
+    "beforeSha256": "b317cce827c5d0453b4493ba11f13f87e49fe8679f3e6b3ab5c0f0c7cded3df0",
+    "afterSha256": "37ee0572aae1cf0d8dafa28966d9531c929354f21c0fea65bb587185bbe55e29",
+    "changes": [
+      {
+        "before": "        try{android.util.Log.i(\"CrossmathAdsQA\",\"admission \"+trace.snapshot());}catch(RuntimeException ignored){}",
+        "after": "        try{QaFullscreenTrace.Snapshot s=trace.snapshotForEmission();if(s!=null)android.util.Log.i(\"CrossmathAdsQA\",\"admission \"+s);}catch(RuntimeException ignored){}"
+      },
+      {
+        "before": "        return BuildConfig.QA_FULLSCREEN_TRACE&&!BuildConfig.STORE_RELEASE&&rewarded&&qaAttemptCount++<8?new QaFullscreenTrace():null;",
+        "after": "        if(!BuildConfig.QA_FULLSCREEN_TRACE||BuildConfig.STORE_RELEASE||!rewarded||qaAttemptCount>=8)return null;\n        qaAttemptCount++;\n        try{return new QaFullscreenTrace();}catch(RuntimeException ignored){return null;}"
+      },
+      {
+        "before": "        if(current!=null){Show show=current;current=null;show.lease.finish();resolve(show.call,\"cancelled\");}\n",
+        "after": "        if(current!=null){Show show=current;current=null;show.lease.finish();resolve(show.call,\"cancelled\");note(show.qa,OWNER_DESTROY);qaEmit(show.qa);}\n"
+      },
+      {
+        "before": "    @Override protected void handleOnPause(){foreground=false;reconcileBanner();if(current!=null&&!current.lease.opened())finish(current,\"cancelled\");}\n",
+        "after": "    @Override protected void handleOnPause(){foreground=false;reconcileBanner();if(current!=null&&!current.lease.opened()){note(current.qa,OWNER_PAUSE);finish(current,\"cancelled\");}}\n"
+      },
+      {
+        "before": "show.call.resolve(reply);reconcileBanner();statusChanged();\n",
+        "after": "show.call.resolve(reply);reconcileBanner();statusChanged();qaEmit(show.qa);\n"
+      },
+      {
+        "before": "        if(current!=show)return;\n        show.lease.finish();current=null;\n",
+        "after": "        if(current!=show){note(show.qa,FINISH_STALE);qaEmit(show.qa);return;}\n        show.lease.finish();current=null;\n        if(show.qa!=null)note(show.qa,switch(outcome){case \"unavailable\"->FINISH_UNAVAILABLE;case \"failed\"->FINISH_FAILED;case \"cancelled\"->FINISH_CANCELLED;case \"shown\"->FINISH_SHOWN;default->FINISH_OTHER;});\n"
+      },
+      {
+        "before": "            try{if(rewarded)provider.showRewarded(id,kind,callbacks);else provider.showInterstitial(callbacks);}\n            catch(Exception error){if(!show.lease.opened())finish(show,\"failed\");/* admitted exception is unknown, not dismissal */}\n        };\n        main.postDelayed(()->{if(current==show&&show.lease.expire(SystemClock.elapsedRealtime()))finish(show,\"unavailable\");},remaining);\n        if(rewarded){\n            GameStoragePlugin.IO.execute(()->{\n                try{journal.reserve(id,profile,kind);show.reserved=true;journal.arm(id);main.post(begin);}\n                catch(Exception error){journal=null;main.post(()->finish(show,\"failed\"));}\n            });\n",
+        "after": "            try{if(rewarded)provider.showRewarded(id,kind,callbacks);else provider.showInterstitial(callbacks);note(qa,PROVIDER_RETURNED);}\n            catch(Exception error){note(qa,PROVIDER_EXCEPTION);if(!show.lease.opened())finish(show,\"failed\");/* admitted exception is unknown, not dismissal */}\n            qaEmit(qa);\n        };\n        main.postDelayed(()->{if(current==show&&qaExpire(show,SystemClock.elapsedRealtime(),false))finish(show,\"unavailable\");},remaining);\n        if(rewarded){\n            GameStoragePlugin.IO.execute(()->{\n                try{note(qa,RESERVE_ENTER);journal.reserve(id,profile,kind);show.reserved=true;note(qa,RESERVE_OK);note(qa,ARM_ENTER);journal.arm(id);note(qa,ARM_OK);note(qa,BEGIN_ENQUEUE);main.post(begin);}\n                catch(Exception error){note(qa,JOURNAL_EXCEPTION);journal=null;main.post(()->finish(show,\"failed\"));}\n            });\n"
+      },
+      {
+        "before": "                public void shown(){if(current==show)diagnostic(AdDiagnostic.Phase.shown);}\n",
+        "after": "                public void qaStep(QaFullscreenTrace.Step step){note(qa,step);}\n                public void shown(){if(current==show)diagnostic(AdDiagnostic.Phase.shown);}\n"
+      },
+      {
+        "before": "                    if(Looper.myLooper()!=Looper.getMainLooper()||current!=show||!show.lease.willOpen(SystemClock.elapsedRealtime(),active()))return false;\n",
+        "after": "                    if(reject(qa,Looper.myLooper()!=Looper.getMainLooper(),ADMIT_WRONG_THREAD)||reject(qa,current!=show,ADMIT_STALE)||!qaWillOpen(show,SystemClock.elapsedRealtime(),active()))return false;\n"
+      },
+      {
+        "before": "            resolve(call,\"unavailable\");return;\n        }\n        Show show=new Show(new FullscreenLease(presentation,SystemClock.elapsedRealtime()+remaining),call,id,profile,kind);current=show;reconcileBanner();\n        Runnable begin=()->{\n            if(disposed||current!=show||!active()||show.lease.terminal()||show.lease.expire(SystemClock.elapsedRealtime())){if(show.reserved)persistReceipt(id,\"failed\");finish(show,\"unavailable\");return;}\n",
+        "after": "            resolve(call,\"unavailable\");qaEmit(qa);return;\n        }\n        note(qa,GATE_ACCEPT);\n        Show show=new Show(new FullscreenLease(presentation,SystemClock.elapsedRealtime()+remaining),call,id,profile,kind,qa);current=show;note(qa,CURRENT_RESERVED);reconcileBanner();\n        Runnable begin=()->{\n            note(qa,BEGIN_ENTER);\n            if(reject(qa,disposed,BEGIN_DISPOSED)||reject(qa,current!=show,BEGIN_STALE)||reject(qa,!active(),BEGIN_INACTIVE)||reject(qa,show.lease.terminal(),BEGIN_TERMINAL)||qaExpire(show,SystemClock.elapsedRealtime(),true)){if(show.reserved)persistReceipt(id,\"failed\");finish(show,\"unavailable\");return;}\n            note(qa,BEGIN_ACCEPT);\n"
+      },
+      {
+        "before": "        if(current!=null||!active()||(rewarded&&journal==null)||!provider.configured()||remaining<=0||remaining>1500||presentation==null||presentation.isEmpty()||\n          (rewarded? !provider.rewardedReady()||!provider.supportsReward(kind):!provider.interstitialReady())){\n",
+        "after": "        if(qa!=null){note(qa,\"win-bonus\".equals(kind)?WIN_BONUS:OTHER_REWARD);note(qa,INPUT_LEASE);note(qa,budget(remaining));}\n        if(reject(qa,current!=null,GATE_BUSY)||reject(qa,!active(),GATE_INACTIVE)||reject(qa,rewarded&&journal==null,GATE_JOURNAL)||reject(qa,!provider.configured(),GATE_CONFIG)||\n          reject(qa,remaining<=0,GATE_EXPIRED)||reject(qa,remaining>1500,GATE_OVER_LIMIT)||reject(qa,presentation==null||presentation.isEmpty(),GATE_PRESENTATION)||\n          (rewarded? reject(qa,!provider.rewardedReady(),GATE_NOT_READY)||reject(qa,!provider.supportsReward(kind),GATE_UNSUPPORTED):!provider.interstitialReady())){\n"
+      },
+      {
+        "before": "    private void safeShow(PluginCall call,boolean rewarded){try{show(call,rewarded);}catch(Exception error){if(current!=null&&current.call==call){if(!current.lease.opened())finish(current,\"failed\");}else resolve(call,\"failed\");}}\n    private void show(PluginCall call,boolean rewarded){\n",
+        "after": "    private void safeShow(PluginCall call,boolean rewarded){\n        QaFullscreenTrace qa=newQaTrace(rewarded);note(qa,ENTER);\n        try{show(call,rewarded,qa);}catch(Exception error){\n            note(qa,SHOW_EXCEPTION);\n            if(current!=null&&current.call==call){if(!current.lease.opened())finish(current,\"failed\");}else resolve(call,\"failed\");\n            qaEmit(qa);\n        }\n    }\n    private boolean qaExpire(Show s,long now,boolean begin){\n        boolean expired=s.lease.expire(now);\n        if(s.qa!=null&&begin){note(s.qa,BEGIN_LEASE);note(s.qa,s.lease.qaBudget(now));}\n        if(expired)note(s.qa,begin?BEGIN_EXPIRED:PREOPEN_TIMEOUT);\n        return expired;\n    }\n    private boolean qaWillOpen(Show s,long now,boolean foreground){\n        boolean allowed=s.lease.willOpen(now,foreground);\n        if(s.qa!=null){\n            note(s.qa,ADMIT_LEASE);note(s.qa,s.lease.qaBudget(now));\n            note(s.qa,allowed?ADMIT_GRANTED:ADMIT_REFUSED);\n            if(!allowed){if(!foreground)note(s.qa,ADMIT_INACTIVE);if(s.lease.terminal())note(s.qa,ADMIT_TERMINAL);if(s.lease.opened())note(s.qa,ADMIT_ALREADY_OPEN);}\n        }\n        return allowed;\n    }\n    private void show(PluginCall call,boolean rewarded,QaFullscreenTrace qa){\n"
+      },
+      {
+        "before": "        boolean unopened=owns&&!opened;if(unopened)finish(show,\"cancelled\");\n",
+        "after": "        boolean unopened=owns&&!opened;if(unopened){note(show.qa,RECONCILE_UNOPENED);finish(show,\"cancelled\");}\n"
+      },
+      {
+        "before": "        if(show!=null&&show.lease.id.equals(id)&&!opened)finish(show,\"cancelled\");\n",
+        "after": "        if(show!=null&&show.lease.id.equals(id)&&!opened){note(show.qa,CANCEL_UNOPENED);finish(show,\"cancelled\");}\n"
+      },
+      {
+        "before": "        volatile boolean reserved;\n        Show(FullscreenLease l,PluginCall c,String r,String profile,String rewardKind){lease=l;call=c;requestId=r;profileId=profile;kind=rewardKind;}\n",
+        "after": "        volatile boolean reserved;\n        final QaFullscreenTrace qa;\n        Show(FullscreenLease l,PluginCall c,String r,String profile,String rewardKind,QaFullscreenTrace trace){lease=l;call=c;requestId=r;profileId=profile;kind=rewardKind;qa=trace;}\n"
+      },
+      {
+        "before": "    private volatile Show current;\n",
+        "after": "    private volatile Show current;\n    private int qaAttemptCount;\n    private QaFullscreenTrace newQaTrace(boolean rewarded){\n        return BuildConfig.QA_FULLSCREEN_TRACE&&!BuildConfig.STORE_RELEASE&&rewarded&&qaAttemptCount++<8?new QaFullscreenTrace():null;\n    }\n    // No log or formatting on the admission path. Only fixed enums/counters after existing decisions.\n    private static void qaEmit(QaFullscreenTrace trace){\n        if(!BuildConfig.QA_FULLSCREEN_TRACE||BuildConfig.STORE_RELEASE||trace==null)return;\n        try{android.util.Log.i(\"CrossmathAdsQA\",\"admission \"+trace.snapshot());}catch(RuntimeException ignored){}\n    }\n"
+      },
+      {
+        "before": "import com.danilah.crossmath.ads.*;\n",
+        "after": "import com.danilah.crossmath.ads.*;\nimport static com.danilah.crossmath.ads.QaFullscreenTrace.*;\nimport static com.danilah.crossmath.ads.QaFullscreenTrace.Step.*;\n"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/src/yandex/java/com/danilah/crossmath/ads/YandexDemoProvider.java",
+    "beforeSha256": "265268174aee526656b877a2ebbe7e6930edcdb274dc912c99464838632ded40",
+    "afterSha256": "cf9ecb325153bba026c6a2a84bd897e3801f0c83f7764e8a67a3bff52875fd5f",
+    "changes": [
+      {
+        "before": "  if(BuildConfig.QA_FULLSCREEN_TRACE&&!BuildConfig.STORE_RELEASE)callbacks.qaStep(step);",
+        "after": "  if(BuildConfig.QA_FULLSCREEN_TRACE&&!BuildConfig.STORE_RELEASE)try{callbacks.qaStep(step);}catch(RuntimeException ignored){}"
+      },
+      {
+        "before": "  // No async gap between authority and the actual SDK show; rejected leases never call show.\n  if(!token.admit(callbacks::willOpen)){token.fail();return;}\n  try{ad.show(activity);}catch(RuntimeException error){trace(\"rewarded.show unknown; awaiting SDK terminal\");token.uncertain();}\n",
+        "after": "  qaStep(callbacks,QaFullscreenTrace.Step.LISTENER_SET);\n  // No async gap between authority and the actual SDK show; rejected leases never call show.\n  if(!token.admit(callbacks::willOpen)){qaStep(callbacks,QaFullscreenTrace.Step.TOKEN_ADMIT_REFUSED);token.fail();return;}\n  qaStep(callbacks,QaFullscreenTrace.Step.TOKEN_ADMIT_OK);\n  try{qaStep(callbacks,QaFullscreenTrace.Step.SDK_SHOW_ENTER);ad.show(activity);qaStep(callbacks,QaFullscreenTrace.Step.SDK_SHOW_RETURNED);}catch(RuntimeException error){qaStep(callbacks,QaFullscreenTrace.Step.SDK_SHOW_THREW);trace(\"rewarded.show unknown; awaiting SDK terminal\");token.uncertain();}\n"
+      },
+      {
+        "before": "   public void onAdFailedToShow(AdError error){main.post(()->{trace(\"rewarded.show_failed\");token.failedToShow();});}",
+        "after": "   public void onAdFailedToShow(AdError error){main.post(()->{qaStep(callbacks,QaFullscreenTrace.Step.SDK_SHOW_FAILED_CALLBACK);trace(\"rewarded.show_failed\");token.failedToShow();});}"
+      },
+      {
+        "before": "   public void onAdDismissed(){main.post(()->{trace(\"rewarded.dismissed placement=\"+kind);token.close();});}",
+        "after": "   public void onAdDismissed(){main.post(()->{qaStep(callbacks,QaFullscreenTrace.Step.SDK_DISMISS_CALLBACK);trace(\"rewarded.dismissed placement=\"+kind);token.close();});}"
+      },
+      {
+        "before": "   public void onRewarded(Reward reward){main.post(()->{trace(\"rewarded.earned_callback placement=\"+kind);token.earned();});}",
+        "after": "   public void onRewarded(Reward reward){main.post(()->{qaStep(callbacks,QaFullscreenTrace.Step.SDK_EARNED_CALLBACK);trace(\"rewarded.earned_callback placement=\"+kind);token.earned();});}"
+      },
+      {
+        "before": "   public void onAdImpression(ImpressionData data){main.post(()->{token.impression();callbacks.impression();trace(\"rewarded.impression placement=\"+kind);});}",
+        "after": "   public void onAdImpression(ImpressionData data){main.post(()->{qaStep(callbacks,QaFullscreenTrace.Step.SDK_IMPRESSION_CALLBACK);token.impression();callbacks.impression();trace(\"rewarded.impression placement=\"+kind);});}"
+      },
+      {
+        "before": "   public void onAdShown(){main.post(()->{token.shown();callbacks.shown();trace(\"rewarded.shown placement=\"+kind);});}",
+        "after": "   public void onAdShown(){main.post(()->{qaStep(callbacks,QaFullscreenTrace.Step.SDK_SHOWN_CALLBACK);token.shown();callbacks.shown();trace(\"rewarded.shown placement=\"+kind);});}"
+      },
+      {
+        "before": " public void showRewarded(String requestId,String kind,Fullscreen callbacks){\n  if(!rewardedReady()||!foreground()||!supportsReward(kind)){callbacks.failed();return;}\n",
+        "after": " private void qaStep(Fullscreen callbacks,QaFullscreenTrace.Step step){\n  if(BuildConfig.QA_FULLSCREEN_TRACE&&!BuildConfig.STORE_RELEASE)callbacks.qaStep(step);\n }\n private boolean qaReject(Fullscreen callbacks,boolean condition,QaFullscreenTrace.Step reason){\n  if(condition)qaStep(callbacks,reason);return condition;\n }\n public void showRewarded(String requestId,String kind,Fullscreen callbacks){\n  qaStep(callbacks,QaFullscreenTrace.Step.PROVIDER_ENTER);\n  if(qaReject(callbacks,!rewardedReady(),QaFullscreenTrace.Step.PROVIDER_NOT_READY)||qaReject(callbacks,!foreground(),QaFullscreenTrace.Step.PROVIDER_INACTIVE)||qaReject(callbacks,!supportsReward(kind),QaFullscreenTrace.Step.PROVIDER_UNSUPPORTED)){callbacks.failed();return;}\n  qaStep(callbacks,QaFullscreenTrace.Step.PROVIDER_PRECHECK_OK);\n"
+      }
+    ]
+  },
+  {
+    "path": "native/android/app/build.gradle",
+    "beforeSha256": "c605543a01d07a386cbab844fd495d36f30dc094ad1fb7ace05783662c8941c5",
+    "afterSha256": "f715ab8e233229d96a4a5a6e45b41e155240b5210073b7d4580c087bb791e5a6",
+    "changes": [
+      {
+        "before": "  if(task.name=='preReleaseBuild') {\n",
+        "after": "  if(task.name=='preReleaseBuild') {\n   if(fullscreenQa)throw new GradleException('Fullscreen QA trace is not a store build')\n"
+      },
+      {
+        "before": "  releaseCheck { initWith release;manifestPlaceholders=[hostAppLabel:'@string/app_check_name'];applicationIdSuffix '.releasecheck';signingConfig System.getenv('ANDROID_PREVIEW_KEYSTORE')?signingConfigs.preview:signingConfigs.debug;matchingFallbacks=['release'];buildConfigField 'boolean','STORE_RELEASE','false'\n",
+        "after": "  releaseCheck { initWith release;manifestPlaceholders=[hostAppLabel:'@string/app_check_name'];applicationIdSuffix '.releasecheck';signingConfig System.getenv('ANDROID_PREVIEW_KEYSTORE')?signingConfigs.preview:signingConfigs.debug;matchingFallbacks=['release'];buildConfigField 'boolean','STORE_RELEASE','false'\n   buildConfigField 'boolean','QA_FULLSCREEN_TRACE',fullscreenQa?'true':'false'\n"
+      },
+      {
+        "before": "  buildConfigField 'boolean','STORE_RELEASE','false'\n }",
+        "after": "  buildConfigField 'boolean','STORE_RELEASE','false'\n  buildConfigField 'boolean','QA_FULLSCREEN_TRACE','false'\n }"
+      },
+      {
+        "before": "def analyticsTest=System.getenv('CROSSMATH_INTERNAL_ANALYTICS_TEST')=='1'\n",
+        "after": "def analyticsTest=System.getenv('CROSSMATH_INTERNAL_ANALYTICS_TEST')=='1'\ndef fullscreenQa=System.getenv('CROSSMATH_QA_FULLSCREEN_TRACE')=='1'\nif(fullscreenQa&&analyticsTest)throw new GradleException('Fullscreen QA trace requires keyless demo')\n"
+      }
+    ]
+  },
+  {
+    "path": "tools/playtest52-android.py",
+    "beforeSha256": "56baf48737fea0b98d746400dcd4eb88a3e51acfa10f4f4e87a952d1a4150c3e",
+    "afterSha256": "cbf4000f358eb28f300ac86dad6c872d7cda248da7214d9c29c5efed05f0e506",
+    "changes": [
+      {
+        "before": "\"CrossmathAdsDemo:I\",\"CrossmathBannerQA:I\"",
+        "after": "\"CrossmathAdsDemo:I\",\"CrossmathAdsQA:I\",\"CrossmathBannerQA:I\""
+      }
+    ]
+  }
+]

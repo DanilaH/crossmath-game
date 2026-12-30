@@ -14,4 +14,6 @@ public final class FullscreenLease {
     public synchronized boolean finish(){if(terminal)return false;terminal=true;return true;}
     public synchronized boolean opened(){return opened;}
     public synchronized boolean terminal(){return terminal;}
+    /** QA category only, using the same observed time as the real lease decision. */
+    public QaFullscreenTrace.Step qaBudget(long observedNow){return QaFullscreenTrace.budget(deadline-observedNow);}
 }

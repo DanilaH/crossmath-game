@@ -12,6 +12,8 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.danilah.crossmath.ads.*;
+import static com.danilah.crossmath.ads.QaFullscreenTrace.*;
+import static com.danilah.crossmath.ads.QaFullscreenTrace.Step.*;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,6 +40,17 @@ public class CrossmathAdsPlugin extends Plugin {
 
     private static volatile CrossmathAdsPlugin foregroundOwner;
     private volatile Show current;
+    private int qaAttemptCount;
+    private QaFullscreenTrace newQaTrace(boolean rewarded){
+        if(!BuildConfig.QA_FULLSCREEN_TRACE||BuildConfig.STORE_RELEASE||!rewarded||qaAttemptCount>=8)return null;
+        qaAttemptCount++;
+        try{return new QaFullscreenTrace();}catch(RuntimeException ignored){return null;}
+    }
+    // No log or formatting on the admission path. Only fixed enums/counters after existing decisions.
+    private static void qaEmit(QaFullscreenTrace trace){
+        if(!BuildConfig.QA_FULLSCREEN_TRACE||BuildConfig.STORE_RELEASE||trace==null)return;
+        try{QaFullscreenTrace.Snapshot s=trace.snapshotForEmission();if(s!=null)android.util.Log.i("CrossmathAdsQA","admission "+s);}catch(RuntimeException ignored){}
+    }
     static boolean fullscreenInProgress(){CrossmathAdsPlugin owner=foregroundOwner;return owner!=null&&owner.current!=null;}
     private ViewTreeObserver.OnWindowFocusChangeListener focus;
     private final ViewTreeObserver.OnPreDrawListener imeObserver=()->{
@@ -49,7 +62,8 @@ public class CrossmathAdsPlugin extends Plugin {
     private static final class Show {
         final FullscreenLease lease;final PluginCall call;final String requestId,profileId,kind;
         volatile boolean reserved;
-        Show(FullscreenLease l,PluginCall c,String r,String profile,String rewardKind){lease=l;call=c;requestId=r;profileId=profile;kind=rewardKind;}
+        final QaFullscreenTrace qa;
+        Show(FullscreenLease l,PluginCall c,String r,String profile,String rewardKind,QaFullscreenTrace trace){lease=l;call=c;requestId=r;profileId=profile;kind=rewardKind;qa=trace;}
     }
     // Deliberate SDK integration point. Changing this requires owner approval + native acceptance.
     protected CrossmathAdProvider createProvider(){return AdProviderFactory.create(getContext(),GameStoragePlugin.IO,main);}
@@ -178,7 +192,7 @@ public class CrossmathAdsPlugin extends Plugin {
     @PluginMethod public void showInterstitial(PluginCall call){main.post(()->safeShow(call,false));}
     @PluginMethod public void cancelUnopened(PluginCall call){main.post(()->{
         String id=call.getString("presentationId");Show show=current;boolean opened=show!=null&&show.lease.id.equals(id)&&show.lease.opened();
-        if(show!=null&&show.lease.id.equals(id)&&!opened)finish(show,"cancelled");
+        if(show!=null&&show.lease.id.equals(id)&&!opened){note(show.qa,CANCEL_UNOPENED);finish(show,"cancelled");}
         JSObject result=new JSObject();result.put("state",opened?"opened":"closed");call.resolve(result);
     });}
     @PluginMethod public void reconcileReward(PluginCall call){main.post(()->{
@@ -187,7 +201,7 @@ public class CrossmathAdsPlugin extends Plugin {
         if(owns&&(!Objects.equals(show.profileId,profile)||!Objects.equals(show.kind,kind))){call.reject("Reward request identity mismatch");return;}
         boolean opened=owns&&show.lease.opened();
         // Main owns willOpen: invalidate its lease BEFORE enqueuing the durable fence.
-        boolean unopened=owns&&!opened;if(unopened)finish(show,"cancelled");
+        boolean unopened=owns&&!opened;if(unopened){note(show.qa,RECONCILE_UNOPENED);finish(show,"cancelled");}
         GameStoragePlugin.IO.execute(()->{
             try{
                 retryReceipts();
@@ -202,26 +216,54 @@ public class CrossmathAdsPlugin extends Plugin {
             }catch(Exception error){journal=null;call.reject("Reward admission recovery unavailable");}
         });
     });}
-    private void safeShow(PluginCall call,boolean rewarded){try{show(call,rewarded);}catch(Exception error){if(current!=null&&current.call==call){if(!current.lease.opened())finish(current,"failed");}else resolve(call,"failed");}}
-    private void show(PluginCall call,boolean rewarded){
+    private void safeShow(PluginCall call,boolean rewarded){
+        QaFullscreenTrace qa=newQaTrace(rewarded);note(qa,ENTER);
+        try{show(call,rewarded,qa);}catch(Exception error){
+            note(qa,SHOW_EXCEPTION);
+            if(current!=null&&current.call==call){if(!current.lease.opened())finish(current,"failed");}else resolve(call,"failed");
+            qaEmit(qa);
+        }
+    }
+    private boolean qaExpire(Show s,long now,boolean begin){
+        boolean expired=s.lease.expire(now);
+        if(s.qa!=null&&begin){note(s.qa,BEGIN_LEASE);note(s.qa,s.lease.qaBudget(now));}
+        if(expired)note(s.qa,begin?BEGIN_EXPIRED:PREOPEN_TIMEOUT);
+        return expired;
+    }
+    private boolean qaWillOpen(Show s,long now,boolean foreground){
+        boolean allowed=s.lease.willOpen(now,foreground);
+        if(s.qa!=null){
+            note(s.qa,ADMIT_LEASE);note(s.qa,s.lease.qaBudget(now));
+            note(s.qa,allowed?ADMIT_GRANTED:ADMIT_REFUSED);
+            if(!allowed){if(!foreground)note(s.qa,ADMIT_INACTIVE);if(s.lease.terminal())note(s.qa,ADMIT_TERMINAL);if(s.lease.opened())note(s.qa,ADMIT_ALREADY_OPEN);}
+        }
+        return allowed;
+    }
+    private void show(PluginCall call,boolean rewarded,QaFullscreenTrace qa){
         String presentation=call.getString("presentationId"),id=rewarded?call.getString("id"):null;
         long startBefore=BridgeNumbers.counter(call.getData().opt("startBefore")),remaining=startBefore-System.currentTimeMillis();
         String kind=call.getString("kind"),profile=call.getString("profileId");
-        if(current!=null||!active()||(rewarded&&journal==null)||!provider.configured()||remaining<=0||remaining>1500||presentation==null||presentation.isEmpty()||
-          (rewarded? !provider.rewardedReady()||!provider.supportsReward(kind):!provider.interstitialReady())){
+        if(qa!=null){note(qa,"win-bonus".equals(kind)?WIN_BONUS:OTHER_REWARD);note(qa,INPUT_LEASE);note(qa,budget(remaining));}
+        if(reject(qa,current!=null,GATE_BUSY)||reject(qa,!active(),GATE_INACTIVE)||reject(qa,rewarded&&journal==null,GATE_JOURNAL)||reject(qa,!provider.configured(),GATE_CONFIG)||
+          reject(qa,remaining<=0,GATE_EXPIRED)||reject(qa,remaining>1500,GATE_OVER_LIMIT)||reject(qa,presentation==null||presentation.isEmpty(),GATE_PRESENTATION)||
+          (rewarded? reject(qa,!provider.rewardedReady(),GATE_NOT_READY)||reject(qa,!provider.supportsReward(kind),GATE_UNSUPPORTED):!provider.interstitialReady())){
             if(rewarded&&journal!=null){GameStoragePlugin.IO.execute(()->{try{journal.reserve(id,profile,kind);persistReceipt(id,"failed");}catch(Exception error){/* Do not overwrite a pre-existing request. */}});}
-            resolve(call,"unavailable");return;
+            resolve(call,"unavailable");qaEmit(qa);return;
         }
-        Show show=new Show(new FullscreenLease(presentation,SystemClock.elapsedRealtime()+remaining),call,id,profile,kind);current=show;reconcileBanner();
+        note(qa,GATE_ACCEPT);
+        Show show=new Show(new FullscreenLease(presentation,SystemClock.elapsedRealtime()+remaining),call,id,profile,kind,qa);current=show;note(qa,CURRENT_RESERVED);reconcileBanner();
         Runnable begin=()->{
-            if(disposed||current!=show||!active()||show.lease.terminal()||show.lease.expire(SystemClock.elapsedRealtime())){if(show.reserved)persistReceipt(id,"failed");finish(show,"unavailable");return;}
+            note(qa,BEGIN_ENTER);
+            if(reject(qa,disposed,BEGIN_DISPOSED)||reject(qa,current!=show,BEGIN_STALE)||reject(qa,!active(),BEGIN_INACTIVE)||reject(qa,show.lease.terminal(),BEGIN_TERMINAL)||qaExpire(show,SystemClock.elapsedRealtime(),true)){if(show.reserved)persistReceipt(id,"failed");finish(show,"unavailable");return;}
+            note(qa,BEGIN_ACCEPT);
             CrossmathAdProvider.Fullscreen callbacks=new CrossmathAdProvider.Fullscreen(){
                 public boolean willOpen(){
                     // SDK integration must call on main, immediately before show. Reject stale ownership.
-                    if(Looper.myLooper()!=Looper.getMainLooper()||current!=show||!show.lease.willOpen(SystemClock.elapsedRealtime(),active()))return false;
+                    if(reject(qa,Looper.myLooper()!=Looper.getMainLooper(),ADMIT_WRONG_THREAD)||reject(qa,current!=show,ADMIT_STALE)||!qaWillOpen(show,SystemClock.elapsedRealtime(),active()))return false;
                     JSObject event=new JSObject();event.put("presentationId",presentation);notifyListeners("fullscreenOpened",event);reconcileBanner();return true;
                 }
                 private void diagnostic(AdDiagnostic.Phase phase){try{if(!disposed&&show.lease.opened()&&hasListeners("adDiagnostic")){JSObject e=new JSObject();e.put("format",rewarded?"rewarded":"interstitial");e.put("phase",phase.name());e.put("operation",presentation);e.put("outcome",phase==AdDiagnostic.Phase.reward_callback?"earned":"none");notifyListeners("adDiagnostic",e);}}catch(RuntimeException ignored){/* optional diagnostic */}}
+                public void qaStep(QaFullscreenTrace.Step step){note(qa,step);}
                 public void shown(){if(current==show)diagnostic(AdDiagnostic.Phase.shown);}
                 public void impression(){if(current==show)diagnostic(AdDiagnostic.Phase.impression);}
                 public void earned(){if(rewarded&&show.lease.opened()){diagnostic(AdDiagnostic.Phase.reward_callback);persistReceipt(id,"earned");}}
@@ -229,14 +271,15 @@ public class CrossmathAdsPlugin extends Plugin {
                 public void failed(){main.post(()->finish(show,show.lease.opened()?"shown":"failed"));}
                 public void terminal(FullscreenOutcome outcome){main.post(()->finish(show,outcome.result,outcome.evidence));}
             };
-            try{if(rewarded)provider.showRewarded(id,kind,callbacks);else provider.showInterstitial(callbacks);}
-            catch(Exception error){if(!show.lease.opened())finish(show,"failed");/* admitted exception is unknown, not dismissal */}
+            try{if(rewarded)provider.showRewarded(id,kind,callbacks);else provider.showInterstitial(callbacks);note(qa,PROVIDER_RETURNED);}
+            catch(Exception error){note(qa,PROVIDER_EXCEPTION);if(!show.lease.opened())finish(show,"failed");/* admitted exception is unknown, not dismissal */}
+            qaEmit(qa);
         };
-        main.postDelayed(()->{if(current==show&&show.lease.expire(SystemClock.elapsedRealtime()))finish(show,"unavailable");},remaining);
+        main.postDelayed(()->{if(current==show&&qaExpire(show,SystemClock.elapsedRealtime(),false))finish(show,"unavailable");},remaining);
         if(rewarded){
             GameStoragePlugin.IO.execute(()->{
-                try{journal.reserve(id,profile,kind);show.reserved=true;journal.arm(id);main.post(begin);}
-                catch(Exception error){journal=null;main.post(()->finish(show,"failed"));}
+                try{note(qa,RESERVE_ENTER);journal.reserve(id,profile,kind);show.reserved=true;note(qa,RESERVE_OK);note(qa,ARM_ENTER);journal.arm(id);note(qa,ARM_OK);note(qa,BEGIN_ENQUEUE);main.post(begin);}
+                catch(Exception error){note(qa,JOURNAL_EXCEPTION);journal=null;main.post(()->finish(show,"failed"));}
             });
         }else begin.run();
     }
@@ -244,12 +287,13 @@ public class CrossmathAdsPlugin extends Plugin {
         finish(show,outcome,null);
     }
     private void finish(Show show,String outcome,String evidence){
-        if(current!=show)return;
+        if(current!=show){note(show.qa,FINISH_STALE);qaEmit(show.qa);return;}
         show.lease.finish();current=null;
+        if(show.qa!=null)note(show.qa,switch(outcome){case "unavailable"->FINISH_UNAVAILABLE;case "failed"->FINISH_FAILED;case "cancelled"->FINISH_CANCELLED;case "shown"->FINISH_SHOWN;default->FINISH_OTHER;});
         // A terminal no-reward receipt is revisable by an honest late earned callback.
         if(show.requestId!=null&&show.reserved)persistReceipt(show.requestId,"cancelled".equals(outcome)||"shown".equals(outcome)?"cancelled":"failed");
         JSObject closed=new JSObject();closed.put("presentationId",show.lease.id);closed.put("result",outcome);if(evidence!=null)closed.put("evidence",evidence);notifyListeners("fullscreenClosed",closed);
-        JSObject reply=new JSObject();reply.put("result",outcome);if(evidence!=null)reply.put("evidence",evidence);show.call.resolve(reply);reconcileBanner();statusChanged();
+        JSObject reply=new JSObject();reply.put("result",outcome);if(evidence!=null)reply.put("evidence",evidence);show.call.resolve(reply);reconcileBanner();statusChanged();qaEmit(show.qa);
     }
     private void resolve(PluginCall call,String outcome){JSObject result=new JSObject();result.put("result",outcome);call.resolve(result);}
     @PluginMethod public void setBanner(PluginCall call){main.post(()->{
@@ -363,12 +407,12 @@ public class CrossmathAdsPlugin extends Plugin {
         if(inlineView!=null&&inlineView.getParent() instanceof ViewGroup)((ViewGroup)inlineView.getParent()).removeView(inlineView);
         inlineView=null;
     }
-    @Override protected void handleOnPause(){foreground=false;reconcileBanner();if(current!=null&&!current.lease.opened())finish(current,"cancelled");}
+    @Override protected void handleOnPause(){foreground=false;reconcileBanner();if(current!=null&&!current.lease.opened()){note(current.qa,OWNER_PAUSE);finish(current,"cancelled");}}
     @Override protected void handleOnResume(){foreground=true;refreshProvider();reconcileBanner();statusChanged();}
     @Override protected void handleOnDestroy(){
         if(foregroundOwner==this)foregroundOwner=null;
         disposed=true;foreground=false;hideInline();
-        if(current!=null){Show show=current;current=null;show.lease.finish();resolve(show.call,"cancelled");}
+        if(current!=null){Show show=current;current=null;show.lease.finish();resolve(show.call,"cancelled");note(show.qa,OWNER_DESTROY);qaEmit(show.qa);}
         ViewTreeObserver observer=bridge.getWebView().getViewTreeObserver();
         if(observer.isAlive()){
             if(focus!=null)observer.removeOnWindowFocusChangeListener(focus);

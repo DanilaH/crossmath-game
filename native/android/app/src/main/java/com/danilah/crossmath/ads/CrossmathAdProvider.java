@@ -11,6 +11,7 @@ public interface CrossmathAdProvider {
         boolean willOpen();
         default void shown(){}
         default void impression(){}
+        default void qaStep(QaFullscreenTrace.Step step){} // opt-in test observer only
         void earned(); // only the SDK reward callback; never load/impression/close
         void closed();
         void failed();

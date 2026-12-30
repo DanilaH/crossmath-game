@@ -111,20 +111,30 @@ public final class YandexDemoProvider implements CrossmathAdProvider {
  private void retireRewardLoad(long token){try{rewardLoader.cancelLoading();rewards.failed(token,now());}catch(RuntimeException error){rewardLoadUnavailable=true;rewards.invalidate();trace("rewarded.cancel unknown; unavailable for this owner");}}
  private void retireInterLoad(long token){try{interLoader.cancelLoading();inters.failed(token,now());}catch(RuntimeException error){interLoadUnavailable=true;inters.invalidate();trace("interstitial.cancel unknown; unavailable for this owner");}}
  public void recover(List<AdReceiptJournal.Receipt> unresolved){/* SDK provides no request-ID/SSV recovery evidence. Unknown stays unknown. */}
+ private void qaStep(Fullscreen callbacks,QaFullscreenTrace.Step step){
+  if(BuildConfig.QA_FULLSCREEN_TRACE&&!BuildConfig.STORE_RELEASE)try{callbacks.qaStep(step);}catch(RuntimeException ignored){}
+ }
+ private boolean qaReject(Fullscreen callbacks,boolean condition,QaFullscreenTrace.Step reason){
+  if(condition)qaStep(callbacks,reason);return condition;
+ }
  public void showRewarded(String requestId,String kind,Fullscreen callbacks){
-  if(!rewardedReady()||!foreground()||!supportsReward(kind)){callbacks.failed();return;}
+  qaStep(callbacks,QaFullscreenTrace.Step.PROVIDER_ENTER);
+  if(qaReject(callbacks,!rewardedReady(),QaFullscreenTrace.Step.PROVIDER_NOT_READY)||qaReject(callbacks,!foreground(),QaFullscreenTrace.Step.PROVIDER_INACTIVE)||qaReject(callbacks,!supportsReward(kind),QaFullscreenTrace.Step.PROVIDER_UNSUPPORTED)){callbacks.failed();return;}
+  qaStep(callbacks,QaFullscreenTrace.Step.PROVIDER_PRECHECK_OK);
   RewardedAd ad=rewards.take();SdkShowToken token=token(true,callbacks,()->ad.setAdEventListener(null));
   ad.setAdEventListener(new RewardedAdEventListener(){
-   public void onAdShown(){main.post(()->{token.shown();callbacks.shown();trace("rewarded.shown placement="+kind);});}
-   public void onAdImpression(ImpressionData data){main.post(()->{token.impression();callbacks.impression();trace("rewarded.impression placement="+kind);});}
+   public void onAdShown(){main.post(()->{qaStep(callbacks,QaFullscreenTrace.Step.SDK_SHOWN_CALLBACK);token.shown();callbacks.shown();trace("rewarded.shown placement="+kind);});}
+   public void onAdImpression(ImpressionData data){main.post(()->{qaStep(callbacks,QaFullscreenTrace.Step.SDK_IMPRESSION_CALLBACK);token.impression();callbacks.impression();trace("rewarded.impression placement="+kind);});}
    public void onAdClicked(){}
-   public void onRewarded(Reward reward){main.post(()->{trace("rewarded.earned_callback placement="+kind);token.earned();});}
-   public void onAdDismissed(){main.post(()->{trace("rewarded.dismissed placement="+kind);token.close();});}
-   public void onAdFailedToShow(AdError error){main.post(()->{trace("rewarded.show_failed");token.failedToShow();});}
+   public void onRewarded(Reward reward){main.post(()->{qaStep(callbacks,QaFullscreenTrace.Step.SDK_EARNED_CALLBACK);trace("rewarded.earned_callback placement="+kind);token.earned();});}
+   public void onAdDismissed(){main.post(()->{qaStep(callbacks,QaFullscreenTrace.Step.SDK_DISMISS_CALLBACK);trace("rewarded.dismissed placement="+kind);token.close();});}
+   public void onAdFailedToShow(AdError error){main.post(()->{qaStep(callbacks,QaFullscreenTrace.Step.SDK_SHOW_FAILED_CALLBACK);trace("rewarded.show_failed");token.failedToShow();});}
   });
+  qaStep(callbacks,QaFullscreenTrace.Step.LISTENER_SET);
   // No async gap between authority and the actual SDK show; rejected leases never call show.
-  if(!token.admit(callbacks::willOpen)){token.fail();return;}
-  try{ad.show(activity);}catch(RuntimeException error){trace("rewarded.show unknown; awaiting SDK terminal");token.uncertain();}
+  if(!token.admit(callbacks::willOpen)){qaStep(callbacks,QaFullscreenTrace.Step.TOKEN_ADMIT_REFUSED);token.fail();return;}
+  qaStep(callbacks,QaFullscreenTrace.Step.TOKEN_ADMIT_OK);
+  try{qaStep(callbacks,QaFullscreenTrace.Step.SDK_SHOW_ENTER);ad.show(activity);qaStep(callbacks,QaFullscreenTrace.Step.SDK_SHOW_RETURNED);}catch(RuntimeException error){qaStep(callbacks,QaFullscreenTrace.Step.SDK_SHOW_THREW);trace("rewarded.show unknown; awaiting SDK terminal");token.uncertain();}
  }
  public void showInterstitial(Fullscreen callbacks){
   if(!interstitialReady()||!foreground()){callbacks.failed();return;}

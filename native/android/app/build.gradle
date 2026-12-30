@@ -1,6 +1,8 @@
 apply plugin: 'com.android.application'
 def cfg=new groovy.json.JsonSlurper().parse(rootProject.file('../../android-project.json'))
 def analyticsTest=System.getenv('CROSSMATH_INTERNAL_ANALYTICS_TEST')=='1'
+def fullscreenQa=System.getenv('CROSSMATH_QA_FULLSCREEN_TRACE')=='1'
+if(fullscreenQa&&analyticsTest)throw new GradleException('Fullscreen QA trace requires keyless demo')
 def reviewQa=System.getenv('CROSSMATH_RUSTORE_REVIEW_QA')=='1'
 def analyticsKey=analyticsTest?System.getenv('CROSSMATH_TEST_APPMETRICA_KEY'):''
 def service = { primary, compatibility -> System.getenv(primary) ?: System.getenv(compatibility) ?: '' }
@@ -25,6 +27,7 @@ android {
  defaultConfig { manifestPlaceholders=[hostAppLabel:'@string/app_name'];applicationId cfg.appId; minSdkVersion rootProject.ext.minSdkVersion; targetSdkVersion rootProject.ext.targetSdkVersion; versionCode cfg.versionCode; versionName cfg.versionName; testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
   buildConfigField 'String','ANALYTICS_CHANNEL','"disabled"'
   buildConfigField 'boolean','STORE_RELEASE','false'
+  buildConfigField 'boolean','QA_FULLSCREEN_TRACE','false'
  }
  signingConfigs {
   production { storeType 'PKCS12';def path=System.getenv('ANDROID_RELEASE_KEYSTORE');if(path)storeFile file(path);storePassword System.getenv('ANDROID_RELEASE_STORE_PASSWORD');keyAlias System.getenv('ANDROID_RELEASE_KEY_ALIAS');keyPassword System.getenv('ANDROID_RELEASE_KEY_PASSWORD') }
@@ -39,6 +42,7 @@ android {
    placements.each { field, value -> buildConfigField 'String',field,quote(validPlacement(value)) }
   }
   releaseCheck { initWith release;manifestPlaceholders=[hostAppLabel:'@string/app_check_name'];applicationIdSuffix '.releasecheck';signingConfig System.getenv('ANDROID_PREVIEW_KEYSTORE')?signingConfigs.preview:signingConfigs.debug;matchingFallbacks=['release'];buildConfigField 'boolean','STORE_RELEASE','false'
+   buildConfigField 'boolean','QA_FULLSCREEN_TRACE',fullscreenQa?'true':'false'
    buildConfigField 'String','ANALYTICS_CHANNEL','"test"'
    buildConfigField 'String','INTERNAL_ANALYTICS_KEY',quote(analyticsKey)
    buildConfigField 'String','YANDEX_BANNER_ID','"demo-banner-yandex"'
@@ -85,6 +89,7 @@ tasks.configureEach { task ->
    project.exec {workingDir rootProject.file('../..');commandLine 'node','tools/playtest-signing.mjs'}
   }
   if(task.name=='preReleaseBuild') {
+   if(fullscreenQa)throw new GradleException('Fullscreen QA trace is not a store build')
    if(web.storeRelease!=true || web.releaseCandidate!=false || web.demoCommerce!=false
        || web.leagueLab!=false || web.contentLab!=false || web.leagueEnabled!=true
        || web.additionalBank!=true || web.freeIssuancePolicy!='d4-v2' || web.versionCode!=cfg.versionCode) {
